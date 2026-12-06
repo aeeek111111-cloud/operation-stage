@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17153a">
+<title>Opération Stage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+/* VOICE occasion: an open-world adventure game, warm, lively, rewarding
+   IDEA a Paris quarter at golden hour where every shop owner trains one topic of the French exam
+   PICTURE the live 3D street itself: Haussmann houses, plaza with fountain, river, iron tower, the player in a beret
+   COLOUR night blue panels #17153a, sunset light, accents yellow #ffd23f, pink #ff5d8f, teal #2ee6c5
+   TYPE Fredoka 500 to 700 for everything
+   LAYOUT full-screen 3D view; HUD and map on top, joystick bottom left, actions bottom right; dialogs slide up as a sheet */
+:root{color-scheme:dark;--bg:#17153a;--ink:#fff8ee;--panel:#221f52;--panel2:#2e2a6b;--line:#4a4590;--pink:#ff5d8f;--yel:#ffd23f;--teal:#2ee6c5;--red:#ff5a5a;--green:#3ee08a;--mut:#cfc9ff;--dark:#1a1440;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hide{display:none!important}
+.hud{position:fixed;left:0;right:0;top:0;padding:calc(var(--st) + 10px) 10px 0;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.hud>*{pointer-events:auto}
+.lvl{display:flex;align-items:center;gap:8px;background:rgba(26,20,64,.86);border-radius:16px;padding:6px 10px 6px 6px}
+.lvl .b{width:38px;height:38px;border-radius:12px;background:var(--yel);color:#2b1d00;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:18px;line-height:1}
+.lvl .b small{font-size:9px;font-weight:600;margin-bottom:1px}
+.xpw{width:92px}
+.xpt{font-size:12px;color:var(--mut);font-weight:600;display:flex;justify-content:space-between}
+.xpb{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden;margin-top:3px}
+.xpb i{display:block;height:100%;background:var(--teal);width:0;transition:width .4s}
+.chip{display:flex;align-items:center;gap:5px;background:rgba(26,20,64,.86);border-radius:999px;padding:6px 10px 6px 7px;font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}
+.chip svg{width:20px;height:20px}
+.ib{width:44px;height:44px;border-radius:14px;background:rgba(26,20,64,.86);display:grid;place-items:center;flex:none}
+.ib svg{width:22px;height:22px}
+.sp{flex:1}
+#mini{width:112px;height:112px;border-radius:18px;border:2px solid rgba(255,255,255,.35);background:#2a2762;flex:none}
+.way{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 138px);display:flex;align-items:center;gap:8px;background:rgba(26,20,64,.88);border-radius:999px;padding:6px 14px 6px 8px;font-weight:600;font-size:15px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 150px)}
+.way span{overflow:hidden;text-overflow:ellipsis}
+.way svg{width:26px;height:26px;flex:none;transition:transform .1s linear}
+.toasts{position:fixed;z-index:5;left:0;right:0;top:calc(var(--st) + 184px);display:grid;justify-items:center;gap:6px;pointer-events:none}
+.shon .toasts{top:calc(var(--st) + 8px)}
+.toast{background:var(--yel);color:#2b1d00;font-weight:700;border-radius:999px;padding:6px 14px;font-size:15px;animation:tin 2.4s forwards}
+.toast.pink{background:var(--pink);color:#fff}
+.toast.teal{background:var(--teal);color:#06302a}
+@keyframes tin{0%{opacity:0;transform:translateY(-10px) scale(.9)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+.joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:none}
+.joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.85)}
+.jhint{position:fixed;left:24px;bottom:calc(var(--sb) + 26px);width:96px;height:96px;border-radius:50%;border:2px dashed rgba(255,255,255,.35);display:grid;place-items:center;font-size:12px;color:rgba(255,255,255,.75);text-align:center;pointer-events:none;font-weight:600}
+.acts{position:fixed;right:16px;bottom:calc(var(--sb) + 20px);display:grid;justify-items:end;gap:12px}
+.jump{width:68px;height:68px;border-radius:50%;background:rgba(26,20,64,.86);border:2px solid rgba(255,255,255,.4);display:grid;place-items:center;font-weight:700;font-size:13px}
+.jump svg{width:28px;height:28px}
+.talk{min-height:56px;border-radius:18px;background:var(--yel);color:#2b1d00;font-weight:700;font-size:18px;padding:10px 18px;border-bottom:5px solid #c99b00;animation:pulse 1.2s infinite;max-width:62vw;text-align:left;line-height:1.15}
+.talk small{display:block;font-size:13px;font-weight:600;opacity:.8}
+@keyframes pulse{50%{transform:scale(1.05)}}
+</style>
