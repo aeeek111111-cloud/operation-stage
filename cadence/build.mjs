@@ -66,6 +66,13 @@ const favicon = body && needle
   ? `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#F7F6F2"/><g transform="translate(-100 108) scale(.677)" fill="#181A1D"><path d="${body}"/><path d="${needle}"/></g></svg>`)}">\n`
   : '';
+// PWA & Capacitor: Home-Bildschirm-Icon und Manifest – alle Pfade relativ (kopierbar nach www/)
+const pwaLinks = '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="manifest" href="manifest.webmanifest">\n';
+const manifest = {
+  name: 'CADENCE', short_name: 'CADENCE', description: 'Same rhythm. Same pace.', lang: 'de', start_url: './', scope: './', display: 'standalone',
+  background_color: '#F7F6F2', theme_color: '#F7F6F2',
+  icons: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: 'apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+};
 
 // 5 · HTML
 const html = `<!DOCTYPE html>
@@ -81,7 +88,7 @@ const html = `<!DOCTYPE html>
 <meta name="apple-mobile-web-app-title" content="CADENCE">
 <meta name="description" content="CADENCE – Same rhythm. Same pace. Finde Trainingspartner:innen in deinem Tempo.">
 <title>CADENCE</title>
-${favicon}<link rel="preconnect" href="https://fonts.googleapis.com">
+${favicon}${pwaLinks}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" data-cad-fonts href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
 <style>
@@ -104,4 +111,6 @@ ${offline ? '<script>window.CADENCE_LOCAL_IMAGES = "img/";</script>\n' : ''}${le
 </html>
 `;
 fs.writeFileSync(path.join(outDir, 'index.html'), html);
+fs.writeFileSync(path.join(outDir, 'manifest.webmanifest'), `${JSON.stringify(manifest, null, 2)}\n`);
+if (outDir !== here) for (const f of ['apple-touch-icon.png', 'icon-512.png']) fs.copyFileSync(path.join(here, f), path.join(outDir, f));
 console.log(`${path.relative(process.cwd(), path.join(outDir, 'index.html'))}: ${(html.length / 1024).toFixed(0)} KB`);

@@ -4,9 +4,11 @@
  *
  * Stack: React 18 · Tailwind CSS · Framer Motion · Lucide Icons · Web Audio API · Leaflet (CDN, lazy)
  *
- * • Accounts, Profile, Fotos, Likes, Matches, Chats, Sessions und Events liegen über die gekapselte
- *   DataService-Klasse im localStorage (mit Speicher-Fallback). Die Methoden sind asynchron und lassen
- *   sich 1 : 1 gegen ein echtes Backend (z. B. Supabase) austauschen.
+ * • Backend: gekapselter BackendService. Sind SUPABASE_URL und SUPABASE_ANON_KEY gesetzt, laufen Accounts,
+ *   Profile, Fotos (Storage-Bucket „avatars“), Freundschaften, Likes, Matches, Realtime-Chat, Karten-Sessions,
+ *   Melden/Blockieren und Account-Löschung über Supabase – geräteübergreifend. Sind beide leer, nutzt CADENCE
+ *   den lokalen Demo-Modus (localStorage mit Speicher-Fallback, simulierte Community).
+ * • Capacitor-fähig: alle Pfade relativ (Ordner www/), HealthKit-Andockpunkt in syncWatchHealthData().
  * • Karte: Leaflet + CARTO Voyager (OpenStreetMap-Daten), echter Standort, Nominatim-Stadtsuche.
  *   Sind Kartenkacheln nicht erreichbar (offline, Sandbox), zeichnet CADENCE eine stilisierte Karte.
  * • Sounds: genau vier Signature-Sounds, vollständig mit der Web Audio API synthetisiert.
@@ -24,8 +26,22 @@ import {
   Mountain, Trophy, Zap, Sparkles, Pencil, TrendingUp, Route, Search, Lock, ShieldCheck, Medal, Target, Coffee, Eye,
   EyeOff, Waves, SlidersHorizontal, Map as MapIcon, List, Ticket, LogOut, ArrowLeftRight, RotateCcw,
   Volume2, Camera, Trash2, Mail, ArrowRight, HeartPulse, Sunrise, Loader2, Info, Navigation, Minus, Hourglass,
-  CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck,
+  CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, QrCode, Flag, Ban, AtSign, FileText, UserCheck,
 } from 'lucide-react';
+
+/* ────────────────────────────────────────────────────────────────────────────
+   0 · BACKEND-KONFIGURATION
+   Beide Werte gesetzt → Supabase (Cloud, geräteübergreifend). Beide leer ("") → lokaler Demo-Modus.
+   Der Publishable/Anon-Key ist für den Browser bestimmt; geschützt wird über Row Level Security (supabase.sql).
+   ──────────────────────────────────────────────────────────────────────────── */
+const SUPABASE_URL = "https://tjyhqmadpuxvghuepexp.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable__ZD5kavcIoh89te6NKpr9A_WMpPp36c";
+/** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
+const REQUIRE_INVITE_CODE = false;
+const INVITE_CODES = ['CADENCE-BETA'];
+const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+/** supabase-js v2 als ESM vom CDN (versioniert); zweite Quelle als Ausweichweg. */
+const SUPABASE_ESM = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm', 'https://esm.sh/@supabase/supabase-js@2.120.0'];
 
 /* ────────────────────────────────────────────────────────────────────────────
    1 · FOTOS (Unsplash, ruhige cineastische Sport-Ästhetik)
@@ -227,7 +243,10 @@ const POOL = [
       { q: 'Mein perfektes Date nach einem langen Lauf …', a: 'Selbst gekochtes Abendessen. Ich koche, du suchst die Musik aus.', dating: true },
     ] },
 ];
-const byId = (id) => POOL.find((p) => p.id === id);
+/** Echte Profile aus Supabase im selben Format wie POOL; byId löst zuerst dort auf. */
+const PEERS = new Map();
+POOL.forEach((p) => { p.username = `${p.id}.${p.sports[0]}`; });
+const byId = (id) => (id && PEERS.get(id)) || POOL.find((p) => p.id === id);
 
 const COMMUNITIES = [
   { id: 'sunrise', name: 'Sunrise Run Club', sport: 'run', members: 1284, img: P.runSunrise, when: 'Di & Do · 06:45' },
@@ -281,7 +300,20 @@ const CITIES = {
   'Lübeck': [53.8655, 10.6866], Rostock: [54.0924, 12.0991], Potsdam: [52.3906, 13.0645], Regensburg: [49.0134, 12.1016],
   'Würzburg': [49.7913, 9.9534], Erfurt: [50.9848, 11.0299], Magdeburg: [52.1205, 11.6276], 'Saarbrücken': [49.2402, 6.9969],
   Aachen: [50.7753, 6.0839], Braunschweig: [52.2689, 10.5268], Ulm: [48.4011, 9.9876], 'Osnabrück': [52.2799, 8.0472],
-  'Göttingen': [51.5413, 9.9158], Wien: [48.2082, 16.3738], Graz: [47.0707, 15.4395], Linz: [48.3069, 14.2858],
+  'Göttingen': [51.5413, 9.9158], Remscheid: [51.1787, 7.1897], Solingen: [51.1652, 7.0671], Leverkusen: [51.0459, 7.0192],
+  Gelsenkirchen: [51.5177, 7.0857], 'Mönchengladbach': [51.1805, 6.4428], Chemnitz: [50.8278, 12.9214], 'Halle (Saale)': [51.4825, 11.9697],
+  Krefeld: [51.3388, 6.5853], Oberhausen: [51.4963, 6.8638], Kassel: [51.3127, 9.4797], Hagen: [51.3671, 7.4633], Hamm: [51.6739, 7.815],
+  'Mülheim an der Ruhr': [51.4275, 6.8825], Ludwigshafen: [49.4774, 8.4452], Oldenburg: [53.1435, 8.2146], Herne: [51.5369, 7.2009],
+  Neuss: [51.2042, 6.6879], Darmstadt: [49.8728, 8.6512], Paderborn: [51.7189, 8.7575], Ingolstadt: [48.7665, 11.4258],
+  'Offenbach am Main': [50.0956, 8.7761], 'Fürth': [49.4771, 10.9887], Heilbronn: [49.1427, 9.2109], Pforzheim: [48.8922, 8.6946],
+  Wolfsburg: [52.4227, 10.7865], Bottrop: [51.5236, 6.9285], Reutlingen: [48.4914, 9.2043], Bremerhaven: [53.5396, 8.5809],
+  Koblenz: [50.3569, 7.589], Recklinghausen: [51.6141, 7.1979], 'Bergisch Gladbach': [50.9918, 7.1366], Erlangen: [49.5897, 11.0039],
+  Jena: [50.9271, 11.5892], Trier: [49.7499, 6.6371], Siegen: [50.8748, 8.0243], Hildesheim: [52.1508, 9.9511], Cottbus: [51.7563, 14.3329],
+  Schwerin: [53.6355, 11.4012], Velbert: [51.3399, 7.0434], Ratingen: [51.2973, 6.8494], Witten: [51.4436, 7.3526], Moers: [51.4516, 6.6408],
+  'Gütersloh': [51.9032, 8.3858], Iserlohn: [51.3755, 7.6957], Konstanz: [47.6603, 9.1758], 'Tübingen': [48.5216, 9.0576],
+  Bamberg: [49.8988, 10.9028], Bayreuth: [49.9456, 11.5713], Passau: [48.5665, 13.4312], Flensburg: [54.7937, 9.4469],
+  'Lüneburg': [53.2464, 10.4115], Marburg: [50.8021, 8.7667], 'Gießen': [50.5841, 8.6784], Fulda: [50.5558, 9.6808], Rosenheim: [47.8571, 12.1181],
+  Wien: [48.2082, 16.3738], Graz: [47.0707, 15.4395], Linz: [48.3069, 14.2858],
   Salzburg: [47.8095, 13.055], Innsbruck: [47.2692, 11.4041], 'Zürich': [47.3769, 8.5417], Basel: [47.5596, 7.5886],
   Bern: [46.948, 7.4474], Genf: [46.2044, 6.1432], Luzern: [47.0502, 8.3093], Amsterdam: [52.3676, 4.9041],
   Kopenhagen: [55.6761, 12.5683], Paris: [48.8566, 2.3522], London: [51.5074, -0.1278], Barcelona: [41.3874, 2.1686],
@@ -373,7 +405,7 @@ const sharedLine = (me, p) => {
 /* Trainingsdaten aus der verbundenen Watch (deterministische Demo-Daten passend zu Pace & Wochenziel) */
 function trainingFor(profile) {
   const pace = profile.pace || 330;
-  const goal = profile.goal || { type: 'km', value: 25 };
+  const goal = profile.goal || { type: 'km', value: 42 };
   const rnd = mulberry32(hashStr(`${profile.id}:${pace}:${goal.type}:${goal.value}:${dayKey()}`));
   const sessionsGoal = goal.type === 'sessions' ? goal.value : clamp(Math.round(goal.value / 8), 2, 7);
   const kmGoal = goal.type === 'km' ? goal.value : goal.value * 7;
@@ -512,13 +544,6 @@ async function copyText(text) {
     } catch { return false; }
   }
 }
-/** Artifact-Viewer: Dateien nur über dessen freigegebene downloads-Fähigkeit (null = in dieser Ansicht nicht verfügbar). */
-let dlNs = null;
-const viewerDownloads = () => {
-  const c = typeof window !== 'undefined' ? window.claude : null;
-  if (!dlNs && c && typeof c.use === 'function') dlNs = Promise.resolve(c.use('downloads')).catch(() => null);
-  return dlNs || Promise.resolve(null);
-};
 const appleMapsUrl = (lat, lng, q) => `https://maps.apple.com/?ll=${lat.toFixed(5)},${lng.toFixed(5)}&q=${encodeURIComponent(q)}&z=16`;
 
 /* Passwort-Hash: PBKDF2 (WebCrypto) mit Salt; ohne sicheren Kontext ein iteriertes SHA-256 (kompakte Implementierung). */
@@ -589,12 +614,12 @@ class LocalStore {
   remove(k) { try { if (this.ok) localStorage.removeItem(this.prefix + k); } catch { /* ignore */ } this.mem.delete(k); }
 }
 const EMPTY_PROFILE = () => ({
-  name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 25 },
-  prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0,
+  name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 42 },
+  prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0, username: '', human: false,
 });
 const EMPTY_DATA = () => ({
   communities: [], people: [], joined: {}, likes: {}, passes: {}, matches: {}, chats: {}, reads: {}, sessions: [],
-  filters: null, hosted: 0, seeded: false,
+  filters: null, hosted: 0, seeded: false, friends: {}, blocked: {},
 });
 class DataService {
   constructor(store) { this.s = store; }
@@ -660,13 +685,406 @@ class DataService {
     const d = this._data(uid); const next = { ...d, chats: { ...d.chats, [chatId]: [...(d.chats[chatId] || []), msg] } };
     this.s.set(`data.${uid}`, next); return next;
   }
+  /* ── Social (lokaler Demo-Modus: Demo-Community statt Server) ─────────── */
+  get cloud() { return false; }
+  async restore() { return undefined; }
+  onAuth() { return () => {}; }
+  subscribe() { return () => {}; }
+  async loadSocial() { return null; }
+  async joinSession() { return true; }
+  async uploadPhoto(uid, dataUrl) { return dataUrl; }
+  async removePhoto() { return true; }
+  async usernameFree(uid, name) {
+    if (POOL.some((p) => p.username === name)) return false;
+    return !Object.keys(this._accounts()).some((id) => id !== uid && (this.s.get(`profile.${id}`, {}) || {}).username === name);
+  }
+  async searchProfiles(uid, q) {
+    const t = norm(q.replace(/^@/, '')); if (t.length < 2) return [];
+    return POOL.filter((p) => p.username.startsWith(t.replace(/ /g, '')) || norm(p.name).includes(t)).slice(0, 12);
+  }
+  async block() { return true; }
+  async report(uid, peer, reason, details = '') { this.s.set('reports', [...this.s.get('reports', []), { uid, peer, reason, details, at: Date.now() }]); return true; }
+  async deleteAccount(uid) {
+    const acc = this._accounts(); delete acc[uid]; this.s.set('accounts', acc);
+    this.s.remove(`profile.${uid}`); this.s.remove(`data.${uid}`); this.s.remove('session');
+    const dev = this.s.get('device', {}); if (dev.appleId === uid) this.s.set('device', { ...dev, appleId: null });
+  }
   async listEvents() { return this.s.get('events', []); }
   async saveEvent(evt) { const list = [...this.s.get('events', []).filter((e) => e.id !== evt.id), evt]; this.s.set('events', list); return list; }
   async deleteEvent(id) { const list = this.s.get('events', []).filter((e) => e.id !== id); this.s.set('events', list); return list; }
   device() { return this.s.get('device', {}); }
   async setDevice(patch) { const d = { ...this.s.get('device', {}), ...patch }; this.s.set('device', d); return d; }
 }
-const ds = new DataService(new LocalStore('cadence.v2.'));
+
+/* ────────────────────────────────────────────────────────────────────────────
+   CLOUD-BACKEND (Supabase) — gleiche Schnittstelle wie DataService, plus Social-Funktionen.
+   Der lokale Store dient als Cache: flackerfreier Start (snapshot) und Offline-Fallback.
+   ──────────────────────────────────────────────────────────────────────────── */
+const uuid = () => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
+const msgId = () => (CLOUD ? uuid() : newId('m_'));
+/** Adresse der App (GitHub Pages/Browser). In Capacitor stattdessen ein Deep Link (z. B. cadence://auth) registrieren. */
+const appUrl = () => (typeof location !== 'undefined' ? `${location.origin}${location.pathname}` : '');
+const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
+const cleanUsername = (s) => String(s || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._]/g, '').slice(0, 20);
+const roundCoord = (v) => Math.round(v * 100) / 100; // ~1 km: kein exakter Wohnort in der Cloud
+const profileToRow = (uid, p) => ({
+  id: uid, username: p.username || null, name: (p.name || '').trim().slice(0, 40), age: Number(p.age) || null, city: (p.city || '').slice(0, 80),
+  lat: p.coords ? roundCoord(p.coords.lat) : null, lng: p.coords ? roundCoord(p.coords.lng) : null,
+  photos: (p.photos || []).filter((x) => /^https:/.test(x || '')), sports: p.sports || [], pace: p.pace || 330, goal: p.goal || null,
+  prompts: (p.prompts || []).map((x) => ({ q: x.q, a: x.a })), mode: p.mode === 'dating' ? 'dating' : 'sport', watch: p.watch || null,
+  is_human_verified: !!p.human, onboarded: !!p.onboarded,
+});
+const profileFromRow = (r) => ({
+  name: r.name || '', age: r.age ? String(r.age) : '', city: r.city || '', coords: r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null,
+  photos: r.photos || [], sports: (r.sports || []).filter((s) => SPORTS[s]), pace: r.pace || 330, goal: r.goal || { type: 'km', value: 42 },
+  prompts: r.prompts || [], mode: r.mode || 'sport', watch: r.watch || null, username: r.username || '', human: !!r.is_human_verified, onboarded: !!r.onboarded,
+});
+/** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). */
+function peerFromRow(r, me) {
+  const sports = (r.sports || []).filter((s) => SPORTS[s]);
+  const pace = r.pace || 330; const goal = r.goal || { type: 'km', value: 42 };
+  const tr = trainingFor({ id: r.id, pace, goal });
+  const here = me && me.coords;
+  return {
+    id: r.id, remote: true, name: r.name || 'CADENCE', age: r.age || '', username: r.username || '', human: !!r.is_human_verified,
+    label: sports.map((s) => SPORTS[s].label).slice(0, 2).join(' & ') || 'Sportler:in', sports: sports.length ? sports : ['run'], pace,
+    dist: here && r.lat != null ? Math.round(haversine(here, { lat: r.lat, lng: r.lng }) * 10) / 10 : null, city: r.city || '',
+    photos: r.photos && r.photos.length ? r.photos : [null], prompts: (r.prompts || []).filter((x) => x && x.q && x.a), watch: r.watch || null,
+    weekly: `${de(tr.weekKm)} km`, goal: goalStr(goal), dating: r.mode === 'dating', online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
+    likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']],
+  };
+}
+function msgFromRow(r, me) {
+  const p = r.payload || {};
+  const base = { id: r.id, from: r.sender_id === me ? 'me' : r.sender_id, ts: Date.parse(r.created_at) || Date.now() };
+  if (r.kind === 'proposal') return { ...base, type: 'proposal', session: p.session, status: 'pending' };
+  if (r.kind === 'accept') return { ...base, type: 'accept', ref: p.ref };
+  return { ...base, type: 'text', text: r.body || '', context: p.context || null };
+}
+const chatSessionFor = (uid, chatId, m) => ({ ...m.session, id: `s_${chatId}_${m.id}`, kind: 'chat', ref: `${chatId}:${m.id}`, with: [chatId], code: checkCode(`${uid}:${chatId}:${m.id}`), createdAt: m.ts });
+/** Wendet eine Nachricht auf data an (Duplikate per id, Zusagen setzen den Vorschlag auf „bestätigt“ und tragen die Session ein). */
+function applyMessage(d, uid, chatId, m) {
+  const list = d.chats[chatId] || [];
+  if (m.type === 'accept') {
+    const prop = list.find((x) => x.id === m.ref);
+    if (!prop || prop.status === 'accepted') return d;
+    const s = chatSessionFor(uid, chatId, prop);
+    return { ...d, chats: { ...d.chats, [chatId]: list.map((x) => (x.id === m.ref ? { ...x, status: 'accepted' } : x)) }, sessions: [...(d.sessions || []).filter((x) => x.ref !== s.ref), s] };
+  }
+  if (list.some((x) => x.id === m.id)) return d;
+  return { ...d, chats: { ...d.chats, [chatId]: [...list, m].sort((a, b) => a.ts - b.ts) } };
+}
+const evFromRow = (r, me) => {
+  const others = (r.participants || []).filter((p) => p !== r.host_id);
+  return {
+    id: r.id, cloud: true, host: r.host_id, hostName: (r.host && r.host.name) || '', hostPhoto: (r.host && r.host.photos && r.host.photos[0]) || null,
+    sport: r.sport, title: r.title, lat: r.lat, lng: r.lng, start: Date.parse(r.start_at), dur: r.dur_min || 60, pace: r.pace || '', level: r.level || 'Alle Level',
+    dist: r.dist || '', max: r.max_people || 12, going: 1 + others.filter((p) => p !== me).length, coffee: !!r.coffee, participants: r.participants || [],
+    people: [r.host_id, ...others].slice(0, 6), img: SPORT_IMG[r.sport] || SPORT_IMG.run, desc: r.description || '', place: r.place || '', createdAt: Date.parse(r.created_at) || Date.now(),
+  };
+};
+
+class CloudBackend extends DataService {
+  constructor(store) { super(store); this.sbP = null; this.uid = null; this.lastRow = ''; }
+  get cloud() { return true; }
+  client() {
+    if (!this.sbP) {
+      this.sbP = (async () => {
+        let err = null;
+        for (const url of SUPABASE_ESM) {
+          try {
+            const mod = await import(/* webpackIgnore: true */ url);
+            return mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+          } catch (e) { err = e; }
+        }
+        throw err || new Error('supabase');
+      })().catch((e) => { this.sbP = null; throw e; });
+    }
+    return this.sbP;
+  }
+  _err(e) {
+    const m = String((e && (e.message || e.error_description || e.msg)) || e || '').toLowerCase();
+    if ((e && e.status === 429) || /rate limit|too many/.test(m)) return new AuthError('rate');
+    if (/invalid login|invalid credentials/.test(m)) return new AuthError('credentials');
+    if (/not confirmed/.test(m)) return new AuthError('unconfirmed');
+    if (/already registered|already exists/.test(m)) return new AuthError('exists');
+    if (/password/.test(m)) return new AuthError('password');
+    if (/email/.test(m) && /invalid|valid/.test(m)) return new AuthError('email');
+    if (/signups? not allowed|disabled/.test(m)) return new AuthError('disabled');
+    if (/fetch|network|load failed|import|offline/.test(m)) return new AuthError('network');
+    return new AuthError('server');
+  }
+  _bundle(uid) {
+    const sess = this.s.get('cloud.session', {}) || {};
+    return { uid, account: { id: uid, provider: sess.provider || 'email', email: sess.email || null }, profile: { ...EMPTY_PROFILE(), ...this.s.get(`profile.${uid}`, {}), id: uid }, data: this._data(uid) };
+  }
+  snapshot() {
+    const sess = this.s.get('cloud.session', null); const uid = sess && sess.uid ? sess.uid : null;
+    if (uid) this.uid = uid;
+    return { ...(uid ? this._bundle(uid) : { uid: null, account: null, profile: null, data: null }), device: this.s.get('device', {}), events: this.s.get('cloud.events', []) };
+  }
+  async _enter(user) {
+    const sb = await this.client(); const uid = user.id;
+    const { data: row, error } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+    if (error) throw this._err(error);
+    const cached = this.s.get(`profile.${uid}`, null) || {};
+    const meta = user.user_metadata || {};
+    const dirty = !!this.s.get(`cloud.dirty.${uid}`, false); // offline geänderte Profildaten haben Vorrang
+    const profile = row ? (dirty ? { ...EMPTY_PROFILE(), ...profileFromRow(row), ...cached } : { ...EMPTY_PROFILE(), ...cached, ...profileFromRow(row) })
+      : { ...EMPTY_PROFILE(), ...cached, name: cached.name || meta.name || meta.full_name || '' };
+    if (!row || dirty) {
+      const ins = await sb.from('profiles').upsert(profileToRow(uid, profile));
+      if (ins.error && !row) throw this._err(ins.error);
+      if (!ins.error) this.s.remove(`cloud.dirty.${uid}`);
+    }
+    this.lastRow = JSON.stringify(profileToRow(uid, profile));
+    this.s.set(`profile.${uid}`, profile);
+    this.s.set('cloud.session', { uid, email: user.email || null, provider: (user.app_metadata && user.app_metadata.provider) || 'email' });
+    this.uid = uid;
+    return this._bundle(uid);
+  }
+  /** Start: Supabase-Sitzung prüfen (auch Rückkehr von Apple oder vom Bestätigungslink).
+      Bundle = angemeldet · null = abgemeldet · undefined = offline (Cache bleibt aktiv). */
+  async restore() {
+    let sb; try { sb = await this.client(); } catch { return undefined; }
+    const { data, error } = await sb.auth.getSession();
+    if (error) return undefined;
+    if (!data || !data.session) { this.s.remove('cloud.session'); this.uid = null; return null; }
+    try { return await this._enter(data.session.user); } catch { return undefined; }
+  }
+  onAuth(cb) {
+    let sub = null; let off = false;
+    this.client().then((sb) => { if (!off) sub = sb.auth.onAuthStateChange((event) => cb(event)).data.subscription; }).catch(() => {});
+    return () => { off = true; if (sub) sub.unsubscribe(); };
+  }
+  async register({ email = '', password = '', name = '' }) {
+    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
+    const mail = email.trim().toLowerCase();
+    const { data, error } = await sb.auth.signUp({ email: mail, password, options: { emailRedirectTo: appUrl(), data: { name: name.trim() } } });
+    if (error) throw this._err(error);
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new AuthError('exists');
+    if (!data.session) throw new AuthError('confirm'); // E-Mail-Bestätigung im Supabase-Projekt aktiv
+    return this._enter(data.session.user);
+  }
+  async login({ email = '', password = '' }) {
+    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
+    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    if (error) throw this._err(error);
+    return this._enter(data.user);
+  }
+  /** Sign in with Apple (Web: OAuth-Weiterleitung). Capacitor: nativer Dialog → sb.auth.signInWithIdToken({ provider: 'apple', token }). */
+  async signInWithApple() {
+    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: appUrl() } });
+    if (error) throw this._err(error);
+  }
+  appleAccount() { return null; }
+  async listAccounts() {
+    const b = this.uid ? this._bundle(this.uid) : null; if (!b) return [];
+    return [{ id: b.uid, provider: b.account.provider, email: b.account.email, name: b.profile.name, photo: b.profile.photos[0] || null, onboarded: b.profile.onboarded }];
+  }
+  async switchAccount(uid) { if (uid !== this.uid) throw new AuthError('missing'); return this._bundle(uid); }
+  async logout() {
+    this.s.remove('cloud.session'); this.uid = null; this.lastRow = '';
+    try { const sb = await this.client(); await sb.auth.signOut({ scope: 'local' }); } catch { /* offline */ }
+  }
+  async updateProfile(uid, profile) {
+    await super.updateProfile(uid, profile);
+    const row = profileToRow(uid, profile); const key = JSON.stringify(row);
+    if (key === this.lastRow) return profile;
+    let sb; try { sb = await this.client(); } catch { this.s.set(`cloud.dirty.${uid}`, true); throw new AuthError('network'); }
+    const { error } = await sb.from('profiles').upsert(row);
+    if (error && error.code === '23505') { // @username vergeben: restliche Felder trotzdem speichern
+      const { username: _u, ...rest } = row; const r2 = await sb.from('profiles').upsert(rest);
+      if (r2.error) this.s.set(`cloud.dirty.${uid}`, true); else this.s.remove(`cloud.dirty.${uid}`);
+      throw new AuthError('username');
+    }
+    if (error) { this.s.set(`cloud.dirty.${uid}`, true); throw this._err(error); }
+    this.s.remove(`cloud.dirty.${uid}`); this.lastRow = key; return profile;
+  }
+  async sendMessage(uid, chatId, msg) {
+    const sb = await this.client();
+    const kind = msg.type === 'proposal' || msg.type === 'accept' ? msg.type : 'text';
+    const payload = msg.type === 'proposal' ? { session: msg.session } : msg.type === 'accept' ? { ref: msg.ref } : msg.context ? { context: msg.context } : null;
+    const { error } = await sb.from('messages').insert({ id: msg.id, sender_id: uid, receiver_id: chatId, kind, body: (msg.text || '').slice(0, 4000), payload });
+    if (error) throw this._err(error);
+    return msg;
+  }
+  async fetchPeers(ids, me) {
+    const want = [...new Set(ids)].filter((id) => id && /^[0-9a-f-]{36}$/.test(id)); if (!want.length) return [];
+    const sb = await this.client();
+    const { data, error } = await sb.from('profiles').select('*').in('id', want);
+    if (error) throw this._err(error);
+    return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
+  }
+  /** Lädt Matches, Freundschaften, Likes, Chats, Blockliste und Kandidat:innen in einem Durchgang. */
+  async loadSocial(uid, me) {
+    const sb = await this.client();
+    const pair = `user_a.eq.${uid},user_b.eq.${uid}`;
+    const [m, f, l, inc, msgs, bl, cand] = await Promise.all([
+      sb.from('matches').select('*').or(pair),
+      sb.from('friendships').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`),
+      sb.from('likes').select('liked_id,created_at').eq('liker_id', uid),
+      sb.from('likes').select('liker_id').eq('liked_id', uid),
+      sb.from('messages').select('*').or(`sender_id.eq.${uid},receiver_id.eq.${uid}`).order('created_at', { ascending: false }).limit(800),
+      sb.rpc('my_block_list'),
+      sb.from('profiles').select('*').eq('onboarded', true).neq('id', uid).order('updated_at', { ascending: false }).limit(150),
+    ]);
+    const fail = [m, f, l, inc, msgs, bl, cand].find((x) => x.error); if (fail) throw this._err(fail.error);
+    const blocked = {}; (bl.data || []).forEach((x) => { blocked[typeof x === 'string' ? x : x.my_block_list || x.id] = true; });
+    const matches = {}; m.data.forEach((x) => { const peer = x.user_a === uid ? x.user_b : x.user_a; const at = Date.parse(x.created_at); matches[peer] = { at, day: dayKey(at), via: 'like' }; });
+    const friends = {}; f.data.forEach((x) => { const out = x.requester_id === uid; friends[out ? x.addressee_id : x.requester_id] = { status: x.status, dir: out ? 'out' : 'in', at: Date.parse(x.created_at) }; });
+    const likes = {}; l.data.forEach((x) => { const at = Date.parse(x.created_at); likes[x.liked_id] = { at, day: dayKey(at) }; });
+    const likedBy = new Set(inc.data.map((x) => x.liker_id));
+    let d = { chats: {}, sessions: [] };
+    msgs.data.slice().reverse().forEach((r) => { const peer = r.sender_id === uid ? r.receiver_id : r.sender_id; d = applyMessage(d, uid, peer, msgFromRow(r, uid)); });
+    cand.data.forEach((r) => { PEERS.set(r.id, { ...peerFromRow(r, me), candidate: true }); });
+    const missing = [...Object.keys(matches), ...Object.keys(friends), ...Object.keys(d.chats)].filter((id) => !PEERS.has(id));
+    if (missing.length) await this.fetchPeers(missing, me);
+    PEERS.forEach((p, id) => { p.likesYou = likedBy.has(id); });
+    return { matches, friends, likes, blocked, chats: d.chats, chatSessions: d.sessions };
+  }
+  subscribe(uid, h) {
+    let ch = null; let sbRef = null; let off = false;
+    this.client().then((sb) => {
+      if (off) return; sbRef = sb;
+      const on = (table, filter, fn, event = '*') => { ch = ch.on('postgres_changes', { event, schema: 'public', table, filter }, fn); };
+      ch = sb.channel(`cadence-${uid}`);
+      on('messages', `receiver_id=eq.${uid}`, (p) => h.message(p.new), 'INSERT');
+      on('messages', `sender_id=eq.${uid}`, (p) => h.message(p.new), 'INSERT');
+      on('friendships', `addressee_id=eq.${uid}`, () => h.social('friend'));
+      on('friendships', `requester_id=eq.${uid}`, () => h.social('friend'));
+      on('matches', `user_a=eq.${uid}`, () => h.social('match'), 'INSERT');
+      on('matches', `user_b=eq.${uid}`, () => h.social('match'), 'INSERT');
+      ch.subscribe();
+    }).catch(() => {});
+    return () => { off = true; if (ch && sbRef) sbRef.removeChannel(ch); };
+  }
+  async usernameFree(uid, name) {
+    const sb = await this.client();
+    const { data, error } = await sb.from('profiles').select('id').eq('username', name).limit(1);
+    if (error) throw this._err(error);
+    return !data.length || data[0].id === uid;
+  }
+  async searchProfiles(uid, q, me) {
+    const t = q.trim().replace(/^@/, '').toLowerCase().replace(/[^a-z0-9._ \u00c0-\u024f-]/g, '').trim().slice(0, 30);
+    if (t.length < 2) return [];
+    const sb = await this.client();
+    const { data, error } = await sb.from('profiles').select('*').or(`username.ilike.${t.replace(/ /g, '')}%,name.ilike.%${t.replace(/ /g, '%')}%`).neq('id', uid).limit(20);
+    if (error) throw this._err(error);
+    return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
+  }
+  async like(uid, peer, note, context) {
+    const sb = await this.client();
+    const row = { liker_id: uid, liked_id: peer, note: note ? note.slice(0, 500) : null, context: note && context ? String(context).slice(0, 140) : null };
+    const { error } = await sb.from('likes').upsert(row, { onConflict: 'liker_id,liked_id', ignoreDuplicates: true });
+    if (error) throw this._err(error);
+    const { data } = await sb.from('matches').select('created_at').or(`and(user_a.eq.${uid},user_b.eq.${peer}),and(user_a.eq.${peer},user_b.eq.${uid})`).maybeSingle();
+    return { matched: !!data, at: data ? Date.parse(data.created_at) : null };
+  }
+  async requestFriend(uid, peer) {
+    const sb = await this.client();
+    const { error } = await sb.from('friendships').insert({ requester_id: uid, addressee_id: peer, status: 'pending' });
+    if (!error) return 'pending';
+    if (error.code === '23505') { // Es gibt schon eine Anfrage – kam sie von der anderen Seite, wird sie angenommen.
+      const r = await sb.from('friendships').update({ status: 'accepted' }).eq('requester_id', peer).eq('addressee_id', uid).select();
+      if (!r.error && r.data && r.data.length) return 'accepted';
+      return 'pending';
+    }
+    throw this._err(error);
+  }
+  async respondFriend(uid, peer, accept) {
+    const sb = await this.client();
+    const q = accept ? sb.from('friendships').update({ status: 'accepted' }) : sb.from('friendships').delete();
+    const { error } = await q.eq('requester_id', peer).eq('addressee_id', uid);
+    if (error) throw this._err(error);
+  }
+  async block(uid, peer) {
+    const sb = await this.client();
+    const { error } = await sb.from('blocks').upsert({ blocker_id: uid, blocked_id: peer }, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true });
+    if (error) throw this._err(error);
+    await sb.from('friendships').delete().or(`and(requester_id.eq.${uid},addressee_id.eq.${peer}),and(requester_id.eq.${peer},addressee_id.eq.${uid})`);
+  }
+  async report(uid, peer, reason, details = '') {
+    const sb = await this.client();
+    const { error } = await sb.from('reports').insert({ reporter_id: uid, reported_id: peer, reason, details: details.slice(0, 500) });
+    if (error) throw this._err(error);
+  }
+  async uploadPhoto(uid, dataUrl) {
+    const sb = await this.client();
+    const blob = await (await fetch(dataUrl)).blob();
+    const path = `${uid}/${uuid()}.jpg`;
+    const { error } = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    if (error) throw this._err(error);
+    return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  }
+  async removePhoto(uid, url) {
+    const m = String(url || '').match(/\/avatars\/(.+)$/); if (!m || !m[1].startsWith(`${uid}/`)) return;
+    const sb = await this.client(); await sb.storage.from('avatars').remove([decodeURIComponent(m[1])]);
+  }
+  async deleteAccount(uid) {
+    const sb = await this.client();
+    try { const { data } = await sb.storage.from('avatars').list(uid, { limit: 100 }); if (data && data.length) await sb.storage.from('avatars').remove(data.map((f) => `${uid}/${f.name}`)); } catch { /* weiter */ }
+    const { error } = await sb.rpc('delete_own_account');
+    if (error) throw this._err(error);
+    try { await sb.auth.signOut({ scope: 'local' }); } catch { /* Sitzung ist bereits ungültig */ }
+    this.s.remove('cloud.session'); this.s.remove(`profile.${uid}`); this.s.remove(`data.${uid}`); this.uid = null;
+  }
+  async listEvents() {
+    const sb = await this.client();
+    const { data, error } = await sb.from('sessions').select('*, host:profiles(name,photos)').gte('start_at', new Date(Date.now() - 4 * 3600000).toISOString()).order('start_at').limit(300);
+    if (error) throw this._err(error);
+    const list = data.map((r) => evFromRow(r, this.uid));
+    this.s.set('cloud.events', list); return list;
+  }
+  async saveEvent(ev) {
+    const sb = await this.client();
+    const { error } = await sb.from('sessions').upsert({
+      id: ev.id, host_id: this.uid, title: ev.title.slice(0, 80), sport: ev.sport, start_at: new Date(ev.start).toISOString(), dur_min: ev.dur || 60,
+      lat: ev.lat, lng: ev.lng, place: ev.place || '', pace: ev.pace || '', level: ev.level || 'Alle Level', dist: ev.dist || '', max_people: ev.max || 12,
+      coffee: !!ev.coffee, description: (ev.desc || '').slice(0, 500), participants: [this.uid],
+    });
+    if (error) throw this._err(error);
+    return this.listEvents();
+  }
+  async deleteEvent(id) {
+    const sb = await this.client();
+    const { error } = await sb.from('sessions').delete().eq('id', id);
+    if (error) throw this._err(error);
+    return this.listEvents();
+  }
+  async joinSession(id, on) {
+    const sb = await this.client();
+    const { error } = await sb.rpc(on ? 'join_session' : 'leave_session', { sid: id });
+    if (error) throw new Error(error.message || 'rpc');
+    return true;
+  }
+}
+const ds = CLOUD ? new CloudBackend(new LocalStore('cadence.v2.')) : new DataService(new LocalStore('cadence.v2.'));
+
+/**
+ * Watch-/Health-Daten synchronisieren.
+ * Web: nutzt den bestehenden Watch-Status (profile.watch) und die daraus abgeleiteten Trainingswerte.
+ * Capacitor/iOS: Hier dockt das native HealthKit-Plugin an (z. B. ein Community-Plugin wie @perfood/capacitor-healthkit):
+ *   const HK = window.Capacitor.Plugins.CapacitorHealthkit;
+ *   await HK.requestAuthorization({ all: [], read: ['distance', 'workouts', 'heartRate', 'steps'], write: [] });
+ *   const res = await HK.queryHKitSampleType({ sampleName: 'workoutType', startDate, endDate, limit: 0 });
+ * Das Ergebnis wird auf dieselbe Struktur wie trainingFor() abgebildet (weekKm, sessions, avgPace, avgCad, zones …).
+ */
+async function syncWatchHealthData(profile, uid) {
+  const cap = typeof window !== 'undefined' ? window.Capacitor : null;
+  const native = !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
+  if (native && cap.Plugins && cap.Plugins.CapacitorHealthkit) {
+    // Native HealthKit-Abfrage gehört hierher (siehe Kommentar oben); bis dahin gelten die Web-Werte.
+  }
+  if (!profile || !profile.watch) return { source: null, connected: false, native, syncedAt: null };
+  return { source: watchName(profile.watch), connected: true, native, syncedAt: Date.now(), ...trainingFor({ ...profile, id: uid || 'guest' }) };
+}
 
 /* ────────────────────────────────────────────────────────────────────────────
    7 · SOUND & HAPTIK — genau vier Signature-Sounds, Web Audio API
@@ -865,8 +1283,9 @@ function genArea(key, pace) {
   const [lat, lng] = key.split(',').map(Number); const anchor = { lat, lng };
   const rnd = mulberry32(hashStr(`${key}|${dayKey()}`));
   const now = Date.now(); const events = [];
+  const tpls = shuffle(EVENT_TEMPLATES.slice(), rnd); // jede Vorlage höchstens einmal pro Gebiet
   for (let i = 0; i < 11; i++) {
-    const tpl = EVENT_TEMPLATES[Math.floor(rnd() * EVENT_TEMPLATES.length)];
+    const tpl = tpls[i % tpls.length];
     const pos = destination(anchor, 0.6 + rnd() * 4.9, rnd() * 360);
     const start = new Date(now);
     const hour = tpl.hours[Math.floor(rnd() * tpl.hours.length)];
@@ -996,6 +1415,15 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .pin-sel{background:${C.ink};color:#fff;border-color:${C.ink};box-shadow:0 14px 26px -8px rgba(24,26,29,.6)}
 .udot{position:relative;display:block;width:20px;height:20px;border-radius:50%;background:${C.blue};border:3px solid #fff;box-shadow:0 2px 8px rgba(10,132,255,.5),0 0 0 .5px rgba(0,0,0,.08)}
 .udot-halo{position:absolute;display:block;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:rgba(10,132,255,.32)}
+.cad .cad-hidden{visibility:hidden!important;pointer-events:none!important}
+.cad-cluster{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  font:600 14px/1 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:${C.ink};
+  background:radial-gradient(120% 120% at 30% 15%,rgba(255,255,255,.97),rgba(246,244,238,.86));-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);
+  box-shadow:0 0 0 5px rgba(255,255,255,.38),0 0 0 5.5px rgba(24,26,29,.06),0 10px 22px -10px rgba(24,26,29,.5),inset 0 0 0 .5px rgba(24,26,29,.08);transition:transform .25s}
+.cad-cluster:active{transform:translate(-50%,-50%) scale(.92)}
+.cad .cad-marker:focus-visible .cad-cluster{box-shadow:0 0 0 3px rgba(10,132,255,.55),0 10px 22px -10px rgba(24,26,29,.5)}
+.hcheck{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0;color:#fff;
+  background:linear-gradient(150deg,#9DB094,#6E8A66);box-shadow:0 1px 2px rgba(78,98,72,.35),inset 0 .5px 0 rgba(255,255,255,.45)}
 @media (prefers-reduced-motion:reduce){.ping,.halo,.skel::after,.wm-shine::after,.dot1,.dot2,.dot3{animation:none}}
 `;
 const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap';
@@ -1056,6 +1484,12 @@ function Avatar({ src, name = '', size = 36, className = '', ring = false }) {
   );
 }
 const faceSrc = (id) => (P[id] ? P[id] : null);
+/** Dezentes Siegel „Echter Mensch“ (Selfie-Verifizierung) neben dem Namen. */
+const HumanCheck = ({ size = 16, className = '' }) => (
+  <span className={`hcheck ${className}`} style={{ width: size, height: size }} role="img" aria-label="Als echter Mensch verifiziert" title="Als echter Mensch verifiziert">
+    <Check size={size * 0.66} strokeWidth={3.2} />
+  </span>
+);
 
 function Switch({ on, onChange, label, disabled = false }) {
   return (
@@ -1150,7 +1584,7 @@ function useShake(n) {
   useEffect(() => { if (n) ctl.start(SHAKE); }, [n, ctl]);
   return ctl;
 }
-function Field({ label, error, shake = 0, right, as = 'input', className = '', hint, ...props }) {
+function Field({ label, error, shake = 0, right, left, as = 'input', className = '', hint, ...props }) {
   const El = as;
   const id = useId();
   const ctl = useShake(shake);
@@ -1158,7 +1592,8 @@ function Field({ label, error, shake = 0, right, as = 'input', className = '', h
     <motion.div className={className} animate={ctl}>
       {label && <label htmlFor={id} className="mb-1.5 block px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]">{label}</label>}
       <div className="relative">
-        <El id={id} aria-invalid={!!error} aria-describedby={error ? `${id}e` : undefined} className={`field ${error ? 'err' : ''} ${right ? 'pr-12' : ''}`} {...props} />
+        <El id={id} aria-invalid={!!error} aria-describedby={error ? `${id}e` : undefined} className={`field ${error ? 'err' : ''} ${right ? 'pr-12' : ''}`} style={left ? { paddingLeft: 34 } : undefined} {...props} />
+        {left && <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[16px] font-semibold text-[#7E838A]">{left}</div>}
         {right && <div className="absolute inset-y-0 right-1.5 flex items-center">{right}</div>}
       </div>
       <AnimatePresence initial={false}>
@@ -1471,15 +1906,16 @@ function TabBar({ tab, onTab, unread, onChat }) {
   );
 }
 
-function Toast({ toast }) {
+/** Toast unter der Safe-Area; bei offenem Sheet unterhalb von dessen Kopfzeile (Zurück-Pfeil & Schließen bleiben frei). */
+function Toast({ toast, depth = 0 }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 z-[1100] flex justify-center px-5" style={{ top: 'calc(var(--top) + 6px)' }}>
+    <div className="pointer-events-none absolute left-1/2 z-[1300] flex w-[calc(100%_-_112px)] -translate-x-1/2 justify-center" style={{ top: depth ? 'calc(var(--top) + 84px)' : 'calc(var(--top) + 12px)' }}>
       <AnimatePresence>
         {toast && (
           <motion.div key={toast.id} role="status" initial={{ y: -28, opacity: 0, scale: 0.94 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -18, opacity: 0, scale: 0.96 }} transition={spring}
-            className="chrome rim flex max-w-full items-center gap-2.5 rounded-full py-2 pl-2 pr-4 text-[13.5px] font-semibold">
+            className="chrome rim flex max-w-full items-center gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-[13.5px] font-semibold">
             <span className="ink flex h-7 w-7 shrink-0 items-center justify-center rounded-full">{toast.icon ? <toast.icon size={14} /> : <Check size={14} className="bold" />}</span>
-            <span className="truncate">{toast.text}</span>
+            <span className="line-clamp-2 leading-[1.25]">{toast.text}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1832,7 +2268,27 @@ const AUTH_ERR = {
   exists: 'Für diese E-Mail gibt es schon einen Account.',
   credentials: 'E-Mail oder Passwort stimmen nicht.',
   quota: 'Der Gerätespeicher ist voll.',
+  unconfirmed: 'Bitte bestätige zuerst deine E-Mail – der Link liegt in deinem Postfach.',
+  rate: 'Zu viele Versuche. Bitte warte einen Moment.',
+  network: 'Keine Verbindung zum Server. Prüfe dein Internet.',
+  disabled: 'Registrierungen sind gerade deaktiviert.',
+  server: 'Der Server hat nicht geantwortet. Bitte versuche es erneut.',
+  agb: 'Bitte akzeptiere AGB und Datenschutzerklärung.',
+  invite: 'Dieser Einladungscode ist ungültig.',
 };
+/** Pflicht-Checkbox AGB/Datenschutz (Registrierung per E-Mail und Apple). */
+function AgreeRow({ agree, setAgree, onOpen, error }) {
+  return (
+    <div className="mt-4">
+      <label className="flex cursor-pointer items-start gap-2.5 px-1 text-left text-[13px] leading-snug text-[#5E6168]">
+        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="peer sr-only" />
+        <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#0A84FF] ${agree ? 'border-[#181A1D] bg-[#181A1D] text-white' : error ? 'border-[#D70015] bg-white' : 'border-[rgba(24,26,29,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
+        <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-[#181A1D] underline decoration-[rgba(24,26,29,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-[#181A1D] underline decoration-[rgba(24,26,29,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
+      </label>
+      {error && <p role="alert" className="mt-1.5 px-1 text-[12.5px] font-medium text-[#D70015]">{error}</p>}
+    </div>
+  );
+}
 function AppleSheet({ open, onClose, onDone }) {
   const existing = useMemo(() => (open ? ds.appleAccount() : null), [open]);
   const [name, setName] = useState('');
@@ -1891,34 +2347,55 @@ function AppleSheet({ open, onClose, onDone }) {
   );
 }
 
-function AuthScreen({ onAuthed }) {
+function AuthScreen({ onAuthed, restoring = false }) {
   const [view, setView] = useState('start');
   const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false); const [apple, setApple] = useState(false);
+  const [agree, setAgree] = useState(false); const [code, setCode] = useState(''); const [legal, setLegal] = useState(null);
   const cardCtl = useShake(shake);
   const fail = (e) => { setErr(e); setShake((s) => s + 1); };
+  /** Pflichtangaben vor jeder Registrierung (E-Mail oder Apple). */
+  const gate = () => {
+    if (REQUIRE_INVITE_CODE && !INVITE_CODES.some((c) => c.toLowerCase() === code.trim().toLowerCase())) { fail({ invite: AUTH_ERR.invite }); return false; }
+    if (!agree) { fail({ agb: AUTH_ERR.agb }); return false; }
+    return true;
+  };
+  const startApple = async () => {
+    SoundEngine.unlock();
+    if (!gate()) return;
+    if (!ds.cloud) { setApple(true); return; }
+    setBusy(true);
+    try { await ds.signInWithApple(); } catch (x) { setBusy(false); fail({ apple: AUTH_ERR[x.code] || AUTH_ERR.server }); }
+  };
   const submit = async (e) => {
     e.preventDefault(); if (busy) return;
     const mail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { fail({ email: AUTH_ERR.email }); return; }
     if (view === 'register' && (pw.length < 8 || !/\d/.test(pw))) { fail({ pw: AUTH_ERR.password }); return; }
     if (view === 'login' && !pw) { fail({ pw: 'Bitte gib dein Passwort ein.' }); return; }
+    if (view === 'register' && !gate()) return;
     setBusy(true);
     try {
       const b = view === 'register' ? await ds.register({ email: mail, password: pw }) : await ds.login({ email: mail, password: pw });
       onAuthed(b);
     } catch (x) {
       setBusy(false);
+      if (x.code === 'confirm') { setView('confirm'); setPw(''); setErr({}); return; }
       if (x.code === 'exists') fail({ email: AUTH_ERR.exists, exists: true });
       else if (x.code === 'credentials') fail({ pw: AUTH_ERR.credentials });
       else if (x.code === 'email') fail({ email: AUTH_ERR.email });
       else if (x.code === 'password') fail({ pw: AUTH_ERR.password });
+      else if (x.code === 'unconfirmed') fail({ email: AUTH_ERR.unconfirmed });
       else fail({ pw: AUTH_ERR[x.code] || 'Das hat nicht geklappt. Bitte versuche es erneut.' });
     }
   };
   const go = (v) => { setView(v); setErr({}); setPw(''); setShow(false); };
+  const invite = REQUIRE_INVITE_CODE && (
+    <Field className="mt-3" label="Einladungscode" value={code} autoCapitalize="characters" spellCheck={false} placeholder="Code eingeben"
+      onChange={(e) => { setCode(e.target.value.slice(0, 32)); setErr({}); }} error={err.invite} />
+  );
   return (
     <div className="ambient absolute inset-0 flex flex-col overflow-y-auto noscroll px-5" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingBottom: 'calc(var(--bot) + 18px)' }}>
       <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
@@ -1932,13 +2409,23 @@ function AuthScreen({ onAuthed }) {
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <p className="text-center text-[15px] font-medium text-[#3D4148]">Finde Menschen mit deinem Tempo.</p>
-              <Press onClick={() => { SoundEngine.unlock(); setApple(true); }} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
-                <AppleLogo size={17} color="#fff" /> Mit Apple fortfahren
+              <Press onClick={startApple} disabled={busy || restoring} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
+                {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>
+              {err.apple && <p role="alert" className="mt-1.5 px-1 text-center text-[12.5px] font-medium text-[#D70015]">{err.apple}</p>}
               <Press onClick={() => go('register')} className="card mt-3 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
                 <Mail size={18} /> Mit E-Mail registrieren
               </Press>
-              <button type="button" onClick={() => go('login')} className="tap mx-auto mt-4 block py-1 text-[14px] text-[#6C7178]">Bereits einen Account? <span className="font-semibold text-[#181A1D]">Anmelden</span></button>
+              {invite}
+              <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />
+              <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-[14px] text-[#6C7178]">Bereits einen Account? <span className="font-semibold text-[#181A1D]">Anmelden</span></button>
+            </motion.div>
+          ) : view === 'confirm' ? (
+            <motion.div key="confirm" className="text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+              <span className="ink mx-auto flex h-12 w-12 items-center justify-center rounded-full"><Mail size={20} /></span>
+              <p className="serif mt-3 text-[30px] leading-[1.05]">Fast geschafft.</p>
+              <p className="mt-2 text-[14px] leading-relaxed text-[#5E6168]">Wir haben dir einen Bestätigungslink an <b className="font-semibold text-[#181A1D]">{email.trim()}</b> geschickt. Tippe darauf und melde dich danach hier an.</p>
+              <Press onClick={() => go('login')} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">Zur Anmeldung <ArrowRight size={18} /></Press>
             </motion.div>
           ) : (
             <motion.form key={view} onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
@@ -1952,6 +2439,8 @@ function AuthScreen({ onAuthed }) {
               <Field className="mt-3" label="Passwort" type={show ? 'text' : 'password'} autoComplete={view === 'register' ? 'new-password' : 'current-password'} placeholder={view === 'register' ? 'Mindestens 8 Zeichen' : 'Dein Passwort'}
                 value={pw} onChange={(e) => { setPw(e.target.value); setErr({}); }} error={err.pw} hint={view === 'register' ? 'Mindestens 8 Zeichen, davon eine Zahl.' : undefined}
                 right={<button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-[#6C7178]">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />
+              {view === 'register' && invite}
+              {view === 'register' && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
               <Press type="submit" disabled={busy} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
                 {busy ? <Loader2 size={18} className="spin" /> : view === 'register' ? 'Account erstellen' : 'Anmelden'}
               </Press>
@@ -1962,8 +2451,9 @@ function AuthScreen({ onAuthed }) {
           )}
         </AnimatePresence>
       </motion.div>
-      <p className="mt-4 px-4 text-center text-[11.5px] leading-snug text-[#A7ABB1]">Mit dem Fortfahren akzeptierst du Nutzungsbedingungen & Datenschutz. Deine Daten bleiben auf diesem Gerät.</p>
+      <p className="mt-4 px-4 text-center text-[11.5px] leading-snug text-[#A7ABB1]">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
       <AppleSheet open={apple} onClose={() => setApple(false)} onDone={(b) => { setApple(false); onAuthed(b); }} />
+      <LegalSheet doc={legal} onClose={() => setLegal(null)} />
     </div>
   );
 }
@@ -1975,16 +2465,21 @@ const paceLabel = (s) => (s < 270 ? 'Ambitioniert' : s < 330 ? 'Zügig' : s < 39
 const goalStr = (g) => (g.type === 'km' ? `${g.value} km pro Woche` : `${g.value} ${g.value === 1 ? 'Session' : 'Sessions'} pro Woche`);
 
 function PhotoPicker({ photos, onChange, notify, max = 3 }) {
+  const { uid } = useApp() || {};
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const onFile = async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
     if (!f) return;
     setBusy(true);
-    try { const url = await compressImage(f, 600, 0.82); onChange([...photos, url].slice(0, max)); }
-    catch { notify('Dieses Bild konnte nicht gelesen werden', Camera); }
+    try {
+      const small = await compressImage(f, 600, 0.8); // Canvas, max. 600 px, JPEG 0.8
+      const url = ds.cloud ? await ds.uploadPhoto(uid, small) : small; // Cloud: Storage-Bucket „avatars“/<uid>/
+      onChange([...photos, url].slice(0, max));
+    } catch (x) { notify(x && x.code ? 'Upload fehlgeschlagen – bitte erneut versuchen' : 'Dieses Bild konnte nicht gelesen werden', Camera); }
     finally { setBusy(false); }
   };
+  const drop = (i) => { const src = photos[i]; onChange(photos.filter((_, j) => j !== i)); if (ds.cloud) ds.removePhoto(uid, src).catch(() => {}); };
   const slot = (i, big) => {
     const src = photos[i];
     const cls = `relative overflow-hidden rounded-[22px] ${big ? 'row-span-2' : ''}`;
@@ -1994,7 +2489,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
           <Photo id={src} className="absolute inset-0" eager />
           {i > 0 && <button type="button" onClick={() => onChange([src, ...photos.filter((_, j) => j !== i)])} className="glass-ph tap absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-semibold">Als Hauptfoto</button>}
           {i === 0 && <span className="glass-ph absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-semibold">Hauptfoto</span>}
-          <button type="button" aria-label="Foto entfernen" onClick={() => onChange(photos.filter((_, j) => j !== i))} className="glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full"><X size={15} /></button>
+          <button type="button" aria-label="Foto entfernen" onClick={() => drop(i)} className="glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full"><X size={15} /></button>
         </div>
       );
     }
@@ -2020,7 +2515,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     <div>
       <div className="grid h-[236px] grid-cols-[1.45fr_1fr] grid-rows-2 gap-2.5">{[0, 1, 2].map((i) => slot(i, i === 0))}</div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <p className="mt-2 px-1 text-[12px] text-[#A7ABB1]">Fotos werden auf deinem Gerät auf max. 600 px verkleinert.</p>
+      <p className="mt-2 px-1 text-[12px] text-[#A7ABB1]">Fotos werden auf deinem Gerät auf max. 600 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
     </div>
   );
 }
@@ -2077,13 +2572,13 @@ function SportPace({ p, set }) {
         <div className="flex items-center justify-between gap-3">
           <span className="text-[13px] font-semibold text-[#7E838A]">Wochenziel</span>
           <Segmented small className="w-[160px]" label="Einheit des Wochenziels" value={g.type}
-            onChange={(t) => set({ goal: t === 'km' ? { type: 'km', value: 25 } : { type: 'sessions', value: 4 } })}
+            onChange={(t) => set({ goal: t === 'km' ? { type: 'km', value: 42 } : { type: 'sessions', value: 4 } })}
             options={[{ value: 'km', label: 'Kilometer' }, { value: 'sessions', label: 'Sessions' }]} />
         </div>
         <p className="tnum mt-2 text-[26px] font-semibold tracking-[-0.03em]">{goalStr(g)}</p>
         <div className="mt-2">
           {g.type === 'km'
-            ? <Slider value={g.value} min={5} max={120} step={5} onChange={(v) => set({ goal: { type: 'km', value: v } })} label="Kilometer pro Woche" valueText={`${g.value} Kilometer`} />
+            ? <Slider value={g.value} min={5} max={120} step={1} onChange={(v) => set({ goal: { type: 'km', value: v } })} label="Kilometer pro Woche" valueText={`${g.value} Kilometer`} />
             : <Slider value={g.value} min={1} max={14} step={1} onChange={(v) => set({ goal: { type: 'sessions', value: v } })} label="Sessions pro Woche" valueText={`${g.value} Sessions`} />}
         </div>
       </div>
@@ -2116,8 +2611,65 @@ const WIZ = [
   { t: 'Verbinde deinen Rhythmus.', s: 'Pace, Cadence und Herzfrequenz kommen verifiziert von deiner Uhr.' },
   { t: 'Wie möchtest du CADENCE nutzen?', s: 'Sichtbarkeit – du bestimmst, wer dich sieht.' },
 ];
+/** @username mit Live-Verfügbarkeitsprüfung (debounced) gegen die Profile. */
+function UsernameField({ value, onChange, uid, onStatus, error, shake, current = '' }) {
+  const [st, setSt] = useState('idle');
+  const cb = useRef(onStatus); cb.current = onStatus;
+  useEffect(() => {
+    let off = false;
+    const set = (s) => { if (!off) { setSt(s); if (cb.current) cb.current(s); } };
+    const v = value || '';
+    if (!v) { set('idle'); return undefined; }
+    if (!USERNAME_RE.test(v)) { set(v.length < 3 ? 'short' : 'invalid'); return undefined; }
+    if (current && v === current) { set('own'); return undefined; }
+    set('checking');
+    const t = setTimeout(() => { ds.usernameFree(uid, v).then((free) => set(free ? 'free' : 'taken')).catch(() => set('error')); }, 350);
+    return () => { off = true; clearTimeout(t); };
+  }, [value, uid, current]);
+  const hint = { own: 'Dein aktueller Benutzername', free: `@${value} ist frei`, taken: `@${value} ist bereits vergeben`, short: 'Mindestens 3 Zeichen', invalid: 'Nur a–z, 0–9, Punkt und Unterstrich', checking: 'Verfügbarkeit wird geprüft …', error: 'Verfügbarkeit gerade nicht prüfbar' }[st];
+  return (
+    <div>
+      <Field label="Benutzername" value={value} left="@" placeholder="dein.name" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username"
+        onChange={(e) => onChange(cleanUsername(e.target.value))} error={error} shake={shake}
+        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-[#7E838A]" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-[#6E8A66]" /> : st === 'taken' ? <X size={18} className="text-[#D70015]" /> : null}</span>} />
+      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-[12.5px] font-medium ${st === 'free' ? 'text-[#5E7A56]' : st === 'taken' ? 'text-[#D70015]' : 'text-[#7E838A]'}`}>{hint}</p>}
+    </div>
+  );
+}
+/** 1-Tap-Verifizierung: Selfie über die Frontkamera. Das Bild bleibt auf dem Gerät.
+    Produktiv hier eine echte Lebenderkennung anbinden (nativ über Vision/Face ID oder per Edge Function mit manueller Prüfung). */
+function VerifyHuman({ verified, onVerified }) {
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const onFile = (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f || !/^image\//.test(f.type || 'image/')) return;
+    setBusy(true);
+    setTimeout(() => { setBusy(false); onVerified(); fx.sync(); }, 1100);
+  };
+  if (verified) {
+    return (
+      <div className="card flex items-center gap-3 rounded-[22px] px-4 py-3">
+        <HumanCheck size={28} />
+        <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">Als echter Mensch verifiziert</p><p className="text-[12.5px] text-[#7E838A]">Das Siegel erscheint neben deinem Namen.</p></div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <Press onClick={() => input.current && input.current.click()} disabled={busy} className="card flex w-full items-center gap-3 rounded-[22px] px-4 py-3 text-left">
+        <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#E9EFE5] text-[#4E6248]">{busy ? <Loader2 size={18} className="spin" /> : <ScanFace size={20} />}</span>
+        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{busy ? 'Wird verifiziert …' : 'Als echten Menschen verifizieren'}</span><span className="block text-[12.5px] text-[#7E838A]">1 Selfie mit der Frontkamera · bleibt auf deinem Gerät</span></span>
+        {!busy && <ChevronRight size={17} className="text-[#A7ABB1]" />}
+      </Press>
+      <input ref={input} type="file" accept="image/*" capture="user" className="hidden" onChange={onFile} />
+    </>
+  );
+}
 function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
+  const { uid } = useApp() || {};
   const step = clamp(profile.step || 1, 1, 5);
+  const [uState, setUState] = useState('idle');
   const [dir, setDir] = useState(1);
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -2131,6 +2683,9 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
     if (step === 1) {
       const e = {};
       if (profile.name.trim().length < 2) e.name = 'Bitte gib deinen Vornamen ein.';
+      if (!USERNAME_RE.test(profile.username || '')) e.username = 'Wähle deinen @Benutzernamen (3–20 Zeichen: a–z, 0–9, . und _).';
+      else if (uState === 'taken') e.username = `@${profile.username} ist bereits vergeben.`;
+      else if (uState === 'checking') e.username = 'Einen Moment – die Verfügbarkeit wird noch geprüft.';
       const age = Number(profile.age);
       if (!Number.isFinite(age) || age < 18 || age > 99) e.age = 'CADENCE ist ab 18 Jahren.';
       if (profile.city.trim().length < 2) e.city = 'Wo trainierst du? Stadt eingeben oder Standort nutzen.';
@@ -2180,8 +2735,10 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
               <div className="flex flex-col gap-4">
                 <PhotoPicker photos={profile.photos} onChange={(photos) => set({ photos })} notify={notify} />
                 <Field label="Vorname" value={profile.name} onChange={(e) => set({ name: e.target.value.slice(0, 24) })} error={err.name} shake={err.name ? shake : 0} autoComplete="given-name" placeholder="Dein Vorname" />
+                <UsernameField value={profile.username || ''} uid={uid} onChange={(v) => set({ username: v })} onStatus={setUState} error={err.username} shake={err.username ? shake : 0} />
                 <Field label="Alter" type="number" inputMode="numeric" min={18} max={99} value={profile.age} onChange={(e) => set({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} error={err.age} shake={err.age ? shake : 0} placeholder="z. B. 29" />
                 <CityField city={profile.city} error={err.city} shake={err.city ? shake : 0} notify={notify} onPick={(v) => set(v)} />
+                <VerifyHuman verified={!!profile.human} onVerified={() => { setProfile({ human: true }); notify('Verifiziert · echter Mensch', ScanFace); }} />
               </div>
             )}
             {step === 2 && (
@@ -2223,7 +2780,7 @@ const liveLabel = (s) => {
   return `${WD[d.getDay()]} ${timeStr(d)} · ${s.short || s.title}${s.kind === 'chat' && names[0] ? ` mit ${names[0]}` : ''}`;
 };
 
-const QR = memo(function QR({ text, size = 172 }) {
+const QR = memo(function QR({ text, size = 172, label = 'QR-Code für den Check-in' }) {
   const q = useMemo(() => {
     const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
     const n = qr.getModuleCount(); let d = '';
@@ -2231,7 +2788,7 @@ const QR = memo(function QR({ text, size = 172 }) {
     return { n, d };
   }, [text]);
   return (
-    <svg viewBox={`-2 -2 ${q.n + 4} ${q.n + 4}`} width={size} height={size} shapeRendering="crispEdges" role="img" aria-label="QR-Code für den Check-in">
+    <svg viewBox={`-2 -2 ${q.n + 4} ${q.n + 4}`} width={size} height={size} shapeRendering="crispEdges" role="img" aria-label={label}>
       <rect x="-2" y="-2" width={q.n + 4} height={q.n + 4} fill="#fff" /><path d={q.d} fill={C.ink} />
     </svg>
   );
@@ -2709,6 +3266,7 @@ const MAP_FILTERS = [
   { id: 'all', label: 'Alle' }, { id: 'run', label: 'Laufen', icon: Footprints }, { id: 'hybrid', label: 'Hybrid', icon: Zap },
   { id: 'strength', label: 'Kraft', icon: Dumbbell }, { id: 'today', label: 'Heute', icon: Sunrise },
 ];
+const NEARBY_KM = 15;
 const matchFilter = (ev, f) => f === 'all' || (f === 'run' ? ev.sport === 'run' || ev.sport === 'trail' : f === 'today' ? dayDiff(ev.start) === 0 : ev.sport === f);
 
 /* Stilisierte Ersatzkarte (Canvas-GridLayer), falls keine Kartenkacheln geladen werden können.
@@ -2814,6 +3372,41 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
   const [els, setEls] = useState(() => new Map());
   const [ready, setReady] = useState(false);
   const cb = useRef({}); cb.current = { onSelect, onMoveEnd, onStatus };
+  // Clustering: nahe Pins verschmelzen beim Herauszoomen zu ruhigen Zahlen-Bubbles (Mitglieder werden nur ausgeblendet)
+  const clusters = useRef([]);
+  const itemsRef = useRef(items); itemsRef.current = items;
+  const selRef = useRef(selectedId); selRef.current = selectedId;
+  const recluster = useRef(() => {});
+  recluster.current = () => {
+    const L = LRef.current, map = mapRef.current; if (!L || !map) return;
+    clusters.current.forEach((m) => map.removeLayer(m)); clusters.current = [];
+    const z = map.getZoom(); const sel = selRef.current; const hidden = new Set();
+    if (z < 15) {
+      const pts = itemsRef.current.filter((it) => it.kind !== 'spot' && it.id !== sel && markers.current.has(it.id))
+        .map((it) => ({ it, p: map.project([it.lat, it.lng], z) }))
+        .sort((a, b) => Number(!!(b.it.mine || b.it.joined)) - Number(!!(a.it.mine || a.it.joined)));
+      const R = 44;
+      for (const a of pts) {
+        if (hidden.has(a.it.id)) continue;
+        const group = pts.filter((b) => !hidden.has(b.it.id) && Math.abs(b.p.x - a.p.x) < R && Math.abs(b.p.y - a.p.y) < R);
+        if (group.length < 2) continue;
+        group.forEach((g) => hidden.add(g.it.id));
+        const n = group.length; const s = n < 10 ? 40 : n < 25 ? 46 : 52;
+        const lat = group.reduce((t, g) => t + g.it.lat, 0) / n, lng = group.reduce((t, g) => t + g.it.lng, 0) / n;
+        const m = L.marker([lat, lng], { icon: L.divIcon({ className: 'cad-marker', html: `<div class="cad-cluster" style="--s:${s}px">${n}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }), keyboard: true, zIndexOffset: 300 });
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          map.flyToBounds(L.latLngBounds(group.map((g) => [g.it.lat, g.it.lng])), { maxZoom: Math.min(17, Math.max(15, z + 2)), duration: 0.7, paddingTopLeft: [30, 150], paddingBottomRight: [30, 210] });
+        });
+        m.addTo(map);
+        const el = m.getElement(); if (el) el.setAttribute('aria-label', `${n} Sessions – zum Vergrößern tippen`);
+        clusters.current.push(m);
+      }
+    }
+    for (const [id, rec] of markers.current) {
+      const el = rec.m.getElement(); if (el) el.classList.toggle('cad-hidden', hidden.has(id) || (rec.spot && z < 12.5));
+    }
+  };
   useEffect(() => {
     const pins = markers.current;
     let dead = false; let ro = null; let moveT = 0; let failT = 0; let raf = 0;
@@ -2848,6 +3441,7 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
         failT = setTimeout(() => { if (!loaded) fallback(); }, 6000);
       }
       map.on('click', () => cb.current.onSelect(null));
+      map.on('zoomend', () => recluster.current());
       map.on('moveend', () => {
         clearTimeout(moveT);
         moveT = setTimeout(() => { const c = map.getCenter(); cb.current.onMoveEnd({ lat: c.lat, lng: ((c.lng + 540) % 360) - 180, zoom: map.getZoom() }); }, 280);
@@ -2872,7 +3466,7 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
       dead = true; clearTimeout(moveT); clearTimeout(failT); cancelAnimationFrame(raf);
       if (ro) ro.disconnect();
       if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
-      pins.clear(); userM.current = null; apiRef.current = null;
+      pins.clear(); clusters.current = []; userM.current = null; apiRef.current = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -2895,13 +3489,15 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
       m.addTo(map);
       const el = m.getElement();
       if (el) { if (spot) el.setAttribute('aria-hidden', 'true'); else el.setAttribute('aria-label', pinLabel(it)); }
-      markers.current.set(id, { m, lat: it.lat, lng: it.lng });
+      markers.current.set(id, { m, lat: it.lat, lng: it.lng, spot });
       changed = true;
     }
     if (changed) setEls(new Map([...markers.current].map(([id, r]) => [id, r.m.getElement()])));
+    recluster.current();
   }, [items, ready]);
   useEffect(() => {
     if (!ready) return undefined;
+    recluster.current();
     const rec = selectedId && markers.current.get(selectedId);
     if (rec) rec.m.setZIndexOffset(1000);
     return () => { if (rec) rec.m.setZIndexOffset(0); };
@@ -2926,7 +3522,7 @@ function PeopleStack({ ids, size = 28, max = 4 }) {
   const extra = Math.max(0, ids.length - max);
   return (
     <span className="flex items-center">
-      <span className="flex -space-x-2">{ids.slice(0, max).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id] || ''} size={size} ring />)}</span>
+      <span className="flex -space-x-2">{ids.slice(0, max).map((id) => { const p = PEERS.get(id); return <Avatar key={id} src={p ? p.photos[0] : faceSrc(id)} name={p ? p.name : FACES[id] || ''} size={size} ring />; })}</span>
       {extra > 0 && <span className="tnum ml-1.5 text-[12px] font-semibold text-[#7E838A]">+{extra}</span>}
     </span>
   );
@@ -2965,11 +3561,12 @@ function PreviewCard({ ev, onClose, onOpen }) {
 
 /** Detailansicht eines Events (Sheet) mit Zusage und den drei Ökosystem-Aktionen */
 function EventSheet({ ev, onClose }) {
-  const { joinEvent, leaveEvent, deleteUserEvent, origin, home, sessions, profile, data, uid } = useApp();
+  const { joinEvent, leaveEvent, deleteUserEvent, origin, home, sessions, profile, data, uid, friendIds, inviteToSession } = useApp();
   const last = useRef(ev); if (ev) last.current = ev; const e = ev || last.current;
   const [street, setStreet] = useState(null);
+  const [invited, setInvited] = useState([]);
   useEffect(() => {
-    let off = false; setStreet(null);
+    let off = false; setStreet(null); setInvited([]);
     if (ev && !ev.place && !SANDBOXED) Geo.street(ev.lat, ev.lng).then((s) => { if (!off && s) setStreet(s); });
     return () => { off = true; };
   }, [ev]);
@@ -3028,6 +3625,25 @@ function EventSheet({ ev, onClose }) {
           )}
         </div>
         <div className="mt-3"><EventActions s={asSession} onPass={joined ? undefined : () => joinEvent({ ...e, place }, { openPass: true })} /></div>
+        {friendIds.length > 0 && e.start > Date.now() && (
+          <div className="mt-5">
+            <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Freund:innen einladen</p>
+            <div className="noscroll -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+              {friendIds.map((fid) => {
+                const p = byId(fid); if (!p) return null; const sent = invited.includes(fid);
+                return (
+                  <button key={fid} type="button" disabled={sent} onClick={() => { inviteToSession(fid, { ...asSession, place }); setInvited((x) => [...x, fid]); }}
+                    className="tap flex w-[60px] shrink-0 flex-col items-center gap-1" aria-label={sent ? `${p.name} eingeladen` : `${p.name} zur Session einladen`}>
+                    <span className="relative"><Avatar src={p.photos[0]} name={p.name} size={46} />
+                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-[#34C759] text-white' : 'bg-[#181A1D] text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
+                    </span>
+                    <span className="w-full truncate text-center text-[11.5px] font-medium">{sent ? 'Eingeladen' : p.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {mine && <button type="button" onClick={() => { deleteUserEvent(e.id); onClose(); }} className="tap mx-auto mt-4 flex items-center gap-1.5 px-4 py-2 text-[14px] font-medium text-[#D70015]"><Trash2 size={15} /> Session löschen</button>}
       </div>
     </Sheet>
@@ -3118,7 +3734,7 @@ function EventListRow({ ev, onOpen }) {
 }
 
 function CommunityTab({ active }) {
-  const { profile, data, events: userEvents, saveUserEvent, joinEvent, openEvent, notify, origin, setOrigin, home, uid, setData } = useApp();
+  const { profile, data, events: userEvents, saveUserEvent, joinEvent, openEvent, notify, origin, setOrigin, home, uid, setData, openFriends, friendReqs, refreshEvents } = useApp();
   const [view, setView] = useState('map');
   const [filter, setFilter] = useState('all');
   const [sel, setSel] = useState(null);
@@ -3153,23 +3769,32 @@ function CommunityTab({ active }) {
   }, [home, notify, setOrigin]);
   useEffect(() => { if (!origin.asked) { setOrigin((o) => ({ ...o, asked: true })); locate(false); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (active && api.current) requestAnimationFrame(() => api.current && api.current.invalidate()); if (!active) { setDraft(false); setSearchOpen(false); } }, [active]);
+  // Cloud: echte Sessions aller Nutzer:innen beim Öffnen und jede Minute aktualisieren
+  useEffect(() => {
+    if (!active || !ds.cloud) return undefined;
+    refreshEvents(); const t = setInterval(refreshEvents, 60000);
+    return () => clearInterval(t);
+  }, [active, refreshEvents]);
   const me = origin.pos || home;
   const all = useMemo(() => {
-    const now = Date.now(); const seen = new Set(); const out = [];
-    const joined = data.joined || {};
+    const now = Date.now(); const seen = new Set(); const out = []; const gen = [];
+    const joined = data.joined || {}; const blocked = data.blocked || {};
     const push = (ev) => {
-      if (seen.has(ev.id) || ev.start + (ev.dur || 60) * 60000 < now) return; seen.add(ev.id);
+      if (seen.has(ev.id) || ev.start + (ev.dur || 60) * 60000 < now || blocked[ev.host]) return;
+      // keine doppelten Demo-Sessions (gleicher Titel) in direkter Nachbarschaft
+      if (ev.generated && gen.some((g) => g.title === ev.title && haversine(g, ev) < 8)) return;
+      seen.add(ev.id); if (ev.generated) gen.push(ev);
       const isJoined = !!joined[ev.id];
       out.push({ ...ev, away: haversine(me, ev), joined: isJoined, mine: ev.host === uid, going: (ev.going || 1) + (isJoined && ev.host !== uid ? 1 : 0), fresh: ev.id === fresh });
     };
     areas.forEach((k) => getArea(k).events.forEach(push));
     userEvents.forEach(push);
     return out;
-  }, [areas, getArea, userEvents, data.joined, me, uid, fresh]);
+  }, [areas, getArea, userEvents, data.joined, data.blocked, me, uid, fresh]);
   const spots = useMemo(() => areas.flatMap((k) => getArea(k).spots).map((s) => ({ ...s, kind: 'spot' })), [areas, getArea]);
   const shown = useMemo(() => all.filter((e) => matchFilter(e, filter)), [all, filter]);
   const items = useMemo(() => [...shown, ...(filter === 'all' || filter === 'run' ? spots : [])], [shown, spots, filter]);
-  const list = useMemo(() => [...shown].sort((a, b) => a.start - b.start || a.away - b.away), [shown]);
+  const list = useMemo(() => shown.filter((e) => e.away <= NEARBY_KM).sort((a, b) => a.start - b.start || a.away - b.away), [shown]);
   const selEv = sel ? all.find((e) => e.id === sel) : null;
   useEffect(() => { if (sel && !shown.find((e) => e.id === sel)) setSel(null); }, [shown, sel]);
   const onMoveEnd = useCallback((c) => { if (c.zoom >= 11) setAreas((a) => (a.includes(areaKey(c)) ? a : [areaKey(c), ...a].slice(0, 8))); }, []);
@@ -3181,11 +3806,15 @@ function CommunityTab({ active }) {
   const runSearch = async (e) => {
     e && e.preventDefault();
     const term = q.trim(); if (term.length < 2) return;
-    setSearching(true);
+    // Eingebaute Städteliste trifft sofort; Nominatim ergänzt danach
+    const exact = Geo.findCity(term);
+    if (exact && norm(exact.name).startsWith(norm(term))) { goTo({ ...exact, detail: 'Schnellauswahl' }); return; }
     const offline = Geo.suggest(term);
+    if (offline.length) setResults(offline);
+    setSearching(true);
     const online = await Geo.search(term);
     setSearching(false);
-    const merged = [...(online || []), ...offline.filter((o) => !(online || []).some((r) => norm(r.name) === norm(o.name)))];
+    const merged = [...offline, ...(online || []).filter((r) => !offline.some((o) => norm(o.name) === norm(r.name)))];
     setResults(merged.length ? merged.slice(0, 6) : []);
   };
   const goTo = (r) => {
@@ -3198,7 +3827,7 @@ function CommunityTab({ active }) {
   const create = async (f) => {
     const at = createAt; setCreateAt(null); setDraft(false);
     const ev = {
-      id: newId('e_'), host: uid, hostName: profile.name, hostPhoto: profile.photos[0] || null, sport: f.sport, title: f.title, lat: at.lat, lng: at.lng,
+      id: CLOUD ? uuid() : newId('e_'), host: uid, hostName: profile.name, hostPhoto: profile.photos[0] || null, sport: f.sport, title: f.title, lat: at.lat, lng: at.lng,
       start: f.start, dur: f.sport === 'bike' ? 120 : 60, pace: f.paceLabel, level: 'Alle Level', dist: f.dist, max: f.max, going: 1, coffee: f.coffee,
       people: [], img: SPORT_IMG[f.sport], desc: `${f.title} – erstellt von ${firstName(profile.name)}. ${f.coffee ? 'Danach gemeinsam Kaffee.' : ''}`.trim(), place: f.place ? `Treffpunkt: ${f.place}` : '', createdAt: Date.now(),
     };
@@ -3206,6 +3835,7 @@ function CommunityTab({ active }) {
     if (!ok) return;
     setData((d) => ({ ...d, hosted: (d.hosted || 0) + 1 }));
     setFresh(ev.id);
+    if (!matchFilter(ev, filter)) setFilter('all'); // z. B. „Heute“ aktiv, Session liegt in der Zukunft
     joinEvent({ ...ev, place: ev.place || placeOf(ev, me) }, { silent: true });
     fx.sync(); notify('Session ist live auf der Karte', MapPin);
     setTimeout(() => { setSel(ev.id); if (api.current) api.current.flyTo(ev, 15); }, 120);
@@ -3246,11 +3876,11 @@ function CommunityTab({ active }) {
         <div className="noscroll absolute inset-0 overflow-y-auto px-4" style={{ paddingTop: 'calc(var(--top) + 118px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
           <div className="flex items-baseline justify-between px-1 pb-3">
             <h1 className="text-[28px] font-bold tracking-[-0.03em]">In deiner Nähe</h1>
-            <span className="tnum text-[13px] text-[#7E838A]">{list.length} Sessions</span>
+            <span className="tnum text-[13px] text-[#7E838A]">{list.length} Sessions · {NEARBY_KM} km</span>
           </div>
           <div className="flex flex-col gap-2.5">
             {list.map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}
-            {!list.length && <p className="py-12 text-center text-[14px] text-[#7E838A]">Keine Sessions für diesen Filter. Erstelle die erste!</p>}
+            {!list.length && <p className="py-12 text-center text-[14px] text-[#7E838A]">Keine Sessions im Umkreis von {NEARBY_KM} km für diesen Filter. Erstelle die erste!</p>}
           </div>
         </div>
       )}
@@ -3263,6 +3893,10 @@ function CommunityTab({ active }) {
               aria-label="Stadt oder Ort suchen" enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
             {searchOpen && <button type="button" onClick={() => { setSearchOpen(false); setResults(null); }} className="tap shrink-0 px-2 text-[14px] font-medium text-[#6C7178]">Abbrechen</button>}
           </form>
+          <IconBtn label={friendReqs ? `Freunde finden · ${friendReqs} neue Anfragen` : 'Freunde finden'} className="pointer-events-auto relative" size={46} onClick={() => openFriends()}>
+            <UserPlus size={19} />
+            {friendReqs > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#0A84FF] px-1 text-[10px] font-bold text-white">{friendReqs}</span>}
+          </IconBtn>
           <IconBtn label={view === 'map' ? 'Als Liste anzeigen' : 'Karte anzeigen'} className="pointer-events-auto" size={46} onClick={() => { setView((v) => (v === 'map' ? 'list' : 'map')); setSel(null); setDraft(false); }}>
             {view === 'map' ? <List size={19} /> : <MapIcon size={19} />}
           </IconBtn>
@@ -3334,6 +3968,14 @@ const msgPreview = (m, name) => {
   if (m.type === 'system') return m.text;
   return `${m.from === 'me' ? 'Du: ' : ''}${m.text}`;
 };
+/** Chat-Partner:innen = Matches + angenommene Freundschaften (ohne Blockierte). */
+const chatIds = (data) => {
+  const ids = new Set(Object.keys(data.matches || {}));
+  Object.entries(data.friends || {}).forEach(([id, f]) => { if (f.status === 'accepted') ids.add(id); });
+  const bl = data.blocked || {};
+  return [...ids].filter((id) => !bl[id] && byId(id));
+};
+const chatSince = (data, id) => ((data.matches || {})[id] || (data.friends || {})[id] || {}).at || 0;
 const isUnread = (data, id) => { const m = lastMsg(data.chats[id]); return !!m && m.from !== 'me' && m.type !== 'system' && m.ts > ((data.reads || {})[id] || 0); };
 
 function MatchBar({ ids, onOpen }) {
@@ -3399,7 +4041,7 @@ function ChatView({ id, bodyRef }) {
     <div className="px-3 pb-3 pt-2">
       <div className="mb-4 flex flex-col items-center pt-2 text-center">
         <Avatar src={p.photos[0]} name={p.name} size={64} />
-        <p className="mt-2 text-[16px] font-semibold">{p.name}, {p.age}</p>
+        <p className="mt-2 flex items-center gap-1.5 text-[16px] font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}{p.human && <HumanCheck size={15} />}</p>
         <p className="text-[12.5px] text-[#7E838A]">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
       </div>
       {msgs.map((m, i) => {
@@ -3445,14 +4087,14 @@ function ChatView({ id, bodyRef }) {
   );
 }
 
-function Composer({ id }) {
+function Composer({ id, initialTray = false }) {
   const { profile, sendText, proposeSession, sessions } = useApp();
   const [text, setText] = useState('');
-  const [tray, setTray] = useState(false);
+  const [tray, setTray] = useState(initialTray);
   const ta = useRef(null);
   const p = byId(id);
   const ideas = useMemo(() => sessionIdeas(profile, p, sessions), [profile, p, sessions]);
-  useEffect(() => { setText(''); setTray(false); }, [id]);
+  useEffect(() => { setText(''); setTray(!!initialTray); }, [id, initialTray]);
   useEffect(() => { const el = ta.current; if (el) { el.style.height = '0px'; el.style.height = `${Math.min(110, el.scrollHeight)}px`; } }, [text]);
   const send = () => { const t = text.trim(); if (!t) return; sendText(id, t); setText(''); };
   return (
@@ -3493,13 +4135,14 @@ function Composer({ id }) {
   );
 }
 
-function MessagesSheet({ open, chatId, onClose, onChat }) {
-  const { data, profile, setTab, markRead } = useApp();
+function MessagesSheet({ open, chatId, propose = false, onClose, onChat }) {
+  const { data, profile, setTab, markRead, openFriends, openUserActions, friendReqs } = useApp();
   const body = useRef(null);
-  const ids = useMemo(() => Object.keys(data.matches || {}).filter(byId).sort((a, b) => {
+  const ids = useMemo(() => chatIds(data).sort((a, b) => {
     const la = lastMsg(data.chats[a]), lb = lastMsg(data.chats[b]);
-    return (lb ? lb.ts : data.matches[b].at) - (la ? la.ts : data.matches[a].at);
-  }), [data.matches, data.chats]);
+    return (lb ? lb.ts : chatSince(data, b)) - (la ? la.ts : chatSince(data, a));
+  }), [data]);
+  const hasFriends = ids.some((x) => ((data.friends || {})[x] || {}).status === 'accepted');
   const last = useRef(chatId); if (open) last.current = chatId; const id = open ? chatId : last.current;
   useEffect(() => { if (open && id) markRead(id); }, [open, id, data.chats, markRead]);
   const p = id ? byId(id) : null;
@@ -3511,18 +4154,23 @@ function MessagesSheet({ open, chatId, onClose, onChat }) {
           <IconBtn label="Zurück zu allen Nachrichten" onClick={() => onChat(null)} size={36} tone="soft"><ChevronLeft size={19} /></IconBtn>
           <Avatar src={p.photos[0]} name={p.name} size={36} />
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="truncate text-[16px] font-semibold">{p.name}</p>
-            <p className="flex items-center gap-1 text-[12px] text-[#7E838A]">{p.online ? <><LiveDot size={6} still /> Aktiv</> : `${fmtDist(p.dist)} entfernt`}</p>
+            <p className="flex items-center gap-1.5 truncate text-[16px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}</p>
+            <p className="flex items-center gap-1 truncate text-[12px] text-[#7E838A]">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>
           </div>
+          <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={34} tone="soft"><Ellipsis size={18} /></IconBtn>
           <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
         </div>
       ) : (
-        <div className="flex items-center justify-between px-4 pb-2">
-          <h2 className="text-[26px] font-bold tracking-[-0.03em]">Nachrichten</h2>
+        <div className="flex items-center justify-between gap-2 px-4 pb-2">
+          <h2 className="flex-1 text-[26px] font-bold tracking-[-0.03em]">Nachrichten</h2>
+          <IconBtn label={friendReqs ? `Freunde finden · ${friendReqs} neue Anfragen` : 'Freunde finden'} onClick={() => openFriends()} size={34} tone="soft" className="relative">
+            <UserPlus size={17} />
+            {friendReqs > 0 && <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-white bg-[#0A84FF] px-1 text-[9.5px] font-bold text-white">{friendReqs}</span>}
+          </IconBtn>
           <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
         </div>
       )}
-      footer={p ? <Composer id={id} /> : undefined}>
+      footer={p ? <Composer id={id} initialTray={propose} /> : undefined}>
       <AnimatePresence mode="popLayout" initial={false}>
         {p ? (
           <motion.div key={`c-${id}`} initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
@@ -3532,7 +4180,7 @@ function MessagesSheet({ open, chatId, onClose, onChat }) {
           <motion.div key="list" initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
             {ids.length ? (
               <>
-                <p className="px-4 pb-2 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">{dating ? 'Matches' : 'Trainingspartner'}</p>
+                <p className="px-4 pb-2 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">{dating ? 'Matches' : 'Trainingspartner'}{hasFriends ? ' & Freund:innen' : ''}</p>
                 <MatchBar ids={ids} onOpen={onChat} />
                 <div className="mt-3 px-2">
                   {ids.map((cid) => {
@@ -3543,7 +4191,7 @@ function MessagesSheet({ open, chatId, onClose, onChat }) {
                         <div className="min-w-0 flex-1 border-b hair pb-2.5">
                           <div className="flex items-baseline justify-between gap-2">
                             <span className={`truncate text-[16px] ${un ? 'font-bold' : 'font-semibold'}`}>{q.name}</span>
-                            <span className="shrink-0 text-[12px] text-[#A7ABB1]">{chatTime(m ? m.ts : data.matches[cid].at)}</span>
+                            <span className="shrink-0 text-[12px] text-[#A7ABB1]">{chatTime(m ? m.ts : chatSince(data, cid))}</span>
                           </div>
                           <p className={`mt-0.5 line-clamp-2 text-[13.5px] leading-snug ${un ? 'font-medium text-[#181A1D]' : 'text-[#7E838A]'}`}>{msgPreview(m, q.name)}</p>
                         </div>
@@ -3559,6 +4207,7 @@ function MessagesSheet({ open, chatId, onClose, onChat }) {
                 <p className="serif mt-3 text-[28px] leading-[1.05]">Noch keine Matches.</p>
                 <p className="mt-2 text-[14px] text-[#6C7178]">Sobald jemand deinen Rhythmus teilt, könnt ihr hier schreiben und Sessions planen.</p>
                 <Press onClick={() => { onClose(); setTab('matches'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><MetroIcon size={17} /> Profile entdecken</Press>
+                <Press onClick={() => openFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold"><UserPlus size={16} /> Freunde per @Name finden</Press>
               </div>
             )}
           </motion.div>
@@ -3575,8 +4224,10 @@ const DEFAULT_FILTERS = { radius: 10, sport: 'all', pace: [210, 480] };
 function dailyProfiles(profile, data, now = Date.now()) {
   const key = dayKey(now);
   const f = { ...DEFAULT_FILTERS, ...(data.filters || {}) };
-  const likes = data.likes || {}, passes = data.passes || {}, matches = data.matches || {};
-  const pool = POOL.filter((p) => (profile.mode === 'dating' ? p.dating : true))
+  const likes = data.likes || {}, passes = data.passes || {}, matches = data.matches || {}, blocked = data.blocked || {};
+  // Cloud: echte Profile aus Supabase · Demo-Modus: kuratierte Demo-Community
+  const base = CLOUD ? [...PEERS.values()].filter((p) => p.candidate) : POOL;
+  const pool = base.filter((p) => !blocked[p.id]).filter((p) => (profile.mode === 'dating' ? p.dating : true))
     .filter((p) => { const m = matches[p.id]; return !m || (m.day === key && m.via !== 'seed'); })
     .filter((p) => { const l = likes[p.id]; return !l || l.day === key; })
     .filter((p) => { const s = passes[p.id]; return !s || s.day === key || now - s.at > 3 * 86400000; });
@@ -3620,7 +4271,7 @@ function PhotoBlock({ id, onLike, children, tall = false, fit = false, pos = '50
   );
 }
 /** Hinge-artiger Profil-Flow: Fotos, Prompts, verifizierte Daten */
-function ProfileFlow({ p, me, mode, onLike, preview = false, fit = false }) {
+function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false }) {
   const prompts = p.prompts.filter((x) => mode === 'dating' || !(x.dating || isDatingQ(x.q)));
   const c = preview ? null : compat(me, p);
   const shared = p.sports.filter((s) => (me.sports || []).includes(s));
@@ -3629,9 +4280,11 @@ function ProfileFlow({ p, me, mode, onLike, preview = false, fit = false }) {
     <PhotoBlock key="h" id={p.photos[0]} name={p.name} tall fit={fit} onLike={like({ kind: 'photo', id: p.photos[0] })}>
       <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(24,26,29,0) 45%,rgba(24,26,29,.75) 100%)' }} />
       {c && <span className="absolute left-3.5 top-3.5 flex h-[30px] items-center gap-1.5 rounded-full bg-white/95 px-3 text-[12px] font-semibold shadow-[0_6px_16px_-8px_rgba(24,26,29,.5)]"><Activity size={13} /> {c.score} % Rhythmus-Match</span>}
+      {onMore && <button type="button" onClick={onMore} aria-label={`Optionen für ${p.name}: melden oder blockieren`} className="glass-ph tap absolute right-3.5 top-3.5 z-[2] flex h-[32px] w-[32px] items-center justify-center rounded-full"><Ellipsis size={18} /></button>}
       <div className="glass-ph absolute bottom-3.5 left-3.5 right-[70px] rounded-[22px] px-3.5 py-3">
         <div className="flex items-center gap-1.5">
           <span className="truncate text-[24px] font-semibold leading-none tracking-[-0.02em]">{p.name}{p.age ? `, ${p.age}` : ''}</span>
+          {p.human && <HumanCheck size={18} />}
           {p.watch !== null && <BadgeCheck size={18} className="shrink-0" aria-label="Pace verifiziert" />}
         </div>
         <p className="mt-1 truncate text-[13px] text-white/80">{p.label}{p.dist != null ? ` · ${fmtDist(p.dist)} entfernt` : p.city ? ` · ${p.city}` : ''}</p>
@@ -3730,6 +4383,19 @@ function FilterSheet({ open, onClose }) {
   );
 }
 
+/** Match-Moment: zwei geneigte Porträtkarten im weißen Glasrahmen, verbunden durch eine feine Rhythmus-Welle. */
+function MatchCard({ src, name, side }) {
+  return (
+    <motion.span className="relative block rounded-[28px] bg-white/80 p-[5px] shadow-[0_30px_50px_-24px_rgba(24,26,29,.55),0_2px_8px_rgba(24,26,29,.08)] ring-1 ring-white backdrop-blur-md"
+      initial={{ x: side * 90, opacity: 0, rotate: side * 14 }} animate={{ x: 0, opacity: 1, rotate: side * 6 }} transition={{ ...spring, delay: 0.08 }}>
+      <span className="relative block h-[172px] w-[126px] overflow-hidden rounded-[23px] bg-[#E6E2DA]">
+        {src ? <Photo id={src} className="absolute inset-0" pos="50% 30%" eager /> : (
+          <span className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(150deg,#EFE6D6,#D9DFD2)' }}><span className="serif text-[52px] text-[#5E6168]/70">{initials(name)}</span></span>
+        )}
+      </span>
+    </motion.span>
+  );
+}
 function MatchOverlay({ p, onMessage, onClose }) {
   const { profile } = useApp();
   const layer = useContext(LayerCtx);
@@ -3745,11 +4411,16 @@ function MatchOverlay({ p, onMessage, onClose }) {
             <motion.span key={i} aria-hidden className="pointer-events-none absolute left-1/2 top-[36%] -ml-[90px] -mt-[90px] h-[180px] w-[180px] rounded-full border border-[rgba(24,26,29,.18)]"
               initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 3.6, opacity: [0, 0.9, 0] }} transition={{ duration: 1.6, ease: EASE, delay: i * 0.27 }} />
           ))}
-          <div className="relative flex items-center">
-            <motion.span initial={{ x: -70, opacity: 0, rotate: -8 }} animate={{ x: 12, opacity: 1, rotate: -6 }} transition={{ ...spring, delay: 0.1 }} className="rounded-full bg-white p-[3px] shadow-[0_20px_40px_-16px_rgba(24,26,29,.45)]"><Avatar src={profile.photos[0]} name={profile.name} size={112} /></motion.span>
-            <motion.span initial={{ x: 70, opacity: 0, rotate: 8 }} animate={{ x: -12, opacity: 1, rotate: 6 }} transition={{ ...spring, delay: 0.1 }} className="rounded-full bg-white p-[3px] shadow-[0_20px_40px_-16px_rgba(24,26,29,.45)]"><Avatar src={q.photos[0]} name={q.name} size={112} /></motion.span>
-            <motion.span className="chrome rim absolute left-1/2 top-1/2 -ml-[31px] -mt-[31px] flex h-[62px] w-[62px] items-center justify-center rounded-full" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ ...spring, delay: 0.42 }}>
-              <MetronomeA size={34} swing={1} />
+          <div className="relative flex items-center justify-center gap-[38px]">
+            <svg aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -ml-[170px] -mt-[22px]" width="340" height="44" viewBox="0 0 340 44" fill="none">
+              <motion.path d="M2 22 C 30 10, 50 34, 78 22 S 126 10, 146 22 L 156 22 L 162 9 L 170 37 L 177 4 L 184 33 L 190 22 L 196 22 C 216 10, 238 34, 262 22 S 310 10, 338 22"
+                stroke="#181A1D" strokeOpacity=".45" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+                initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ delay: 0.35, duration: 1.2, ease: EASE }} />
+            </svg>
+            <MatchCard src={profile.photos[0]} name={profile.name} side={-1} />
+            <MatchCard src={q.photos[0]} name={q.name} side={1} />
+            <motion.span className="chrome rim absolute -bottom-[26px] left-1/2 -ml-[27px] flex h-[54px] w-[54px] items-center justify-center rounded-full" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ ...spring, delay: 0.5 }}>
+              <MetronomeA size={30} swing={1} />
             </motion.span>
           </div>
           <motion.h3 className="serif mt-9 text-[46px] leading-none" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.8, ease: EASE }}>Gleicher Rhythmus.</motion.h3>
@@ -3764,7 +4435,7 @@ function MatchOverlay({ p, onMessage, onClose }) {
             </span>
           </motion.div>
           <motion.div className="mt-9 flex w-full flex-col gap-2.5" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }}>
-            <Press onClick={onMessage} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><Send size={17} /> Nachricht schreiben</Press>
+            <Press onClick={onMessage} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><CalendarPlus size={18} /> Erste Session vorschlagen</Press>
             <Press onClick={onClose} className="card flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Weiter entdecken</Press>
           </motion.div>
         </motion.div>
@@ -3774,7 +4445,7 @@ function MatchOverlay({ p, onMessage, onClose }) {
   );
 }
 
-function EmptyDay({ total, onFilters }) {
+function EmptyDay({ total, onFilters, onFriends }) {
   const now = useNow(1000);
   const ms = Math.max(0, next8().getTime() - now);
   const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
@@ -3796,9 +4467,10 @@ function EmptyDay({ total, onFilters }) {
         </>
       ) : (
         <>
-          <p className="serif mt-6 text-[33px] leading-[1.05]">Keine Profile für diese Filter.</p>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-[#6C7178]">Erweitere Umkreis oder Pace-Bereich – CADENCE kuratiert dann sofort neu.</p>
+          <p className="serif mt-6 text-[33px] leading-[1.05]">{CLOUD ? 'Noch niemand in deinem Rhythmus.' : 'Keine Profile für diese Filter.'}</p>
+          <p className="mt-3 text-[14.5px] leading-relaxed text-[#6C7178]">{CLOUD ? 'Erweitere Umkreis oder Pace-Bereich – oder lade Freund:innen per @Name ein. Neue Profile erscheinen hier automatisch.' : 'Erweitere Umkreis oder Pace-Bereich – CADENCE kuratiert dann sofort neu.'}</p>
           <Press onClick={onFilters} className="ink mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><SlidersHorizontal size={16} /> Filter anpassen</Press>
+          {CLOUD && onFriends && <Press onClick={() => onFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold"><UserPlus size={16} /> Freunde finden</Press>}
         </>
       )}
     </motion.div>
@@ -3806,7 +4478,7 @@ function EmptyDay({ total, onFilters }) {
 }
 
 function MatchesTab({ active }) {
-  const { profile, daily, like, pass, focusId, clearFocus } = useApp();
+  const { profile, daily, like, pass, focusId, clearFocus, openUserActions, openFriends } = useApp();
   const [filters, setFilters] = useState(false);
   const [comment, setComment] = useState(null);
   const [dir, setDir] = useState('skip');
@@ -3828,7 +4500,7 @@ function MatchesTab({ active }) {
   const doPass = (p) => { Haptics.tap(); pass(p); after('skip'); };
   return (
     <>
-      <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 190px)' }}>
+      <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 244px)' }}>
         <div className="flex items-end justify-between gap-3 px-1">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-[#7E838A]">
@@ -3845,10 +4517,10 @@ function MatchesTab({ active }) {
               <motion.div key={current.id} custom={dir}
                 variants={{ enter: { opacity: 0, y: 36, scale: 0.98 }, center: { opacity: 1, y: 0, scale: 1 }, exit: (d) => (d === 'like' ? { opacity: 0, y: -46, scale: 1.02 } : { opacity: 0, x: -80, rotate: -2 }) }}
                 initial="enter" animate="center" exit="exit" transition={{ duration: 0.45, ease: EASE }}>
-                <ProfileFlow p={current} me={profile} mode={profile.mode} fit onLike={(c) => setComment({ ...c, profile: current })} />
+                <ProfileFlow p={current} me={profile} mode={profile.mode} fit onLike={(c) => setComment({ ...c, profile: current })} onMore={() => openUserActions(current)} />
               </motion.div>
             ) : (
-              <EmptyDay key="empty" total={todays.length} onFilters={() => setFilters(true)} />
+              <EmptyDay key="empty" total={todays.length} onFilters={() => setFilters(true)} onFriends={openFriends} />
             )}
           </AnimatePresence>
         </div>
@@ -3861,7 +4533,7 @@ function MatchesTab({ active }) {
           </motion.div>
         )}
       </AnimatePresence>
-      {current && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 170px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.88) 45%, #F7F6F2)' }} />}
+      {current && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 182px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.97) 30px, #F7F6F2 44px)' }} />}
       {current && (
         <div className="pointer-events-none absolute inset-x-0 z-[50] flex items-center justify-between px-6" style={{ bottom: 'calc(var(--bot) + 88px)' }}>
           <Press scale={0.88} onClick={() => doPass(current)} aria-label={`${current.name} überspringen`} className="card rim pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full"><X size={24} /></Press>
@@ -3873,6 +4545,263 @@ function MatchesTab({ active }) {
       <FilterSheet open={filters} onClose={() => setFilters(false)} />
       <CommentSheet ctx={comment} dating={dating} onClose={() => setComment(null)} onSend={(text) => { const c = comment; setComment(null); doLike(c.profile, text, c); }} />
     </>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   22b · SOCIAL — Freunde finden (@username), Freundes-Pass, Melden & Blockieren, AGB & Datenschutz
+   ──────────────────────────────────────────────────────────────────────────── */
+const profileLink = (username) => `${appUrl()}?add=${encodeURIComponent(username)}`;
+/** Eigenes Profil teilen: iOS-Teilen-Dialog, sonst Link in die Zwischenablage. */
+async function shareProfile(profile, notify) {
+  if (!profile.username) { notify('Lege zuerst deinen @Benutzernamen fest', AtSign); return; }
+  const url = profileLink(profile.username);
+  const text = `Trainier mit mir auf CADENCE: @${profile.username}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'CADENCE', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  notify((await copyText(`${text} ${url}`)) ? 'Profil-Link kopiert' : 'Teilen ist hier nicht möglich', Share);
+}
+
+/** Freundes-Pass: QR-Code zum schnellen Adden (öffnet CADENCE mit ?add=@username). */
+function AddPass({ profile }) {
+  return (
+    <div className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(24,26,29,.08),0_24px_50px_-20px_rgba(24,26,29,.35)]">
+      <div className="relative overflow-hidden bg-[#181A1D] px-5 pb-4 pt-4 text-white">
+        <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(211,220,203,.28), rgba(211,220,203,0) 70%)' }} />
+        <div className="relative flex items-center justify-between">
+          <Wordmark height={12} color="#fff" />
+          <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60">Freundes-Pass</span>
+        </div>
+        <div className="relative mt-4 flex items-center gap-3">
+          <Avatar src={profile.photos[0]} name={profile.name} size={46} />
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 truncate text-[18px] font-semibold">{profile.name || 'Du'}{profile.human && <HumanCheck size={15} />}</p>
+            <p className="truncate text-[13.5px] text-white/65">@{profile.username}</p>
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col items-center px-5 pb-5 pt-4">
+        <QR text={profileLink(profile.username)} size={160} label={`QR-Code, um @${profile.username} auf CADENCE zu adden`} />
+        <span className="mt-2.5 text-center text-[12px] text-[#7E838A]">Mit der iPhone-Kamera scannen, um dich zu adden</span>
+      </div>
+    </div>
+  );
+}
+
+function PersonRow({ p, children, onOpen }) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5">
+      <button type="button" onClick={onOpen} disabled={!onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <Avatar src={p.photos[0]} name={p.name} size={46} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 truncate text-[15.5px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}</span>
+          <span className="block truncate text-[12.5px] text-[#7E838A]">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
+        </span>
+      </button>
+      {children}
+    </div>
+  );
+}
+
+/** „Freunde finden“: Live-Suche nach @username oder Name, Anfragen, Freundesliste, eigener Pass. */
+function FriendsSheet({ open, query = '', onClose }) {
+  const { uid, profile, data, requestFriend, respondFriend, openChat, openUserActions, notify } = useApp();
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [pass, setPass] = useState(false);
+  useEffect(() => { if (open) { setQ(query || ''); setPass(false); } }, [open, query]);
+  const blocked = data.blocked || {};
+  useEffect(() => {
+    const t = q.trim();
+    if (t.replace(/^@/, '').length < 2) { setRes(null); setBusy(false); return undefined; }
+    let off = false; setBusy(true);
+    const tm = setTimeout(() => {
+      ds.searchProfiles(uid, t, profile)
+        .then((list) => { if (!off) { setRes(list.filter((p) => p.id !== uid)); setBusy(false); } })
+        .catch(() => { if (!off) { setRes([]); setBusy(false); } });
+    }, 250);
+    return () => { off = true; clearTimeout(tm); };
+  }, [q, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const friends = data.friends || {};
+  const ids = (pred) => Object.keys(friends).filter((id) => pred(friends[id]) && !blocked[id] && byId(id));
+  const incoming = ids((f) => f.status === 'pending' && f.dir === 'in');
+  const accepted = ids((f) => f.status === 'accepted');
+  const chatWith = (id) => { onClose(); setTimeout(() => openChat(id), 260); };
+  const action = (p) => {
+    const f = friends[p.id];
+    if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Send size={14} /> Chat</Press>;
+    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold">Annehmen</Press>;
+    if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(24,26,29,.06)] px-3.5 text-[13px] font-semibold text-[#7E838A]"><Clock size={13} /> Angefragt</span>;
+    return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><UserPlus size={14} /> Adden</Press>;
+  };
+  const more = (p) => <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={32} tone="soft"><Ellipsis size={17} /></IconBtn>;
+  const list = (res || []).filter((p) => !blocked[p.id]);
+  return (
+    <Sheet open={open} onClose={onClose} title="Freunde finden" subtitle="Per @Benutzername oder Name">
+      <div className="px-4">
+        <div className="chrome rim searchbox flex h-[46px] items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
+          <Search size={17} className="shrink-0 text-[#6C7178]" />
+          <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="@benutzername oder Name" aria-label="Personen suchen" enterKeyHint="search"
+            autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
+          {busy ? <Loader2 size={16} className="spin mr-2.5 shrink-0 text-[#7E838A]" /> : q && <button type="button" onClick={() => setQ('')} aria-label="Suche leeren" className="tap flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-[#7E838A]"><X size={16} /></button>}
+        </div>
+      </div>
+      {res !== null ? (
+        <div className="card mx-4 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+          {list.map((p) => <PersonRow key={p.id} p={p}>{action(p)}{more(p)}</PersonRow>)}
+          {!list.length && !busy && <p className="px-4 py-6 text-center text-[14px] text-[#7E838A]">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
+          {!list.length && busy && <div className="flex items-center gap-3 px-4 py-3"><Skeleton className="h-[46px] w-[46px] rounded-full" /><Skeleton className="h-[14px] w-[50%] rounded-full" /></div>}
+        </div>
+      ) : (
+        <>
+          {incoming.length > 0 && (
+            <section className="mt-5">
+              <p className="mb-2 flex items-center gap-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Anfragen <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0A84FF] px-1 text-[10.5px] font-bold text-white">{incoming.length}</span></p>
+              <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+                {incoming.map((id) => {
+                  const p = byId(id);
+                  return (
+                    <PersonRow key={id} p={p}>
+                      <Press onClick={() => respondFriend(id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold">Annehmen</Press>
+                      <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-[13px] font-semibold text-[#7E838A]">Ablehnen</Press>
+                    </PersonRow>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+          <section className="mt-5">
+            <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Deine Freund:innen{accepted.length ? ` · ${accepted.length}` : ''}</p>
+            <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+              {accepted.map((id) => { const p = byId(id); return <PersonRow key={id} p={p} onOpen={() => chatWith(id)}>{action(p)}{more(p)}</PersonRow>; })}
+              {!accepted.length && <p className="px-4 py-5 text-[14px] leading-snug text-[#7E838A]">Noch keine Freund:innen. Suche nach einem @Namen oder teile deinen Pass – angenommene Freund:innen erscheinen sofort in deinen Chats.</p>}
+            </div>
+          </section>
+          <section className="mt-5 px-4">
+            {profile.username ? (
+              <>
+                <div className="flex gap-2.5">
+                  <Press onClick={() => shareProfile(profile, notify)} className="ink flex h-[48px] flex-1 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Share size={16} /> @{profile.username} teilen</Press>
+                  <Press onClick={() => setPass((v) => !v)} aria-expanded={pass} className="card flex h-[48px] items-center justify-center gap-2 rounded-full px-4 text-[14.5px] font-semibold"><QrCode size={16} /> Pass</Press>
+                </div>
+                <AnimatePresence initial={false}>
+                  {pass && <motion.div key="pass" className="mt-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35, ease: EASE }}><AddPass profile={profile} /></motion.div>}
+                </AnimatePresence>
+              </>
+            ) : <p className="px-1 text-[13px] text-[#7E838A]">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
+          </section>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+const REPORT_REASONS = [
+  { id: 'fake', label: 'Fake-Profil', sub: 'Gibt sich als jemand anderes aus', icon: UserRound },
+  { id: 'spam', label: 'Spam', sub: 'Werbung, Links oder Massennachrichten', icon: Mail },
+  { id: 'abuse', label: 'Unangemessenes Verhalten', sub: 'Belästigung, Beleidigung oder anstößige Inhalte', icon: Flag },
+];
+/** iOS-Aktionsmenü „•••“ für fremde Profile: Melden (→ reports) und Blockieren (→ blocks). */
+function UserActionsSheet({ target, onClose }) {
+  const { reportUser, blockUser } = useApp();
+  const last = useRef(target); if (target) last.current = target; const p = target || last.current;
+  const [view, setView] = useState('menu');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (target) { setView('menu'); setBusy(false); } }, [target]);
+  if (!p) return <Sheet open={false} onClose={onClose} />;
+  const report = async (reason) => { setBusy(true); const ok = await reportUser(p, reason); setBusy(false); if (ok) setView('reported'); };
+  const block = async () => { setBusy(true); const ok = await blockUser(p); setBusy(false); if (ok) onClose(); };
+  const title = { menu: p.name, report: `${p.name} melden`, block: `${p.name} blockieren?`, reported: 'Danke für deine Meldung' }[view];
+  return (
+    <Sheet open={!!target} onClose={onClose} size="auto" title={title} subtitle={view === 'menu' && p.username ? `@${p.username}` : undefined}
+      left={<Avatar src={p.photos[0]} name={p.name} size={32} />}>
+      <div className="px-4">
+        {view === 'menu' && (
+          <>
+            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+              <SettingRow icon={Flag} title="Nutzer melden" sub="Fake-Profil, Spam oder unangemessenes Verhalten" onClick={() => setView('report')} />
+              <SettingRow icon={Ban} title="Nutzer blockieren" sub="Verschwindet überall: Matches, Suche, Karte, Chat" danger onClick={() => setView('block')} />
+            </div>
+            <Press onClick={onClose} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
+          </>
+        )}
+        {view === 'report' && (
+          <>
+            <p className="mb-3 px-1 text-[13.5px] leading-snug text-[#5E6168]">Warum meldest du dieses Profil? Meldungen sind anonym und werden innerhalb von 24 Stunden geprüft.</p>
+            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+              {REPORT_REASONS.map((r) => <SettingRow key={r.id} icon={r.icon} title={r.label} sub={r.sub} onClick={busy ? undefined : () => report(r.id)} />)}
+            </div>
+            <Press onClick={() => setView('menu')} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">{busy ? <Loader2 size={17} className="spin" /> : 'Zurück'}</Press>
+          </>
+        )}
+        {view === 'reported' && (
+          <>
+            <p className="mb-4 px-1 text-[14px] leading-relaxed text-[#3D4148]">Wir prüfen die Meldung innerhalb von 24 Stunden und entfernen Inhalte, die gegen unsere Richtlinien verstoßen. Möchtest du {p.name} zusätzlich blockieren?</p>
+            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Auch blockieren</>}</Press>
+            <Press onClick={onClose} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Fertig</Press>
+          </>
+        )}
+        {view === 'block' && (
+          <>
+            <p className="mb-4 px-1 text-[14px] leading-relaxed text-[#3D4148]">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Matches, Suche, Karte und Chats. Die Person wird nicht benachrichtigt.</p>
+            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Blockieren</>}</Press>
+            <Press onClick={() => setView('menu')} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/* AGB & Datenschutz (App Store Guideline 1.2 & 5.1) – formatierte Info-Sheets */
+const LEGAL = {
+  agb: {
+    title: 'AGB', subtitle: 'Nutzungsbedingungen · Stand Dezember 2026',
+    sections: [
+      ['Geltungsbereich', 'CADENCE hilft dir, Trainingspartner:innen, Sessions und Communitys in deinem Tempo zu finden. Mit der Registrierung akzeptierst du diese Bedingungen.'],
+      ['Konto & Mindestalter', 'Die Nutzung ist ab 18 Jahren erlaubt. Mach wahrheitsgemäße Angaben, nutze nur ein Konto und halte deine Zugangsdaten geheim.'],
+      ['Null Toleranz', 'Belästigende, diskriminierende, sexuell explizite, gewaltverherrlichende oder illegale Inhalte sind verboten – ebenso Fake-Profile, Spam und Werbung. Verstöße führen zur Entfernung der Inhalte und zum dauerhaften Ausschluss.'],
+      ['Melden & Blockieren', 'Über „•••“ kannst du jedes Profil melden oder blockieren. Wir prüfen Meldungen innerhalb von 24 Stunden, entfernen beanstandete Inhalte und sperren verantwortliche Konten.'],
+      ['Sessions & Sicherheit', 'Gemeinsame Trainings finden eigenverantwortlich statt. Triff dich an öffentlichen Orten und achte auf deine Gesundheit – CADENCE ersetzt keine ärztliche Beratung.'],
+      ['Deine Inhalte', 'Du bist für deine Fotos und Texte verantwortlich und erlaubst CADENCE, sie zum Betrieb der App anzuzeigen. Lade nur Fotos hoch, an denen du die Rechte hast.'],
+      ['Kündigung', 'Du kannst dein Konto jederzeit unter Profil → Einstellungen → „Account & alle Daten löschen“ entfernen.'],
+      ['Haftung & Recht', 'Wir haften nur für Vorsatz und grobe Fahrlässigkeit, soweit gesetzlich zulässig. Es gilt deutsches Recht.'],
+    ],
+  },
+  privacy: {
+    title: 'Datenschutz', subtitle: 'Datenschutzerklärung · Stand Dezember 2026',
+    sections: [
+      ['Verantwortlich', 'Verantwortlich ist der Betreiber von CADENCE (siehe Impressum im App Store-Eintrag).'],
+      ['Welche Daten', 'Konto (E-Mail-Adresse oder Apple-ID), Profil (Vorname, @Benutzername, Alter, Stadt, Fotos, Sportarten, Pace, Wochenziel, Prompts, Sichtbarkeit), Aktivität (Likes, Matches, Freundschaften, Nachrichten, Sessions) sowie Meldungen und Blockierungen.'],
+      ['Zweck & Rechtsgrundlage', 'Bereitstellung der App und Vermittlung von Trainingspartner:innen (Art. 6 Abs. 1 lit. b DSGVO); Sicherheit der Community und Bearbeitung von Meldungen (Art. 6 Abs. 1 lit. f DSGVO).'],
+      ['Standort', 'Dein genauer Standort wird nur auf deinem Gerät für die Karte genutzt. In deinem Profil speichern wir höchstens deine Stadt und einen auf rund 1 km gerundeten Punkt.'],
+      ['Selfie-Verifizierung', 'Das Selfie bleibt auf deinem Gerät. Gespeichert wird nur der Status „als echter Mensch verifiziert“.'],
+      ['Hosting & Empfänger', CLOUD
+        ? 'Konto, Profile, Fotos und Nachrichten werden bei Supabase (Datenbank, Authentifizierung, Speicher) verarbeitet. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation). Keine Werbung, kein Verkauf von Daten.'
+        : 'Im Demo-Modus bleiben alle Daten im Speicher deines Browsers. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation).'],
+      ['Sichtbarkeit', 'Dein Profil (ohne E-Mail-Adresse) ist für angemeldete Nutzer:innen sichtbar. Nachrichten sehen nur die Beteiligten. Blockierte Personen sehen dich nicht mehr.'],
+      ['Speicherdauer & Löschung', '„Account & alle Daten löschen“ entfernt Konto, Profil, Fotos, Nachrichten, Likes, Matches, Freundschaften und Sessions sofort und endgültig.'],
+      ['Deine Rechte', 'Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch sowie Beschwerde bei einer Datenschutz-Aufsichtsbehörde.'],
+    ],
+  },
+};
+function LegalSheet({ doc, onClose }) {
+  const last = useRef(doc); if (doc) last.current = doc; const d = LEGAL[doc || last.current];
+  return (
+    <Sheet open={!!doc} onClose={onClose} title={d ? d.title : ''} subtitle={d ? d.subtitle : undefined}>
+      {d && (
+        <div className="px-5 pb-2">
+          {d.sections.map(([h, t], i) => (
+            <section key={h} className={i ? 'mt-5' : 'mt-1'}>
+              <h3 className="text-[15px] font-semibold tracking-[-0.01em]"><span className="tnum text-[#A7ABB1]">{i + 1}.</span> {h}</h3>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-[#3D4148]">{t}</p>
+            </section>
+          ))}
+        </div>
+      )}
+    </Sheet>
   );
 }
 
@@ -4103,8 +5032,12 @@ function AccountsSheet({ open, onClose }) {
 }
 
 function MyProfileView({ onPreview, onAccounts }) {
-  const { profile, setProfile, notify, openWatch, replayIntro, signOut } = useApp();
+  const { uid, profile, setProfile, notify, openWatch, replayIntro, signOut, deleteAccount } = useApp();
   const [editing, setEditing] = useState(null);
+  const [legal, setLegal] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [uname, setUname] = useState(profile.username || ''); const [ust, setUst] = useState('idle');
+  useEffect(() => { if (ust === 'free' && uname !== profile.username) setProfile({ username: uname }); }, [ust, uname]); // eslint-disable-line react-hooks/exhaustive-deps
   const prompts = profile.prompts.length >= 2 ? profile.prompts : [{ q: PROMPTS[0].q, a: '' }, { q: PROMPTS[2].q, a: '' }];
   const setPrompt = (i, v) => { const next = prompts.slice(); next[i] = v; setProfile({ prompts: next }); };
   return (
@@ -4116,8 +5049,10 @@ function MyProfileView({ onPreview, onAccounts }) {
       <Group title="Basics">
         <div className="flex flex-col gap-3 p-4">
           <Field label="Vorname" value={profile.name} onChange={(e) => setProfile({ name: e.target.value.slice(0, 24) })} />
+          <UsernameField value={uname} current={profile.username || ''} uid={uid} onChange={setUname} onStatus={setUst} />
           <Field label="Alter" type="number" inputMode="numeric" value={profile.age} onChange={(e) => setProfile({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
           <CityField city={profile.city} notify={notify} onPick={(v) => setProfile(v)} />
+          <VerifyHuman verified={!!profile.human} onVerified={() => { setProfile({ human: true }); notify('Verifiziert · echter Mensch', ScanFace); }} />
         </div>
       </Group>
       <Group title="Sport & Rhythmus"><div className="p-4"><SportPace p={profile} set={setProfile} /></div></Group>
@@ -4139,8 +5074,23 @@ function MyProfileView({ onPreview, onAccounts }) {
         <SettingRow icon={ArrowLeftRight} title="Account wechseln" onClick={onAccounts} />
         <SettingRow icon={LogOut} title="Abmelden" danger onClick={() => setEditing('logout')} right={null} />
       </Group>
-      <p className="mt-5 px-6 text-center text-[11.5px] leading-snug text-[#A7ABB1]">CADENCE speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter werden nur als gesalzener PBKDF2-Hash abgelegt.</p>
-      <Sheet open={editing === 'logout'} onClose={() => setEditing(null)} size="auto" title="Abmelden?" subtitle="Deine Daten bleiben auf diesem Gerät gespeichert.">
+      <Group title="Rechtliches">
+        <SettingRow icon={FileText} title="AGB" sub="Nutzungsbedingungen & Community-Regeln" onClick={() => setLegal('agb')} />
+        <SettingRow icon={ShieldCheck} title="Datenschutz" sub="Welche Daten CADENCE nutzt – und wofür" onClick={() => setLegal('privacy')} />
+      </Group>
+      <div className="mt-6 px-4">
+        <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(215,0,21,.16)] bg-[#FDEDED] text-[15px] font-semibold text-[#D70015]"><Trash2 size={17} /> Account & alle Daten löschen</Press>
+      </div>
+      <p className="mt-4 px-6 text-center text-[11.5px] leading-snug text-[#A7ABB1]">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : 'Demo-Modus: CADENCE speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.'}</p>
+      <LegalSheet doc={legal} onClose={() => setLegal(null)} />
+      <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Chats, Matches, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
+        <div className="flex flex-col gap-2.5 px-4">
+          <Press disabled={deleting} onClick={async () => { setDeleting(true); const ok = await deleteAccount(); setDeleting(false); if (ok) setEditing(null); }}
+            className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white">{deleting ? <Loader2 size={18} className="spin" /> : <><Trash2 size={17} /> Endgültig löschen</>}</Press>
+          <Press disabled={deleting} onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
+        </div>
+      </Sheet>
+      <Sheet open={editing === 'logout'} onClose={() => setEditing(null)} size="auto" title="Abmelden?" subtitle={ds.cloud ? 'Deine Daten bleiben in deinem CADENCE-Konto gespeichert.' : 'Deine Daten bleiben auf diesem Gerät gespeichert.'}>
         <div className="flex flex-col gap-2.5 px-4">
           <Press onClick={() => { setEditing(null); signOut(); }} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white"><LogOut size={17} /> Abmelden</Press>
           <Press onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
@@ -4151,17 +5101,25 @@ function MyProfileView({ onPreview, onAccounts }) {
 }
 
 function ProfileTab() {
-  const { profile, training, openWatch } = useApp();
+  const { profile, training, openWatch, notify } = useApp();
   const [view, setView] = useState('stats');
   const [preview, setPreview] = useState(false);
   const [accounts, setAccounts] = useState(false);
+  const [pass, setPass] = useState(false);
   const self = useMemo(() => selfView(profile, training), [profile, training]);
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
       <div className="flex items-center justify-end px-4"><WatchPill watch={profile.watch} onClick={openWatch} /></div>
       <div className="mt-2 flex flex-col items-center px-5 text-center">
         <span className="rounded-full bg-white p-[3px] shadow-[0_16px_32px_-16px_rgba(24,26,29,.45)]"><Avatar src={profile.photos[0]} name={profile.name} size={96} /></span>
-        <h1 className="mt-3 text-[28px] font-bold tracking-[-0.03em]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
+        <h1 className="mt-3 flex items-center justify-center gap-2 text-[28px] font-bold tracking-[-0.03em]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}{profile.human && <HumanCheck size={20} />}</h1>
+        {profile.username && (
+          <div className="mt-1 flex items-center gap-1.5">
+            <span className="text-[15px] font-semibold text-[#3D4148]">@{profile.username}</span>
+            <IconBtn label="Profil teilen" onClick={() => shareProfile(profile, notify)} size={30} tone="soft"><Share size={14} /></IconBtn>
+            <IconBtn label="Freundes-Pass mit QR-Code" onClick={() => setPass(true)} size={30} tone="soft"><QrCode size={14} /></IconBtn>
+          </div>
+        )}
         <p className="mt-0.5 flex items-center gap-1.5 text-[14px] text-[#7E838A]"><MapPin size={14} /> {profile.city || 'Ort fehlt'} · {paceStr(profile.pace)} /km · {profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport'}</p>
       </div>
       <div className="mt-5 px-4"><Segmented value={view} onChange={setView} label="Profilbereich" options={[{ value: 'stats', label: 'Statistik', icon: TrendingUp }, { value: 'me', label: 'Profil', icon: Pencil }]} /></div>
@@ -4172,6 +5130,14 @@ function ProfileTab() {
         <div className="px-4 pt-1"><ProfileFlow p={self} me={profile} mode={profile.mode} preview /></div>
       </Sheet>
       <AccountsSheet open={accounts} onClose={() => setAccounts(false)} />
+      <Sheet open={pass} onClose={() => setPass(false)} size="auto" title="Freundes-Pass" subtitle="Zum schnellen Adden scannen lassen">
+        {profile.username && (
+          <div className="px-5">
+            <AddPass profile={profile} />
+            <Press onClick={() => shareProfile(profile, notify)} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Share size={16} /> Link teilen</Press>
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }
@@ -4201,6 +5167,7 @@ function seedData(profile) {
   return {
     ...EMPTY_DATA(), seeded: true,
     matches: { lena: { at: now - 3 * 3600000, day, via: 'seed' } },
+    friends: { noah: { status: 'pending', dir: 'in', at: now - 3600000 } },
     chats: {
       lena: [
         { id: newId('m_'), from: 'lena', type: 'text', text: `Hey ${firstName(profile.name)}! Laut unseren Uhren laufen wir fast exakt dieselbe Pace.`, ts: now - 2.6 * 3600000 },
@@ -4236,6 +5203,10 @@ export default function App() {
   const [match, setMatch] = useState(null);
   const [typing, setTyping] = useState({});
   const [focusId, setFocusId] = useState(null);
+  const [friendsSheet, setFriendsSheet] = useState({ open: false, q: '' });
+  const [userActions, setUserActions] = useState(null);
+  const [peersVer, setPeersVer] = useState(0);
+  const [restoring, setRestoring] = useState(() => CLOUD && typeof location !== 'undefined' && /access_token|refresh_token|[?&]code=/.test(location.hash + location.search));
   const [origin, setOriginState] = useState({ pos: null, approx: true, asked: false });
   const setOrigin = useCallback((patch) => setOriginState((o) => ({ ...o, ...(typeof patch === 'function' ? patch(o) : patch) })), []);
   const [safeTop, setSafeTop] = useState(54);
@@ -4248,13 +5219,21 @@ export default function App() {
   const sim = useRef(new Set());
   const toastT = useRef(0);
   const closers = useRef(new Map()); const stackRef = useRef(stack); stackRef.current = stack;
+  const phaseRef = useRef(phase); phaseRef.current = phase;
+  const chatRef = useRef(chat); chatRef.current = chat;
+  const netT = useRef(0);
 
   const notify = useCallback((text, icon) => {
     clearTimeout(toastT.current);
     setToast({ id: Date.now() + Math.random(), text, icon });
     toastT.current = setTimeout(() => setToast(null), 2800);
   }, []);
-  const onStoreError = useCallback((e) => { if (e && e.code === 'quota') notify('Speicher voll – entferne ein Foto', Camera); }, [notify]);
+  const onStoreError = useCallback((e) => {
+    if (!e) return;
+    if (e.code === 'quota') notify('Speicher voll – entferne ein Foto', Camera);
+    else if (e.code === 'username') { if (phaseRef.current === 'app') notify('Dieser @Benutzername ist bereits vergeben', AtSign); }
+    else if (e.code === 'network' && Date.now() - netT.current > 30000) { netT.current = Date.now(); notify('Offline – Änderungen werden synchronisiert, sobald du wieder online bist', Info); }
+  }, [notify]);
   const flush = useCallback(() => {
     const id = uidRef.current; if (!id) return;
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
@@ -4281,7 +5260,6 @@ export default function App() {
     window.addEventListener('pagehide', f);
     return () => window.removeEventListener('pagehide', f);
   }, [flush]);
-  useEffect(() => { if (SANDBOXED) viewerDownloads(); }, []);
   const later = useCallback((fn, ms) => {
     const owner = uidRef.current;
     const t = setTimeout(() => { sim.current.delete(t); if (uidRef.current === owner) fn(); }, ms);
@@ -4320,7 +5298,7 @@ export default function App() {
 
   /* ── Konto ──────────────────────────────────────────────────────────── */
   const enter = useCallback((b) => {
-    clearSim();
+    clearSim(); PEERS.clear();
     uidRef.current = b.uid; profileRef.current = b.profile; dataRef.current = b.data;
     setUid(b.uid); setProfileState(b.profile); setDataState(b.data);
     setEvents(ds.snapshot().events);
@@ -4332,10 +5310,20 @@ export default function App() {
     await ds.logout();
     // Profil & Daten bleiben bis zur nächsten Anmeldung im Speicher, damit der ausblendende App-Screen
     // sauber weiterrendert; ohne uid wird nichts mehr gespeichert.
-    uidRef.current = null; setUid(null);
-    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null);
+    uidRef.current = null; setUid(null); PEERS.clear();
+    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null); setFriendsSheet({ open: false, q: '' }); setUserActions(null);
     setPhase('auth');
   }, [flush]);
+  /** Account & alle Daten löschen (Cloud: Storage-Dateien + RPC delete_own_account) – danach abgemeldet. */
+  const deleteAccount = useCallback(async () => {
+    const id = uidRef.current; if (!id) return false;
+    clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
+    try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen – bitte erneut versuchen', Trash2); return false; }
+    clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
+    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null); setFriendsSheet({ open: false, q: '' }); setUserActions(null);
+    setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
+    return true;
+  }, [notify]);
   const switchTo = useCallback(async (id, password) => {
     flush();
     const b = await ds.switchAccount(id, { password });
@@ -4344,7 +5332,7 @@ export default function App() {
   const finishOnboarding = () => {
     const p = profileRef.current;
     setProfile({ onboarded: true, step: 5 });
-    if (!dataRef.current.seeded) setData(() => seedData(p));
+    if (!dataRef.current.seeded && !CLOUD) setData(() => seedData(p)); // Cloud: echte Community statt Demo-Daten
     setTabState('home'); setPhase('app');
   };
 
@@ -4353,7 +5341,7 @@ export default function App() {
     setTabState((cur) => { if (cur !== t) fx.tick(); return t; });
     setVisited((v) => (v.has(t) ? v : new Set([...v, t])));
   }, []);
-  const openChat = useCallback((id = null) => setChat({ open: true, id }), []);
+  const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose }), []);
   const markRead = useCallback((id) => setData((d) => { const m = lastMsg(d.chats[id]); if (!m || ((d.reads || {})[id] || 0) >= m.ts) return d; return { ...d, reads: { ...d.reads, [id]: m.ts } }; }), [setData]);
 
   /* ── Sessions & Events ───────────────────────────────────────────────── */
@@ -4366,20 +5354,6 @@ export default function App() {
     const ics = buildICS({ id: s.id, title: `${s.title} · CADENCE`, start: s.start, dur: s.dur || 60, place: s.place || '', lat: s.lat, lng: s.lng,
       desc: `${s.pace ? `Pace: ${s.pace}\n` : ''}Check-in-Code: ${s.code || checkCode(s.id)}\nCADENCE – Same rhythm. Same pace.` });
     const name = `cadence-${new Date(s.start).toISOString().slice(0, 10)}.ics`;
-    if (SANDBOXED) {
-      const dl = await viewerDownloads();
-      if (dl) {
-        try { await dl.save({ filename: name, data: ics }); notify('Kalenderdatei gesichert', CalendarPlus); return; } catch (e) {
-          const code = e && e.code;
-          if (code === 'declined') return;
-          if (code === 'rate_limited') { notify('Einen Moment – dann noch einmal tippen', CalendarPlus); return; }
-          if (code === 'host_unavailable') { notify('Zum Sichern im Browser öffnen', CalendarPlus); return; }
-          if (code === 'extension_not_enabled') { notify('Kalenderdateien sind hier nicht verfügbar', CalendarPlus); return; }
-        }
-      }
-      notify((await copyText(ics)) ? 'Termin kopiert · Vorschau ohne Downloads' : 'Downloads sind in der Vorschau gesperrt', CalendarPlus);
-      return;
-    }
     try { downloadFile(name, ics, 'text/calendar;charset=utf-8'); notify('Kalenderdatei gesichert', CalendarPlus); }
     catch { notify((await copyText(ics)) ? 'Kalendereintrag kopiert' : 'Kalender nicht verfügbar', CalendarPlus); }
   }, [notify]);
@@ -4390,13 +5364,31 @@ export default function App() {
       lat: ev.lat, lng: ev.lng, place: ev.place || placeOf(ev, home), pace: ev.pace, with: (ev.people || []).slice(0, 4), code: checkCode(`${id}:${ev.id}`), createdAt: Date.now(),
     };
     setData((d) => ((d.joined || {})[ev.id] ? d : { ...d, joined: { ...d.joined, [ev.id]: Date.now() }, sessions: [...(d.sessions || []).filter((x) => x.ref !== ev.id), s] }));
+    if (CLOUD && ev.cloud && !opts.local) {
+      ds.joinSession(ev.id, true).catch((e) => {
+        if (/full/.test(String(e && e.message))) { setData((d) => { const j = { ...(d.joined || {}) }; delete j[ev.id]; return { ...d, joined: j, sessions: (d.sessions || []).filter((x) => x.ref !== ev.id) }; }); notify('Diese Session ist leider schon voll', Info); }
+        else notify('Keine Verbindung – Zusage wird nicht synchronisiert', Info);
+      });
+    }
     if (!opts.silent) { fx.sync(); notify(`Du bist dabei · ${ev.title}`, CalendarCheck); }
     if (opts.openPass) setTimeout(() => setTicket(s), 260);
   }, [home, notify, setData]);
   const leaveEvent = useCallback((evId) => {
     setData((d) => { const j = { ...(d.joined || {}) }; delete j[evId]; return { ...d, joined: j, sessions: (d.sessions || []).filter((s) => s.ref !== evId) }; });
+    if (CLOUD && /^[0-9a-f-]{36}$/.test(evId)) ds.joinSession(evId, false).catch(() => {});
     notify('Abgesagt', X);
   }, [notify, setData]);
+  /** Cloud: echte Sessions aller Nutzer:innen laden (inkl. Teilnehmer-Avataren); eigene Zusagen landen im Kalender. */
+  const refreshEvents = useCallback(async () => {
+    if (!CLOUD || !uidRef.current) return;
+    try {
+      const list = await ds.listEvents(); setEvents(list);
+      const me = uidRef.current;
+      list.filter((e) => e.participants.includes(me) && !(dataRef.current.joined || {})[e.id]).forEach((e) => joinEvent(e, { silent: true, local: true }));
+      const missing = [...new Set(list.flatMap((e) => e.people))].filter((x) => !PEERS.has(x)).slice(0, 60);
+      if (missing.length) { await ds.fetchPeers(missing, profileRef.current); setPeersVer((v) => v + 1); }
+    } catch { /* offline: Cache bleibt */ }
+  }, [joinEvent]);
   const saveUserEvent = useCallback(async (ev) => {
     try { setEvents(await ds.saveEvent(ev)); return true; } catch (e) { onStoreError(e); return false; }
   }, [onStoreError]);
@@ -4409,52 +5401,75 @@ export default function App() {
   /* ── Chat ────────────────────────────────────────────────────────────── */
   const commitMessage = useCallback(async (chatId, msg) => {
     const id = uidRef.current; if (!id) return;
+    if (CLOUD) { // optimistisch anzeigen, dann in Supabase speichern (Realtime liefert sie dem Gegenüber)
+      if (msg.type !== 'accept') setData((d) => ({ ...applyMessage(d, id, chatId, { ...msg, pending: true }), reads: { ...d.reads, [chatId]: msg.ts } }));
+      const mark = (patch) => setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).map((x) => (x.id === msg.id ? { ...x, ...patch } : x)) } }));
+      try { await ds.sendMessage(id, chatId, msg); if (uidRef.current === id) mark({ pending: false }); }
+      catch { if (uidRef.current === id) { mark({ pending: false, failed: true }); notify('Nachricht nicht gesendet – keine Verbindung', Send); } }
+      return;
+    }
     flush();
     try {
       const stored = await ds.sendMessage(id, chatId, msg);
       if (uidRef.current !== id) return;
       setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: stored.chats[chatId] }, reads: msg.from === 'me' ? { ...d.reads, [chatId]: msg.ts } : d.reads }));
     } catch (e) { onStoreError(e); }
-  }, [flush, onStoreError, setData]);
+  }, [flush, onStoreError, setData, notify]);
   const reply = useCallback((chatId, text, delay = 1500) => {
     later(() => setTyping((t) => ({ ...t, [chatId]: true })), 500);
-    later(() => { setTyping((t) => ({ ...t, [chatId]: false })); commitMessage(chatId, { id: newId('m_'), from: chatId, type: 'text', text, ts: Date.now() }); }, delay + 500);
+    later(() => { setTyping((t) => ({ ...t, [chatId]: false })); commitMessage(chatId, { id: msgId(), from: chatId, type: 'text', text, ts: Date.now() }); }, delay + 500);
   }, [later, commitMessage]);
   const sendText = useCallback((chatId, text) => {
-    commitMessage(chatId, { id: newId('m_'), from: 'me', type: 'text', text, ts: Date.now() });
+    commitMessage(chatId, { id: msgId(), from: 'me', type: 'text', text, ts: Date.now() });
+    if (CLOUD) return;
     const n = (dataRef.current.chats[chatId] || []).filter((m) => m.from === 'me').length;
     reply(chatId, REPLIES[(n + hashStr(chatId)) % REPLIES.length], 1400 + Math.min(1600, text.length * 18));
   }, [commitMessage, reply]);
-  const confirm = useCallback((chatId, msgId, session) => {
+  const confirm = useCallback((chatId, mid, session) => {
     const p = byId(chatId);
-    const s = { ...session, id: `s_${chatId}_${msgId}`, kind: 'chat', ref: `${chatId}:${msgId}`, with: [chatId], code: checkCode(`${uidRef.current}:${chatId}:${msgId}`), createdAt: Date.now() };
+    const s = { ...session, id: `s_${chatId}_${mid}`, kind: 'chat', ref: `${chatId}:${mid}`, with: [chatId], code: checkCode(`${uidRef.current}:${chatId}:${mid}`), createdAt: Date.now() };
     setData((d) => ({
       ...d,
-      chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).map((m) => (m.id === msgId ? { ...m, status: 'accepted' } : m)) },
+      chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).map((m) => (m.id === mid ? { ...m, status: 'accepted' } : m)) },
       sessions: [...(d.sessions || []).filter((x) => x.ref !== s.ref), s],
     }));
     fx.sync(); notify(`Bestätigt: ${liveLabel(s)}`, CalendarCheck);
     return p;
   }, [notify, setData]);
-  const acceptProposal = useCallback((chatId, msgId) => {
-    const m = (dataRef.current.chats[chatId] || []).find((x) => x.id === msgId); if (!m || m.status === 'accepted') return;
-    confirm(chatId, msgId, m.session);
+  const acceptProposal = useCallback((chatId, mid) => {
+    const m = (dataRef.current.chats[chatId] || []).find((x) => x.id === mid); if (!m || m.status === 'accepted') return;
+    confirm(chatId, mid, m.session);
+    if (CLOUD) { commitMessage(chatId, { id: msgId(), from: 'me', type: 'accept', ref: mid, ts: Date.now() }); return; }
     reply(chatId, `Top, ist eingetragen. Bis ${WDL[new Date(m.session.start).getDay()]}!`, 1300);
-  }, [confirm, reply]);
-  const proposeSession = useCallback((chatId, idea) => {
-    const s = chatSession(profileRef.current, chatId, idea);
-    const msg = { id: newId('m_'), from: 'me', type: 'proposal', session: s, status: 'pending', ts: Date.now() };
+  }, [confirm, reply, commitMessage]);
+  const sendProposal = useCallback((chatId, s) => {
+    const msg = { id: msgId(), from: 'me', type: 'proposal', session: s, status: 'pending', ts: Date.now() };
     commitMessage(chatId, msg);
+    if (CLOUD) return; // echte Zusage kommt per Realtime
     later(() => setTyping((t) => ({ ...t, [chatId]: true })), 700);
     later(() => { setTyping((t) => ({ ...t, [chatId]: false })); confirm(chatId, msg.id, s); }, 2300);
-    later(() => commitMessage(chatId, { id: newId('m_'), from: chatId, type: 'text', text: `Bin dabei! ${WDL[new Date(s.start).getDay()]} um ${timeStr(s.start)} passt perfekt.`, ts: Date.now() }), 2600);
+    later(() => commitMessage(chatId, { id: msgId(), from: chatId, type: 'text', text: `Bin dabei! ${WDL[new Date(s.start).getDay()]} um ${timeStr(s.start)} passt perfekt.`, ts: Date.now() }), 2600);
   }, [commitMessage, later, confirm]);
+  const proposeSession = useCallback((chatId, idea) => sendProposal(chatId, chatSession(profileRef.current, chatId, idea)), [sendProposal]);
+  /** Freund:in mit 1 Tap zu einer Session einladen (als Session-Vorschlag im Chat). */
+  const inviteToSession = useCallback((fid, s) => {
+    sendProposal(fid, { id: newId('p_'), sport: s.sport, title: s.title, short: /km/.test(s.dist || '') ? s.dist : s.title, start: s.start, dur: s.dur || 60, lat: s.lat, lng: s.lng, place: s.place || '', pace: s.pace || '' });
+    const p = byId(fid); fx.tick(); notify(`Einladung an ${p ? p.name : 'deine Freund:in'} gesendet`, Send);
+  }, [sendProposal, notify]);
 
   /* ── Matches ─────────────────────────────────────────────────────────── */
   const like = useCallback((p, note, ctx) => {
     const day = dayKey(); const now = Date.now();
+    const context = ctx && ctx.kind === 'prompt' ? ctx.p.a : ctx && ctx.kind === 'photo' ? 'Zu deinem Foto' : null;
     setData((d) => ({ ...d, likes: { ...d.likes, [p.id]: { at: now, day, note: note || null } } }));
-    const first = note ? [{ id: newId('m_'), from: 'me', type: 'text', text: note, context: ctx && ctx.kind === 'prompt' ? ctx.p.a : ctx && ctx.kind === 'photo' ? 'Zu deinem Foto' : null, ts: now }] : [];
+    if (CLOUD) { // Like in Supabase; ein Trigger legt bei Gegenseitigkeit das Match an
+      ds.like(uidRef.current, p.id, note, context).then((r) => {
+        if (r.matched) { setData((d) => ({ ...d, matches: { ...d.matches, [p.id]: { at: r.at || Date.now(), day, via: 'like' } } })); fx.match(); setMatch(p); socialLoad.current(false); }
+        else notify(profileRef.current.mode === 'dating' ? `Like an ${p.name} gesendet` : `Trainingsanfrage an ${p.name} gesendet`, profileRef.current.mode === 'dating' ? Heart : Send);
+      }).catch(() => notify('Keine Verbindung – Like nicht gesendet', Heart));
+      return;
+    }
+    const first = note ? [{ id: newId('m_'), from: 'me', type: 'text', text: note, context, ts: now }] : [];
     const makeMatch = () => setData((d) => ({ ...d, matches: { ...d.matches, [p.id]: { at: Date.now(), day, via: 'like' } }, chats: { ...d.chats, [p.id]: d.chats[p.id] || first } }));
     if (p.likesYou) {
       later(() => { makeMatch(); fx.match(); setMatch(p); }, 420);
@@ -4471,13 +5486,139 @@ export default function App() {
   }, [later, notify, setData, commitMessage]);
   const pass = useCallback((p) => setData((d) => ({ ...d, passes: { ...d.passes, [p.id]: { at: Date.now(), day: dayKey() } } })), [setData]);
 
+  /* ── Freunde, Melden, Blockieren ─────────────────────────────────────── */
+  const respondFriend = useCallback(async (pid, accept) => {
+    const id = uidRef.current; if (!id) return;
+    setData((d) => { const f = { ...(d.friends || {}) }; if (accept) f[pid] = { ...(f[pid] || {}), status: 'accepted', dir: 'in', at: Date.now() }; else delete f[pid]; return { ...d, friends: f }; });
+    const p = byId(pid);
+    if (accept) { fx.sync(); notify(`Du und ${p ? p.name : 'deine Freund:in'} seid jetzt befreundet`, UserCheck); }
+    if (CLOUD) { try { await ds.respondFriend(id, pid, accept); } catch { notify('Keine Verbindung – bitte erneut versuchen', Info); socialLoad.current(false); } }
+  }, [notify, setData]);
+  const requestFriend = useCallback(async (p) => {
+    const id = uidRef.current; if (!id) return;
+    const prev = (dataRef.current.friends || {})[p.id];
+    if (prev && prev.dir === 'in' && prev.status === 'pending') { respondFriend(p.id, true); return; }
+    setData((d) => ({ ...d, friends: { ...d.friends, [p.id]: { status: 'pending', dir: 'out', at: Date.now() } } }));
+    fx.tick(); notify(`Anfrage an ${p.username ? `@${p.username}` : p.name} gesendet`, UserPlus);
+    if (CLOUD) {
+      try {
+        const st = await ds.requestFriend(id, p.id);
+        if (st === 'accepted') { setData((d) => ({ ...d, friends: { ...d.friends, [p.id]: { status: 'accepted', dir: 'out', at: Date.now() } } })); notify(`Du und ${p.name} seid jetzt befreundet`, UserCheck); }
+      } catch {
+        setData((d) => { const f = { ...(d.friends || {}) }; delete f[p.id]; return { ...d, friends: f }; });
+        notify('Anfrage nicht gesendet – keine Verbindung', UserPlus);
+      }
+      return;
+    }
+    later(() => { // Demo-Modus: die Demo-Person nimmt nach kurzer Zeit an
+      setData((d) => ((d.friends || {})[p.id] ? { ...d, friends: { ...d.friends, [p.id]: { status: 'accepted', dir: 'out', at: Date.now() } } } : d));
+      fx.match(); notify(`${p.name} hat deine Anfrage angenommen`, UserCheck);
+    }, 3200);
+  }, [later, notify, respondFriend, setData]);
+  const reportUser = useCallback(async (p, reason) => {
+    try { await ds.report(uidRef.current, p.id, reason); notify('Meldung gesendet · danke!', Flag); return true; }
+    catch { notify('Meldung nicht gesendet – keine Verbindung', Flag); return false; }
+  }, [notify]);
+  const blockUser = useCallback(async (p) => {
+    try { await ds.block(uidRef.current, p.id); } catch { notify('Blockieren fehlgeschlagen – keine Verbindung', Ban); return false; }
+    setData((d) => { const f = { ...(d.friends || {}) }; delete f[p.id]; return { ...d, blocked: { ...(d.blocked || {}), [p.id]: true }, friends: f }; });
+    setChat((c) => (c.id === p.id ? { open: false, id: null } : c));
+    setMatch((m) => (m && m.id === p.id ? null : m));
+    notify(`${p.name} ist blockiert`, Ban);
+    return true;
+  }, [notify, setData]);
+
+  /* ── Cloud-Sync: Sitzung, Social-Daten, Realtime ─────────────────────── */
+  const socialLoad = useRef(() => {});
+  socialLoad.current = async (announce = false) => {
+    const id = uidRef.current; if (!CLOUD || !id) return;
+    try {
+      const s = await ds.loadSocial(id, profileRef.current);
+      if (uidRef.current !== id || !dataRef.current) return;
+      const before = dataRef.current;
+      if (announce) {
+        const newMatch = Object.keys(s.matches).find((pid) => !(before.matches || {})[pid]);
+        const newReq = Object.keys(s.friends).find((pid) => s.friends[pid].dir === 'in' && s.friends[pid].status === 'pending' && !(before.friends || {})[pid]);
+        const accepted = Object.keys(s.friends).find((pid) => s.friends[pid].status === 'accepted' && (before.friends || {})[pid] && before.friends[pid].status !== 'accepted');
+        if (newMatch && byId(newMatch)) { fx.match(); setMatch(byId(newMatch)); }
+        else if (newReq && byId(newReq)) notify(`Freundschaftsanfrage von ${byId(newReq).name}`, UserPlus);
+        else if (accepted && byId(accepted)) notify(`${byId(accepted).name} hat deine Anfrage angenommen`, UserCheck);
+      }
+      setData((d) => {
+        const chats = { ...s.chats };
+        Object.entries(d.chats || {}).forEach(([cid, list]) => {
+          const extra = (list || []).filter((m) => m.pending && !(chats[cid] || []).some((r) => r.id === m.id));
+          if (extra.length) chats[cid] = [...(chats[cid] || []), ...extra].sort((a, b) => a.ts - b.ts);
+        });
+        return { ...d, matches: s.matches, friends: s.friends, blocked: s.blocked, likes: { ...d.likes, ...s.likes }, chats, sessions: [...(d.sessions || []).filter((x) => x.kind !== 'chat'), ...s.chatSessions] };
+      });
+      setPeersVer((v) => v + 1);
+    } catch { /* offline: Cache bleibt */ }
+  };
+  const onRemoteMessage = useRef(() => {});
+  onRemoteMessage.current = (row) => {
+    const me = uidRef.current; if (!me || !row || !dataRef.current) return;
+    const peer = row.sender_id === me ? row.receiver_id : row.sender_id;
+    if ((dataRef.current.blocked || {})[peer]) return;
+    const m = msgFromRow(row, me);
+    setData((d) => applyMessage({ ...d, chats: { ...d.chats, [peer]: (d.chats[peer] || []).map((x) => (x.id === m.id ? { ...x, pending: false } : x)) } }, me, peer, m));
+    if (row.sender_id === me) return;
+    const show = () => {
+      const p = byId(peer); if (!p) return;
+      if (m.type === 'accept') { fx.sync(); notify(`${p.name} hat zugesagt · im Kalender`, CalendarCheck); return; }
+      if (!(chatRef.current.open && chatRef.current.id === peer)) notify(`${p.name}: ${m.type === 'proposal' ? 'Session-Vorschlag' : m.text}`, m.type === 'proposal' ? CalendarPlus : Send);
+    };
+    if (byId(peer)) show(); else ds.fetchPeers([peer], profileRef.current).then(() => { setPeersVer((v) => v + 1); show(); }).catch(() => {});
+  };
+  useEffect(() => {
+    if (!CLOUD) return undefined;
+    let off = false;
+    ds.restore().then((b) => {
+      if (off) return;
+      setRestoring(false);
+      if (/access_token|refresh_token/.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}`);
+      if (b === undefined) return; // offline: Cache weiterverwenden
+      if (b === null) { if (uidRef.current) signOut(); return; }
+      if (b.uid !== uidRef.current) { enter(b); return; }
+      profileRef.current = b.profile; setProfileState(b.profile); // gleiche Person: Stand aus der Cloud übernehmen
+      if (b.profile.onboarded && phaseRef.current === 'wizard') setPhase('app');
+    });
+    const stop = ds.onAuth((event) => { if (event === 'SIGNED_OUT' && uidRef.current) signOut(); });
+    return () => { off = true; stop(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!CLOUD || !uid) return undefined;
+    socialLoad.current(false);
+    let t = 0;
+    const soon = () => { clearTimeout(t); t = setTimeout(() => socialLoad.current(true), 400); };
+    const stop = ds.subscribe(uid, { message: (row) => onRemoteMessage.current(row), social: soon });
+    const onVis = () => { if (document.visibilityState === 'visible') socialLoad.current(true); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearTimeout(t); stop(); document.removeEventListener('visibilitychange', onVis); };
+  }, [uid]);
+  // Deep Link ?add=username (QR-Code des Freundes-Passes) → „Freunde finden“ mit Suche
+  useEffect(() => {
+    if (phase !== 'app' || typeof location === 'undefined') return;
+    const sp = new URLSearchParams(location.search); const add = sp.get('add'); if (!add) return;
+    sp.delete('add'); history.replaceState(null, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`);
+    setFriendsSheet({ open: true, q: `@${cleanUsername(add)}` });
+  }, [phase]);
+  // Watch-/Health-Sync (Web: Watch-Status · Capacitor: HealthKit, siehe syncWatchHealthData)
+  const health = useRef(null);
+  useEffect(() => {
+    if (phase !== 'app' || !profile || !profile.watch) return;
+    syncWatchHealthData(profile, uid).then((h) => { health.current = h; }).catch(() => {});
+  }, [phase, uid, profile && profile.watch]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ── Abgeleitete Werte ───────────────────────────────────────────────── */
   const now = useNow(60000);
   const training = useMemo(() => (profile ? trainingFor({ ...profile, id: uid || 'guest' }) : null), [profile && profile.pace, profile && profile.goal, uid, now - (now % 3600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const sessions = useMemo(() => (data ? [...(data.sessions || [])].sort((a, b) => a.start - b.start) : []), [data]);
   const upcoming = useMemo(() => sessions.find((s) => s.start + (s.dur || 60) * 60000 > now) || null, [sessions, now]);
-  const daily = useMemo(() => (profile && data ? dailyProfiles(profile, data, now) : { todays: [], remaining: [], total: 0 }), [profile, data, now]);
-  const unread = useMemo(() => (data ? Object.keys(data.matches || {}).filter((id) => isUnread(data, id)).length : 0), [data]);
+  const daily = useMemo(() => (profile && data ? dailyProfiles(profile, data, now) : { todays: [], remaining: [], total: 0 }), [profile, data, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unread = useMemo(() => (data ? chatIds(data).filter((id) => isUnread(data, id)).length : 0), [data, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const friendIds = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'accepted' && !(data.blocked || {})[id] && byId(id)) : []), [data, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const friendReqs = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'pending' && data.friends[id].dir === 'in' && !(data.blocked || {})[id]).length : 0), [data]);
 
   const ctx = {
     uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, daily, typing, home, origin, setOrigin,
@@ -4485,6 +5626,8 @@ export default function App() {
     focusId, clearFocus: () => setFocusId(null), focusMatch: (id) => { setFocusId(id); setTab('matches'); },
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, like, pass,
     signOut, switchTo, replayIntro: () => { flush(); setPhase('replay'); },
+    peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
+    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount,
   };
 
   const depth = stack.length;
@@ -4509,7 +5652,7 @@ export default function App() {
                 )}
                 {phase === 'auth' && (
                   <motion.div key="auth" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.45, ease: EASE } }}>
-                    <AuthScreen onAuthed={enter} />
+                    <AuthScreen onAuthed={enter} restoring={restoring} />
                   </motion.div>
                 )}
                 {phase === 'wizard' && profile && (
@@ -4537,7 +5680,7 @@ export default function App() {
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             {phase === 'app' && profile && data && (
               <>
-                <MessagesSheet open={chat.open} chatId={chat.id} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
+                <MessagesSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
                 <EventSheet ev={eventSheet} onClose={() => setEventSheet(null)} />
                 <PlannedSheet open={planned} onClose={() => setPlanned(false)} />
                 <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
@@ -4546,10 +5689,12 @@ export default function App() {
                     <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify(`Watch connected · ${watchName(w)}`, Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Watch getrennt', Watch); }} />
                   </div>
                 </Sheet>
-                <MatchOverlay p={match} onClose={() => setMatch(null)} onMessage={() => { const p = match; setMatch(null); setTimeout(() => openChat(p.id), 280); }} />
+                <MatchOverlay p={match} onClose={() => setMatch(null)} onMessage={() => { const p = match; setMatch(null); setTimeout(() => openChat(p.id, { propose: true }), 280); }} />
+                <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
+                <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
               </>
             )}
-            <Toast toast={toast} />
+            <Toast toast={toast} depth={depth} />
           </AppCtx.Provider>
         </LayerCtx.Provider>
       </SheetCtx.Provider>

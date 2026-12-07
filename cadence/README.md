@@ -10,15 +10,25 @@ mehrschichtigen Schatten, SF-Schrift und Instrument Serif für Headlines.
 | `index.html` | Fertig gebaute, eigenständige Version: im Browser öffnen. Fotos und Leaflet kommen vom CDN |
 | `build.mjs` | Baut `index.html` aus `App.jsx` (esbuild + Tailwind, nur genutzte Klassen) |
 | `main.jsx` | Einstiegspunkt für den Build |
+| `supabase.sql` | Komplettes Backend-Schema für den Supabase SQL Editor (Tabellen, RLS, Storage, Realtime) |
+| `capacitor.config.json` | iOS-App-Hülle für Capacitor (App Store) |
 
 ## Starten und bauen
 
-- **Sofort:** `index.html` im Browser öffnen.
+- **Live:** https://aeeek111111-cloud.github.io/operation-stage/cadence/ (GitHub Pages).
+  Auf dem iPhone in Safari öffnen → Teilen → „Zum Home-Bildschirm“: läuft dann als
+  Vollbild-App (PWA mit Icon und Safe Areas).
+- **Sofort lokal:** `index.html` im Browser öffnen.
 - **Neu bauen:** `npm install && npm run build`
 - **Offline-Variante:** `npm run build:offline` erzeugt `dist/` mit lokal gebündelten Fotos
   und eingebettetem Leaflet. Gedacht für Umgebungen ohne externe Bilder und Skripte.
 - **In ein eigenes Projekt:** `App.jsx` kopieren, die Pakete aus `package.json` installieren,
   die Datei in Tailwinds `content`-Liste aufnehmen.
+
+- **iOS-App (Capacitor):** `npm run cap:www`, dann `npx cap add ios` und `npx cap open ios`
+  (Xcode auf dem Mac). Die Assets verwenden relative Pfade. Für den Login per E-Mail-Link oder
+  Apple im Supabase-Dashboard zusätzlich eine Redirect-URL wie `cadence://auth` eintragen
+  und als Deep Link registrieren. HealthKit-Anbindung: `syncWatchHealthData()` in `App.jsx`.
 
 Auf dem Desktop läuft die App in einem iPhone-Rahmen (mit Dynamic Island und Live Activity),
 auf dem Handy randlos im Vollbild mit Safe Areas.
@@ -85,16 +95,30 @@ auf dem Handy randlos im Vollbild mit Safe Areas.
 **Sounds**: vier synthetisierte Klänge (Intro-Chime, Crown-Tick, Watch-Sync, Match-Puls),
 Master-Gain höchstens 0,08. Im iOS-Lautlos-Modus bleiben sie stumm.
 
-## Daten
+## Daten und Backend
 
-`DataService` speichert alles lokal im `localStorage` des Browsers. Ist der Speicher nicht
-verfügbar, hält es die Daten im Arbeitsspeicher. Gespeichert wird entprellt und beim
-Verlassen der Seite. Alle Methoden sind `async`, z. B.:
-- `register`, `login`, `switchAccount`
-- `updateProfile`, `saveData`, `sendMessage`
-- `saveEvent`
+Ganz oben in `App.jsx` stehen `SUPABASE_URL` und `SUPABASE_ANON_KEY`:
+- **Beide gesetzt:** Cloud-Modus. `CloudBackend` nutzt Supabase für Accounts, Profile,
+  `@username`, Fotos (Bucket `avatars`), Likes/Matches, Freundschaften, Chat (Realtime),
+  Sessions auf der Karte, Melden, Blockieren und Account-Löschung.
+- **Beide leer:** lokaler Demo-Modus. `DataService` speichert alles im `localStorage`.
 
-Für ein echtes Backend (z. B. Supabase oder Firebase) reicht eine Klasse mit denselben Methoden.
+Einrichtung in Supabase:
+1. **SQL Editor:** `supabase.sql` komplett ausführen.
+2. **Authentication → URL Configuration:** Site URL
+   `https://aeeek111111-cloud.github.io/operation-stage/cadence/` setzen und dieselbe
+   Adresse unter Redirect URLs eintragen.
+3. **Authentication → Providers:**
+   - E-Mail ist aktiv. Mit „Confirm email“ zeigt die App nach der Registrierung den Hinweis
+     auf die Bestätigungsmail.
+   - Für „Mit Apple anmelden“ den Apple-Provider mit Service ID und Schlüssel einrichten.
+4. **Moderation:** Meldungen stehen in der Tabelle `reports` (Status `open`).
+
+Hinweis:
+- Einladungscode (`REQUIRE_INVITE_CODE`) und Selfie-Verifizierung (`is_human_verified`) werden
+  nur in der App geprüft.
+- Für einen echten Ausweis- oder Selfie-Abgleich braucht es einen Prüfdienst auf dem Server
+  (z. B. eine Edge Function).
 
 ## Eingebettete Vorschauen
 
@@ -103,7 +127,7 @@ Downloads gesperrt. Die App erkennt das und weicht aus:
 - stilisierte Vektor-Karte statt CARTO-Kacheln;
 - Wohnort statt GPS;
 - Schnellauswahl statt Nominatim;
-- Kalenderdatei über die Download-Freigabe des Viewers (`downloads`-Fähigkeit). Fehlt sie, wird der Eintrag in die Zwischenablage kopiert.
+- Kalendereintrag in die Zwischenablage, wenn kein Download möglich ist.
 
 ## Quellen und Lizenzen
 

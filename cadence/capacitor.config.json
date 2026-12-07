@@ -1,0 +1,6 @@
+{
+  "appId": "app.cadence.rhythm",
+  "appName": "CADENCE",
+  "webDir": "www",
+  "ios": { "contentInset": "never", "backgroundColor": "#F7F6F2" }
+}
