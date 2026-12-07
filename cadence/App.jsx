@@ -27,6 +27,7 @@ import {
   EyeOff, Waves, SlidersHorizontal, Map as MapIcon, List, Ticket, LogOut, ArrowLeftRight, RotateCcw,
   Volume2, Camera, Trash2, Mail, ArrowRight, HeartPulse, Sunrise, Loader2, Info, Navigation, Minus, Hourglass,
   CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, QrCode, Flag, Ban, AtSign, FileText, UserCheck, Euro,
+  PersonStanding, Crown, HandHeart, Pause, Play, Square,
 } from 'lucide-react';
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -550,6 +551,86 @@ const sharedLine = (me, p) => {
 /* Trainingswerte ausschließlich aus echten Aktivitäten (Apple Health, .GPX-Import, manuell eingetragen) – keine erfundenen Werte. */
 const RUN_SPORTS = new Set(['run', 'trail']);
 const isRun = (a) => RUN_SPORTS.has(a.sport) && a.km > 0.3 && a.min > 0;
+/* Live-Training, Workout-Analyse & Monats-Rivalität: deterministische Engine direkt im Code (keine API, keine erfundenen Werte). */
+const WALK_SPORT = { label: 'Gehen', short: 'Gehen', icon: PersonStanding };
+const sportOf = (k) => SPORTS[k] || (k === 'walk' ? WALK_SPORT : SPORTS.hybrid);
+const FOOT = new Set(['run', 'trail', 'walk']);
+/** Schrittlänge in m: Gehen fest, Laufen aus der Geschwindigkeit über die Pace-Cadence (wie trainingFrom) */
+const strideM = (sport, v) => {
+  if (sport === 'bike' || sport === 'swim' || sport === 'tennis') return 0;
+  if (sport === 'walk') return 0.74;
+  if (sport === 'hybrid' || sport === 'strength') return 0.78;
+  if (!(v > 0.8)) return sport === 'trail' ? 0.9 : 1.0;
+  const cad = clamp(212 - 1000 / v / 9.5, 150, 188);
+  return clamp((v * 60) / cad, 0.6, 1.9);
+};
+const estSteps = (a) => {
+  if (+a.steps > 0) return Math.round(+a.steps);
+  if (!FOOT.has(a.sport) || !(a.km > 0)) return 0;
+  const st = strideM(a.sport, a.min > 0 ? (a.km * 1000) / (a.min * 60) : 0);
+  return st > 0 ? Math.round((a.km * 1000) / st) : 0;
+};
+const monthKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
+const clockStr = (sec) => { const s = Math.max(0, Math.floor(sec)); const h = Math.floor(s / 3600); return h ? `${h}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}` : `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
+/** Monats-Kennzahlen für die Rivalität: km (alle Sportarten), Schritte (Aktivitäten bzw. Apple Health), schnellste Lauf-Pace (≥ 1 km) & Top-Speed zu Fuß */
+function monthFrom(acts, hk, now = Date.now()) {
+  const m0 = new Date(now); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const list = (acts || []).filter((a) => a && Number.isFinite(a.start) && a.start >= m0.getTime() && a.start <= now + 60000);
+  const km = list.reduce((s, a) => s + Math.max(0, +a.km || 0), 0);
+  const actSteps = list.reduce((s, a) => s + estSteps(a), 0);
+  const hkSteps = hk && Array.isArray(hk.stepDays) ? hk.stepDays.filter((d) => d && d.t >= m0.getTime()).reduce((s, d) => s + Math.max(0, +d.v || 0), 0) : 0;
+  const runs = list.filter((a) => isRun(a) && a.km >= 1);
+  const paces = runs.map((a) => (a.min * 60) / a.km).filter((p) => p >= 150 && p <= 1200);
+  const speeds = list.filter((a) => FOOT.has(a.sport)).map((a) => Math.max(+a.maxKmh || 0, isRun(a) ? (a.km / a.min) * 60 : 0)).filter((v) => v > 0 && v <= 40);
+  return {
+    key: monthKey(now), km: Math.round(km * 10) / 10, steps: Math.round(Math.max(actSteps, hkSteps)),
+    bestPace: paces.length ? Math.round(Math.min(...paces)) : null, maxKmh: speeds.length ? Math.round(Math.max(...speeds) * 10) / 10 : 0,
+  };
+}
+const EFFORT_ZONES = [
+  { max: 2.9, name: 'Sehr locker · Regeneration', tone: '#6E8A66' }, { max: 4.9, name: 'Locker · Grundlage', tone: '#6E8A66' },
+  { max: 7.4, name: 'Tempo · Aerobe Schwelle', tone: '#C98A2E' }, { max: 10, name: 'Hoch · Leistungsreiz', tone: '#C2502D' },
+];
+const effortZone = (e) => EFFORT_ZONES.find((z) => e <= z.max) || EFFORT_ZONES[3];
+/** Coach-Engine: Anstrengung 1–10 aus Herzfrequenz (falls vorhanden) oder Pace relativ zum eigenen Schnitt + Dauer; dazu 2 ehrliche Sätze. */
+function analyzeWorkout(a, profile, tr) {
+  const sp = a.sport; const km = Math.max(0, +a.km || 0); const min = Math.max(0, +a.min || 0);
+  const pace = km >= 0.2 && min > 0 ? (min * 60) / km : null;
+  const kmh = km > 0 && min > 0 ? (km / min) * 60 : 0;
+  const steps = estSteps(a); const maxKmh = +a.maxKmh || 0;
+  const hr = +a.hr >= 40 && +a.hr <= 230 ? Math.round(+a.hr) : null;
+  const age = parseInt(profile && profile.age, 10) || 30; const hrMax = Math.round(208 - 0.7 * age);
+  const base = (tr && tr.hasPace ? tr.avgPace : profile && profile.pace) || 330;
+  const runLike = sp === 'run' || sp === 'trail';
+  let e;
+  if (hr) e = 2 + ((hr / hrMax) - 0.55) * 20;
+  else if (runLike && pace) e = 5 + ((base / pace) - 1) * 18 + (sp === 'trail' ? 0.8 : 0);
+  else if (sp === 'walk') e = 2 + clamp(kmh - 4.5, 0, 3) * 0.8;
+  else if (sp === 'bike' && kmh > 0) e = 3.5 + (kmh - 20) * 0.18;
+  else e = { hybrid: 6, strength: 5, swim: 5.5, tennis: 5.5 }[sp] || 5;
+  e += clamp((min - 45) / 30, -1.2, 2.2) * 0.8;
+  const effort = Number.isFinite(+a.rpe) && +a.rpe >= 1 ? clamp(Math.round(+a.rpe * 10) / 10, 1, 10) : clamp(Math.round(e * 10) / 10, 1, 10);
+  const zone = effortZone(effort);
+  const tail = `${maxKmh > 0 ? `, Top-Speed ${de(maxKmh)} km/h` : ''}${steps > 0 && sp !== 'walk' ? `, ${steps.toLocaleString('de-DE')} Schritte` : ''}`;
+  const hrTxt = hr ? ` Ø-Puls ${hr} bpm (${Math.round((hr / hrMax) * 100)} % deines geschätzten Maximalpulses).` : '';
+  let s1;
+  if (runLike && pace) {
+    const d = Math.round(base - pace);
+    s1 = Math.abs(d) < 8 ? `Mit ${paceStr(pace)} /km liefst du ziemlich genau deinen Schnitt von ${paceStr(base)} /km${tail}.`
+      : d > 0 ? `Mit ${paceStr(pace)} /km warst du ${d} s/km schneller als dein Schnitt (${paceStr(base)} /km)${tail}.`
+        : `Mit ${paceStr(pace)} /km bliebst du ${-d} s/km ruhiger als dein Schnitt (${paceStr(base)} /km)${tail}.`;
+  } else if (sp === 'walk' && km > 0) s1 = `${de(km)} km Gehen mit Ø ${de(kmh)} km/h${steps ? ` und ${steps.toLocaleString('de-DE')} Schritten` : ''}.`;
+  else if (sp === 'bike' && km > 0) s1 = `Ø ${de(kmh)} km/h über ${de(km)} km${maxKmh > 0 ? `, in der Spitze ${de(maxKmh)} km/h` : ''}.`;
+  else s1 = `${hm(min)} ${sportOf(sp).label}${km > 0 ? ` über ${de(km)} km` : ''}${steps > 0 ? ` mit ${steps.toLocaleString('de-DE')} Schritten` : ''}.`;
+  const s2 = effort >= 8 ? 'Starker Reiz: Gönn dir 48 Stunden locker oder Pause, bevor die nächste harte Einheit kommt.'
+    : effort >= 6.5 ? 'Morgen bewusst locker bleiben – 30 bis 40 Minuten in Zone 2 festigen die Form, ohne Ermüdung aufzustapeln.'
+      : effort >= 4.5 ? 'Solide Basis: Die nächste Einheit darf ein kurzer Tempoblock sein, zum Beispiel 4 × 4 Minuten zügig.'
+        : sp === 'walk' ? 'Gehen zählt: Für mehr Reiz baue beim nächsten Mal drei bis vier zügige Minuten-Blöcke ein.'
+          : 'Ideal zur Erholung – morgen ist Raum für eine Qualitätseinheit oder einen längeren Lauf.';
+  const note = (a.note && typeof a.note === 'string' ? a.note : `${s1}${hrTxt} ${s2}`).slice(0, 600);
+  return { effort, zone, note, pace, kmh, steps, maxKmh, hr, km, min };
+}
+const withAnalysis = (a, profile, tr) => { const r = analyzeWorkout(a, profile, tr); return { ...a, steps: r.steps, rpe: r.effort, note: r.note }; };
 function trainingFrom(profile, acts, hk) {
   const goal = profile.goal || { type: 'km', value: 42 };
   const sessionsGoal = goal.type === 'sessions' ? goal.value : clamp(Math.round(goal.value / 8), 2, 7);
@@ -873,6 +954,12 @@ class DataService {
   async listActivities() { return null; }
   async saveActivities() { return true; }
   async syncStats() { return true; }
+  async listPings() { return null; }
+  async addPing() { return null; }
+  async deletePings() { return true; }
+  async toggleKudos() { return null; }
+  async refreshStreaks() { return null; }
+  async peerMonths() { return 0; }
   async uploadPhoto(uid, dataUrl) { return dataUrl; }
   async removePhoto() { return true; }
   async usernameFree(uid, name) {
@@ -947,6 +1034,16 @@ const profileFromRow = (r) => ({
   goal: r.goal && typeof r.goal === 'object' && r.goal.type ? r.goal : { type: 'km', value: 42 },
   prompts: Array.isArray(r.prompts) ? r.prompts.filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string') : [], mode: r.mode || 'sport', watch: r.watch || null, username: r.username || '', human: !!r.is_human_verified, onboarded: !!r.onboarded,
 });
+/** Monats-Summen fürs 1v1 (Freund:innen sehen nur diese Zahlen, nie Rohdaten) */
+const monthFromRow = (r) => ({ key: typeof r.month_key === 'string' ? r.month_key : '', km: Number(r.month_km) || 0, steps: Number(r.month_steps) || 0, pace: Number(r.month_best_pace) > 0 ? Number(r.month_best_pace) : null, kmh: Number(r.month_max_kmh) || 0 });
+/** status_pings-Zeile → Ping (Spontan-Status oder geteiltes Training) */
+const pingFromRow = (r) => {
+  if (!r || typeof r.id !== 'string' || typeof r.user_id !== 'string') return null;
+  const exp = Date.parse(r.expires_at); const at = Date.parse(r.created_at);
+  if (!Number.isFinite(exp) || !Number.isFinite(at)) return null;
+  return { id: r.id, uid: r.user_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'run', label: typeof r.label === 'string' ? r.label.slice(0, 140) : '', kind: r.kind === 'workout' ? 'workout' : 'plan',
+    effort: r.effort == null ? null : Number(r.effort), kudos: Array.isArray(r.kudos_ids) ? r.kudos_ids.filter((x) => typeof x === 'string') : [], at, exp };
+};
 /** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). */
 function peerFromRow(r, me) {
   const sports = (r.sports || []).filter((s) => SPORTS[s]);
@@ -959,7 +1056,7 @@ function peerFromRow(r, me) {
     dist: here && r.lat != null ? Math.round(haversine(here, { lat: r.lat, lng: r.lng }) * 10) / 10 : null, city: r.city || '',
     photos: photos.length ? photos : [null], prompts: (Array.isArray(r.prompts) ? r.prompts : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) })), watch: r.watch || null,
     weekly: `${de(Number(r.week_km) || 0)} km`, goal: goalStr(goal), dating: r.mode === 'dating', online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
-    likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']],
+    likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']], month: monthFromRow(r),
   };
 }
 /** Session-Vorschlag aus einer fremden Nachricht: nur erwartete Felder, typgeprüft. */
@@ -1282,12 +1379,13 @@ class CloudBackend extends DataService {
   /** Eigene Aktivitäten (RLS: nur eigene Zeilen) der letzten 35 Tage. */
   async listActivities(uid) {
     const sb = await this.client();
-    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source').eq('user_id', uid)
+    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source,steps,max_kmh,avg_hr,rpe_effort,analysis_note').eq('user_id', uid)
       .gte('start_at', new Date(Date.now() - 35 * 86400000).toISOString()).order('start_at', { ascending: false }).limit(400);
     if (error) throw this._err(error);
     return (data || []).map((r) => ({
       id: r.ext_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'other', start: Date.parse(r.start_at), km: Number(r.km) || 0, min: Number(r.minutes) || 0,
-      kcal: r.kcal == null ? null : Number(r.kcal), source: r.source, synced: true,
+      kcal: r.kcal == null ? null : Number(r.kcal), source: r.source, synced: true, steps: Number(r.steps) || 0, maxKmh: Number(r.max_kmh) || 0,
+      hr: r.avg_hr == null ? null : Number(r.avg_hr), rpe: r.rpe_effort == null ? null : Number(r.rpe_effort), note: typeof r.analysis_note === 'string' ? r.analysis_note.slice(0, 600) : '',
     })).filter((x) => Number.isFinite(x.start));
   }
   async saveActivities(uid, list) {
@@ -1296,17 +1394,74 @@ class CloudBackend extends DataService {
     const { error } = await sb.from('activities').upsert(list.map((x) => ({
       user_id: uid, ext_id: String(x.id).slice(0, 120), sport: String(x.sport || 'run').slice(0, 24), start_at: new Date(x.start).toISOString(),
       km: clamp(Math.round((+x.km || 0) * 100) / 100, 0, 1000), minutes: clamp(Math.round(+x.min || 0), 0, 2880),
-      kcal: x.kcal == null ? null : clamp(Math.round(+x.kcal || 0), 0, 20000), source: ['manual', 'gpx', 'health'].includes(x.source) ? x.source : 'manual',
+      kcal: x.kcal == null ? null : clamp(Math.round(+x.kcal || 0), 0, 20000), source: ['manual', 'gpx', 'health', 'gps'].includes(x.source) ? x.source : 'manual',
+      steps: clamp(Math.round(+x.steps || 0), 0, 500000), max_kmh: clamp(Math.round((+x.maxKmh || 0) * 10) / 10, 0, 150),
+      avg_hr: +x.hr >= 30 && +x.hr <= 240 ? Math.round(+x.hr) : null, rpe_effort: +x.rpe >= 1 && +x.rpe <= 10 ? Math.round(+x.rpe * 10) / 10 : null,
+      analysis_note: typeof x.note === 'string' ? x.note.slice(0, 600) : '',
     })), { onConflict: 'user_id,ext_id' });
     if (error) throw this._err(error);
     return true;
   }
   /** Wochen-km fürs eigene Profil (andere sehen nur diese Zahl, nie die einzelnen Aktivitäten). */
-  async syncStats(uid, weekKm) {
+  async syncStats(uid, weekKm, m) {
     const sb = await this.client();
-    const { error } = await sb.from('profiles').update({ week_km: clamp(Math.round((+weekKm || 0) * 10) / 10, 0, 2000) }).eq('id', uid);
+    const row = { week_km: clamp(Math.round((+weekKm || 0) * 10) / 10, 0, 2000) };
+    if (m && /^\d{4}-\d{2}$/.test(m.key)) {
+      Object.assign(row, {
+        month_key: m.key, month_km: clamp(Math.round((+m.km || 0) * 10) / 10, 0, 20000), month_steps: clamp(Math.round(+m.steps || 0), 0, 50000000),
+        month_best_pace: m.bestPace >= 90 && m.bestPace <= 1800 ? Math.round(m.bestPace) : null, month_max_kmh: clamp(Math.round((+m.maxKmh || 0) * 10) / 10, 0, 120),
+      });
+    }
+    const { error } = await sb.from('profiles').update(row).eq('id', uid);
     if (error) throw this._err(error);
     return true;
+  }
+  /* ── Freunde-Puls (status_pings), Kudos & Duo-Flammen (friend_streaks) ── */
+  async listPings() {
+    const sb = await this.client();
+    const { data, error } = await sb.from('status_pings').select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at')
+      .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(80);
+    if (error) throw this._err(error);
+    return (data || []).map(pingFromRow).filter(Boolean);
+  }
+  async addPing(uid, p) {
+    const sb = await this.client();
+    const { data, error } = await sb.from('status_pings').insert({
+      user_id: uid, sport: String(p.sport || 'run').slice(0, 24), label: String(p.label || '').slice(0, 140), kind: p.kind === 'workout' ? 'workout' : 'plan',
+      effort: +p.effort >= 1 && +p.effort <= 10 ? Math.round(+p.effort * 10) / 10 : null, expires_at: new Date(Date.now() + clamp(+p.ttl || 0, 60000, 60 * 3600000)).toISOString(),
+    }).select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at').single();
+    if (error) throw this._err(error);
+    return pingFromRow(data);
+  }
+  async deletePings(uid, kind) {
+    const sb = await this.client();
+    const { error } = await sb.from('status_pings').delete().eq('user_id', uid).eq('kind', kind === 'workout' ? 'workout' : 'plan');
+    if (error) throw this._err(error);
+    return true;
+  }
+  async toggleKudos(pid) {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('toggle_ping_kudos', { pid });
+    if (error) throw this._err(error);
+    return Array.isArray(data) ? data.filter((x) => typeof x === 'string') : null;
+  }
+  /** Zündet/verlängert gemeinsame Wochen-Flammen serverseitig und liefert alle brennenden: { freundId: { weeks, lit } } */
+  async refreshStreaks() {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('refresh_friend_streaks');
+    if (error) throw this._err(error);
+    const out = {};
+    (data || []).forEach((r) => { if (r && typeof r.friend_id === 'string' && r.weeks > 0) out[r.friend_id] = { weeks: Math.min(999, r.weeks | 0), lit: !!r.lit_this_week }; });
+    return out;
+  }
+  /** Nur Monats-/Wochen-Summen der Freund:innen nachladen (leicht, für die Rivalität) */
+  async peerMonths(ids) {
+    const want = [...new Set(ids)].filter((id) => id && /^[0-9a-f-]{36}$/.test(id)); if (!want.length) return 0;
+    const sb = await this.client();
+    const { data, error } = await sb.from('profiles').select('id,week_km,month_key,month_km,month_steps,month_best_pace,month_max_kmh').in('id', want);
+    if (error) throw this._err(error);
+    (data || []).forEach((r) => { const p = PEERS.get(r.id); if (p) PEERS.set(r.id, { ...p, month: monthFromRow(r), weekly: `${de(Number(r.week_km) || 0)} km` }); });
+    return (data || []).length;
   }
   /* ── Sport-Hub: Clubs (RLS: öffentliche, eigene, mit Mitgliedschaft), Beitritte und Anfragen ── */
   async listClubs() {
@@ -1432,24 +1587,39 @@ const HealthBridge = {
       H.queryAggregated({ dataType: 'distance', startDate: from(6), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
       H.queryAggregated({ dataType: 'calories', startDate: from(0), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
       H.queryWorkouts({ startDate: from(29), endDate: end, limit: 200, ascending: false }).catch(() => null),
-      H.queryAggregated({ dataType: 'steps', startDate: from(0), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
+      H.queryAggregated({ dataType: 'steps', startDate: from(30), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
     ]);
-    const steps = ((st && st.samples) || []).reduce((t, s) => t + Math.max(0, +s.value || 0), 0);
+    // Schritte der letzten 31 Tage (zählt jedes iPhone – auch komplett ohne Smartwatch)
+    const stepDays = ((st && st.samples) || []).map((s) => { const d = new Date(s.startDate); d.setHours(0, 0, 0, 0); return { t: d.getTime(), v: Math.max(0, Math.round(+s.value || 0)) }; }).filter((x) => Number.isFinite(x.t));
+    const steps = stepDays.filter((x) => x.t >= d0.getTime()).reduce((t, x) => t + x.v, 0);
+    // Ø-Herzfrequenz je Workout (falls Uhr/Brustgurt Puls in Apple Health schreibt)
+    const rawW = (wk && wk.workouts) || [];
+    const hrOf = async (w) => {
+      try {
+        const s = Date.parse(w.startDate); const e = w.endDate ? Date.parse(w.endDate) : s + (+w.duration || 0) * 1000;
+        if (!Number.isFinite(s) || !(e > s)) return null;
+        const res = await H.queryAggregated({ dataType: 'heartRate', startDate: new Date(s).toISOString(), endDate: new Date(e).toISOString(), bucket: 'day', aggregation: 'average' });
+        const v = ((res && res.samples) || []).map((x) => +x.value).filter((x) => x >= 35 && x <= 230);
+        return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+      } catch { return null; }
+    };
+    const hrs = await Promise.all(rawW.slice(0, 25).map(hrOf));
     const days = Array(7).fill(0);
     ((dist && dist.samples) || []).forEach((s) => {
       const d = new Date(s.startDate); d.setHours(0, 0, 0, 0);
       const i = 6 - Math.round((d0 - d) / 86400000); if (i >= 0 && i < 7) days[i] += Math.max(0, +s.value || 0) / 1000; // Meter → km
     });
     const kcal = ((cal && cal.samples) || []).reduce((t, s) => t + Math.max(0, +s.value || 0), 0);
-    const workouts = ((wk && wk.workouts) || []).map((w) => {
+    const workouts = rawW.map((w, i) => {
       const start = Date.parse(w.startDate); const min = Math.round((+w.duration || 0) / 60);
       if (!Number.isFinite(start) || min <= 0) return null;
       return {
         id: `hk:${String(w.platformId || `${w.startDate}:${w.workoutType}`).slice(0, 100)}`, sport: HK_SPORT[w.workoutType] || 'other', start,
         km: Math.round((Math.max(0, +w.totalDistance || 0) / 1000) * 100) / 100, min, kcal: w.totalEnergyBurned != null ? Math.round(+w.totalEnergyBurned || 0) : null, source: 'health',
+        hr: hrs[i] || null,
       };
     }).filter(Boolean);
-    return { today: { km: Math.round(days[6] * 100) / 100, kcal: Math.round(kcal), steps: Math.round(steps) }, days: days.map((v) => Math.round(v * 100) / 100), workouts, at: Date.now() };
+    return { today: { km: Math.round(days[6] * 100) / 100, kcal: Math.round(kcal), steps: Math.round(steps) }, days: days.map((v) => Math.round(v * 100) / 100), stepDays, workouts, at: Date.now() };
   },
 };
 
@@ -2610,15 +2780,15 @@ function parseGpx(text) {
   const min = Number.isFinite(t0) && t1 > t0 ? Math.min(2880, Math.round((t1 - t0) / 60000)) : 0;
   return { id: `gpx:${hashStr(`${start}:${km.toFixed(3)}`)}`, sport, start, km: Math.round(km * 100) / 100, min, kcal: null, source: 'gpx' };
 }
-const LOG_SPORTS = ['run', 'trail', 'bike', 'swim', 'hybrid', 'strength', 'tennis'];
+const LOG_SPORTS = ['run', 'walk', 'trail', 'bike', 'swim', 'hybrid', 'strength', 'tennis'];
 /** Web: Aktivität eintragen oder .GPX importieren – wird live in Supabase gespeichert und füllt die Ringe. */
 function ActivityLogger() {
-  const { data, addActivities } = useApp();
+  const { data, addActivities, profile, training: tr, openWorkout } = useApp();
   const [sport, setSport] = useState('run');
   const [km, setKm] = useState(''); const [min, setMin] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const file = useRef(null);
-  const recent = ((data && data.activities) || []).slice().sort((a, b) => b.start - a.start).slice(0, 3);
+  const recent = ((data && data.activities) || []).slice().sort((a, b) => b.start - a.start).slice(0, 5);
   const num = (s) => parseFloat(String(s).replace(',', '.'));
   const save = async () => {
     if (busy) return;
@@ -2627,8 +2797,10 @@ function ActivityLogger() {
     if (!Number.isFinite(m) || m < 1 || m > 2880) { setErr('Bitte die Dauer in Minuten angeben.'); return; }
     setBusy(true); setErr('');
     try {
-      await addActivities([{ id: newId('m_'), sport, start: Date.now() - m * 60000, km: Math.round(k * 100) / 100, min: m, kcal: null, source: 'manual' }]);
+      const act = withAnalysis({ id: newId('m_'), sport, start: Date.now() - m * 60000, km: Math.round(k * 100) / 100, min: m, kcal: null, source: 'manual' }, profile, tr);
+      await addActivities([act]);
       setKm(''); setMin('');
+      openWorkout(act);
     } catch { setErr('Speichern fehlgeschlagen – bitte erneut versuchen.'); } finally { setBusy(false); }
   };
   const onGpx = async (e) => {
@@ -2638,9 +2810,9 @@ function ActivityLogger() {
     if (f.size > 25 * 1024 * 1024) { setErr('Die Datei ist zu groß (max. 25 MB).'); return; }
     setBusy(true); setErr('');
     try {
-      const a = parseGpx(await f.text());
-      const n = await addActivities([a], { label: `${SPORTS[a.sport] ? SPORTS[a.sport].label : 'Aktivität'} importiert · ${de(a.km)} km${a.min ? ` · ${hm(a.min)}` : ''}` });
-      if (!n) setErr('Diese Aktivität ist bereits gespeichert.');
+      const a = withAnalysis(parseGpx(await f.text()), profile, tr);
+      const n = await addActivities([a], { label: `${sportOf(a.sport).label} importiert · ${de(a.km)} km${a.min ? ` · ${hm(a.min)}` : ''}` });
+      if (!n) setErr('Diese Aktivität ist bereits gespeichert.'); else openWorkout(a);
     } catch (x) { setErr(x && x.message === 'empty' ? 'In der Datei wurde kein Track gefunden.' : 'Diese .GPX-Datei konnte nicht gelesen werden.'); } finally { setBusy(false); }
   };
   return (
@@ -2648,7 +2820,7 @@ function ActivityLogger() {
       <p className="px-1 text-[15px] font-semibold">Aktivität eintragen</p>
       <div className="card rim mt-2 rounded-[24px] p-4">
         <div className="noscroll -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-          {LOG_SPORTS.map((id) => <Chip key={id} small active={sport === id} icon={SPORTS[id].icon} onClick={() => { setSport(id); setErr(''); }}>{SPORTS[id].short}</Chip>)}
+          {LOG_SPORTS.map((id) => <Chip key={id} small active={sport === id} icon={sportOf(id).icon} onClick={() => { setSport(id); setErr(''); }}>{sportOf(id).short}</Chip>)}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <Field label="Kilometer" value={km} inputMode="decimal" placeholder="0,0" onChange={(e) => { setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr(''); }} />
@@ -2666,16 +2838,17 @@ function ActivityLogger() {
       {recent.length > 0 && (
         <div className="card rim mt-3 rounded-[24px] px-4 py-1">
           {recent.map((x, i) => {
-            const S = SPORTS[x.sport] || SPORTS.hybrid;
+            const S = sportOf(x.sport);
             return (
-              <div key={x.id} className={`flex items-center gap-3 py-2.5 ${i ? 'border-t hair' : ''}`}>
+              <button type="button" key={x.id} onClick={() => openWorkout(x)} aria-label={`Analyse: ${S.label}`} className={`tap flex w-full items-center gap-3 py-2.5 text-left ${i ? 'border-t hair' : ''}`}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#F1EEE7]"><S.icon size={16} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : ''}</span>
+                  <span className="block truncate text-[14px] font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}{x.rpe ? ` · ${de(x.rpe)}/10` : ''}</span>
                   <span className="text-[12px] text-[#A7ABB1]">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
                 </span>
                 <span className="tnum text-[14.5px] font-semibold">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
-              </div>
+                <ChevronRight size={16} className="shrink-0 text-[#A7ABB1]" />
+              </button>
             );
           })}
         </div>
@@ -3592,7 +3765,7 @@ function TrendCurve({ metric, tr }) {
 }
 
 function SummaryCard() {
-  const { profile, training: tr, openWatch, hk } = useApp();
+  const { profile, training: tr, openWatch, hk, openLive } = useApp();
   const [metric, setMetric] = useState('pace');
   const steps = hk && hk.today && hk.today.steps ? ` · ${hk.today.steps.toLocaleString('de-DE')} Schritte` : '';
   const connected = IS_NATIVE && !!profile.watch;
@@ -3654,7 +3827,537 @@ function SummaryCard() {
           <Press onClick={openWatch} className="ink mx-auto mt-3 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
         </div>
       )}
+      <Press onClick={openLive} className={`${connected || tr.hasData ? 'ink' : 'soft'} mt-4 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold`}><Play size={16} /> Training starten</Press>
     </motion.section>
+  );
+}
+
+/* ── Live-Training: echtes GPS ohne Smartwatch (Distanz, Pace, km/h, Top-Speed, Schritte) ─────────────── */
+const LIVE_SPORTS = [
+  { id: 'run', label: 'Laufen', icon: Footprints, vmax: 12 }, { id: 'walk', label: 'Gehen', icon: PersonStanding, vmax: 12 },
+  { id: 'trail', label: 'Trail', icon: Mountain, vmax: 12 }, { id: 'bike', label: 'Rad', icon: Bike, vmax: 28 },
+  { id: 'hybrid', label: 'Gym', icon: Dumbbell, vmax: 12 },
+];
+const GPS_TXT = { idle: '', search: 'GPS wird gesucht …', ok: 'GPS aktiv', weak: 'GPS-Signal schwach', denied: 'Standort nicht freigegeben', off: 'Kein GPS – Zeit & Schritte laufen' };
+/** Bildschirm-Sperre verhindern, solange das Training läuft (sauber freigeben, auch bei schnellen Wechseln). */
+const wakeLock = {
+  async on(ref) {
+    if (typeof navigator === 'undefined' || !navigator.wakeLock || ref.current) return;
+    ref.current = 'pending';
+    try {
+      const l = await navigator.wakeLock.request('screen');
+      if (ref.current !== 'pending') { l.release().catch(() => {}); return; }
+      ref.current = l;
+      if (l.addEventListener) l.addEventListener('release', () => { if (ref.current === l) ref.current = null; });
+    } catch { if (ref.current === 'pending') ref.current = null; }
+  },
+  off(ref) { const l = ref.current; ref.current = null; if (l && l !== 'pending' && l.release) l.release().catch(() => {}); },
+};
+const liveSteps = (s) => (s.sport === 'bike' ? 0 : s.m.on && (s.sport === 'hybrid' || s.dist < 50) ? s.m.n : Math.round(s.distSteps));
+function LiveSessionSheet({ open, onClose }) {
+  const { profile, training: tr, addActivities, openWorkout, notify } = useApp();
+  const [sport, setSport] = useState(() => (profile.sports.includes('run') || !profile.sports.includes('bike') ? 'run' : 'bike'));
+  const [phase, setPhase] = useState('pick');
+  const [paused, setPaused] = useState(false);
+  const [gps, setGps] = useState('idle');
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [, setTick] = useState(0);
+  const S = useRef(null); const watchId = useRef(null); const lock = useRef(null); const motionFn = useRef(null); const starting = useRef(false);
+  const stopSensors = useCallback(() => {
+    if (watchId.current != null && typeof navigator !== 'undefined' && navigator.geolocation) navigator.geolocation.clearWatch(watchId.current);
+    watchId.current = null;
+    if (motionFn.current) { window.removeEventListener('devicemotion', motionFn.current); motionFn.current = null; }
+    wakeLock.off(lock);
+  }, []);
+  useEffect(() => stopSensors, [stopSensors]);
+  useEffect(() => {
+    if (phase !== 'live') return undefined;
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    const onVis = () => { if (document.visibilityState === 'visible') wakeLock.on(lock); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
+  }, [phase]);
+  const onPos = useCallback((pos) => {
+    const s = S.current; if (!s) return;
+    const c = pos.coords; const t = pos.timestamp || Date.now();
+    if (!(c.accuracy <= 40)) { setGps('weak'); return; } // Jitter-Schutz: ungenaue Punkte verwerfen
+    setGps('ok');
+    const p = { lat: c.latitude, lng: c.longitude, t, acc: c.accuracy };
+    if (!s.runFrom || !s.last) { s.last = p; s.rej = 0; return; } // pausiert: kein Weg zählen
+    const dt = (t - s.last.t) / 1000; if (dt < 0.5) return;
+    const d = haversine(s.last, p) * 1000; const v = d / dt;
+    if (v > s.vmax) { s.rej += 1; if (s.rej >= 4) { s.last = p; s.rej = 0; } return; } // unmöglicher Sprung
+    s.rej = 0;
+    if (d < Math.max(3, Math.min(s.last.acc, p.acc) * 0.5)) return; // Stillstand / Drift: Anker bleibt
+    s.dist += d; const st = strideM(s.sport, v); if (st > 0) s.distSteps += d / st;
+    s.last = p; s.lastMove = t;
+    s.hist.push({ t, d: s.dist }); while (s.hist.length > 2 && t - s.hist[0].t > 30000) s.hist.shift();
+    const h0 = s.hist[0]; const span = (t - h0.t) / 1000;
+    const vw = span >= 4 ? (s.dist - h0.d) / span : v;
+    s.cur = Number.isFinite(c.speed) && c.speed >= 0 && c.speed <= s.vmax && c.accuracy <= 20 ? c.speed : vw;
+    if (span >= 8) s.top = Math.max(s.top, Math.min(vw, s.vmax));
+  }, []);
+  const start = async () => {
+    if (S.current || starting.current) return;
+    starting.current = true;
+    let motionOk = false;
+    if (sport !== 'bike') {
+      try {
+        const DM = typeof window !== 'undefined' ? window.DeviceMotionEvent : null;
+        if (DM && typeof DM.requestPermission === 'function') motionOk = (await DM.requestPermission()) === 'granted'; else motionOk = !!DM;
+      } catch { motionOk = false; }
+    }
+    const meta = LIVE_SPORTS.find((x) => x.id === sport) || LIVE_SPORTS[0];
+    const now = Date.now();
+    S.current = { sport, vmax: meta.vmax, t0: now, active: 0, runFrom: now, dist: 0, last: null, rej: 0, hist: [], cur: 0, top: 0, lastMove: 0, distSteps: 0, m: { n: 0, avg: 9.81, armed: true, last: 0, on: false } };
+    if (motionOk) {
+      const fn = (e) => {
+        const s = S.current; const a = e.accelerationIncludingGravity; if (!s || !a || a.x == null) return;
+        const m = s.m; const g = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z); if (!Number.isFinite(g)) return;
+        m.on = true; m.avg += (g - m.avg) * 0.02;
+        if (!s.runFrom) return;
+        const dev = g - m.avg; const t = e.timeStamp || performance.now();
+        if (m.armed && dev > 1.4 && t - m.last > 250) { m.n += 1; m.last = t; m.armed = false; } else if (dev < 0.2) m.armed = true;
+      };
+      window.addEventListener('devicemotion', fn); motionFn.current = fn;
+    }
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      setGps('search');
+      try {
+        watchId.current = navigator.geolocation.watchPosition(onPos, (err) => setGps(err && err.code === 1 ? 'denied' : 'weak'), { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      } catch { setGps('off'); }
+    } else setGps('off');
+    wakeLock.on(lock);
+    starting.current = false;
+    fx.sync(); setPaused(false); setConfirm(false); setPhase('live');
+  };
+  const togglePause = () => {
+    const s = S.current; if (!s) return;
+    const now = Date.now();
+    if (s.runFrom) { s.active += now - s.runFrom; s.runFrom = null; s.cur = 0; setPaused(true); } else { s.runFrom = now; s.last = null; setPaused(false); }
+    fx.tick();
+  };
+  const reset = () => { stopSensors(); S.current = null; setPhase('pick'); setConfirm(false); setPaused(false); setGps('idle'); };
+  const finish = async () => {
+    const s = S.current; if (!s || busy) return;
+    if (s.runFrom) { s.active += Date.now() - s.runFrom; s.runFrom = null; }
+    const secs = s.active / 1000; const km = Math.round(s.dist / 10) / 100;
+    if (secs < 60 && km < 0.05) { reset(); onClose(); notify('Unter einer Minute – nichts gespeichert', Info); return; }
+    const act = withAnalysis({
+      id: newId('g_'), sport: s.sport, start: s.t0, km, min: clamp(Math.round(secs / 60), 1, 2880), kcal: null, source: 'gps',
+      steps: liveSteps(s), maxKmh: Math.round(s.top * 36) / 10, hr: null,
+    }, profile, tr);
+    setBusy(true);
+    try { await addActivities([act], { label: `${sportOf(act.sport).label} gespeichert${km ? ` · ${de(km)} km` : ''}` }); } finally { setBusy(false); }
+    reset(); onClose();
+    setTimeout(() => openWorkout(act), 320);
+  };
+  const s = S.current;
+  const now = Date.now();
+  const secs = s ? (s.active + (s.runFrom ? now - s.runFrom : 0)) / 1000 : 0;
+  const km = s ? s.dist / 1000 : 0;
+  const moving = s && s.runFrom && now - s.lastMove < 12000;
+  const cur = moving ? s.cur : 0;
+  const bike = (s ? s.sport : sport) === 'bike';
+  const tiles = s ? [
+    { k: 'Kilometer', v: de(km, 2), u: 'km' },
+    bike ? { k: 'Aktuell', v: de(cur * 3.6), u: 'km/h' } : { k: 'Aktuelle Pace', v: cur > 0.5 && 1000 / cur < 1200 ? paceStr(1000 / cur) : '–:–', u: '/km' },
+    bike ? { k: 'Ø-Tempo', v: secs > 0 ? de((km / secs) * 3600) : '0,0', u: 'km/h' } : { k: 'Ø-Pace', v: km >= 0.05 && secs / km < 3600 ? paceStr(secs / km) : '–:–', u: '/km' },
+    bike ? null : { k: 'Tempo', v: de(cur * 3.6), u: 'km/h' },
+    { k: 'Top-Speed', v: de(s.top * 3.6), u: 'km/h' },
+    bike ? null : { k: 'Schritte', v: liveSteps(s).toLocaleString('de-DE'), u: '' },
+  ].filter(Boolean) : [];
+  const meta = LIVE_SPORTS.find((x) => x.id === (s ? s.sport : sport)) || LIVE_SPORTS[0];
+  return (
+    <Sheet open={open} onClose={() => (phase === 'live' ? setConfirm(true) : onClose())} title={phase === 'live' ? meta.label : 'Training starten'}
+      subtitle={phase === 'live' ? (paused ? 'Pausiert' : GPS_TXT[gps] || 'Läuft') : 'Echtes GPS – auch ohne Smartwatch'}
+      right={phase === 'live' ? null : undefined}>
+      {phase !== 'live' ? (
+        <div className="px-5 pt-2">
+          <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Sportart">
+            {LIVE_SPORTS.map((x) => {
+              const on = sport === x.id;
+              return (
+                <Press key={x.id} scale={0.95} role="radio" aria-checked={on} onClick={() => { if (!on) { fx.tick(); setSport(x.id); } }}
+                  className={`flex h-[78px] flex-col items-center justify-center gap-1.5 rounded-[20px] text-[12px] font-semibold ${on ? 'ink' : 'card rim text-[#3D4148]'}`}>
+                  <x.icon size={20} />{x.label}
+                </Press>
+              );
+            })}
+          </div>
+          <div className="card rim mt-4 rounded-[24px] p-4 text-[13px] leading-snug text-[#5E6168]">
+            <p className="flex items-center gap-2 text-[14px] font-semibold text-[#181A1D]"><Navigation size={15} /> Live-GPS mit Jitter-Schutz</p>
+            <p className="mt-1">Kilometer, aktuelle & Ø-Pace, km/h, Top-Speed und Schritte in Echtzeit – direkt vom iPhone, ohne Uhr. Stehenbleiben erzeugt keine Kilometer. Das Display bleibt während des Trainings an.</p>
+          </div>
+          <Press onClick={start} className="ink mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-semibold"><Play size={19} /> Start</Press>
+        </div>
+      ) : (
+        <div className="relative px-5 pt-1">
+          <p className="tnum text-[68px] font-semibold leading-none tracking-[-0.045em]" aria-live="off">{clockStr(secs)}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#7E838A]">{paused ? <><Pause size={12} /> Pausiert</> : <><LiveDot size={6} /> Dauer</>}</p>
+          <div className="mt-5 grid grid-cols-2 gap-2.5">
+            {tiles.map((x) => (
+              <div key={x.k} className="card rim rounded-[22px] px-3.5 py-3">
+                <span className="block text-[12px] text-[#7E838A]">{x.k}</span>
+                <span className="tnum block text-[30px] font-semibold leading-tight tracking-[-0.03em]">{x.v}{x.u && <span className="ml-1 text-[13px] font-medium text-[#7E838A]">{x.u}</span>}</span>
+              </div>
+            ))}
+          </div>
+          {gps === 'denied' && <p className="mt-3 rounded-[14px] bg-[#FDF3E7] px-3 py-2 text-[12.5px] text-[#8A5A1F]">Ohne Standortfreigabe zählen nur Zeit und Bewegungssensor-Schritte. Freigabe in den iOS-Einstellungen.</p>}
+          <div className="mt-6 flex items-center justify-center gap-5">
+            <Press scale={0.92} onClick={togglePause} aria-label={paused ? 'Weiter' : 'Pause'} className="soft flex h-[76px] w-[76px] items-center justify-center rounded-full">{paused ? <Play size={28} /> : <Pause size={28} />}</Press>
+            <Press scale={0.92} onClick={() => setConfirm(true)} aria-label="Beenden" className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-[#D70015] text-white shadow-[0_12px_26px_-12px_rgba(215,0,21,.7)]"><Square size={24} fill="currentColor" /></Press>
+          </div>
+          <p className="mt-2 text-center text-[12px] text-[#A7ABB1]">{paused ? 'Weiter' : 'Pause'} · Beenden</p>
+          <AnimatePresence>
+            {confirm && (
+              <motion.div key="confirm" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.28, ease: EASE }}
+                className="card rim mt-5 rounded-[26px] p-4">
+                <p className="text-[16px] font-semibold">Training beenden?</p>
+                <p className="mt-0.5 text-[13px] text-[#7E838A]">{de(km, 2)} km · {clockStr(secs)} – wird gespeichert und analysiert.</p>
+                <Press onClick={finish} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> Speichern & analysieren</>}</Press>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <Press onClick={() => setConfirm(false)} className="soft flex h-[44px] items-center justify-center rounded-full text-[14px] font-semibold">Weiter trainieren</Press>
+                  <Press onClick={() => { reset(); onClose(); }} className="flex h-[44px] items-center justify-center rounded-full text-[14px] font-semibold text-[#D70015]">Verwerfen</Press>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/* ── Workout-Analyse nach jedem Training (Live-GPS, .GPX, manuell, Apple Health) ─────────────── */
+const pulseLabel = (a, r) => {
+  const parts = [];
+  if (r.km > 0) parts.push(`${de(r.km)} km`);
+  if (r.pace && (a.sport === 'run' || a.sport === 'trail' || a.sport === 'walk') && r.pace < 1800) parts.push(`${paceStr(r.pace)} /km`);
+  else if (a.sport === 'bike' && r.kmh > 0) parts.push(`Ø ${de(r.kmh)} km/h`);
+  if (!r.km || a.sport === 'walk') { if (r.steps > 0) parts.push(`${r.steps.toLocaleString('de-DE')} Schritte`); else parts.push(hm(r.min)); }
+  parts.push(`Anstrengung ${de(r.effort)}`);
+  return parts.join(' · ').slice(0, 140);
+};
+function WorkoutSheet({ act, onClose }) {
+  const { profile, training: tr, pulse } = useApp();
+  const last = useRef(act); if (act) last.current = act; const a = act || last.current;
+  const r = useMemo(() => (a ? analyzeWorkout(a, profile, tr) : null), [a, profile, tr]);
+  const [busy, setBusy] = useState(false);
+  if (!a || !r) return <Sheet open={false} onClose={onClose} />;
+  const S = sportOf(a.sport);
+  const done = pulse.shared.has(a.id);
+  const share = async () => { if (busy || done) return; setBusy(true); try { await pulse.shareWorkout(a, r); } finally { setBusy(false); } };
+  const tiles = [
+    r.km > 0 && { k: 'Distanz', v: de(r.km, 2), u: 'km' },
+    { k: 'Dauer', v: hm(r.min).replace(/ (h|min)$/, ''), u: r.min >= 60 ? 'h' : 'min' },
+    r.pace && a.sport !== 'bike' && r.pace < 1800 && { k: 'Ø-Pace', v: paceStr(r.pace), u: '/km' },
+    r.kmh > 0 && { k: 'Ø-Tempo', v: de(r.kmh), u: 'km/h' },
+    r.maxKmh > 0 && { k: 'Top-Speed', v: de(r.maxKmh), u: 'km/h' },
+    r.steps > 0 && { k: 'Schritte', v: r.steps.toLocaleString('de-DE'), u: '' },
+    r.hr && { k: 'Ø-Puls', v: String(r.hr), u: 'bpm' },
+  ].filter(Boolean);
+  const src = a.source === 'gps' ? 'Live-GPS' : a.source === 'gpx' ? '.GPX' : a.source === 'health' ? 'Apple Health' : 'Manuell';
+  return (
+    <Sheet open={!!act} onClose={onClose} size="auto" title={`${a.sport === 'walk' ? 'Gehen' : S.label} · Analyse`}
+      subtitle={`${new Date(a.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeStr(a.start)} · ${src}`}>
+      <div className="px-5 pt-1">
+        <div className="card rim rounded-[26px] p-4">
+          <div className="flex items-end justify-between gap-3">
+            <div className="leading-tight">
+              <span className="block text-[12px] text-[#7E838A]">Anstrengung</span>
+              <span className="tnum text-[44px] font-semibold leading-none tracking-[-0.04em]">{de(r.effort)}<span className="text-[17px] font-medium text-[#7E838A]"> / 10</span></span>
+            </div>
+            <span className="mb-1 rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ background: `${r.zone.tone}1F`, color: r.zone.tone }}>{r.zone.name}</span>
+          </div>
+          <div className="mt-3 flex gap-[3px]" role="meter" aria-valuemin={1} aria-valuemax={10} aria-valuenow={r.effort} aria-label={`Anstrengung ${de(r.effort)} von 10`}>
+            {Array.from({ length: 10 }, (_, i) => {
+              const fill = clamp(r.effort - i, 0, 1);
+              return <span key={i} className="relative h-[8px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill * 100}%`, background: r.zone.tone }} /></span>;
+            })}
+          </div>
+          <div className="mt-1 flex justify-between text-[10.5px] text-[#A7ABB1]"><span>1 · locker</span><span>10 · maximal</span></div>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {tiles.map((x) => (
+            <div key={x.k} className="card rim rounded-[20px] px-3 py-2.5">
+              <span className="block truncate text-[11.5px] text-[#7E838A]">{x.k}</span>
+              <span className="tnum block truncate text-[19px] font-semibold tracking-[-0.02em]">{x.v}{x.u && <span className="ml-0.5 text-[11px] font-medium text-[#7E838A]">{x.u}</span>}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 rounded-[22px] bg-[#F3F1EC] p-4">
+          <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#7E838A]"><Sparkles size={13} /> Coach</p>
+          <p className="mt-1.5 text-[14.5px] leading-[1.45] text-[#2B2E33]">{r.note}</p>
+        </div>
+        {CLOUD && (
+          <Press onClick={share} disabled={busy || done} className={`mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold ${done ? 'soft text-[#5E7158]' : 'ink'}`}>
+            {busy ? <Loader2 size={18} className="spin" /> : done ? <><CircleCheck size={18} /> Im Freunde-Puls geteilt</> : <><Users size={17} /> Im Freunde-Puls teilen</>}
+          </Press>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ── Duo-Flammen, Spontan-Status („Heute aktiv“) & Freunde-Puls ─────────────── */
+const PING_TTL = { plan: 12 * 3600000, workout: 48 * 3600000 };
+const agoStr = (ts, now = Date.now()) => { const m = Math.max(0, Math.round((now - ts) / 60000)); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : 'gestern'; };
+const isWeekend = (t = Date.now()) => { const d = new Date(t).getDay(); return d === 0 || d === 6; };
+function usePulse({ uid, active, notify, getFriends, onPeers }) {
+  const [pings, setPings] = useState([]);
+  const [streaks, setStreaks] = useState({});
+  const [shared, setShared] = useState(() => new Set());
+  const cb = useRef({}); cb.current = { getFriends, onPeers, notify };
+  const busy = useRef(false); const lastAt = useRef(0); const who = useRef(uid); who.current = uid;
+  const key = `cadence.v2.shared.${uid}`;
+  useEffect(() => {
+    setPings([]); setStreaks({}); lastAt.current = 0;
+    let s = []; try { s = JSON.parse(localStorage.getItem(key) || '[]'); } catch { s = []; }
+    setShared(new Set(Array.isArray(s) ? s.slice(-200) : []));
+  }, [key]);
+  const refresh = useCallback(async (force = false) => {
+    if (!CLOUD || !uid || !active || busy.current || (!force && Date.now() - lastAt.current < 45000)) return;
+    busy.current = true; lastAt.current = Date.now();
+    try {
+      const [p, st] = await Promise.all([ds.listPings().catch(() => null), ds.refreshStreaks().catch(() => null)]);
+      if (who.current !== uid) return;
+      if (p) setPings(p);
+      if (st) setStreaks(st);
+      const f = cb.current.getFriends();
+      if (f.length) { const n = await ds.peerMonths(f).catch(() => 0); if (n && who.current === uid) cb.current.onPeers(); }
+    } finally { busy.current = false; }
+  }, [uid, active]);
+  useEffect(() => {
+    if (!CLOUD || !uid || !active) return undefined;
+    refresh(true);
+    const iv = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 180000);
+    const onVis = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
+  }, [uid, active, refresh]);
+  const setPlan = useCallback(async ({ sport, label }) => {
+    const text = String(label || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!CLOUD || !uid || !text) return false;
+    try {
+      await ds.deletePings(uid, 'plan');
+      const row = await ds.addPing(uid, { sport, label: text, kind: 'plan', effort: null, ttl: PING_TTL.plan });
+      if (who.current === uid && row) setPings((ps) => [row, ...ps.filter((x) => !(x.uid === uid && x.kind === 'plan'))]);
+      fx.sync(); cb.current.notify('Status geteilt · 12 Std. sichtbar für Freund:innen', CircleCheck); return true;
+    } catch { cb.current.notify('Status konnte nicht geteilt werden', Info); return false; }
+  }, [uid]);
+  const clearPlan = useCallback(async () => {
+    if (!CLOUD || !uid) return;
+    setPings((ps) => ps.filter((x) => !(x.uid === uid && x.kind === 'plan')));
+    try { await ds.deletePings(uid, 'plan'); } catch { refresh(true); }
+  }, [uid, refresh]);
+  const shareWorkout = useCallback(async (a, r) => {
+    if (!CLOUD || !uid || !a || !r) return false;
+    try {
+      const row = await ds.addPing(uid, { sport: a.sport, label: pulseLabel(a, r), kind: 'workout', effort: r.effort, ttl: PING_TTL.workout });
+      if (who.current !== uid) return false;
+      if (row) setPings((ps) => [row, ...ps]);
+      setShared((s) => { const n = new Set(s); n.add(a.id); try { localStorage.setItem(`cadence.v2.shared.${uid}`, JSON.stringify([...n].slice(-200))); } catch { /* privater Modus */ } return n; });
+      fx.sync(); cb.current.notify('Im Freunde-Puls geteilt', CircleCheck); refresh(true); return true;
+    } catch { cb.current.notify('Teilen fehlgeschlagen – bitte erneut versuchen', Info); return false; }
+  }, [uid, refresh]);
+  const kudos = useCallback(async (pid) => {
+    if (!CLOUD || !uid) return;
+    setPings((ps) => ps.map((x) => (x.id === pid ? { ...x, kudos: x.kudos.includes(uid) ? x.kudos.filter((k) => k !== uid) : [...x.kudos, uid] } : x)));
+    fx.tick();
+    try { const ids = await ds.toggleKudos(pid); if (Array.isArray(ids) && who.current === uid) setPings((ps) => ps.map((x) => (x.id === pid ? { ...x, kudos: ids } : x))); } catch { refresh(true); }
+  }, [uid, refresh]);
+  return useMemo(() => ({ pings, streaks, shared, refresh, setPlan, clearPlan, shareWorkout, kudos }), [pings, streaks, shared, refresh, setPlan, clearPlan, shareWorkout, kudos]);
+}
+/** Dezentes Flammen-Badge (🔥 X Wo.) für gemeinsame Wochen-Streaks */
+function StreakBadge({ id }) {
+  const app = useApp();
+  const s = app && app.pulse ? app.pulse.streaks[id] : null;
+  if (!s) return null;
+  return (
+    <span className={`tnum inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[11px] font-semibold ${s.lit ? 'bg-[#FFF0E3] text-[#A4501C]' : 'bg-[#F1EEE7] text-[#7E838A]'}`}
+      role="img" aria-label={`Gemeinsame Flamme: ${s.weeks} ${s.weeks === 1 ? 'Woche' : 'Wochen'}${s.lit ? '' : ', diese Woche noch offen'}`}>🔥 {s.weeks} Wo.</span>
+  );
+}
+function planPresets(profile) {
+  const d = new Date(Date.now() + 40 * 60000); d.setSeconds(0, 0); d.setMinutes(d.getMinutes() <= 30 ? 30 : 60);
+  const day = (x) => (x.getDate() !== new Date().getDate() ? 'Morgen ' : '');
+  const fmt = (x) => `${day(x)}${pad2(x.getHours())}:${pad2(x.getMinutes())}`;
+  const later = new Date(d.getTime() + 60 * 60000);
+  const main = profile.sports.find((s) => s !== 'strength' && s !== 'hybrid') || 'run';
+  return [
+    { sport: main, label: `${fmt(d)} · ${SPORTS[main].label}` },
+    { sport: 'strength', label: `${fmt(later)} · Gym` },
+    { sport: 'walk', label: `${fmt(d)} · Spaziergang` },
+  ];
+}
+function PulseCard() {
+  const { uid, profile, pulse, friendIds, openChat, openFriends, peersVer } = useApp();
+  const [edit, setEdit] = useState(false); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
+  const now = useNow(60000);
+  const presets = useMemo(() => planPresets(profile), [profile, edit, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mine = pulse.pings.find((x) => x.uid === uid && x.kind === 'plan' && x.exp > now);
+  const plans = useMemo(() => pulse.pings.filter((x) => x.kind === 'plan' && x.uid !== uid && x.exp > now && byId(x.uid)), [pulse.pings, uid, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const feed = useMemo(() => pulse.pings.filter((x) => x.kind === 'workout' && x.exp > now && (x.uid === uid || byId(x.uid))).slice(0, 8), [pulse.pings, uid, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!CLOUD) return null;
+  const set = async (p) => { if (busy) return; setBusy(true); const ok = await pulse.setPlan(p); setBusy(false); if (ok) { setEdit(false); setTxt(''); } };
+  const main = profile.sports.find((s) => s !== 'strength' && s !== 'hybrid') || 'run';
+  return (
+    <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.1 }} className="card rim mx-4 mt-4 rounded-[30px] p-[18px]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[15px] font-semibold"><LiveDot size={6} still={!plans.length} /> Heute aktiv</span>
+        {!mine && <Press scale={0.95} onClick={() => setEdit((e) => !e)} aria-expanded={edit} className={`flex h-[32px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold ${edit ? 'soft' : 'ink'}`}>{edit ? <><X size={13} /> Abbrechen</> : <><Plus size={13} /> Status setzen</>}</Press>}
+      </div>
+      {mine && (
+        <div className="mt-3 flex items-center gap-2.5 rounded-[18px] bg-[#F3F1EC] px-3 py-2.5">
+          {React.createElement(sportOf(mine.sport).icon, { size: 16, className: 'shrink-0' })}
+          <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{mine.label}</span><span className="text-[11.5px] text-[#7E838A]">Dein Status · noch {Math.max(1, Math.round((mine.exp - now) / 3600000))} Std. sichtbar</span></span>
+          <IconBtn label="Status entfernen" onClick={() => pulse.clearPlan()} size={30} tone="soft"><X size={14} /></IconBtn>
+        </div>
+      )}
+      <AnimatePresence initial={false}>
+        {edit && !mine && (
+          <motion.div key="edit" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3, ease: EASE }} className="overflow-hidden">
+            <div className="noscroll -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
+              {presets.map((p) => <Chip key={p.label} small icon={sportOf(p.sport).icon} disabled={busy} onClick={() => set(p)}>{p.label}</Chip>)}
+            </div>
+            <div className="mt-2 flex items-end gap-2">
+              <div className="min-w-0 flex-1"><Field label="Eigener Status" value={txt} maxLength={80} placeholder="z. B. 18:30 · 7 km locker am Rhein" onChange={(e) => setTxt(e.target.value.slice(0, 80))} /></div>
+              <Press onClick={() => set({ sport: main, label: txt })} disabled={busy || !txt.trim()} className="ink mb-[2px] flex h-[48px] shrink-0 items-center justify-center rounded-full px-4 text-[14px] font-semibold">{busy ? <Loader2 size={16} className="spin" /> : 'Teilen'}</Press>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {plans.length > 0 && (
+        <div className="mt-2">
+          {plans.map((x) => {
+            const p = byId(x.uid);
+            return (
+              <div key={x.id} className="flex items-center gap-2.5 border-t hair py-2.5 first:border-t-0">
+                <Avatar src={p.photos[0]} name={p.name} size={36} />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="flex items-center gap-1.5 truncate text-[14px] font-semibold">{firstName(p.name) || p.name}<StreakBadge id={x.uid} /></span>
+                  <span className="block truncate text-[12.5px] text-[#5E6168]">{x.label}</span>
+                </span>
+                <Press scale={0.94} onClick={() => openChat(x.uid, { draft: `Bin dabei: ${x.label} 🙌` })} className="ink flex h-[32px] shrink-0 items-center rounded-full px-3 text-[12.5px] font-semibold">Bin dabei</Press>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="my-3.5 h-px bg-[rgba(24,26,29,.07)]" />
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold"><HeartPulse size={14} /> Freunde-Puls</p>
+      {feed.length ? feed.map((x) => {
+        const me = x.uid === uid; const p = me ? null : byId(x.uid); const on = x.kudos.includes(uid); const I = sportOf(x.sport).icon;
+        return (
+          <div key={x.id} className="flex items-center gap-2.5 py-2">
+            <Avatar src={me ? profile.photos[0] : p.photos[0]} name={me ? profile.name : p.name} size={36} />
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold">{me ? 'Du' : firstName(p.name) || p.name}<I size={13} className="shrink-0 text-[#7E838A]" /><span className="text-[11.5px] font-normal text-[#A7ABB1]">{agoStr(x.at, now)}</span></span>
+              <span className="tnum block truncate text-[12.5px] text-[#5E6168]">{x.label}</span>
+            </span>
+            {me ? <span className="tnum shrink-0 text-[12px] text-[#7E838A]">{x.kudos.length ? `${x.kudos.length}× Respekt` : ''}</span>
+              : <Press scale={0.9} onClick={() => pulse.kudos(x.id)} aria-pressed={on} aria-label={on ? 'Respekt zurücknehmen' : 'Respekt geben'} className={`tnum flex h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold ${on ? 'ink' : 'soft'}`}><HandHeart size={14} />{x.kudos.length || ''}</Press>}
+          </div>
+        );
+      }) : (
+        <div className="mt-1.5 flex items-center justify-between gap-3">
+          <p className="text-[12.5px] leading-snug text-[#7E838A]">{friendIds.length ? 'Abgeschlossene Trainings deiner Freund:innen erscheinen hier – gib Respekt mit einem Tap.' : 'Sobald Freund:innen trainieren, siehst du hier ihre Trainings und Pläne.'}</p>
+          {!friendIds.length && <Press onClick={() => openFriends()} className="soft flex h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold"><UserPlus size={14} /> Finden</Press>}
+        </div>
+      )}
+    </motion.section>
+  );
+}
+
+/* ── Monats-Rivalität: 1v1 mit echten Freund:innen (Kilometer, Schritte, Schnelligkeit) ─────────────── */
+const RIVAL_CATS = [{ value: 'km', label: 'Kilometer' }, { value: 'steps', label: 'Schritte' }, { value: 'speed', label: 'Schnelligkeit' }];
+const ZERO_MONTH = { km: 0, steps: 0, bestPace: null, maxKmh: 0 };
+function RivalryCard({ className = '' }) {
+  const { profile, month, friendIds, openFriends, pulse, peersVer } = useApp();
+  const [cat, setCat] = useState('km');
+  const key = month ? month.key : monthKey();
+  const rows = useMemo(() => {
+    const me = { id: 'me', name: 'Du', photo: profile.photos[0], m: month || ZERO_MONTH };
+    const fr = friendIds.map((id) => {
+      const p = byId(id); if (!p) return null;
+      const pm = p.month && p.month.key === key ? p.month : null;
+      return { id, name: firstName(p.name) || p.name, photo: p.photos[0], m: pm ? { km: pm.km, steps: pm.steps, bestPace: pm.pace, maxKmh: pm.kmh } : ZERO_MONTH };
+    }).filter(Boolean);
+    return [me, ...fr];
+  }, [profile.photos, month, friendIds, key, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const val = (r) => (cat === 'km' ? r.m.km : cat === 'steps' ? r.m.steps : r.m.bestPace ? 3600 / r.m.bestPace : 0);
+  const sorted = rows.slice().sort((a, b) => (cat === 'speed' ? ((a.m.bestPace || 1e9) - (b.m.bestPace || 1e9)) || (b.m.maxKmh - a.m.maxKmh) : val(b) - val(a)));
+  const rank = sorted.findIndex((r) => r.id === 'me');
+  const me = sorted[rank]; const opp = sorted.length > 1 ? sorted[rank === 0 ? 1 : rank - 1] : null;
+  const fmt = (r) => (cat === 'km' ? `${de(r.m.km)} km` : cat === 'steps' ? Math.round(r.m.steps).toLocaleString('de-DE') : r.m.bestPace ? `${paceStr(r.m.bestPace)} /km` : '–');
+  const sub = (r) => (cat === 'speed' && r.m.maxKmh > 0 ? `Top ${de(r.m.maxKmh)} km/h` : '');
+  let gap = '';
+  if (opp) {
+    if (cat === 'speed') {
+      if (!me.m.bestPace) gap = 'Lauf mindestens 1 km, um in die Tempo-Wertung zu kommen';
+      else if (!opp.m.bestPace) gap = rank === 0 ? 'Du führst – noch hat niemand sonst eine Lauf-Pace' : '';
+      else { const d = Math.abs(me.m.bestPace - opp.m.bestPace); gap = rank === 0 ? (d ? `Du führst mit ${d} s/km Vorsprung` : 'Gleichstand – der nächste Lauf entscheidet') : `Noch ${d} s/km schneller bis Platz ${rank}`; }
+    } else {
+      const d = Math.abs(val(me) - val(opp)); const v = cat === 'km' ? `${de(d)} km` : `${Math.round(d).toLocaleString('de-DE')} Schritte`;
+      gap = rank === 0 ? (d > 0 ? `Du führst mit ${v} Vorsprung` : 'Gleichstand – der nächste Lauf entscheidet') : `Noch ${v} bis Platz ${rank}`;
+    }
+  }
+  const maxV = Math.max(val(me), opp ? val(opp) : 0, 0.0001);
+  const open = isWeekend() ? friendIds.filter((id) => pulse.streaks[id] && !pulse.streaks[id].lit).map((id) => firstName((byId(id) || {}).name || '')).filter(Boolean) : [];
+  const monthName = new Date().toLocaleDateString('de-DE', { month: 'long' });
+  const bar = (r, lead) => (
+    <div key={r.id} className="flex items-center gap-2.5">
+      <Avatar src={r.photo} name={r.name} size={30} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2 text-[13px]">
+          <span className="flex min-w-0 items-center gap-1 truncate font-semibold">{r.name}{lead && <Crown size={13} className="shrink-0 text-[#C98A2E]" aria-label="Führt" />}{r.id !== 'me' && <StreakBadge id={r.id} />}</span>
+          <span className="tnum shrink-0 font-semibold">{fmt(r)}{sub(r) && <span className="ml-1 text-[11px] font-medium text-[#7E838A]">{sub(r)}</span>}</span>
+        </div>
+        <div className="mt-1 h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]">
+          <motion.div className="h-full rounded-full" style={{ background: r.id === 'me' ? '#181A1D' : '#B9BCC1' }} initial={false} animate={{ width: `${clamp(val(r) / maxV, 0, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
+        </div>
+      </div>
+    </div>
+  );
+  return (
+    <section className={`card rim rounded-[30px] p-[18px] ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[15px] font-semibold"><Trophy size={15} /> Monats-Rivalität</span>
+        <span className="text-[12px] capitalize text-[#7E838A]">{monthName}</span>
+      </div>
+      <Segmented small value={cat} onChange={setCat} label="Kategorie" options={RIVAL_CATS} className="mt-3" />
+      {opp ? (
+        <>
+          <div className="mt-4 flex flex-col gap-3">{[me, opp].sort((a, b) => sorted.indexOf(a) - sorted.indexOf(b)).map((r) => bar(r, sorted[0].id === r.id && val(r) > 0))}</div>
+          {gap && <p className="mt-3 rounded-[14px] bg-[#F3F1EC] px-3 py-2 text-[12.5px] font-medium text-[#3D4148]">{gap}</p>}
+          {sorted.length > 2 && (
+            <div className="mt-3">
+              {sorted.slice(0, 6).map((r, i) => (
+                <div key={r.id} className={`flex items-center gap-2.5 py-1.5 text-[13px] ${r.id === 'me' ? 'font-semibold' : ''}`}>
+                  <span className="tnum w-5 text-center text-[12px] text-[#A7ABB1]">{i + 1}</span>
+                  <Avatar src={r.photo} name={r.name} size={24} />
+                  <span className="flex min-w-0 flex-1 items-center gap-1 truncate">{r.name}{r.id !== 'me' && <StreakBadge id={r.id} />}</span>
+                  <span className="tnum shrink-0">{fmt(r)}</span>
+                </div>
+              ))}
+              {rank >= 6 && <p className="tnum mt-1 text-[12px] text-[#7E838A]">Du: Platz {rank + 1} · {fmt(me)}</p>}
+            </div>
+          )}
+          {open.length > 0 && <p className="mt-3 text-[12.5px] leading-snug text-[#8A5A1F]">🔥 Noch diese Woche aktiv werden, um eure Flamme mit {open.slice(0, 3).join(', ')} zu halten.</p>}
+        </>
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {[['Kilometer', `${de(me.m.km)}`], ['Schritte', Math.round(me.m.steps).toLocaleString('de-DE')], ['Bestpace', me.m.bestPace ? paceStr(me.m.bestPace) : '–']].map(([k, v]) => (
+              <div key={k} className="rounded-[18px] bg-[#F3F1EC] px-3 py-2.5"><span className="block text-[11.5px] text-[#7E838A]">{k}</span><span className="tnum text-[18px] font-semibold">{v}</span></div>
+            ))}
+          </div>
+          <Press onClick={() => openFriends()} className="ink mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><AtSign size={16} /> Freund:in per @Name herausfordern</Press>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -4155,6 +4858,8 @@ function HomeTab() {
       </div>
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
       <SummaryCard />
+      <PulseCard />
+      <RivalryCard className="mx-4 mt-4" />
       <ClubHub />
       {spot && (
         <>
@@ -5009,14 +5714,14 @@ function ChatView({ id, bodyRef }) {
   );
 }
 
-function Composer({ id, initialTray = false }) {
+function Composer({ id, initialTray = false, draft = '' }) {
   const { profile, sendText, proposeSession, sessions } = useApp();
   const [text, setText] = useState('');
   const [tray, setTray] = useState(initialTray);
   const ta = useRef(null);
   const p = byId(id);
   const ideas = useMemo(() => sessionIdeas(profile, p, sessions), [profile, p, sessions]);
-  useEffect(() => { setText(''); setTray(!!initialTray); }, [id, initialTray]);
+  useEffect(() => { setText(draft || ''); setTray(!!initialTray); }, [id, initialTray, draft]);
   useEffect(() => { const el = ta.current; if (el) { el.style.height = '0px'; el.style.height = `${Math.min(110, el.scrollHeight)}px`; } }, [text]);
   const sentAt = useRef(0);
   const send = () => { const t = text.trim(); if (!t || Date.now() - sentAt.current < 400) return; sentAt.current = Date.now(); sendText(id, t); setText(''); };
@@ -5058,8 +5763,8 @@ function Composer({ id, initialTray = false }) {
   );
 }
 
-function MessagesSheet({ open, chatId, propose = false, onClose, onChat }) {
-  const { data, profile, setTab, markRead, openFriends, openUserActions, friendReqs } = useApp();
+function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onChat }) {
+  const { data, profile, setTab, markRead, openFriends, openUserActions, friendReqs, pulse } = useApp();
   const body = useRef(null);
   const ids = useMemo(() => chatIds(data).sort((a, b) => {
     const la = lastMsg(data.chats[a]), lb = lastMsg(data.chats[b]);
@@ -5077,8 +5782,10 @@ function MessagesSheet({ open, chatId, propose = false, onClose, onChat }) {
           <IconBtn label="Zurück zu allen Nachrichten" onClick={() => onChat(null)} size={36} tone="soft"><ChevronLeft size={19} /></IconBtn>
           <Avatar src={p.photos[0]} name={p.name} size={36} />
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="flex items-center gap-1.5 truncate text-[16px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}</p>
-            <p className="flex items-center gap-1 truncate text-[12px] text-[#7E838A]">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>
+            <p className="flex items-center gap-1.5 truncate text-[16px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}<StreakBadge id={p.id} /></p>
+            {pulse.streaks[p.id] && !pulse.streaks[p.id].lit && isWeekend()
+              ? <p className="truncate text-[12px] text-[#8A5A1F]">Noch diese Woche aktiv werden, um eure 🔥-Flamme zu halten</p>
+              : <p className="flex items-center gap-1 truncate text-[12px] text-[#7E838A]">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>}
           </div>
           <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={34} tone="soft"><Ellipsis size={18} /></IconBtn>
           <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
@@ -5093,7 +5800,7 @@ function MessagesSheet({ open, chatId, propose = false, onClose, onChat }) {
           <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
         </div>
       )}
-      footer={p ? <Composer id={id} initialTray={propose} /> : undefined}>
+      footer={p ? <Composer id={id} initialTray={propose} draft={draft} /> : undefined}>
       <AnimatePresence mode="popLayout" initial={false}>
         {p ? (
           <motion.div key={`c-${id}`} initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
@@ -5518,7 +6225,7 @@ function PersonRow({ p, children, onOpen }) {
       <button type="button" onClick={onOpen} disabled={!onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <Avatar src={p.photos[0]} name={p.name} size={46} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 truncate text-[15.5px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}</span>
+          <span className="flex items-center gap-1.5 truncate text-[15.5px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}<StreakBadge id={p.id} /></span>
           <span className="block truncate text-[12.5px] text-[#7E838A]">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
         </span>
       </button>
@@ -5831,12 +6538,15 @@ function StatsView() {
   const { profile, training: tr, data, sessions, openWatch, hub } = useApp();
   if (!(IS_NATIVE && profile.watch) && !tr.hasData) {
     return (
+      <>
       <div className="card rim mx-4 mt-4 flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
         <Watch size={30} className="text-[#7E838A]" />
         <p className="serif mt-3 text-[28px] leading-[1.05]">{IS_NATIVE ? 'Deine Statistik wartet auf deine Uhr.' : 'Deine Statistik startet mit der ersten Aktivität.'}</p>
         <p className="mt-2 text-[14px] text-[#6C7178]">{IS_NATIVE ? 'Verbinde Apple Health, um Kilometer, Pace und Trainingszeit zu sehen.' : 'Trage einen Lauf ein oder importiere eine .GPX-Datei. Live-Sync über Apple Health startet automatisch in der iOS-App.'}</p>
         <Press onClick={openWatch} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
       </div>
+      <RivalryCard className="mx-4 mt-3" />
+      </>
     );
   }
   const g = profile.goal;
@@ -5867,6 +6577,7 @@ function StatsView() {
           </div>
         ))}
       </div>
+      <RivalryCard className="mt-3" />
       <PerformanceChart tr={tr} />
       {tr.hasHr && <HRZones tr={tr} />}
       <section className="card rim mt-3 rounded-[28px] p-4">
@@ -6148,6 +6859,9 @@ function CadenceApp() {
   const [stack, setStack] = useState([]);
   const [layer, setLayer] = useState(null);
   const [chat, setChat] = useState({ open: false, id: null });
+  const [liveOpen, setLiveOpen] = useState(false);
+  const [workout, setWorkout] = useState(null);
+  const pulseRef = useRef(null);
   const [ticket, setTicket] = useState(null);
   const [eventSheet, setEventSheet] = useState(null);
   const [planned, setPlanned] = useState(false);
@@ -6263,7 +6977,7 @@ function CadenceApp() {
     // Profil & Daten bleiben bis zur nächsten Anmeldung im Speicher, damit der ausblendende App-Screen
     // sauber weiterrendert; ohne uid wird nichts mehr gespeichert.
     uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null); setFriendsSheet({ open: false, q: '' }); setUserActions(null);
+    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth');
   }, [flush]);
   /** Account & alle Daten löschen (Cloud: Storage-Dateien + RPC delete_own_account) – danach abgemeldet. */
@@ -6272,7 +6986,7 @@ function CadenceApp() {
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
     try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen – bitte erneut versuchen', Trash2); return false; }
     clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null); setFriendsSheet({ open: false, q: '' }); setUserActions(null);
+    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
     return true;
   }, [notify]);
@@ -6293,7 +7007,7 @@ function CadenceApp() {
     setTabState((cur) => { if (cur !== t) fx.tick(); return t; });
     setVisited((v) => (v.has(t) ? v : new Set([...v, t])));
   }, []);
-  const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose }), []);
+  const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose, draft: typeof opts.draft === 'string' ? opts.draft.slice(0, 300) : '' }), []);
   const markRead = useCallback((id) => setData((d) => { const m = lastMsg(d.chats[id]); if (!m || ((d.reads || {})[id] || 0) >= m.ts) return d; return { ...d, reads: { ...d.reads, [id]: m.ts } }; }), [setData]);
 
   /* ── Sessions & Events ───────────────────────────────────────────────── */
@@ -6569,7 +7283,7 @@ function CadenceApp() {
   const addActivities = useCallback(async (list, opts = {}) => {
     const id = uidRef.current; if (!id || !dataRef.current || !list || !list.length) return 0;
     const have = new Map((dataRef.current.activities || []).map((x) => [x.id, x]));
-    const fresh = list.filter((x) => { const o = have.get(x.id); return !o || o.km !== x.km || o.min !== x.min; }).map((x) => ({ ...x, synced: false }));
+    const fresh = list.filter((x) => { const o = have.get(x.id); return !o || o.km !== x.km || o.min !== x.min || (x.hr && o.hr !== x.hr); }).map((x) => ({ ...x, synced: false }));
     if (!fresh.length) return 0;
     const cut = Date.now() - 120 * 86400000;
     setData((d) => {
@@ -6583,6 +7297,7 @@ function CadenceApp() {
         await ds.saveActivities(id, fresh);
         const ids = new Set(fresh.map((x) => x.id));
         if (uidRef.current === id) setData((d) => ({ ...d, activities: (d.activities || []).map((x) => (ids.has(x.id) ? { ...x, synced: true } : x)) }));
+        if (pulseRef.current) pulseRef.current.refresh(true); // Duo-Flammen serverseitig neu prüfen
       } catch (e) { if (!opts.silent) notify('Auf diesem Gerät gespeichert – Sync folgt, sobald die Verbindung steht', Info); onStoreError(e); }
     }
     return fresh.length;
@@ -6619,7 +7334,7 @@ function CadenceApp() {
       const h = await HealthBridge.read();
       if (!h) throw new Error('unavailable');
       setHk(h);
-      await addActivities(h.workouts, { silent: true });
+      await addActivities(h.workouts.map((w) => withAnalysis(w, profileRef.current, null)), { silent: true });
       const runs = h.workouts.filter(isRun);
       if (runs.length) { // echte Ø-Pace ins Profil (Matching & Supabase)
         const avg = Math.round(runs.reduce((s, x) => s + (x.min * 60) / x.km, 0) / runs.length);
@@ -6640,19 +7355,28 @@ function CadenceApp() {
   /* ── Abgeleitete Werte ───────────────────────────────────────────────── */
   const now = useNow(60000);
   const training = useMemo(() => (profile ? trainingFrom(profile, data && data.activities, IS_NATIVE && profile.watch ? hk : null) : null), [profile && profile.pace, profile && profile.goal, profile && profile.watch, data && data.activities, hk, now - (now % 3600000)]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Wochen-km ins eigene Profil (Supabase) – andere sehen nur diese Zahl
+  // Monats-Kennzahlen für die Rivalität (aus echten Aktivitäten + Apple-Health-Schritten)
+  const month = useMemo(() => (profile && data ? monthFrom(data.activities, IS_NATIVE && profile.watch ? hk : null, now) : null), [data && data.activities, hk, profile && profile.watch, now - (now % 3600000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Wochen-km + Monats-Summen ins eigene Profil (Supabase) – andere sehen nur diese Zahlen
   const weekKm = training ? training.weekKm : null; const statsSent = useRef('');
+  const statsKey = weekKm == null ? '' : `${uid}:${weekKm}${month ? `:${month.key}:${month.km}:${month.steps}:${month.bestPace}:${month.maxKmh}` : ''}`;
   useEffect(() => {
-    if (!CLOUD || !uid || weekKm == null || phase !== 'app' || statsSent.current === `${uid}:${weekKm}`) return undefined;
-    const t = setTimeout(() => { ds.syncStats(uid, weekKm).then(() => { statsSent.current = `${uid}:${weekKm}`; }).catch(() => {}); }, 1500);
+    if (!CLOUD || !uid || weekKm == null || phase !== 'app' || statsSent.current === statsKey) return undefined;
+    const t = setTimeout(() => { ds.syncStats(uid, weekKm, month).then(() => { statsSent.current = statsKey; }).catch(() => {}); }, 1500);
     return () => clearTimeout(t);
-  }, [uid, weekKm, phase]);
+  }, [uid, weekKm, phase, statsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const sessions = useMemo(() => (data ? [...(data.sessions || [])].sort((a, b) => a.start - b.start) : []), [data]);
   const upcoming = useMemo(() => sessions.find((s) => s.start + (s.dur || 60) * 60000 > now) || null, [sessions, now]);
   const daily = useMemo(() => (profile && data ? dailyProfiles(profile, data, now) : { todays: [], remaining: [], total: 0 }), [profile, data, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const unread = useMemo(() => (data ? chatIds(data).filter((id) => isUnread(data, id)).length : 0), [data, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendIds = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'accepted' && !(data.blocked || {})[id] && byId(id)) : []), [data, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendReqs = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'pending' && data.friends[id].dir === 'in' && !(data.blocked || {})[id]).length : 0), [data]);
+  // Freunde-Puls, Kudos & Duo-Flammen (Supabase) + Monats-Summen der Freund:innen
+  const pulse = usePulse({
+    uid, active: phase === 'app', notify, getFriends: () => friendIds,
+    onPeers: () => setPeersVer((v) => v + 1),
+  });
+  pulseRef.current = pulse;
 
   const ctx = {
     uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, daily, typing, home, origin, setOrigin,
@@ -6662,6 +7386,7 @@ function CadenceApp() {
     signOut, switchTo, replayIntro: () => { flush(); setPhase('replay'); },
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub,
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, pulse, month,
   };
 
   const depth = stack.length;
@@ -6719,14 +7444,15 @@ function CadenceApp() {
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             {phase === 'app' && profile && data && (
               <>
-                <MessagesSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
+                <MessagesSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
                 <EventSheet ev={eventSheet} onClose={() => setEventSheet(null)} />
                 <PlannedSheet open={planned} onClose={() => setPlanned(false)} />
                 <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
                 <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch" subtitle="Verbinde deinen Rhythmus">
                   <div className="px-5 pt-2">
                     <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify('Apple Health aktiv', Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Apple Health getrennt', Watch); }} />
-                    {IS_NATIVE ? (profile.watch && <Press onClick={() => hkSync(true)} className="soft mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><RotateCcw size={16} /> Jetzt synchronisieren{hk ? ` · ${timeStr(hk.at)}` : ''}</Press>) : <ActivityLogger />}
+                    {IS_NATIVE && profile.watch && <Press onClick={() => hkSync(true)} className="soft mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><RotateCcw size={16} /> Jetzt synchronisieren{hk ? ` · ${timeStr(hk.at)}` : ''}</Press>}
+                    <ActivityLogger />
                   </div>
                 </Sheet>
                 <MatchOverlay p={match} onClose={() => setMatch(null)} onMessage={() => { const p = match; setMatch(null); setTimeout(() => openChat(p.id, { propose: true }), 280); }} />
@@ -6734,6 +7460,8 @@ function CadenceApp() {
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
                 <ClubSheet />
                 <CreateClubSheet />
+                <LiveSessionSheet open={liveOpen} onClose={() => setLiveOpen(false)} />
+                <WorkoutSheet act={workout} onClose={() => setWorkout(null)} />
               </>
             )}
             <Toast toast={toast} depth={depth} />

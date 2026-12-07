@@ -1,7 +1,8 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 --  CADENCE · Supabase-Schema
 --  Profile, Freundschaften, Likes/Matches, Chat, Sessions, Blockieren, Melden,
---  Account-Löschung, Avatar-Speicher, Realtime, Aktivitäten und Sport-Hub (Clubs).
+--  Account-Löschung, Avatar-Speicher, Realtime, Aktivitäten, Sport-Hub (Clubs),
+--  Live-Training, Monats-Rivalität, Duo-Flammen und Freunde-Puls.
 --
 --  Ausführen: Supabase Dashboard → SQL Editor → komplett einfügen → Run.
 --  Das Skript ist idempotent und darf erneut ausgeführt werden.
@@ -714,5 +715,188 @@ values
   ('die-krafthalle-koeln-hyrox-partner', 'Die Krafthalle Köln · HYROX Partner', 'gym', 'hybrid', 'Wöchentlich', null, '30 m Sprintbahn & Athletik', 'Mitgliedschaft / Drop-in', 'external', 'Köln-Porz', 'Köln', 50.883, 7.056, '', '', 'curated'),
   ('beat81-koeln', 'BEAT81 Köln', 'gym', 'hybrid', 'Täglich', null, 'HIIT & Endurance Workouts', 'Abo / Urban Sports Club', 'external', 'Hans-Sachs-Str. 18', 'Köln', 50.948, 6.92, '', 'https://www.beat81.com', 'curated')
 on conflict (slug) do nothing;
+
+-- ── 11. Live-Training, Workout-Analyse, Monats-Rivalität, Duo-Flammen, Freunde-Puls ──
+-- Freund:innen sehen nur Monats-Summen auf profiles, nie einzelne Aktivitäten oder GPS-Spuren.
+
+-- Monats-Kennzahlen für die 1v1-Rivalität (month_key z. B. '2026-12')
+alter table public.profiles add column if not exists month_key text not null default ''
+  check (month_key = '' or month_key ~ '^[0-9]{4}-[0-9]{2}$');
+alter table public.profiles add column if not exists month_km numeric(7,1) not null default 0
+  check (month_km between 0 and 20000);
+alter table public.profiles add column if not exists month_steps integer not null default 0
+  check (month_steps between 0 and 50000000);
+alter table public.profiles add column if not exists month_best_pace integer          -- Sek./km, kleiner = schneller
+  check (month_best_pace between 90 and 1800);
+alter table public.profiles add column if not exists month_max_kmh numeric(5,1) not null default 0
+  check (month_max_kmh between 0 and 120);
+
+-- Aktivitäten: Schritte, Top-Speed, Ø-Herzfrequenz, Anstrengung 1–10, Coach-Notiz; Quelle 'gps' = Live-Tracking in der App
+alter table public.activities add column if not exists steps integer not null default 0
+  check (steps between 0 and 500000);
+alter table public.activities add column if not exists max_kmh numeric(5,1) not null default 0
+  check (max_kmh between 0 and 150);
+alter table public.activities add column if not exists avg_hr integer
+  check (avg_hr between 30 and 240);
+alter table public.activities add column if not exists rpe_effort numeric(3,1)
+  check (rpe_effort between 1 and 10);
+alter table public.activities add column if not exists analysis_note text not null default ''
+  check (char_length(analysis_note) <= 600);
+alter table public.activities drop constraint if exists activities_source_check;
+alter table public.activities add constraint activities_source_check
+  check (source in ('manual', 'gpx', 'health', 'gps'));
+
+-- true, wenn a und b bestätigte Freund:innen sind
+create or replace function private.are_friends(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.friendships f
+    where least(f.requester_id, f.addressee_id) = least(a, b)
+      and greatest(f.requester_id, f.addressee_id) = greatest(a, b)
+      and f.status = 'accepted'
+  );
+$$;
+revoke all on function private.are_friends(uuid, uuid) from public, anon;
+grant execute on function private.are_friends(uuid, uuid) to authenticated;
+
+-- Duo-Flammen: gemeinsame Wochen-Streaks (immer user_a < user_b)
+create table if not exists public.friend_streaks (
+  user_a           uuid not null references auth.users (id) on delete cascade,
+  user_b           uuid not null references auth.users (id) on delete cascade,
+  streak_weeks     int not null default 0 check (streak_weeks between 0 and 1000),
+  last_active_week text check (last_active_week ~ '^[0-9]{4}-W[0-9]{2}$'),   -- ISO-Woche, z. B. '2026-W50'
+  updated_at       timestamptz default now(),
+  primary key (user_a, user_b),
+  check (user_a < user_b)
+);
+create index if not exists friend_streaks_user_b_idx on public.friend_streaks (user_b);
+
+-- Spontan-Status „Heute aktiv“ (kind plan) und Freunde-Puls (kind workout)
+create table if not exists public.status_pings (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  sport      text not null check (char_length(sport) between 1 and 24),
+  label      text not null check (char_length(label) between 1 and 140),
+  kind       text not null default 'plan' check (kind in ('plan', 'workout')),
+  effort     numeric(3,1) check (effort between 1 and 10),
+  kudos_ids  uuid[] not null default '{}',
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  check (expires_at > created_at and expires_at <= created_at + interval '72 hours')
+);
+create index if not exists status_pings_user_exp_idx on public.status_pings (user_id, expires_at desc);
+
+revoke all on table public.friend_streaks, public.status_pings from anon, authenticated;
+grant select, insert, update on table public.friend_streaks to authenticated;
+grant select, delete on table public.status_pings to authenticated;
+grant insert (user_id, sport, label, kind, effort, expires_at) on table public.status_pings to authenticated;
+
+alter table public.friend_streaks enable row level security;
+alter table public.status_pings   enable row level security;
+
+drop policy if exists "friend_streaks_select" on public.friend_streaks;
+create policy "friend_streaks_select" on public.friend_streaks for select to authenticated
+  using ((select auth.uid()) = user_a or (select auth.uid()) = user_b);
+drop policy if exists "friend_streaks_insert" on public.friend_streaks;
+create policy "friend_streaks_insert" on public.friend_streaks for insert to authenticated
+  with check (((select auth.uid()) = user_a or (select auth.uid()) = user_b) and private.are_friends(user_a, user_b));
+drop policy if exists "friend_streaks_update" on public.friend_streaks;
+create policy "friend_streaks_update" on public.friend_streaks for update to authenticated
+  using ((select auth.uid()) = user_a or (select auth.uid()) = user_b)
+  with check (((select auth.uid()) = user_a or (select auth.uid()) = user_b) and private.are_friends(user_a, user_b));
+
+drop policy if exists "status_pings_select" on public.status_pings;
+create policy "status_pings_select" on public.status_pings for select to authenticated
+  using (expires_at > now() and (
+    user_id = (select auth.uid())
+    or (private.are_friends(user_id, (select auth.uid())) and not private.is_blocked(user_id, (select auth.uid())))
+  ));
+drop policy if exists "status_pings_insert_own" on public.status_pings;
+create policy "status_pings_insert_own" on public.status_pings for insert to authenticated
+  with check (user_id = (select auth.uid()));
+drop policy if exists "status_pings_delete_own" on public.status_pings;
+create policy "status_pings_delete_own" on public.status_pings for delete to authenticated
+  using (user_id = (select auth.uid()));
+
+-- Respekt (Kudos) geben oder zurücknehmen: nur für eigene oder Pings von Freund:innen
+create or replace function public.toggle_ping_kudos(pid uuid)
+returns uuid[]
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  me      uuid := auth.uid();
+  v_owner uuid;
+  v_ids   uuid[];
+begin
+  if me is null then
+    raise exception 'not authenticated';
+  end if;
+  select p.user_id into v_owner from public.status_pings p where p.id = pid and p.expires_at > now();
+  if v_owner is null or (v_owner <> me and (not private.are_friends(v_owner, me) or private.is_blocked(v_owner, me))) then
+    raise exception 'ping not found';
+  end if;
+  update public.status_pings p
+     set kudos_ids = case when me = any (p.kudos_ids) then array_remove(p.kudos_ids, me)
+                          else array_append(p.kudos_ids, me) end
+   where p.id = pid
+  returning p.kudos_ids into v_ids;
+  return v_ids;
+end;
+$$;
+
+-- Duo-Flammen aktualisieren: zündet/wächst, wenn beide diese ISO-Woche (Europe/Berlin) aktiv waren
+-- oder gemeinsam an einer Session teilgenommen haben. Liefert alle noch brennenden Flammen.
+create or replace function public.refresh_friend_streaks()
+returns table (friend_id uuid, weeks int, active_week text, lit_this_week boolean, this_week text)
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  me     uuid := auth.uid();
+  loc    timestamp := now() at time zone 'Europe/Berlin';
+  wk     text := to_char(loc, 'IYYY-"W"IW');
+  prev   text := to_char(loc - interval '7 days', 'IYYY-"W"IW');
+  w0     timestamptz := date_trunc('week', loc) at time zone 'Europe/Berlin';
+  mine   boolean;
+  f      record;
+begin
+  if me is null then
+    raise exception 'not authenticated';
+  end if;
+  mine := exists (select 1 from public.activities a
+                  where a.user_id = me and a.start_at >= w0 and a.start_at <= now());
+  for f in
+    select case when fr.requester_id = me then fr.addressee_id else fr.requester_id end as other
+      from public.friendships fr
+     where fr.status = 'accepted' and me in (fr.requester_id, fr.addressee_id)
+  loop
+    continue when private.is_blocked(me, f.other);
+    if (mine and exists (select 1 from public.activities a
+                         where a.user_id = f.other and a.start_at >= w0 and a.start_at <= now()))
+       or exists (select 1 from public.sessions s
+                  where s.start_at >= w0 and s.start_at <= now()
+                    and me = any (s.participants) and f.other = any (s.participants)) then
+      insert into public.friend_streaks as fs (user_a, user_b, streak_weeks, last_active_week, updated_at)
+      values (least(me, f.other), greatest(me, f.other), 1, wk, now())
+      on conflict (user_a, user_b) do update
+        set streak_weeks = case when fs.last_active_week = wk then greatest(fs.streak_weeks, 1)
+                                when fs.last_active_week = prev then fs.streak_weeks + 1
+                                else 1 end,
+            last_active_week = wk,
+            updated_at = now();
+    end if;
+  end loop;
+  return query
+    select case when s.user_a = me then s.user_b else s.user_a end, s.streak_weeks, s.last_active_week,
+           s.last_active_week = wk, wk
+      from public.friend_streaks s
+     where me in (s.user_a, s.user_b) and s.streak_weeks > 0 and s.last_active_week in (wk, prev)
+       and private.are_friends(s.user_a, s.user_b);
+end;
+$$;
+
+revoke all on function public.toggle_ping_kudos(uuid), public.refresh_friend_streaks() from public, anon;
+grant execute on function public.toggle_ping_kudos(uuid), public.refresh_friend_streaks() to authenticated;
 
 notify pgrst, 'reload schema';
