@@ -1665,20 +1665,20 @@ const LiveDot = ({ size = 8, color = C.green, still = false }) => (
   </span>
 );
 
-/** Markenneutrale Status-Pille: „Watch connected“ mit grünem Licht */
+/** Markenneutrale Status-Pille: „Health aktiv“ mit grünem Licht */
 function WatchPill({ watch, onClick, className = '' }) {
   const on = IS_NATIVE && !!watch;
   return (
-    <Press scale={0.95} onClick={onClick} aria-label={on ? `Watch connected: ${watchName(watch)}` : 'Watch verbinden'}
+    <Press scale={0.95} onClick={onClick} aria-label={on ? `Health aktiv: ${watchName(watch)}` : 'Health verbinden'}
       className={`chrome flex h-[34px] shrink-0 items-center gap-2 rounded-full pl-3 pr-3.5 text-[12.5px] font-semibold ${className}`}>
       <AnimatePresence mode="wait" initial={false}>
         {on ? (
           <motion.span key="on" className="flex items-center gap-2" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-            <LiveDot size={7} /> Watch connected
+            <LiveDot size={7} /> Health aktiv
           </motion.span>
         ) : (
           <motion.span key="off" className="flex items-center gap-2 text-[#5E6168]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <span className="h-[7px] w-[7px] rounded-full bg-[#B9BCC1]" /> Watch verbinden
+            <span className="h-[7px] w-[7px] rounded-full bg-[#B9BCC1]" /> Health verbinden
           </motion.span>
         )}
       </AnimatePresence>
@@ -2169,7 +2169,7 @@ function PaceRingCard() {
 function VerifiedCard() {
   return (
     <div className="card frost rim flex h-full flex-col items-center rounded-[26px] p-4 text-center">
-      <span className="chrome flex h-[28px] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold"><LiveDot size={6} /> Watch connected</span>
+      <span className="chrome flex h-[28px] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold"><LiveDot size={6} /> Health aktiv</span>
       <span className="mt-4 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-[#F1EEE7]"><BadgeCheck size={30} className="text-[#181A1D]" /></span>
       <span className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">Verifiziertes Tempo</span>
       <span className="mt-1 text-[11.5px] leading-snug text-[#7E838A]">Pace & Cadence direkt von deiner Uhr</span>
@@ -2229,7 +2229,7 @@ function FanStage() {
   );
 }
 
-/** Akt 3 / Wizard-Schritt 4: Watch verbinden — Apple Health & Apple Watch hervorgehoben */
+/** Akt 3 / Wizard-Schritt 4: Health verbinden — Apple Health & Apple Watch hervorgehoben */
 function BrandTile({ id, size = 44 }) {
   if (id === 'apple') {
     return (
@@ -2295,8 +2295,8 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <div className="card rim flex items-start gap-3 rounded-[24px] p-4">
           <BrandTile id="apple" size={48} />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2 text-[16px] font-semibold tracking-[-0.01em]"><span className="h-[8px] w-[8px] shrink-0 rounded-full bg-[#B9BCC1]" /> Watch verbinden</span>
-            <span className="mt-1 block text-[13px] leading-snug text-[#6C7178]">Live-Smartwatch-Sync über Apple Health startet automatisch in der iOS-App – auch für Garmin, Whoop, Coros, Polar & Xiaomi.</span>
+            <span className="flex items-center gap-2 text-[16px] font-semibold tracking-[-0.01em]"><span className="h-[8px] w-[8px] shrink-0 rounded-full bg-[#B9BCC1]" /> Health verbinden</span>
+            <span className="mt-1 block text-[13px] leading-snug text-[#6C7178]">Keine Smartwatch nötig – Apple Health synchronisiert Schritte, Distanz und Läufe direkt über dein iPhone sowie automatisch über Apple Watch, Garmin, Xiaomi, Whoop & Strava (Live-Sync in der iOS-App).</span>
           </span>
         </div>
         {onLater && !bare && <Press onClick={onLater} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">Weiter <ArrowRight size={18} /></Press>}
@@ -2323,7 +2323,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         {phase === 'done' && sel === value ? (
           <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={spring}
             className="card relative flex h-[54px] items-center justify-center gap-2.5 rounded-full text-[15.5px] font-semibold">
-            <LiveDot size={9} /> Watch connected <span className="font-normal text-[#7E838A]">· {watchName(value)}</span>
+            <LiveDot size={9} /> Health aktiv <span className="font-normal text-[#7E838A]">· {watchName(value)}</span>
           </motion.div>
         ) : (
           <Press onClick={connect} disabled={phase === 'connecting'} className="ink relative flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
@@ -2940,7 +2940,7 @@ const WIZ = [
   { t: 'Erzähl uns von dir.', s: 'Foto, Name, Alter und Stadt – die Basics deines Profils.' },
   { t: 'Dein Sport & Rhythmus.', s: 'Wir matchen dich nach Pace, Sportart und Wochenziel.' },
   { t: 'Zwei Sätze über dich.', s: 'Kuratierte Prompts – ehrlich schlägt perfekt.' },
-  { t: 'Verbinde deinen Rhythmus.', s: 'Pace, Cadence und Herzfrequenz kommen verifiziert von deiner Uhr.' },
+  { t: 'Verbinde deinen Rhythmus.', s: 'Schritte, Distanz und Läufe aus Apple Health – mit oder ohne Smartwatch.' },
   { t: 'Wie möchtest du CADENCE nutzen?', s: 'Sichtbarkeit – du bestimmst, wer dich sieht.' },
 ];
 /** @username mit Live-Verfügbarkeitsprüfung (debounced) gegen die Profile. */
@@ -3058,9 +3058,9 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
           ))}
         </div>
       </div>
-      <div ref={body} className="noscroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6">
-        <AnimatePresence mode="wait" initial={false} custom={dir}>
-          <motion.div key={step} custom={dir} initial={{ opacity: 0, x: dir * 36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -36 }} transition={{ duration: 0.38, ease: EASE }}>
+      <div ref={body} className="noscroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6">
+        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+          <motion.div key={step} custom={dir} initial={{ opacity: 0, x: dir * 36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -36 }} transition={{ duration: 0.26, ease: EASE }}>
             <h1 className="serif mt-6 text-[38px] leading-[1.02]">{W.t}</h1>
             <p className="mb-6 mt-2 text-[14.5px] leading-snug text-[#5E6168]">{W.s}</p>
             {step === 1 && (
@@ -3085,18 +3085,17 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
                 {err.prompts && <p role="alert" className="px-1 text-[13px] font-medium text-[#D70015]">{err.prompts}</p>}
               </motion.div>
             )}
-            {step === 4 && <WatchHub bare value={profile.watch} onConnect={(w) => set({ watch: w })} onLater={() => go(5)} />}
+            {step === 4 && <WatchHub bare value={profile.watch} onConnect={(w) => set({ watch: w })} />}
             {step === 5 && <ModePicker value={profile.mode} onChange={(m) => set({ mode: m })} />}
           </motion.div>
         </AnimatePresence>
       </div>
-      {(step !== 4 || profile.watch) && (
-        <div className="shrink-0 px-5 pt-2" style={{ paddingBottom: 'calc(var(--bot) + 14px)' }}>
-          <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
-            {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? 'CADENCE starten' : <>Weiter <ArrowRight size={18} /></>}
-          </Press>
-        </div>
-      )}
+      <div className="relative z-[2] shrink-0 px-5 pt-2" style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), var(--bot)) + 14px)' }}>
+        <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+          {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? 'CADENCE starten' : <>Weiter <ArrowRight size={18} /></>}
+        </Press>
+        {step === 4 && !profile.watch && <p className="mt-2 text-center text-[12px] text-[#A7ABB1]">Kann jederzeit später verbunden werden</p>}
+      </div>
     </div>
   );
 }
@@ -3366,7 +3365,7 @@ function SummaryCard() {
       <div className="flex items-center justify-between">
         <span className="text-[15px] font-semibold">Tagesbilanz</span>
         {connected ? <span className="flex items-center gap-1.5 text-[12px] text-[#7E838A]"><LiveDot size={6} /> Live · Apple Health</span>
-          : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[12px] font-medium text-[#7E838A]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Watch verbinden</button>}
+          : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[12px] font-medium text-[#7E838A]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Health verbinden</button>}
       </div>
       <div className="relative mt-3 flex items-center gap-4">
         <ActivityRings rings={rings} />
@@ -3407,7 +3406,7 @@ function SummaryCard() {
         <div className="mt-4 rounded-[20px] bg-[#F3F1EC] p-4 text-center">
           <p className="text-[14px] font-semibold">{IS_NATIVE ? 'Ringe & Pace-Kurve kommen aus Apple Health.' : 'Noch keine Aktivität in dieser Woche.'}</p>
           <p className="mt-1 text-[12.5px] leading-snug text-[#7E838A]">{IS_NATIVE ? 'Verbinde Apple Health – Apple Watch, Garmin, Whoop & Co. synchronisieren automatisch.' : 'Live-Smartwatch-Sync über Apple Health startet automatisch in der iOS-App. Hier trägst du Läufe ein oder importierst sie als .GPX.'}</p>
-          <Press onClick={openWatch} className="ink mx-auto mt-3 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Watch verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
+          <Press onClick={openWatch} className="ink mx-auto mt-3 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
         </div>
       )}
     </motion.section>
@@ -4625,7 +4624,7 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
         <div className="flex items-center gap-1.5">
           <span className="truncate text-[24px] font-semibold leading-none tracking-[-0.02em]">{p.name}{p.age ? `, ${p.age}` : ''}</span>
           {p.human && <HumanCheck size={18} />}
-          {p.watch !== null && <BadgeCheck size={18} className="shrink-0" aria-label="Pace verifiziert" />}
+          {p.watch !== null && <BadgeCheck size={18} className="shrink-0" aria-label="Health verifiziert" />}
         </div>
         <p className="mt-1 truncate text-[13px] text-white/80">{p.label}{p.dist != null ? ` · ${fmtDist(p.dist)} entfernt` : p.city ? ` · ${p.city}` : ''}</p>
         {c && <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium"><Activity size={12} className="shrink-0" /><span className="truncate">{sharedLine(me, p)}</span></p>}
@@ -5252,7 +5251,7 @@ function StatsView() {
         <Watch size={30} className="text-[#7E838A]" />
         <p className="serif mt-3 text-[28px] leading-[1.05]">{IS_NATIVE ? 'Deine Statistik wartet auf deine Uhr.' : 'Deine Statistik startet mit der ersten Aktivität.'}</p>
         <p className="mt-2 text-[14px] text-[#6C7178]">{IS_NATIVE ? 'Verbinde Apple Health, um Kilometer, Pace und Trainingszeit zu sehen.' : 'Trage einen Lauf ein oder importiere eine .GPX-Datei. Live-Sync über Apple Health startet automatisch in der iOS-App.'}</p>
-        <Press onClick={openWatch} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Watch verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
+        <Press onClick={openWatch} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
       </div>
     );
   }
@@ -5402,7 +5401,7 @@ function MyProfileView({ onPreview, onAccounts }) {
         </div>
       </Group>
       <Group title="Watch & Sichtbarkeit">
-        <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Watch connected' : 'Watch verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
+        <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Health verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-[#A7ABB1]" /></span> : undefined} />
         <div className="p-4">
           <ModePicker value={profile.mode} onChange={(m) => { setProfile({ mode: m }); notify(m === 'dating' ? 'Sport & Dating aktiv' : 'Nur Sport & Community aktiv', m === 'dating' ? Heart : Users); }} />
@@ -6105,7 +6104,7 @@ export default function App() {
                 <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
                 <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch" subtitle="Verbinde deinen Rhythmus">
                   <div className="px-5 pt-2">
-                    <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify(`Watch connected · ${watchName(w)}`, Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Watch getrennt', Watch); }} />
+                    <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify('Apple Health aktiv', Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Apple Health getrennt', Watch); }} />
                     {IS_NATIVE ? (profile.watch && <Press onClick={() => hkSync(true)} className="soft mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><RotateCcw size={16} /> Jetzt synchronisieren{hk ? ` · ${timeStr(hk.at)}` : ''}</Press>) : <ActivityLogger />}
                   </div>
                 </Sheet>
