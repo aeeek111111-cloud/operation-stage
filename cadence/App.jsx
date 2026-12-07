@@ -733,7 +733,8 @@ const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
 const cleanUsername = (s) => String(s || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._]/g, '').slice(0, 20);
 const roundCoord = (v) => Math.round(v * 100) / 100; // ~1 km: kein exakter Wohnort in der Cloud
 const profileToRow = (uid, p) => ({
-  id: uid, username: p.username || null, name: (p.name || '').trim().slice(0, 40), age: Number(p.age) || null, city: (p.city || '').slice(0, 80),
+  id: uid, username: USERNAME_RE.test(p.username || '') ? p.username : null, name: (p.name || '').trim().slice(0, 40), // halbfertige Eingaben nicht speichern
+  age: Number(p.age) >= 18 && Number(p.age) <= 99 ? Number(p.age) : null, city: (p.city || '').slice(0, 80),
   lat: p.coords ? roundCoord(p.coords.lat) : null, lng: p.coords ? roundCoord(p.coords.lng) : null,
   photos: (p.photos || []).filter((x) => /^https:/.test(x || '')), sports: p.sports || [], pace: p.pace || 330, goal: p.goal || null,
   prompts: (p.prompts || []).map((x) => ({ q: x.q, a: x.a })), mode: p.mode === 'dating' ? 'dating' : 'sport', watch: p.watch || null,
