@@ -28,7 +28,13 @@ mehrschichtigen Schatten, SF-Schrift und Instrument Serif für Headlines.
 - **iOS-App (Capacitor):** `npm run cap:www`, dann `npx cap add ios` und `npx cap open ios`
   (Xcode auf dem Mac). Die Assets verwenden relative Pfade. Für den Login per E-Mail-Link oder
   Apple im Supabase-Dashboard zusätzlich eine Redirect-URL wie `cadence://auth` eintragen
-  und als Deep Link registrieren. HealthKit-Anbindung: `syncWatchHealthData()` in `App.jsx`.
+  und als Deep Link registrieren.
+  Apple Health & Haptik: `npm i @capacitor/haptics @capgo/capacitor-health && npx cap sync ios`,
+  in Xcode die Capability *HealthKit* aktivieren und `NSHealthShareUsageDescription` in der
+  `Info.plist` setzen. Die App liest Distanz, Kalorien und Workouts (`HealthBridge` in `App.jsx`);
+  im Web gibt es dafür „Aktivität eintragen“ und den .GPX-Import.
+- **Supabase:** Nach diesem Update `supabase.sql` einmal erneut ausführen (Tabelle `activities`,
+  Spalte `profiles.week_km`). Bis dahin bleiben Aktivitäten lokal gespeichert.
 
 Auf dem Desktop läuft die App in einem iPhone-Rahmen (mit Dynamic Island und Live Activity),
 auf dem Handy randlos im Vollbild mit Safe Areas.

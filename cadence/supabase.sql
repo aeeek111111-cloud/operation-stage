@@ -473,4 +473,32 @@ begin
 end;
 $$;
 
+-- ── 9. Aktivitäten (Apple Health, .GPX, manuell) + Wochen-km ────────────────
+-- Einzelne Aktivitäten sieht nur ihr:e Besitzer:in; andere sehen nur profiles.week_km.
+
+alter table public.profiles add column if not exists week_km numeric(6,1) not null default 0
+  check (week_km >= 0 and week_km <= 2000);
+
+create table if not exists public.activities (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  ext_id     text not null check (char_length(ext_id) between 1 and 120),
+  sport      text not null default 'run' check (char_length(sport) between 1 and 24),
+  start_at   timestamptz not null,
+  km         numeric(7,2) not null default 0 check (km between 0 and 1000),
+  minutes    int not null default 0 check (minutes between 0 and 2880),
+  kcal       int check (kcal between 0 and 20000),
+  source     text not null default 'manual' check (source in ('manual', 'gpx', 'health')),
+  created_at timestamptz not null default now(),
+  unique (user_id, ext_id)
+);
+create index if not exists activities_user_start_idx on public.activities (user_id, start_at desc);
+
+revoke all on table public.activities from anon, authenticated;
+grant select, insert, update, delete on table public.activities to authenticated;
+alter table public.activities enable row level security;
+drop policy if exists "activities_own" on public.activities;
+create policy "activities_own" on public.activities for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
 notify pgrst, 'reload schema';

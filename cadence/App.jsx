@@ -8,7 +8,7 @@
  *   Profile, Fotos (Storage-Bucket „avatars“), Freundschaften, Likes, Matches, Realtime-Chat, Karten-Sessions,
  *   Melden/Blockieren und Account-Löschung über Supabase – geräteübergreifend. Sind beide leer, nutzt CADENCE
  *   den lokalen Demo-Modus (localStorage mit Speicher-Fallback, simulierte Community).
- * • Capacitor-fähig: alle Pfade relativ (Ordner www/), HealthKit-Andockpunkt in syncWatchHealthData().
+ * • Capacitor-fähig: alle Pfade relativ (Ordner www/), Apple Health über HealthBridge (@capgo/capacitor-health), Haptik über @capacitor/haptics.
  * • Karte: Leaflet + CARTO Voyager (OpenStreetMap-Daten), echter Standort, Nominatim-Stadtsuche.
  *   Sind Kartenkacheln nicht erreichbar (offline, Sandbox), zeichnet CADENCE eine stilisierte Karte.
  * • Sounds: genau vier Signature-Sounds, vollständig mit der Web Audio API synthetisiert.
@@ -18,7 +18,7 @@
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, memo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, useMotionValue, useSpring, useTransform, animate, motionValue } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
@@ -42,6 +42,34 @@ const INVITE_CODES = ['CADENCE-BETA'];
 const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 /** supabase-js v2 als ESM vom CDN (versioniert); zweite Quelle als Ausweichweg. */
 const SUPABASE_ESM = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm', 'https://esm.sh/@supabase/supabase-js@2.120.0'];
+/** Native Hülle (Capacitor/iOS): Plugins nur dort – im Web bleiben alle Aufrufe stumm. */
+const IS_NATIVE = (() => {
+  try { const Cap = typeof window !== 'undefined' && window.Capacitor; return !!(Cap && typeof Cap.isNativePlatform === 'function' && Cap.isNativePlatform()); } catch { return false; }
+})();
+const capPlugins = {};
+function capPlugin(name) {
+  if (!IS_NATIVE) return null;
+  if (capPlugins[name]) return capPlugins[name];
+  try {
+    const Cap = window.Capacitor;
+    const p = (Cap.Plugins && Cap.Plugins[name]) || (typeof Cap.registerPlugin === 'function' ? Cap.registerPlugin(name) : null);
+    if (p) capPlugins[name] = p;
+    return p || null;
+  } catch { return null; }
+}
+/** Native Haptik (Capacitor Haptics): 'light' | 'medium' | 'success'. Im Web → false, der Aufrufer nutzt seinen Fallback. */
+function triggerHaptic(type = 'light') {
+  const H = capPlugin('Haptics'); if (!H) return false;
+  try {
+    const r = type === 'success' ? H.notification({ type: 'SUCCESS' }) : H.impact({ style: type === 'medium' ? 'MEDIUM' : 'LIGHT' });
+    if (r && typeof r.catch === 'function') r.catch(() => {});
+    return true;
+  } catch { return false; }
+}
+/** HTML-Escaping für jeden dynamischen String, der als rohes HTML in den DOM geht (Leaflet-Icons). JSX escapt selbst. */
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+/** Nur https-Bild-URLs ohne Sonderzeichen (fremde Profile, Sessions). */
+const safeUrl = (u) => typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]+$/.test(u);
 
 /* ────────────────────────────────────────────────────────────────────────────
    1 · FOTOS (Unsplash, ruhige cineastische Sport-Ästhetik)
@@ -402,45 +430,65 @@ const sharedLine = (me, p) => {
   return parts.join(' · ');
 };
 
-/* Trainingsdaten aus der verbundenen Watch (deterministische Demo-Daten passend zu Pace & Wochenziel) */
-function trainingFor(profile) {
-  const pace = profile.pace || 330;
+/* Trainingswerte ausschließlich aus echten Aktivitäten (Apple Health, .GPX-Import, manuell eingetragen) – keine erfundenen Werte. */
+const RUN_SPORTS = new Set(['run', 'trail']);
+const isRun = (a) => RUN_SPORTS.has(a.sport) && a.km > 0.3 && a.min > 0;
+function trainingFrom(profile, acts, hk) {
   const goal = profile.goal || { type: 'km', value: 42 };
-  const rnd = mulberry32(hashStr(`${profile.id}:${pace}:${goal.type}:${goal.value}:${dayKey()}`));
   const sessionsGoal = goal.type === 'sessions' ? goal.value : clamp(Math.round(goal.value / 8), 2, 7);
   const kmGoal = goal.type === 'km' ? goal.value : goal.value * 7;
-  const per = kmGoal / Math.max(1, sessionsGoal);
-  const month = Array.from({ length: 30 }, (_, i) => {
-    const active = rnd() < clamp(sessionsGoal / 7, 0.25, 0.9) || i === 29;
-    return active ? Math.round(per * (0.6 + rnd() * 0.8) * 10) / 10 : 0;
+  const now = Date.now(); const d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+  const dayIdx = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return 29 - Math.round((d0 - d) / 86400000); };
+  const list = (acts || []).filter((x) => x && Number.isFinite(x.start) && x.start <= now + 60000);
+  const km = Array(30).fill(0), mins = Array(30).fill(0), paces = Array.from({ length: 30 }, () => []);
+  list.forEach((x) => {
+    const i = dayIdx(x.start); if (i < 0 || i > 29) return;
+    km[i] += Math.max(0, +x.km || 0); mins[i] += Math.max(0, +x.min || 0);
+    if (isRun(x)) paces[i].push((x.min * 60) / x.km);
   });
+  // Apple Health: Tagesdistanz (auch Garmin, Whoop & Co. über Health) gewinnt, wenn sie größer ist
+  const hkDays = hk && Array.isArray(hk.days) ? hk.days.slice(-7) : [];
+  hkDays.forEach((v, j) => { const i = 30 - hkDays.length + j; if (+v > km[i]) km[i] = +v; });
+  const month = km.map((v) => Math.round(v * 10) / 10);
   const week = month.slice(-7);
-  const weekKm = week.reduce((a, b) => a + b, 0);
-  const sessions = week.filter((v) => v > 0).length;
-  const today = week[6];
+  const weekKm = Math.round(week.reduce((s, v) => s + v, 0) * 10) / 10;
+  const sessions = list.filter((x) => dayIdx(x.start) >= 23).length;
+  const today = month[29];
   const dailyTarget = Math.round((kmGoal / Math.max(3, sessionsGoal)) * 10) / 10;
-  const pace14 = Array.from({ length: 14 }, (_, i) => Math.round(pace + 14 - i * 1.15 + (rnd() - 0.5) * 8));
-  const cadBase = clamp(Math.round(212 - pace / 9.5), 150, 188);
-  const cad14 = Array.from({ length: 14 }, (_, i) => Math.round(cadBase - 4 + i * 0.35 + (rnd() - 0.5) * 2));
-  const avgPace = Math.round(pace14.slice(-7).reduce((a, b) => a + b, 0) / 7);
-  const avgCad = Math.round(cad14.slice(-7).reduce((a, b) => a + b, 0) / 7);
-  const minutes = Math.round((weekKm * avgPace) / 60);
+  const mean = (xs) => xs.reduce((s, v) => s + v, 0) / xs.length;
+  const paceDays = paces.slice(-14).map((p) => (p.length ? Math.round(mean(p)) : null));
+  const hasPace = paceDays.some((v) => v != null);
+  let last = paceDays.find((v) => v != null) || profile.pace || 330;
+  const pace14 = paceDays.map((v) => { if (v != null) last = v; return last; });
+  const cadOf = (p) => clamp(Math.round(212 - p / 9.5), 150, 188); // aus der Pace geschätzt (Health liefert keine Lauf-Cadence)
+  const cad14 = pace14.map(cadOf);
+  const p14 = paces.slice(-14).flat();
+  const avgPace = p14.length ? Math.round(mean(p14)) : profile.pace || 330;
+  const minutes = Math.round(mins.slice(-7).reduce((s, v) => s + v, 0));
   const zoneMix = [0.07, 0.14, 0.22, 0.4, 0.17];
   const zones = [
     { z: 'Z5', name: 'Maximal', bpm: '172–186' }, { z: 'Z4', name: 'Schwelle', bpm: '158–171' }, { z: 'Z3', name: 'Tempo', bpm: '145–157' },
     { z: 'Z2', name: 'Grundlage', bpm: '128–144' }, { z: 'Z1', name: 'Regeneration', bpm: '< 128' },
-  ].map((z, i) => ({ ...z, min: Math.max(4, Math.round(minutes * zoneMix[i])) }));
+  ].map((z, i) => ({ ...z, min: Math.round(minutes * zoneMix[i]) }));
   const fmtT = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(Math.round(s % 60))}` : `${Math.floor(s / 60)}:${pad2(Math.round(s % 60))}`);
+  const ago = (ts) => { const dd = 29 - dayIdx(ts); return dd <= 0 ? 'heute' : dd === 1 ? 'gestern' : dd < 14 ? `vor ${dd} Tagen` : `vor ${Math.round(dd / 7)} Wochen`; };
+  const fresh = (ts) => now - ts < 7 * 86400000;
+  const runs = list.filter(isRun);
+  const best = (dist) => {
+    const c = runs.filter((x) => x.km >= dist * 0.98); if (!c.length) return null;
+    const x = c.reduce((m, y) => (y.min / y.km < m.min / m.km ? y : m));
+    return { val: fmtT(((x.min * 60) / x.km) * dist), when: ago(x.start), fresh: fresh(x.start) };
+  };
+  const long = runs.reduce((m, x) => (!m || x.km > m.km ? x : m), null);
+  const rec = (icon, name, r) => ({ icon, name, val: r ? r.val : '–', when: r ? r.when : 'noch offen', fresh: !!(r && r.fresh) });
   const records = [
-    { icon: Timer, name: '5 km', val: fmtT(pace * 0.93 * 5), when: 'vor 3 Wochen', fresh: false },
-    { icon: Timer, name: '10 km', val: fmtT(pace * 0.97 * 10), when: 'vor 6 Tagen', fresh: true },
-    { icon: Medal, name: 'Halbmarathon', val: fmtT(pace * 1.03 * 21.0975), when: 'im Frühjahr', fresh: false },
-    { icon: Route, name: 'Längster Lauf', val: `${de(Math.max(...month) * 1.6)} km`, when: 'vor 2 Wochen', fresh: false },
+    rec(Timer, '5 km', best(5)), rec(Timer, '10 km', best(10)), rec(Medal, 'Halbmarathon', best(21.0975)),
+    rec(Route, 'Längster Lauf', long && { val: `${de(long.km)} km`, when: ago(long.start), fresh: fresh(long.start) }),
   ];
   return {
-    month, week, weekKm, sessions, today, dailyTarget, kmGoal, sessionsGoal, pace14, cad14, avgPace, avgCad, minutes, zones, records,
-    activeToday: Math.round((today * avgPace) / 60 + (today ? 8 : 0)),
-    paceDelta: pace14[0] - pace14[13], cadDelta: cad14[13] - cad14[0],
+    month, week, weekKm, sessions, today, dailyTarget, kmGoal, sessionsGoal, pace14, cad14, avgPace, avgCad: cadOf(avgPace), minutes, zones, records,
+    activeToday: Math.round(mins[29]), paceDelta: pace14[0] - pace14[13], cadDelta: cad14[13] - cad14[0],
+    hasData: list.length > 0 || weekKm > 0, hasPace, hasHr: false,
   };
 }
 
@@ -478,7 +526,7 @@ function useKeyboardInset(active) {
     const vv = typeof window !== 'undefined' && window.visualViewport;
     if (!active || !vv) { setKb(0); return undefined; }
     const f = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
-    vv.addEventListener('resize', f); vv.addEventListener('scroll', f); f();
+    vv.addEventListener('resize', f, { passive: true }); vv.addEventListener('scroll', f, { passive: true }); f();
     return () => { vv.removeEventListener('resize', f); vv.removeEventListener('scroll', f); };
   }, [active]);
   return kb;
@@ -619,7 +667,7 @@ const EMPTY_PROFILE = () => ({
 });
 const EMPTY_DATA = () => ({
   communities: [], people: [], joined: {}, likes: {}, passes: {}, matches: {}, chats: {}, reads: {}, sessions: [],
-  filters: null, hosted: 0, seeded: false, friends: {}, blocked: {},
+  filters: null, hosted: 0, seeded: false, friends: {}, blocked: {}, activities: [],
 });
 class DataService {
   constructor(store) { this.s = store; }
@@ -692,6 +740,9 @@ class DataService {
   subscribe() { return () => {}; }
   async loadSocial() { return null; }
   async joinSession() { return true; }
+  async listActivities() { return null; }
+  async saveActivities() { return true; }
+  async syncStats() { return true; }
   async uploadPhoto(uid, dataUrl) { return dataUrl; }
   async removePhoto() { return true; }
   async usernameFree(uid, name) {
@@ -749,23 +800,35 @@ const profileFromRow = (r) => ({
 function peerFromRow(r, me) {
   const sports = (r.sports || []).filter((s) => SPORTS[s]);
   const pace = r.pace || 330; const goal = r.goal || { type: 'km', value: 42 };
-  const tr = trainingFor({ id: r.id, pace, goal });
+  const photos = (Array.isArray(r.photos) ? r.photos : []).filter(safeUrl);
   const here = me && me.coords;
   return {
     id: r.id, remote: true, name: r.name || 'CADENCE', age: r.age || '', username: r.username || '', human: !!r.is_human_verified,
     label: sports.map((s) => SPORTS[s].label).slice(0, 2).join(' & ') || 'Sportler:in', sports: sports.length ? sports : ['run'], pace,
     dist: here && r.lat != null ? Math.round(haversine(here, { lat: r.lat, lng: r.lng }) * 10) / 10 : null, city: r.city || '',
-    photos: r.photos && r.photos.length ? r.photos : [null], prompts: (r.prompts || []).filter((x) => x && x.q && x.a), watch: r.watch || null,
-    weekly: `${de(tr.weekKm)} km`, goal: goalStr(goal), dating: r.mode === 'dating', online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
+    photos: photos.length ? photos : [null], prompts: (Array.isArray(r.prompts) ? r.prompts : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) })), watch: r.watch || null,
+    weekly: `${de(Number(r.week_km) || 0)} km`, goal: goalStr(goal), dating: r.mode === 'dating', online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
     likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']],
   };
 }
+/** Session-Vorschlag aus einer fremden Nachricht: nur erwartete Felder, typgeprüft. */
+function cleanSession(s) {
+  if (!s || typeof s !== 'object') return null;
+  const num = (v, dflt) => (Number.isFinite(+v) ? +v : dflt);
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const start = num(s.start, NaN); if (!Number.isFinite(start)) return null;
+  return {
+    id: str(s.id, 64) || newId('p_'), sport: SPORTS[s.sport] ? s.sport : 'run', title: str(s.title, 80) || 'Session', short: str(s.short, 40), start,
+    dur: clamp(num(s.dur, 60), 10, 720), km: s.km == null ? undefined : clamp(num(s.km, 0), 0, 500),
+    lat: clamp(num(s.lat, 0), -90, 90), lng: clamp(num(s.lng, 0), -180, 180), place: str(s.place, 80), pace: str(s.pace, 32),
+  };
+}
 function msgFromRow(r, me) {
-  const p = r.payload || {};
+  const p = r.payload && typeof r.payload === 'object' ? r.payload : {};
   const base = { id: r.id, from: r.sender_id === me ? 'me' : r.sender_id, ts: Date.parse(r.created_at) || Date.now() };
-  if (r.kind === 'proposal') return { ...base, type: 'proposal', session: p.session, status: 'pending' };
-  if (r.kind === 'accept') return { ...base, type: 'accept', ref: p.ref };
-  return { ...base, type: 'text', text: r.body || '', context: p.context || null };
+  if (r.kind === 'proposal') { const s = cleanSession(p.session); return s ? { ...base, type: 'proposal', session: s, status: 'pending' } : { ...base, type: 'text', text: 'Session-Vorschlag', context: null }; }
+  if (r.kind === 'accept') return { ...base, type: 'accept', ref: typeof p.ref === 'string' ? p.ref.slice(0, 64) : '' };
+  return { ...base, type: 'text', text: String(r.body || ''), context: typeof p.context === 'string' ? p.context.slice(0, 140) : null };
 }
 const chatSessionFor = (uid, chatId, m) => ({ ...m.session, id: `s_${chatId}_${m.id}`, kind: 'chat', ref: `${chatId}:${m.id}`, with: [chatId], code: checkCode(`${uid}:${chatId}:${m.id}`), createdAt: m.ts });
 /** Wendet eine Nachricht auf data an (Duplikate per id, Zusagen setzen den Vorschlag auf „bestätigt“ und tragen die Session ein). */
@@ -783,8 +846,8 @@ function applyMessage(d, uid, chatId, m) {
 const evFromRow = (r, me) => {
   const others = (r.participants || []).filter((p) => p !== r.host_id);
   return {
-    id: r.id, cloud: true, host: r.host_id, hostName: (r.host && r.host.name) || '', hostPhoto: (r.host && r.host.photos && r.host.photos[0]) || null,
-    sport: r.sport, title: r.title, lat: r.lat, lng: r.lng, start: Date.parse(r.start_at), dur: r.dur_min || 60, pace: r.pace || '', level: r.level || 'Alle Level',
+    id: r.id, cloud: true, host: r.host_id, hostName: (r.host && r.host.name) || '', hostPhoto: r.host && Array.isArray(r.host.photos) && safeUrl(r.host.photos[0]) ? r.host.photos[0] : null,
+    sport: SPORTS[r.sport] ? r.sport : 'run', title: r.title, lat: r.lat, lng: r.lng, start: Date.parse(r.start_at), dur: r.dur_min || 60, pace: r.pace || '', level: r.level || 'Alle Level',
     dist: r.dist || '', max: r.max_people || 12, going: 1 + others.filter((p) => p !== me).length, coffee: !!r.coffee, participants: r.participants || [],
     people: [r.host_id, ...others].slice(0, 6), img: SPORT_IMG[r.sport] || SPORT_IMG.run, desc: r.description || '', place: r.place || '', createdAt: Date.parse(r.created_at) || Date.now(),
   };
@@ -1065,27 +1128,86 @@ class CloudBackend extends DataService {
     if (error) throw new Error(error.message || 'rpc');
     return true;
   }
+  /** Eigene Aktivitäten (RLS: nur eigene Zeilen) der letzten 35 Tage. */
+  async listActivities(uid) {
+    const sb = await this.client();
+    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source').eq('user_id', uid)
+      .gte('start_at', new Date(Date.now() - 35 * 86400000).toISOString()).order('start_at', { ascending: false }).limit(400);
+    if (error) throw this._err(error);
+    return (data || []).map((r) => ({
+      id: r.ext_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'other', start: Date.parse(r.start_at), km: Number(r.km) || 0, min: Number(r.minutes) || 0,
+      kcal: r.kcal == null ? null : Number(r.kcal), source: r.source, synced: true,
+    })).filter((x) => Number.isFinite(x.start));
+  }
+  async saveActivities(uid, list) {
+    if (!list.length) return true;
+    const sb = await this.client();
+    const { error } = await sb.from('activities').upsert(list.map((x) => ({
+      user_id: uid, ext_id: String(x.id).slice(0, 120), sport: String(x.sport || 'run').slice(0, 24), start_at: new Date(x.start).toISOString(),
+      km: clamp(Math.round((+x.km || 0) * 100) / 100, 0, 1000), minutes: clamp(Math.round(+x.min || 0), 0, 2880),
+      kcal: x.kcal == null ? null : clamp(Math.round(+x.kcal || 0), 0, 20000), source: ['manual', 'gpx', 'health'].includes(x.source) ? x.source : 'manual',
+    })), { onConflict: 'user_id,ext_id' });
+    if (error) throw this._err(error);
+    return true;
+  }
+  /** Wochen-km fürs eigene Profil (andere sehen nur diese Zahl, nie die einzelnen Aktivitäten). */
+  async syncStats(uid, weekKm) {
+    const sb = await this.client();
+    const { error } = await sb.from('profiles').update({ week_km: clamp(Math.round((+weekKm || 0) * 10) / 10, 0, 2000) }).eq('id', uid);
+    if (error) throw this._err(error);
+    return true;
+  }
 }
 const ds = CLOUD ? new CloudBackend(new LocalStore('cadence.v2.')) : new DataService(new LocalStore('cadence.v2.'));
 
-/**
- * Watch-/Health-Daten synchronisieren.
- * Web: nutzt den bestehenden Watch-Status (profile.watch) und die daraus abgeleiteten Trainingswerte.
- * Capacitor/iOS: Hier dockt das native HealthKit-Plugin an (z. B. ein Community-Plugin wie @perfood/capacitor-healthkit):
- *   const HK = window.Capacitor.Plugins.CapacitorHealthkit;
- *   await HK.requestAuthorization({ all: [], read: ['distance', 'workouts', 'heartRate', 'steps'], write: [] });
- *   const res = await HK.queryHKitSampleType({ sampleName: 'workoutType', startDate, endDate, limit: 0 });
- * Das Ergebnis wird auf dieselbe Struktur wie trainingFor() abgebildet (weekKm, sessions, avgPace, avgCad, zones …).
- */
-async function syncWatchHealthData(profile, uid) {
-  const cap = typeof window !== 'undefined' ? window.Capacitor : null;
-  const native = !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
-  if (native && cap.Plugins && cap.Plugins.CapacitorHealthkit) {
-    // Native HealthKit-Abfrage gehört hierher (siehe Kommentar oben); bis dahin gelten die Web-Werte.
-  }
-  if (!profile || !profile.watch) return { source: null, connected: false, native, syncedAt: null };
-  return { source: watchName(profile.watch), connected: true, native, syncedAt: Date.now(), ...trainingFor({ ...profile, id: uid || 'guest' }) };
-}
+/* ────────────────────────────────────────────────────────────────────────────
+   Apple Health (Capacitor-Plugin @capgo/capacitor-health) – nur in der iOS-App.
+   Garmin, Whoop, Coros, Polar & Xiaomi schreiben ihre Trainings in Apple Health und kommen so mit.
+   ──────────────────────────────────────────────────────────────────────────── */
+const HK_SPORT = {
+  running: 'run', runningTreadmill: 'run', trackAndField: 'run', hiking: 'trail', cycling: 'bike', bikingStationary: 'bike', handCycling: 'bike',
+  swimming: 'swim', swimmingPool: 'swim', swimmingOpenWater: 'swim', tennis: 'tennis', tableTennis: 'tennis', badminton: 'tennis', squash: 'tennis', pickleball: 'tennis',
+  functionalStrengthTraining: 'strength', traditionalStrengthTraining: 'strength', strengthTraining: 'strength', weightlifting: 'strength', coreTraining: 'strength',
+  highIntensityIntervalTraining: 'hybrid', crossTraining: 'hybrid', mixedCardio: 'hybrid', bootCamp: 'hybrid', walking: 'walk',
+};
+const HK_READ = ['steps', 'distance', 'calories', 'heartRate', 'workouts'];
+const HealthBridge = {
+  /** Berechtigung anfragen (iOS-Dialog). Wirft 'unavailable' im Web bzw. ohne HealthKit. */
+  async connect() {
+    const H = capPlugin('Health'); if (!H) throw new Error('unavailable');
+    const a = await H.isAvailable();
+    if (!a || a.available === false) throw new Error('unavailable');
+    await H.requestAuthorization({ read: HK_READ, write: [] });
+    return true;
+  },
+  /** Heute + 7 Tage Distanz/Kalorien (queryAggregated) und Workouts der letzten 30 Tage (queryWorkouts). */
+  async read() {
+    const H = capPlugin('Health'); if (!H) return null;
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const from = (n) => { const d = new Date(d0); d.setDate(d.getDate() - n); return d.toISOString(); };
+    const end = new Date().toISOString();
+    const [dist, cal, wk] = await Promise.all([
+      H.queryAggregated({ dataType: 'distance', startDate: from(6), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
+      H.queryAggregated({ dataType: 'calories', startDate: from(0), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
+      H.queryWorkouts({ startDate: from(29), endDate: end, limit: 200, ascending: false }).catch(() => null),
+    ]);
+    const days = Array(7).fill(0);
+    ((dist && dist.samples) || []).forEach((s) => {
+      const d = new Date(s.startDate); d.setHours(0, 0, 0, 0);
+      const i = 6 - Math.round((d0 - d) / 86400000); if (i >= 0 && i < 7) days[i] += Math.max(0, +s.value || 0) / 1000; // Meter → km
+    });
+    const kcal = ((cal && cal.samples) || []).reduce((t, s) => t + Math.max(0, +s.value || 0), 0);
+    const workouts = ((wk && wk.workouts) || []).map((w) => {
+      const start = Date.parse(w.startDate); const min = Math.round((+w.duration || 0) / 60);
+      if (!Number.isFinite(start) || min <= 0) return null;
+      return {
+        id: `hk:${String(w.platformId || `${w.startDate}:${w.workoutType}`).slice(0, 100)}`, sport: HK_SPORT[w.workoutType] || 'other', start,
+        km: Math.round((Math.max(0, +w.totalDistance || 0) / 1000) * 100) / 100, min, kcal: w.totalEnergyBurned != null ? Math.round(+w.totalEnergyBurned || 0) : null, source: 'health',
+      };
+    }).filter(Boolean);
+    return { today: { km: Math.round(days[6] * 100) / 100, kcal: Math.round(kcal) }, days: days.map((v) => Math.round(v * 100) / 100), workouts, at: Date.now() };
+  },
+};
 
 /* ────────────────────────────────────────────────────────────────────────────
    7 · SOUND & HAPTIK — genau vier Signature-Sounds, Web Audio API
@@ -1162,12 +1284,12 @@ const Haptics = (() => {
       label.click();
     } catch { /* ignore */ }
   };
-  const buzz = (p) => { if (!enabled) return; if (typeof navigator !== 'undefined' && navigator.vibrate) { try { navigator.vibrate(p); } catch { /* ignore */ } } else ios(); };
-  return { setEnabled(v) { enabled = !!v; }, tap: () => buzz(8), pulse: () => buzz([12, 90, 12]) };
+  const buzz = (p, kind = 'light') => { if (!enabled) return; if (triggerHaptic(kind)) return; if (typeof navigator !== 'undefined' && navigator.vibrate) { try { navigator.vibrate(p); } catch { /* ignore */ } } else ios(); };
+  return { setEnabled(v) { enabled = !!v; }, tap: (kind) => buzz(8, kind || 'light'), pulse: () => buzz([12, 90, 12], 'success') };
 })();
 const fx = {
   tick() { SoundEngine.crownTick(); Haptics.tap(); },
-  sync() { SoundEngine.watchSync(); Haptics.tap(); },
+  sync() { SoundEngine.watchSync(); Haptics.tap('medium'); },
   match() { SoundEngine.matchPulse(); Haptics.pulse(); },
   chime() { SoundEngine.introChime(); },
 };
@@ -1357,9 +1479,10 @@ const CSS = `
 :where(.cad) svg.lucide:is([width="21"],[width="22"]){stroke-width:1.68}
 .cad svg.lucide.bold{stroke-width:3}
 .ambient{background:radial-gradient(130% 62% at -8% -12%,rgba(233,222,203,.72),rgba(233,222,203,0) 58%),radial-gradient(110% 55% at 108% 2%,rgba(211,220,203,.62),rgba(211,220,203,0) 56%),radial-gradient(140% 70% at 50% 118%,rgba(233,222,203,.42),rgba(233,222,203,0) 62%),${C.bg}}
-.card{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.7));border:1px solid rgba(255,255,255,.95);box-shadow:0 1px 1px rgba(24,26,29,.04),0 8px 24px -8px rgba(24,26,29,.10),0 24px 48px -24px rgba(24,26,29,.12),inset 0 1px 0 #fff}
-.chrome{background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.56));-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.9);box-shadow:0 1px 1px rgba(24,26,29,.04),0 8px 24px -8px rgba(24,26,29,.10),0 24px 48px -24px rgba(24,26,29,.12),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(24,26,29,.03)}
-.glass-ph{background:rgba(24,26,29,.26);-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.26);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.card{background:rgba(255,255,255,.94);border:1px solid rgba(20,22,25,.06);box-shadow:0 1px 2px rgba(24,26,29,.04),0 10px 28px -14px rgba(24,26,29,.16)}
+.chrome{background:rgba(255,255,255,.94);border:1px solid rgba(20,22,25,.06);box-shadow:0 1px 2px rgba(24,26,29,.05),0 8px 22px -12px rgba(24,26,29,.18)}
+.glass-nav{background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(12px) saturate(170%);backdrop-filter:blur(12px) saturate(170%);border:1px solid rgba(255,255,255,.85);box-shadow:0 1px 2px rgba(24,26,29,.05),0 10px 26px -12px rgba(24,26,29,.22),inset 0 1px 0 rgba(255,255,255,.9)}
+.glass-ph{background:rgba(24,26,29,.46);border:1px solid rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
 :where(.rim){position:relative}
 .rim::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(150deg,#fff,rgba(255,255,255,.3) 30%,rgba(255,255,255,0) 56%,rgba(255,255,255,.8));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .ink{background:linear-gradient(180deg,#2B2E33,${C.ink});color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 1px rgba(24,26,29,.18),0 10px 24px -10px rgba(24,26,29,.55)}
@@ -1367,10 +1490,10 @@ const CSS = `
 .soft{background:rgba(24,26,29,.05);color:${C.ink}}
 .sheet{background:linear-gradient(180deg,#FCFBF8,${C.bg} 140px);box-shadow:0 -1px 0 rgba(255,255,255,.9),0 -20px 60px -24px rgba(0,0,0,.45)}
 .hair{border-color:rgba(24,26,29,.08)}
-.frost{-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}
+.frost{}
 .photo{filter:saturate(.86) contrast(1.02)}
 .noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
-.tap{transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .18s}.tap:active{transform:scale(.97)}
+.tap{transition:scale .42s var(--spring-bounce,cubic-bezier(.34,1.32,.64,1)),opacity .18s}.tap:active{scale:.97;transition-duration:.06s}
 :where(.skel){position:relative}
 .skel{overflow:hidden;background:#ECE9E2}
 .skel::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.7) 50%,rgba(255,255,255,0) 80%);transform:translateX(-100%);animation:cadShimmer 1.35s ease-in-out infinite}
@@ -1406,8 +1529,8 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad input::placeholder,.cad textarea::placeholder{color:#A7ABB1}
 .cad select{-webkit-appearance:none;appearance:none}
 .cad .leaflet-container{background:#EEEBE4;font:inherit;outline:0;-webkit-tap-highlight-color:transparent}
-.cad .soft-tiles .leaflet-tile{filter:saturate(.75) contrast(.96) sepia(.06)}
-.cad .leaflet-control-attribution{background:rgba(255,255,255,.72)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:9px;margin:0 10px 0 0!important;padding:2px 7px!important;font-size:9.5px;line-height:1.5;color:${C.mute}}
+.cad .soft-tiles .leaflet-tile-pane{filter:grayscale(.55) brightness(1.06) contrast(.92) sepia(.08)}
+.cad .leaflet-control-attribution{background:rgba(255,255,255,.86)!important;border-radius:9px;margin:0 10px 0 0!important;padding:2px 7px!important;font-size:9.5px;line-height:1.5;color:${C.mute}}
 .cad .leaflet-control-attribution a{color:${C.ink2};text-decoration:none}
 .cad .leaflet-top{top:var(--map-t,0px)}
 .cad .cad-marker{background:none;border:0;outline:0}
@@ -1419,12 +1542,16 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad .cad-hidden{visibility:hidden!important;pointer-events:none!important}
 .cad-cluster{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;
   font:600 14px/1 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:${C.ink};
-  background:radial-gradient(120% 120% at 30% 15%,rgba(255,255,255,.97),rgba(246,244,238,.86));-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);
+  background:radial-gradient(120% 120% at 30% 15%,rgba(255,255,255,.97),rgba(246,244,238,.94));
   box-shadow:0 0 0 5px rgba(255,255,255,.38),0 0 0 5.5px rgba(24,26,29,.06),0 10px 22px -10px rgba(24,26,29,.5),inset 0 0 0 .5px rgba(24,26,29,.08);transition:transform .25s}
 .cad-cluster:active{transform:translate(-50%,-50%) scale(.92)}
 .cad .cad-marker:focus-visible .cad-cluster{box-shadow:0 0 0 3px rgba(10,132,255,.55),0 10px 22px -10px rgba(24,26,29,.5)}
 .hcheck{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0;color:#fff;
   background:linear-gradient(150deg,#9DB094,#6E8A66);box-shadow:0 1px 2px rgba(78,98,72,.35),inset 0 .5px 0 rgba(255,255,255,.45)}
+.cad{--spring-ios:cubic-bezier(.22,1,.36,1);--spring-bounce:cubic-bezier(.34,1.32,.64,1);overscroll-behavior-y:contain;touch-action:manipulation}
+:where(.cad button:not(.pfx)){transition:scale .42s var(--spring-bounce),background-color .2s,color .2s,border-color .2s,box-shadow .2s,opacity .2s}
+:where(.cad button:not(.pfx):not(:disabled):active){scale:.97;transition-duration:.06s}
+@media (max-width:767px){.cad-full{width:100%;max-width:100vw;min-height:100dvh}}
 @media (prefers-reduced-motion:reduce){.ping,.halo,.skel::after,.wm-shine::after,.dot1,.dot2,.dot3{animation:none}}
 `;
 const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap';
@@ -1449,9 +1576,10 @@ const useApp = () => useContext(AppCtx);
 /* ────────────────────────────────────────────────────────────────────────────
    11 · PRIMITIVE BAUSTEINE
    ──────────────────────────────────────────────────────────────────────────── */
-const Press = React.forwardRef(function Press({ className = '', children, scale = 0.97, type = 'button', ...rest }, ref) {
+const Press = React.forwardRef(function Press({ className = '', children, scale = 0.97, type = 'button', onClick, ...rest }, ref) {
+  const click = onClick ? (e) => { if (IS_NATIVE) Haptics.tap('light'); onClick(e); } : undefined;
   return (
-    <motion.button ref={ref} type={type} whileTap={{ scale }} transition={{ type: 'spring', stiffness: 700, damping: 34 }} className={className} {...rest}>
+    <motion.button ref={ref} type={type} whileTap={{ scale }} transition={{ type: 'spring', stiffness: 700, damping: 34 }} className={`pfx ${className}`} onClick={click} {...rest}>
       {children}
     </motion.button>
   );
@@ -1538,17 +1666,18 @@ const LiveDot = ({ size = 8, color = C.green, still = false }) => (
 
 /** Markenneutrale Status-Pille: „Watch connected“ mit grünem Licht */
 function WatchPill({ watch, onClick, className = '' }) {
+  const on = IS_NATIVE && !!watch;
   return (
-    <Press scale={0.95} onClick={onClick} aria-label={watch ? `Watch connected: ${watchName(watch)}` : 'Watch verbinden'}
+    <Press scale={0.95} onClick={onClick} aria-label={on ? `Watch connected: ${watchName(watch)}` : 'Watch verbinden'}
       className={`chrome flex h-[34px] shrink-0 items-center gap-2 rounded-full pl-3 pr-3.5 text-[12.5px] font-semibold ${className}`}>
       <AnimatePresence mode="wait" initial={false}>
-        {watch ? (
+        {on ? (
           <motion.span key="on" className="flex items-center gap-2" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <LiveDot size={7} /> Watch connected
           </motion.span>
         ) : (
           <motion.span key="off" className="flex items-center gap-2 text-[#5E6168]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <Watch size={14} /> Watch verbinden
+            <span className="h-[7px] w-[7px] rounded-full bg-[#B9BCC1]" /> Watch verbinden
           </motion.span>
         )}
       </AnimatePresence>
@@ -1639,6 +1768,10 @@ const Skeleton = ({ className = '', style }) => <span className={`skel block ${c
    ──────────────────────────────────────────────────────────────────────────── */
 const SHEET_IN = { duration: 0.5, ease: EASE };
 const SHEET_OUT = { duration: 0.34, ease: [0.32, 0, 0.67, 0] };
+/** 0 = Sheet offen, 1 = ganz heruntergezogen – koppelt den Hintergrund (0,95 → 1) an den Finger. */
+const sheetPull = motionValue(0);
+const PULL_SPRING = { type: 'spring', stiffness: 420, damping: 38 };
+const SHEET_VARIANTS = { out: (v) => ({ y: '100%', transition: v ? { type: 'spring', stiffness: 260, damping: 32, velocity: v, restDelta: 1 } : SHEET_OUT }) };
 function Sheet({ open, onClose, label, title, subtitle, left, right, header, footer, children, size = 'large', bodyRef, bodyClass = '', closeLabel = 'Schließen' }) {
   const layer = useContext(LayerCtx);
   const { stack, push, pop } = useContext(SheetCtx);
@@ -1647,9 +1780,10 @@ function Sheet({ open, onClose, label, title, subtitle, left, right, header, foo
   const openedAt = useRef(0);
   const panelRef = useRef(null);
   const controls = useDragControls();
+  const dragOut = useRef(0);
   useEffect(() => {
     if (!open) return undefined;
-    openedAt.current = performance.now();
+    openedAt.current = performance.now(); dragOut.current = 0;
     const prev = document.activeElement;
     push(id, () => closeRef.current());
     const t = setTimeout(() => panelRef.current && panelRef.current.focus({ preventScroll: true }), 60);
@@ -1662,11 +1796,39 @@ function Sheet({ open, onClose, label, title, subtitle, left, right, header, foo
   const kb = useKeyboardInset(open && idx >= 0 && !covered);
   const dismiss = () => { if (performance.now() - openedAt.current > 380) closeRef.current(); };
   const startDrag = (e) => { if (e.target.closest('button,a,input,textarea,select,[data-nodrag]')) return; controls.start(e); };
+  // Pull-to-dismiss auch aus dem Inhalt: ganz oben + Zug nach unten → das Sheet folgt dem Finger (wie iOS)
+  useEffect(() => {
+    const panel = panelRef.current; const body = panel && panel.querySelector('[data-sheet-body]');
+    if (!open || !body) return undefined;
+    let sx = 0, sy = 0, armed = false, decided = false, dragging = false, pe = null;
+    const onPointer = (e) => { if (e.pointerType !== 'mouse') pe = e; };
+    const onStart = (e) => {
+      armed = false; decided = false; dragging = false;
+      if (e.touches.length !== 1) return;
+      const t = e.target;
+      if (t.closest && t.closest('input,textarea,select,[contenteditable],[data-nodrag],.leaflet-container')) return;
+      for (let n = t; n && n !== panel; n = n.parentNode) if (n.scrollTop > 0) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; armed = true;
+    };
+    const onMove = (e) => {
+      if (dragging) { if (e.cancelable) e.preventDefault(); return; }
+      if (!armed || decided) return;
+      const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      decided = true;
+      if (dy > Math.abs(dx) && pe && e.cancelable) { dragging = true; e.preventDefault(); controls.start(pe); }
+    };
+    const onEnd = () => { armed = false; dragging = false; };
+    const L = [['pointerdown', onPointer, { passive: true }], ['pointermove', onPointer, { passive: true }], ['touchstart', onStart, { passive: true }],
+      ['touchmove', onMove, { passive: false }], ['touchend', onEnd, { passive: true }], ['touchcancel', onEnd, { passive: true }]];
+    L.forEach(([n, f, o]) => body.addEventListener(n, f, o));
+    return () => L.forEach(([n, f]) => body.removeEventListener(n, f));
+  }, [open, layer, controls]);
   const offset = 8 + level * 10;
   const h = `calc(100% - var(--top) - ${offset + kb}px)`;
   if (!layer) return null;
   return createPortal(
-    <AnimatePresence>
+    <AnimatePresence custom={dragOut.current}>
       {open && (
         <React.Fragment key="s">
           <motion.div className="pointer-events-auto absolute inset-0" style={{ zIndex: 10 + level * 2 }} onClick={dismiss}
@@ -1674,9 +1836,13 @@ function Sheet({ open, onClose, label, title, subtitle, left, right, header, foo
           <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label={label || title} tabIndex={-1}
             className="sheet pointer-events-auto absolute inset-x-0 flex flex-col overflow-hidden rounded-t-[30px] outline-none"
             style={{ zIndex: 11 + level * 2, bottom: kb, transformOrigin: '50% 0%', ...(size === 'large' ? { height: h } : { maxHeight: h }) }}
-            initial={{ y: '100%' }} animate={{ y: 0, scale: covered ? 0.94 : 1 }} exit={{ y: '100%', transition: SHEET_OUT }} transition={SHEET_IN}
+            initial={{ y: '100%' }} animate={{ y: 0, scale: covered ? 0.94 : 1 }} exit="out" variants={SHEET_VARIANTS} custom={dragOut.current} transition={SHEET_IN}
             drag="y" dragControls={controls} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.03, bottom: 0.8 }}
-            onDragEnd={(e, info) => { if (info.offset.y > 120 || info.velocity.y > 650) closeRef.current(); }}>
+            onDrag={(e, info) => { if (stack.length <= 1) sheetPull.set(clamp(info.offset.y / 340, 0, 1)); }}
+            onDragEnd={(e, info) => {
+              animate(sheetPull, 0, PULL_SPRING);
+              if (info.offset.y > 90 || info.velocity.y > 500) { dragOut.current = Math.max(1, info.velocity.y); closeRef.current(); }
+            }}>
             <div className="shrink-0 touch-none" onPointerDown={startDrag}>
               <div className="flex justify-center pb-1 pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(24,26,29,.16)]" /></div>
               {header || ((title || left) && (
@@ -1690,7 +1856,7 @@ function Sheet({ open, onClose, label, title, subtitle, left, right, header, foo
                 </div>
               ))}
             </div>
-            <div ref={bodyRef} className={`noscroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClass}`} style={footer ? undefined : { paddingBottom: 'calc(var(--bot) + 18px)' }}>{children}</div>
+            <div ref={bodyRef} data-sheet-body="" className={`noscroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClass}`} style={footer ? undefined : { paddingBottom: 'calc(var(--bot) + 18px)' }}>{children}</div>
             {footer && <div className="shrink-0" style={{ paddingBottom: kb ? 8 : 'calc(var(--bot) + 8px)' }}>{footer}</div>}
             <motion.div aria-hidden className="pointer-events-none absolute inset-0 bg-black" initial={false} animate={{ opacity: covered ? 0.1 : 0 }} transition={SHEET_IN} />
           </motion.div>
@@ -1722,14 +1888,15 @@ function swingNeedle(el, { frames = [0, 14, 14, -14, -14, 0], times = [0, 0.21, 
   raf = requestAnimationFrame(step);
   return () => cancelAnimationFrame(raf);
 }
-function MetronomeA({ size = 40, swing = 0, color = C.ink, className = '', onSwingEnd }) {
+function MetronomeA({ size = 40, swing = 0, color = C.ink, className = '', onSwingEnd, swingOpts }) {
   const needle = useRef(null);
   const reduce = useReducedMotion();
   const endRef = useRef(onSwingEnd); endRef.current = onSwingEnd;
+  const optsRef = useRef(swingOpts); optsRef.current = swingOpts;
   useEffect(() => {
     if (!swing) return undefined;
     if (reduce) { if (endRef.current) endRef.current(); return undefined; }
-    return swingNeedle(needle.current, { onDone: () => endRef.current && endRef.current() });
+    return swingNeedle(needle.current, { ...optsRef.current, onDone: () => endRef.current && endRef.current() });
   }, [swing, reduce]);
   return (
     <svg viewBox={`${A_BOX.x} ${A_BOX.y} ${A_BOX.w} ${A_BOX.h}`} height={size} width={(size * A_BOX.w) / A_BOX.h} className={className} aria-hidden="true">
@@ -1744,6 +1911,33 @@ function Wordmark({ height = 18, color = C.ink, className = '' }) {
       {WM.map((l, i) => (l.d ? <path key={i} d={l.d} fill={color} fillRule="evenodd" /> : null))}
       <path d={A_BODY_PATHS} fill={color} fillRule="evenodd" /><path d={A_NEEDLE} fill={color} />
     </svg>
+  );
+}
+/** Launch bei jedem App-Start (1,2 s): Alabaster → schwingendes Metronom-A → Wortmarke → weicher Übergang auf „Heute“. */
+function LaunchIntro({ onDone }) {
+  const reduce = useReducedMotion();
+  const [stage, setStage] = useState(0);
+  const doneRef = useRef(onDone); doneRef.current = onDone;
+  useEffect(() => {
+    const t1 = setTimeout(() => setStage(1), reduce ? 0 : 620);
+    const t2 = setTimeout(() => doneRef.current(), reduce ? 450 : 1200);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [reduce]);
+  return (
+    <motion.div className="absolute inset-0 z-[80] flex items-center justify-center" style={{ background: C.bg }} aria-hidden="true"
+      initial={false} exit={{ opacity: 0, transition: { duration: 0.38, ease: EASE } }}>
+      <AnimatePresence initial={false}>
+        {stage === 0 ? (
+          <motion.span key="a" className="absolute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.2, ease: EASE }}>
+            <MetronomeA size={78} swing={1} swingOpts={{ frames: [0, 15, -15, 0], times: [0, 0.32, 0.74, 1], duration: 560 }} />
+          </motion.span>
+        ) : (
+          <motion.span key="w" className="absolute" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}>
+            <Wordmark height={30} />
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }
 /** Akt 1: das Metronom-A erscheint groß, schwingt zweimal und gleitet in die volle Wortmarke. */
@@ -1814,7 +2008,8 @@ function useViewport() {
     if (typeof window === 'undefined') return { compact: false, scale: 1 };
     const vw = window.innerWidth, vh = window.innerHeight;
     const fw = SCREEN_W + BODY_PAD * 2, fh = SCREEN_H + BODY_PAD * 2;
-    return { compact: vw < 520, scale: Math.min(1, (vh - 36) / fh, (vw - 36) / fw) };
+    const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    return { compact: vw < 768 || (coarse && Math.min(vw, vh) < 768), scale: Math.min(1, (vh - 36) / fh, (vw - 36) / fw) };
   };
   const [v, setV] = useState(get);
   useEffect(() => {
@@ -1842,7 +2037,7 @@ function StatusBar({ light }) {
 function PhoneFrame({ compact, scale, children }) {
   if (compact) {
     return (
-      <div className="cad fixed inset-0 overflow-hidden bg-black" style={{ '--top': 'max(env(safe-area-inset-top), 12px)', '--bot': 'max(env(safe-area-inset-bottom), 8px)' }}>
+      <div className="cad cad-full fixed inset-0 overflow-hidden bg-black" style={{ '--top': 'max(env(safe-area-inset-top), 12px)', '--bot': 'max(env(safe-area-inset-bottom), 8px)' }}>
         {children}
       </div>
     );
@@ -1878,7 +2073,7 @@ function TabBar({ tab, onTab, unread, onChat }) {
   const i = Math.max(0, TABS.findIndex((t) => t.id === tab));
   return (
     <div className="pointer-events-none absolute inset-x-0 z-[60] flex items-center gap-[10px] px-4" style={{ bottom: 'calc(var(--bot) + 6px)' }}>
-      <nav className="chrome rim pointer-events-auto relative flex h-[62px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation">
+      <nav className="glass-nav rim pointer-events-auto relative flex h-[62px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation">
         <motion.span aria-hidden className="absolute bottom-[5px] left-[5px] top-[5px] rounded-full"
           style={{ width: 'calc((100% - 10px) / 4)', background: 'linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78))', boxShadow: '0 1px 1px rgba(24,26,29,.06), 0 6px 16px -6px rgba(24,26,29,.22), inset 0 0 0 .5px rgba(24,26,29,.05)' }}
           animate={{ x: `${i * 100}%` }} transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
@@ -1894,7 +2089,7 @@ function TabBar({ tab, onTab, unread, onChat }) {
         })}
       </nav>
       <Press scale={0.92} onClick={onChat} aria-label={unread ? `Nachrichten, ${unread} ungelesen` : 'Nachrichten'}
-        className="chrome rim pointer-events-auto relative flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-[#181A1D]">
+        className="glass-nav rim pointer-events-auto relative flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-[#181A1D]">
         <ChatGlyph size={26} />
         <AnimatePresence>
           {unread > 0 && (
@@ -1982,15 +2177,15 @@ function VerifiedCard() {
 }
 function InviteCard() {
   return (
-    <div className="card frost rim flex h-full flex-col rounded-[26px] p-4">
-      <div className="flex items-center gap-2">
+    <div className="card frost rim flex h-full flex-col items-end rounded-[26px] p-4 text-right">
+      <div className="flex flex-row-reverse items-center gap-2">
         <Avatar src={P.lena} name="Lena" size={34} />
-        <span className="leading-tight"><span className="block text-[12.5px] font-semibold">Lena</span><span className="text-[10.5px] text-[#7E838A]">94 % Rhythmus-Match</span></span>
+        <span className="leading-tight"><span className="block text-[12.5px] font-semibold">Lena</span><span className="text-[10.5px] text-[#7E838A]">94 % Match</span></span>
       </div>
       <span className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7E838A]">Einladung</span>
-      <span className="serif mt-0.5 text-[24px] leading-[1.02]">Samstag · 09:00</span>
-      <span className="mt-1 text-[12px] text-[#3D4148]">6 km Locker + Kaffee</span>
-      <span className="ink mt-auto flex h-[32px] items-center justify-center gap-1 rounded-full text-[12px] font-semibold"><Check size={13} className="bold" /> Zusagen</span>
+      <span className="serif mt-0.5 whitespace-nowrap text-[22px] leading-[1.02]">Sa · 09:00</span>
+      <span className="mt-1 whitespace-nowrap text-[12px] text-[#3D4148]">6 km + Kaffee</span>
+      <span className="ink mt-auto flex h-[32px] items-center justify-center gap-1 self-end rounded-full px-3.5 text-[12px] font-semibold"><Check size={13} className="bold" /> Zusagen</span>
     </div>
   );
 }
@@ -2014,13 +2209,21 @@ function FanStage() {
   const sx = useSpring(mx, { stiffness: 110, damping: 18 }), sy = useSpring(my, { stiffness: 110, damping: 18 });
   const move = (e) => { const r = e.currentTarget.getBoundingClientRect(); mx.set(clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1)); my.set(clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1)); };
   const cards = [
-    { key: 'pace', x: -104, y: 16, r: -8, s: 0.92, z: 0.6, zi: 1, el: <PaceRingCard /> },
-    { key: 'invite', x: 104, y: 22, r: 8, s: 0.92, z: 0.75, zi: 2, el: <InviteCard /> },
+    { key: 'pace', x: -112, y: 16, r: -8, s: 0.92, z: 0.6, zi: 1, el: <PaceRingCard /> },
+    { key: 'invite', x: 112, y: 22, r: 8, s: 0.92, z: 0.75, zi: 2, el: <InviteCard /> },
     { key: 'watch', x: 0, y: -18, r: 0, s: 1, z: 1, zi: 3, el: <VerifiedCard /> },
   ];
+  const box = useRef(null); const [k, setK] = useState(1);
+  useEffect(() => { // schmale Screens: Fächer passt sich der Breite an
+    const el = box.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setK(Math.min(1, el.clientWidth / 410)));
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
   return (
-    <div className="relative h-[300px] w-full" onPointerMove={move} onPointerLeave={() => { mx.set(0); my.set(0); }} aria-hidden="true">
-      {cards.map((c, i) => <FanCard key={c.key} c={c} i={i} sx={sx} sy={sy} />)}
+    <div ref={box} className="relative h-[300px] w-full" onPointerMove={move} onPointerLeave={() => { mx.set(0); my.set(0); }} aria-hidden="true">
+      <div className="absolute inset-0" style={{ transform: `scale(${k})` }}>
+        {cards.map((c, i) => <FanCard key={c.key} c={c} i={i} sx={sx} sy={sy} />)}
+      </div>
     </div>
   );
 }
@@ -2044,13 +2247,22 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
   const [sel, setSel] = useState(value || 'apple');
   const [phase, setPhase] = useState(value ? 'done' : 'idle');
   const [flash, setFlash] = useState(0);
-  const t = useRef(0);
-  useEffect(() => () => clearTimeout(t.current), []);
+  const [err, setErr] = useState('');
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => { if (value) { setSel(value); setPhase('done'); } else setPhase((p) => (p === 'connecting' ? p : 'idle')); }, [value]);
-  const connect = () => {
+  const connect = async () => {
     if (phase === 'connecting') return;
-    setPhase('connecting');
-    t.current = setTimeout(() => { setPhase('done'); setFlash((f) => f + 1); fx.sync(); onConnect(sel); }, 1150);
+    setPhase('connecting'); setErr('');
+    try {
+      await HealthBridge.connect();
+      if (!alive.current) return;
+      setPhase('done'); setFlash((f) => f + 1); fx.sync(); onConnect(sel);
+    } catch (x) {
+      if (!alive.current) return;
+      setPhase('idle');
+      setErr(x && x.message === 'unavailable' ? 'Apple Health ist auf diesem Gerät nicht verfügbar.' : 'Kein Zugriff auf Apple Health – erlaube ihn unter Einstellungen › Health › Datenzugriff.');
+    }
   };
   const others = WATCHES.filter((w) => w.id !== 'apple');
   const row = (w, featured) => {
@@ -2069,14 +2281,30 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
       </button>
     );
   };
+  const head = !bare && (
+    <div className="mb-5 px-1">
+      <h2 className="serif text-[38px] leading-[1.02]">Verbinde deinen Rhythmus.</h2>
+      <p className="mt-2 text-[14.5px] leading-snug text-[#5E6168]">CADENCE liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr – so ist jedes Tempo verifiziert.</p>
+    </div>
+  );
+  if (!IS_NATIVE) {
+    return (
+      <div className="relative">
+        {head}
+        <div className="card rim flex items-start gap-3 rounded-[24px] p-4">
+          <BrandTile id="apple" size={48} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 text-[16px] font-semibold tracking-[-0.01em]"><span className="h-[8px] w-[8px] shrink-0 rounded-full bg-[#B9BCC1]" /> Watch verbinden</span>
+            <span className="mt-1 block text-[13px] leading-snug text-[#6C7178]">Live-Smartwatch-Sync über Apple Health startet automatisch in der iOS-App – auch für Garmin, Whoop, Coros, Polar & Xiaomi.</span>
+          </span>
+        </div>
+        {onLater && !bare && <Press onClick={onLater} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">Weiter <ArrowRight size={18} /></Press>}
+      </div>
+    );
+  }
   return (
     <div className="relative">
-      {!bare && (
-        <div className="mb-5 px-1">
-          <h2 className="serif text-[38px] leading-[1.02]">Verbinde deinen Rhythmus.</h2>
-          <p className="mt-2 text-[14.5px] leading-snug text-[#5E6168]">CADENCE liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr – so ist jedes Tempo verifiziert.</p>
-        </div>
-      )}
+      {head}
       <div role="radiogroup" aria-label="Uhr auswählen">
         {row(WATCHES[0], true)}
         <div className="card mt-3 rounded-[24px] px-3 py-1">
@@ -2102,13 +2330,111 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
           </Press>
         )}
       </div>
+      {err && <p role="alert" className="mt-2 px-1 text-center text-[12.5px] font-medium text-[#D70015]">{err}</p>}
       {onLater && phase !== 'done' && (
         <button type="button" onClick={onLater} className="tap mx-auto mt-3 block px-4 py-2 text-[14px] font-medium text-[#6C7178]">Später verbinden</button>
       )}
       {onDisconnect && value && phase === 'done' && (
         <button type="button" onClick={onDisconnect} className="tap mx-auto mt-3 block px-4 py-2 text-[14px] font-medium text-[#D70015]">Verbindung trennen</button>
       )}
-      <p className="mt-3 flex items-start gap-1.5 px-1 text-[11.5px] leading-snug text-[#A7ABB1]"><Lock size={12} className="mt-[1px] shrink-0" /> Simulierte Verbindung im Prototyp. Deine Trainingsdaten bleiben auf diesem Gerät.</p>
+      <p className="mt-3 flex items-start gap-1.5 px-1 text-[11.5px] leading-snug text-[#A7ABB1]"><Lock size={12} className="mt-[1px] shrink-0" /> Nur Lesezugriff auf Trainings, Distanz, Kalorien & Herzfrequenz. Garmin, Whoop, Coros, Polar & Xiaomi kommen über Apple Health.</p>
+    </div>
+  );
+}
+
+/** .GPX-Datei → Aktivität: Distanz aus den Trackpunkten, Dauer aus erstem/letztem Zeitstempel. */
+function parseGpx(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('parse');
+  let pts = Array.from(doc.getElementsByTagName('trkpt'));
+  if (pts.length < 2) pts = Array.from(doc.getElementsByTagName('rtept'));
+  if (pts.length < 2) throw new Error('empty');
+  let km = 0, prev = null, t0 = NaN, t1 = NaN;
+  pts.forEach((p) => {
+    const pos = { lat: parseFloat(p.getAttribute('lat')), lng: parseFloat(p.getAttribute('lon')) };
+    if (!Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) return;
+    if (prev) km += haversine(prev, pos);
+    prev = pos;
+    const te = p.getElementsByTagName('time')[0]; const ts = te ? Date.parse(te.textContent) : NaN;
+    if (Number.isFinite(ts)) { if (!Number.isFinite(t0)) t0 = ts; t1 = ts; }
+  });
+  if (km < 0.05) throw new Error('empty');
+  const typeEl = doc.getElementsByTagName('type')[0]; const type = typeEl ? typeEl.textContent.trim().toLowerCase() : '';
+  const sport = /^1$|bik|cycl|rad/.test(type) ? 'bike' : /swim|schwimm/.test(type) ? 'swim' : /hik|trail|wander/.test(type) ? 'trail' : /walk|geh/.test(type) ? 'walk' : 'run';
+  const start = Number.isFinite(t0) ? t0 : Date.now();
+  const min = Number.isFinite(t0) && t1 > t0 ? Math.min(2880, Math.round((t1 - t0) / 60000)) : 0;
+  return { id: `gpx:${hashStr(`${start}:${km.toFixed(3)}`)}`, sport, start, km: Math.round(km * 100) / 100, min, kcal: null, source: 'gpx' };
+}
+const LOG_SPORTS = ['run', 'trail', 'bike', 'swim', 'hybrid', 'strength', 'tennis'];
+/** Web: Aktivität eintragen oder .GPX importieren – wird live in Supabase gespeichert und füllt die Ringe. */
+function ActivityLogger() {
+  const { data, addActivities } = useApp();
+  const [sport, setSport] = useState('run');
+  const [km, setKm] = useState(''); const [min, setMin] = useState('');
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const file = useRef(null);
+  const recent = ((data && data.activities) || []).slice().sort((a, b) => b.start - a.start).slice(0, 3);
+  const num = (s) => parseFloat(String(s).replace(',', '.'));
+  const save = async () => {
+    if (busy) return;
+    const k = km.trim() ? num(km) : 0; const m = Math.round(num(min));
+    if (!Number.isFinite(k) || k < 0 || k > 1000) { setErr('Bitte Kilometer zwischen 0 und 1000 angeben.'); return; }
+    if (!Number.isFinite(m) || m < 1 || m > 2880) { setErr('Bitte die Dauer in Minuten angeben.'); return; }
+    setBusy(true); setErr('');
+    try {
+      await addActivities([{ id: newId('m_'), sport, start: Date.now() - m * 60000, km: Math.round(k * 100) / 100, min: m, kcal: null, source: 'manual' }]);
+      setKm(''); setMin('');
+    } catch { setErr('Speichern fehlgeschlagen – bitte erneut versuchen.'); } finally { setBusy(false); }
+  };
+  const onGpx = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f || busy) return;
+    if (!/\.gpx$/i.test(f.name || '') && !/gpx|xml/i.test(f.type || '')) { setErr('Bitte eine .GPX-Datei wählen.'); return; }
+    if (f.size > 25 * 1024 * 1024) { setErr('Die Datei ist zu groß (max. 25 MB).'); return; }
+    setBusy(true); setErr('');
+    try {
+      const a = parseGpx(await f.text());
+      const n = await addActivities([a], { label: `${SPORTS[a.sport] ? SPORTS[a.sport].label : 'Aktivität'} importiert · ${de(a.km)} km${a.min ? ` · ${hm(a.min)}` : ''}` });
+      if (!n) setErr('Diese Aktivität ist bereits gespeichert.');
+    } catch (x) { setErr(x && x.message === 'empty' ? 'In der Datei wurde kein Track gefunden.' : 'Diese .GPX-Datei konnte nicht gelesen werden.'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-6">
+      <p className="px-1 text-[15px] font-semibold">Aktivität eintragen</p>
+      <div className="card rim mt-2 rounded-[24px] p-4">
+        <div className="noscroll -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {LOG_SPORTS.map((id) => <Chip key={id} small active={sport === id} icon={SPORTS[id].icon} onClick={() => { setSport(id); setErr(''); }}>{SPORTS[id].short}</Chip>)}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <Field label="Kilometer" value={km} inputMode="decimal" placeholder="0,0" onChange={(e) => { setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr(''); }} />
+          <Field label="Minuten" value={min} inputMode="numeric" placeholder="45" onChange={(e) => { setMin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} />
+        </div>
+        {err && <p role="alert" className="mt-2 px-1 text-[12.5px] font-medium text-[#D70015]">{err}</p>}
+        <Press onClick={save} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold">
+          {busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Aktivität speichern</>}
+        </Press>
+        <input ref={file} type="file" className="hidden" onChange={onGpx} />
+        <Press onClick={() => file.current && file.current.click()} disabled={busy} className="soft mt-2 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold">
+          <Route size={16} /> .GPX-Lauf importieren
+        </Press>
+      </div>
+      {recent.length > 0 && (
+        <div className="card rim mt-3 rounded-[24px] px-4 py-1">
+          {recent.map((x, i) => {
+            const S = SPORTS[x.sport] || SPORTS.hybrid;
+            return (
+              <div key={x.id} className={`flex items-center gap-3 py-2.5 ${i ? 'border-t hair' : ''}`}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#F1EEE7]"><S.icon size={16} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : ''}</span>
+                  <span className="text-[12px] text-[#A7ABB1]">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
+                </span>
+                <span className="tnum text-[14.5px] font-semibold">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -2364,6 +2690,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
     return true;
   };
   const startApple = async () => {
+    if (!IS_NATIVE) return;
     SoundEngine.unlock();
     if (!gate()) return;
     if (!ds.cloud) { setApple(true); return; }
@@ -2410,9 +2737,10 @@ function AuthScreen({ onAuthed, restoring = false }) {
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <p className="text-center text-[15px] font-medium text-[#3D4148]">Finde Menschen mit deinem Tempo.</p>
-              <Press onClick={startApple} disabled={busy || restoring} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
+              <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[16px] font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>
+              {!IS_NATIVE && <p id="apple-ios" className="mt-1.5 text-center text-[11.5px] font-medium text-[#A7ABB1]">In der iOS-App verfügbar</p>}
               {err.apple && <p role="alert" className="mt-1.5 px-1 text-center text-[12.5px] font-medium text-[#D70015]">{err.apple}</p>}
               <Press onClick={() => go('register')} className="card mt-3 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
                 <Mail size={18} /> Mit E-Mail registrieren
@@ -2472,6 +2800,8 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
   const onFile = async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
     if (!f) return;
+    if (!/^image\/(jpeg|png|webp|heic|heif|gif|avif)$/i.test(f.type || '') && !/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(f.name || '')) { notify('Bitte ein Foto wählen (JPG, PNG oder HEIC)', Camera); return; }
+    if (f.size > 10 * 1024 * 1024) { notify('Das Foto ist zu groß (max. 10 MB)', Camera); return; }
     setBusy(true);
     try {
       const small = await compressImage(f, 600, 0.8); // Canvas, max. 600 px, JPEG 0.8
@@ -2644,7 +2974,7 @@ function VerifyHuman({ verified, onVerified }) {
   const [busy, setBusy] = useState(false);
   const onFile = (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
-    if (!f || !/^image\//.test(f.type || 'image/')) return;
+    if (!f || !/^image\//.test(f.type || 'image/') || f.size > 10 * 1024 * 1024) return;
     setBusy(true);
     setTimeout(() => { setBusy(false); onVerified(); fx.sync(); }, 1100);
   };
@@ -3020,7 +3350,7 @@ function TrendCurve({ metric, tr }) {
 function SummaryCard() {
   const { profile, training: tr, openWatch } = useApp();
   const [metric, setMetric] = useState('pace');
-  const connected = !!profile.watch;
+  const connected = IS_NATIVE && !!profile.watch;
   const g = profile.goal;
   const weekVal = g.type === 'km' ? tr.weekKm : tr.sessions;
   const weekGoal = g.type === 'km' ? g.value : g.value;
@@ -3034,29 +3364,30 @@ function SummaryCard() {
     <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.05 }} className="card rim mx-4 mt-4 rounded-[30px] p-[18px]">
       <div className="flex items-center justify-between">
         <span className="text-[15px] font-semibold">Tagesbilanz</span>
-        {connected ? <span className="flex items-center gap-1.5 text-[12px] text-[#7E838A]"><LiveDot size={6} /> Live · {watchName(profile.watch)}</span>
-          : <span className="text-[12px] text-[#A7ABB1]">Keine Watch verbunden</span>}
+        {connected ? <span className="flex items-center gap-1.5 text-[12px] text-[#7E838A]"><LiveDot size={6} /> Live · Apple Health</span>
+          : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[12px] font-medium text-[#7E838A]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Watch verbinden</button>}
       </div>
       <div className="relative mt-3 flex items-center gap-4">
-        <ActivityRings rings={rings} ghost={!connected} />
+        <ActivityRings rings={rings} />
         <div className="flex flex-1 flex-col gap-3">
           {rings.map((r, i) => (
             <div key={r.key} className="flex items-center gap-2.5">
-              <span className="h-[26px] w-[4px] rounded-full" style={{ background: `linear-gradient(${RING_COLORS[i][0]},${RING_COLORS[i][1]})`, opacity: connected ? 1 : 0.25 }} />
+              <span className="h-[26px] w-[4px] rounded-full" style={{ background: `linear-gradient(${RING_COLORS[i][0]},${RING_COLORS[i][1]})` }} />
               <div className="leading-tight">
                 <span className="block text-[12px] text-[#7E838A]">{r.label}</span>
-                <span className="tnum text-[17px] font-semibold">{connected ? r.val : '–'}<span className="text-[13px] font-medium text-[#7E838A]"> / {r.goal}</span></span>
+                <span className="tnum text-[17px] font-semibold">{r.val}<span className="text-[13px] font-medium text-[#7E838A]"> / {r.goal}</span></span>
               </div>
             </div>
           ))}
         </div>
       </div>
-      {connected ? (
+      {connected || tr.hasData ? (
         <>
           <p className="mt-3 flex items-center gap-1.5 rounded-[14px] bg-[#F3F1EC] px-3 py-2 text-[12.5px] text-[#3D4148]">
             <Target size={14} className="shrink-0" />
             {left > 0 ? <span>Wochenziel {goalStr(g).replace(' pro Woche', '')}: noch <b className="font-semibold">{g.type === 'km' ? `${de(left)} km` : `${left} ${left === 1 ? 'Session' : 'Sessions'}`}</b></span> : <span><b className="font-semibold">Wochenziel erreicht.</b> Stark.</span>}
           </p>
+          {tr.hasPace ? (<>
           <div className="my-4 h-px bg-[rgba(24,26,29,.07)]" />
           <div className="flex items-center justify-between gap-3">
             <div className="leading-tight">
@@ -3069,12 +3400,13 @@ function SummaryCard() {
             <Segmented small value={metric} onChange={setMetric} label="Kennzahl" options={[{ value: 'pace', label: 'Pace' }, { value: 'cad', label: 'Cadence' }]} className="w-[146px] shrink-0" />
           </div>
           <TrendCurve metric={metric} tr={tr} />
+          </>) : <p className="mt-3 px-1 text-[12.5px] leading-snug text-[#7E838A]">Die Pace-Kurve erscheint nach deinem ersten Lauf mit Distanz und Zeit.</p>}
         </>
       ) : (
         <div className="mt-4 rounded-[20px] bg-[#F3F1EC] p-4 text-center">
-          <p className="text-[14px] font-semibold">Ringe & Pace-Kurve kommen von deiner Uhr.</p>
-          <p className="mt-1 text-[12.5px] leading-snug text-[#7E838A]">Verbinde Apple Watch, Garmin & Co. – deine Daten werden verifiziert.</p>
-          <Press onClick={openWatch} className="ink mx-auto mt-3 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold"><Watch size={16} /> Watch verbinden</Press>
+          <p className="text-[14px] font-semibold">{IS_NATIVE ? 'Ringe & Pace-Kurve kommen aus Apple Health.' : 'Noch keine Aktivität in dieser Woche.'}</p>
+          <p className="mt-1 text-[12.5px] leading-snug text-[#7E838A]">{IS_NATIVE ? 'Verbinde Apple Health – Apple Watch, Garmin, Whoop & Co. synchronisieren automatisch.' : 'Live-Smartwatch-Sync über Apple Health startet automatisch in der iOS-App. Hier trägst du Läufe ein oder importierst sie als .GPX.'}</p>
+          <Press onClick={openWatch} className="ink mx-auto mt-3 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Watch verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
         </div>
       )}
     </motion.section>
@@ -3394,7 +3726,7 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
         group.forEach((g) => hidden.add(g.it.id));
         const n = group.length; const s = n < 10 ? 40 : n < 25 ? 46 : 52;
         const lat = group.reduce((t, g) => t + g.it.lat, 0) / n, lng = group.reduce((t, g) => t + g.it.lng, 0) / n;
-        const m = L.marker([lat, lng], { icon: L.divIcon({ className: 'cad-marker', html: `<div class="cad-cluster" style="--s:${s}px">${n}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }), keyboard: true, zIndexOffset: 300 });
+        const m = L.marker([lat, lng], { icon: L.divIcon({ className: 'cad-marker', html: `<div class="cad-cluster" style="--s:${esc(s)}px">${esc(n)}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }), keyboard: true, zIndexOffset: 300 });
         m.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
           map.flyToBounds(L.latLngBounds(group.map((g) => [g.it.lat, g.it.lng])), { maxZoom: Math.min(17, Math.max(15, z + 2)), duration: 0.7, paddingTopLeft: [30, 150], paddingBottomRight: [30, 210] });
@@ -3431,10 +3763,12 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
       if (SANDBOXED) fallback();
       else {
         box.current.classList.add('soft-tiles');
-        const tl = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          subdomains: 'abcd', maxZoom: 20, crossOrigin: true,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>',
+        // OSM-Standardkacheln (kein API-Key). Retina: Kacheln eine Stufe feiner, maxNativeZoom hält Zoom 19 gefüllt.
+        const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19, maxNativeZoom: 19, detectRetina: true,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
         });
+        if (L.Browser.retina) { tl.options.maxZoom = 19; tl.options.maxNativeZoom = 18; }
         let loaded = 0, failed = 0;
         tl.on('tileload', () => { loaded++; if (loaded === 1) cb.current.onStatus('tiles'); });
         tl.on('tileerror', () => { failed++; if (!loaded && failed >= 4) fallback(); });
@@ -3452,7 +3786,7 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
       apiRef.current = {
         flyTo: (p, z = 14) => map.flyTo([p.lat, p.lng], Math.max(z, map.getMinZoom()), { duration: 0.9 }),
         center: () => { const c = map.getCenter(); return { lat: c.lat, lng: ((c.lng + 540) % 360) - 180 }; },
-        invalidate: () => map.invalidateSize({ pan: false }),
+        invalidate: () => map.invalidateSize(true),
         reveal: (p) => {
           const pt = map.latLngToContainerPoint([p.lat, p.lng]); const size = map.getSize();
           const dy = pt.y > size.y - 330 || pt.y < 150 ? pt.y - size.y * 0.42 : 0;
@@ -3661,19 +3995,22 @@ function CreateEventSheet({ at, onClose, onCreate }) {
   };
   const [f, setF] = useState(mk);
   const [err, setErr] = useState(null); const [shake, setShake] = useState(0);
-  useEffect(() => { if (at) { setF(mk()); setErr(null); } }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lock = useRef(false);
+  useEffect(() => { lock.current = false; if (at) { setF(mk()); setErr(null); } }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p) => { setF((x) => ({ ...x, ...p })); setErr(null); };
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return { i, label: i === 0 ? 'Heute' : i === 1 ? 'Morgen' : `${WD[d.getDay()]} ${d.getDate()}.` }; });
   const paceBased = f.sport === 'run' || f.sport === 'trail';
   const submit = () => {
+    if (lock.current) return;
     const [hh, mm] = f.time.split(':').map(Number);
     const d = new Date(); d.setDate(d.getDate() + f.day); d.setHours(hh || 0, mm || 0, 0, 0);
     if (f.title.trim().length < 3) { setErr('Gib deiner Session einen Titel.'); setShake((s) => s + 1); return; }
     if (d.getTime() < Date.now() + 5 * 60000) { setErr('Wähle eine Startzeit in der Zukunft.'); setShake((s) => s + 1); return; }
+    lock.current = true;
     onCreate({ ...f, title: f.title.trim(), start: d.getTime(), paceLabel: paceBased ? `${paceStr(f.pace - 10)}–${paceStr(f.pace + 10)} /km` : f.sport === 'bike' ? '28–30 km/h' : 'Alle Level' });
   };
   return (
-    <Sheet open={!!at} onClose={onClose} title="Session erstellen" subtitle={at ? `Treffpunkt: ${de(at.lat, 4)}, ${de(at.lng, 4)}` : ''}
+    <Sheet open={!!at} onClose={onClose} bodyClass="pb-[120px]" title="Session erstellen" subtitle={at ? `Treffpunkt: ${de(at.lat, 4)}, ${de(at.lng, 4)}` : ''}
       footer={<div className="px-4 pt-2"><Press onClick={submit} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><MapPin size={18} /> Session veröffentlichen</Press></div>}>
       <div className="flex flex-col gap-4 px-4 pb-4">
         <Field label="Titel" value={f.title} onChange={(e) => set({ title: e.target.value.slice(0, 40) })} error={err && err.includes('Titel') ? err : null} shake={shake} placeholder="z. B. Sunrise Run" />
@@ -4097,7 +4434,8 @@ function Composer({ id, initialTray = false }) {
   const ideas = useMemo(() => sessionIdeas(profile, p, sessions), [profile, p, sessions]);
   useEffect(() => { setText(''); setTray(!!initialTray); }, [id, initialTray]);
   useEffect(() => { const el = ta.current; if (el) { el.style.height = '0px'; el.style.height = `${Math.min(110, el.scrollHeight)}px`; } }, [text]);
-  const send = () => { const t = text.trim(); if (!t) return; sendText(id, t); setText(''); };
+  const sentAt = useRef(0);
+  const send = () => { const t = text.trim(); if (!t || Date.now() - sentAt.current < 400) return; sentAt.current = Date.now(); sendText(id, t); setText(''); };
   return (
     <div className="border-t hair bg-[rgba(252,251,248,.92)] px-3 pt-2">
       <AnimatePresence initial={false}>
@@ -4859,7 +5197,7 @@ function PerformanceChart({ tr }) {
   );
 }
 function HRZones({ tr }) {
-  const total = tr.zones.reduce((a, z) => a + z.min, 0); const top = Math.max(...tr.zones.map((z) => z.min));
+  const total = Math.max(1, tr.zones.reduce((a, z) => a + z.min, 0)); const top = Math.max(1, ...tr.zones.map((z) => z.min));
   const [sel, setSel] = useState(3);
   const notes = ['Maximale Belastung – kurze Sprints und Finishs.', 'Schwellentraining verschiebt deine Laktatgrenze nach oben.', 'Tempoläufe: zügig, aber kontrolliert.', `Grundlage: ${Math.round((tr.zones[3].min / total) * 100)} % deiner Zeit – die Basis für jedes Ziel.`, 'Regeneration: lockere Läufe und Mobility.'];
   return (
@@ -4907,13 +5245,13 @@ function Badge3D({ b }) {
 }
 function StatsView() {
   const { profile, training: tr, data, sessions, openWatch } = useApp();
-  if (!profile.watch) {
+  if (!(IS_NATIVE && profile.watch) && !tr.hasData) {
     return (
       <div className="card rim mx-4 mt-4 flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
         <Watch size={30} className="text-[#7E838A]" />
-        <p className="serif mt-3 text-[28px] leading-[1.05]">Deine Statistik wartet auf deine Uhr.</p>
-        <p className="mt-2 text-[14px] text-[#6C7178]">Verbinde eine Watch, um Kilometer, Pace, Cadence und Herzfrequenz-Zonen zu sehen.</p>
-        <Press onClick={openWatch} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><Watch size={16} /> Watch verbinden</Press>
+        <p className="serif mt-3 text-[28px] leading-[1.05]">{IS_NATIVE ? 'Deine Statistik wartet auf deine Uhr.' : 'Deine Statistik startet mit der ersten Aktivität.'}</p>
+        <p className="mt-2 text-[14px] text-[#6C7178]">{IS_NATIVE ? 'Verbinde Apple Health, um Kilometer, Pace und Trainingszeit zu sehen.' : 'Trage einen Lauf ein oder importiere eine .GPX-Datei. Live-Sync über Apple Health startet automatisch in der iOS-App.'}</p>
+        <Press onClick={openWatch} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Watch verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
       </div>
     );
   }
@@ -4921,8 +5259,8 @@ function StatsView() {
   const kpis = [
     { label: 'Wochen-km', val: de(tr.weekKm), unit: 'km', delta: g.type === 'km' ? `${Math.round((tr.weekKm / g.value) * 100)} % vom Ziel` : `${tr.sessions} Einheiten`, icon: Route },
     { label: 'Trainingszeit', val: hm(tr.minutes).replace(' h', '').replace(' min', ''), unit: tr.minutes >= 60 ? 'h' : 'min', delta: `${tr.sessions} Einheiten`, icon: Timer },
-    { label: 'Ø-Pace', val: paceStr(tr.avgPace), unit: '/km', delta: `${Math.max(0, tr.paceDelta)} s schneller`, icon: Activity },
-    { label: 'Ø-Cadence', val: String(tr.avgCad), unit: 'spm', delta: `+${Math.max(0, tr.cadDelta)} spm`, icon: Footprints },
+    { label: 'Ø-Pace', val: tr.hasPace ? paceStr(tr.avgPace) : '–', unit: '/km', delta: tr.hasPace ? `${Math.max(0, tr.paceDelta)} s schneller` : 'noch kein Lauf', icon: Activity },
+    { label: 'Ø-Cadence', val: tr.hasPace ? String(tr.avgCad) : '–', unit: 'spm', delta: 'aus der Pace geschätzt', icon: Footprints },
   ];
   const matched = Object.keys(data.matches || {}).length;
   const early = sessions.some((s) => new Date(s.start).getHours() < 8);
@@ -4946,7 +5284,7 @@ function StatsView() {
         ))}
       </div>
       <PerformanceChart tr={tr} />
-      <HRZones tr={tr} />
+      {tr.hasHr && <HRZones tr={tr} />}
       <section className="card rim mt-3 rounded-[28px] p-4">
         <p className="text-[15px] font-semibold">Persönliche Rekorde</p>
         <div className="mt-2">
@@ -5063,8 +5401,8 @@ function MyProfileView({ onPreview, onAccounts }) {
         </div>
       </Group>
       <Group title="Watch & Sichtbarkeit">
-        <SettingRow icon={Watch} title={profile.watch ? 'Watch connected' : 'Watch verbinden'} sub={profile.watch ? watchName(profile.watch) : 'Apple Watch, Garmin, Whoop & Co.'} onClick={openWatch}
-          right={profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-[#A7ABB1]" /></span> : undefined} />
+        <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Watch connected' : 'Watch verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
+          right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-[#A7ABB1]" /></span> : undefined} />
         <div className="p-4">
           <ModePicker value={profile.mode} onChange={(m) => { setProfile({ mode: m }); notify(m === 'dating' ? 'Sport & Dating aktiv' : 'Nur Sport & Community aktiv', m === 'dating' ? Heart : Users); }} />
         </div>
@@ -5187,6 +5525,7 @@ export default function App() {
   const boot = useMemo(() => ds.snapshot(), []);
   const initialPhase = boot.uid ? (boot.profile.onboarded ? 'app' : 'wizard') : boot.device.introSeen ? 'auth' : 'intro';
   const [phase, setPhase] = useState(initialPhase);
+  const [launch, setLaunch] = useState(initialPhase !== 'intro'); // Launch-Intro bei jedem Start (Onboarding nur für Neue)
   const [uid, setUid] = useState(boot.uid);
   const [profile, setProfileState] = useState(boot.profile);
   const [data, setDataState] = useState(boot.data);
@@ -5271,7 +5610,7 @@ export default function App() {
   useEffect(() => { SoundEngine.setEnabled(!profile || profile.sounds !== false); }, [profile]);
   useEffect(() => {
     const f = () => SoundEngine.unlock();
-    window.addEventListener('pointerdown', f, { once: true });
+    window.addEventListener('pointerdown', f, { once: true, passive: true });
     window.addEventListener('keydown', f, { once: true });
     return () => { window.removeEventListener('pointerdown', f); window.removeEventListener('keydown', f); };
   }, []);
@@ -5499,6 +5838,7 @@ export default function App() {
     const id = uidRef.current; if (!id) return;
     const prev = (dataRef.current.friends || {})[p.id];
     if (prev && prev.dir === 'in' && prev.status === 'pending') { respondFriend(p.id, true); return; }
+    if (prev && (prev.status === 'accepted' || prev.dir === 'out')) return; // bereits befreundet oder angefragt
     setData((d) => ({ ...d, friends: { ...d.friends, [p.id]: { status: 'pending', dir: 'out', at: Date.now() } } }));
     fx.tick(); notify(`Anfrage an ${p.username ? `@${p.username}` : p.name} gesendet`, UserPlus);
     if (CLOUD) {
@@ -5604,16 +5944,89 @@ export default function App() {
     sp.delete('add'); history.replaceState(null, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`);
     setFriendsSheet({ open: true, q: `@${cleanUsername(add)}` });
   }, [phase]);
-  // Watch-/Health-Sync (Web: Watch-Status · Capacitor: HealthKit, siehe syncWatchHealthData)
-  const health = useRef(null);
+  /* ── Aktivitäten: Apple Health (iOS-App) · .GPX & manuell (Web) → lokal + Supabase ── */
+  const [hk, setHk] = useState(null);
+  const addActivities = useCallback(async (list, opts = {}) => {
+    const id = uidRef.current; if (!id || !dataRef.current || !list || !list.length) return 0;
+    const have = new Map((dataRef.current.activities || []).map((x) => [x.id, x]));
+    const fresh = list.filter((x) => { const o = have.get(x.id); return !o || o.km !== x.km || o.min !== x.min; }).map((x) => ({ ...x, synced: false }));
+    if (!fresh.length) return 0;
+    const cut = Date.now() - 120 * 86400000;
+    setData((d) => {
+      const m = new Map((d.activities || []).map((x) => [x.id, x]));
+      fresh.forEach((x) => m.set(x.id, x));
+      return { ...d, activities: [...m.values()].filter((x) => x.start >= cut).sort((a, b) => b.start - a.start).slice(0, 500) };
+    });
+    if (!opts.silent) { fx.sync(); notify(opts.label || (fresh.length === 1 ? 'Aktivität gespeichert' : `${fresh.length} Aktivitäten gespeichert`), Activity); }
+    if (CLOUD) {
+      try {
+        await ds.saveActivities(id, fresh);
+        const ids = new Set(fresh.map((x) => x.id));
+        if (uidRef.current === id) setData((d) => ({ ...d, activities: (d.activities || []).map((x) => (ids.has(x.id) ? { ...x, synced: true } : x)) }));
+      } catch (e) { if (!opts.silent) notify('Auf diesem Gerät gespeichert – Sync folgt, sobald die Verbindung steht', Info); onStoreError(e); }
+    }
+    return fresh.length;
+  }, [notify, onStoreError, setData]);
+  // Cloud: offene Aktivitäten hochladen, eigene Aktivitäten (auch von anderen Geräten) holen
+  const syncActs = useCallback(async () => {
+    const id = uidRef.current; if (!CLOUD || !id || !dataRef.current) return;
+    const pending = (dataRef.current.activities || []).filter((x) => x.synced === false);
+    try {
+      if (pending.length) await ds.saveActivities(id, pending);
+      const remote = await ds.listActivities(id);
+      if (uidRef.current !== id || !remote) return;
+      const done = new Set(pending.map((x) => x.id));
+      setData((d) => {
+        const m = new Map((d.activities || []).map((x) => [x.id, done.has(x.id) ? { ...x, synced: true } : x]));
+        remote.forEach((x) => { const o = m.get(x.id); if (!o || o.synced !== false) m.set(x.id, x); });
+        return { ...d, activities: [...m.values()].sort((a, b) => b.start - a.start).slice(0, 500) };
+      });
+    } catch { /* offline oder Tabelle „activities“ fehlt noch: lokal bleibt alles erhalten */ }
+  }, [setData]);
   useEffect(() => {
-    if (phase !== 'app' || !profile || !profile.watch) return;
-    syncWatchHealthData(profile, uid).then((h) => { health.current = h; }).catch(() => {});
-  }, [phase, uid, profile && profile.watch]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!CLOUD || !uid || phase !== 'app') return undefined;
+    syncActs();
+    const onVis = () => { if (document.visibilityState === 'visible') syncActs(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [uid, phase, syncActs]);
+  // iOS-App: Apple Health beim Start, bei Rückkehr in die App und alle 15 min lesen
+  const hkBusy = useRef(false);
+  const hkSync = useCallback(async (manual = false) => {
+    if (!IS_NATIVE || hkBusy.current || !uidRef.current || !profileRef.current || !profileRef.current.watch) return;
+    hkBusy.current = true;
+    try {
+      const h = await HealthBridge.read();
+      if (!h) throw new Error('unavailable');
+      setHk(h);
+      await addActivities(h.workouts, { silent: true });
+      const runs = h.workouts.filter(isRun);
+      if (runs.length) { // echte Ø-Pace ins Profil (Matching & Supabase)
+        const avg = Math.round(runs.reduce((s, x) => s + (x.min * 60) / x.km, 0) / runs.length);
+        if (avg >= 150 && avg <= 900 && Math.abs(avg - (profileRef.current.pace || 0)) >= 3) setProfile({ pace: avg });
+      }
+      if (manual) { fx.sync(); notify('Apple Health synchronisiert', Watch); }
+    } catch { if (manual) notify('Apple Health ist gerade nicht erreichbar', Info); } finally { hkBusy.current = false; }
+  }, [addActivities, notify, setProfile]);
+  useEffect(() => {
+    if (!IS_NATIVE || phase !== 'app' || !uid || !profile || !profile.watch) return undefined;
+    hkSync();
+    const iv = setInterval(() => hkSync(), 15 * 60000);
+    const onVis = () => { if (document.visibilityState === 'visible') hkSync(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
+  }, [phase, uid, profile && profile.watch, hkSync]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── Abgeleitete Werte ───────────────────────────────────────────────── */
   const now = useNow(60000);
-  const training = useMemo(() => (profile ? trainingFor({ ...profile, id: uid || 'guest' }) : null), [profile && profile.pace, profile && profile.goal, uid, now - (now % 3600000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const training = useMemo(() => (profile ? trainingFrom(profile, data && data.activities, IS_NATIVE && profile.watch ? hk : null) : null), [profile && profile.pace, profile && profile.goal, profile && profile.watch, data && data.activities, hk, now - (now % 3600000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Wochen-km ins eigene Profil (Supabase) – andere sehen nur diese Zahl
+  const weekKm = training ? training.weekKm : null; const statsSent = useRef('');
+  useEffect(() => {
+    if (!CLOUD || !uid || weekKm == null || phase !== 'app' || statsSent.current === `${uid}:${weekKm}`) return undefined;
+    const t = setTimeout(() => { ds.syncStats(uid, weekKm).then(() => { statsSent.current = `${uid}:${weekKm}`; }).catch(() => {}); }, 1500);
+    return () => clearTimeout(t);
+  }, [uid, weekKm, phase]);
   const sessions = useMemo(() => (data ? [...(data.sessions || [])].sort((a, b) => a.start - b.start) : []), [data]);
   const upcoming = useMemo(() => sessions.find((s) => s.start + (s.dur || 60) * 60000 > now) || null, [sessions, now]);
   const daily = useMemo(() => (profile && data ? dailyProfiles(profile, data, now) : { todays: [], remaining: [], total: 0 }), [profile, data, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -5628,10 +6041,18 @@ export default function App() {
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, like, pass,
     signOut, switchTo, replayIntro: () => { flush(); setPhase('replay'); },
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
-    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount,
+    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync,
   };
 
   const depth = stack.length;
+  // Hintergrund-Feder: 0,95 bei offenem Sheet → 1; folgt beim Herunterziehen direkt dem Finger (sheetPull)
+  const sunk = depth > 0;
+  const sinkMv = useMotionValue(0);
+  useEffect(() => { const c = animate(sinkMv, sunk ? 1 : 0, { type: 'spring', stiffness: 260, damping: 30, restDelta: 0.0005 }); return () => c.stop(); }, [sunk, sinkMv]);
+  const yOff = Math.max(10, safeTop - 8);
+  const rootScale = useTransform([sinkMv, sheetPull], ([s, p]) => 1 - 0.05 * s * (1 - p));
+  const rootY = useTransform([sinkMv, sheetPull], ([s, p]) => yOff * s * (1 - p));
+  const rootDim = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, 0.18 * s * (1 - p)));
   const surfaceRadius = depth > 0 || !compact ? 28 : 0;
   const introDone = (next) => { ds.setDevice({ introSeen: true }); setPhase(next); };
   const showStatus = !compact;
@@ -5642,8 +6063,7 @@ export default function App() {
       <SheetCtx.Provider value={sheetCtx}>
         <LayerCtx.Provider value={layer}>
           <AppCtx.Provider value={ctx}>
-            <motion.div className="absolute inset-0 overflow-hidden" style={{ borderRadius: surfaceRadius, transformOrigin: '50% 0%' }}
-              animate={depth > 0 ? { scale: 0.95, y: Math.max(10, safeTop - 8) } : { scale: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
+            <motion.div className="absolute inset-0 overflow-hidden" style={{ borderRadius: surfaceRadius, transformOrigin: '50% 0%', scale: rootScale, y: rootY }}>
               <AnimatePresence mode="wait" initial={false}>
                 {(phase === 'intro' || phase === 'replay') && (
                   <motion.div key="intro" className="absolute inset-0" exit={{ opacity: 0, scale: 1.06, transition: { duration: 0.55, ease: EASE } }}>
@@ -5676,7 +6096,8 @@ export default function App() {
                   </motion.div>
                 )}
               </AnimatePresence>
-              <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-[70] bg-black" initial={false} animate={{ opacity: depth > 0 ? 0.18 : 0 }} transition={{ duration: 0.45, ease: EASE }} />
+              <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-[70] bg-black" style={{ opacity: rootDim }} />
+              <AnimatePresence>{launch && phase !== 'intro' && <LaunchIntro key="launch" onDone={() => setLaunch(false)} />}</AnimatePresence>
             </motion.div>
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             {phase === 'app' && profile && data && (
@@ -5688,6 +6109,7 @@ export default function App() {
                 <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch" subtitle="Verbinde deinen Rhythmus">
                   <div className="px-5 pt-2">
                     <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify(`Watch connected · ${watchName(w)}`, Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Watch getrennt', Watch); }} />
+                    {IS_NATIVE ? (profile.watch && <Press onClick={() => hkSync(true)} className="soft mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><RotateCcw size={16} /> Jetzt synchronisieren{hk ? ` · ${timeStr(hk.at)}` : ''}</Press>) : <ActivityLogger />}
                   </div>
                 </Sheet>
                 <MatchOverlay p={match} onClose={() => setMatch(null)} onMessage={() => { const p = match; setMatch(null); setTimeout(() => openChat(p.id, { propose: true }), 280); }} />
