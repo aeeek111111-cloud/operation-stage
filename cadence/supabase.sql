@@ -1,7 +1,7 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 --  CADENCE · Supabase-Schema
 --  Profile, Freundschaften, Likes/Matches, Chat, Sessions, Blockieren, Melden,
---  Account-Löschung, Avatar-Speicher und Realtime.
+--  Account-Löschung, Avatar-Speicher, Realtime, Aktivitäten und Sport-Hub (Clubs).
 --
 --  Ausführen: Supabase Dashboard → SQL Editor → komplett einfügen → Run.
 --  Das Skript ist idempotent und darf erneut ausgeführt werden.
@@ -500,5 +500,219 @@ alter table public.activities enable row level security;
 drop policy if exists "activities_own" on public.activities;
 create policy "activities_own" on public.activities for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- ── 10. Sport-Hub: Clubs, Races & Gyms + Mitglieder und Beitrittsanfragen ───
+-- category:  run_club | race | gym | community
+-- join_mode: open = direkt dabei · request = Anfrage an den Club · external = offizielle Anmeldung beim Veranstalter
+-- source:    curated = von CADENCE gepflegt · user = von Nutzer:innen erstellt · auto = aus OpenStreetMap übernommen
+
+create table if not exists public.clubs (
+  id            uuid primary key default gen_random_uuid(),
+  slug          text unique check (slug ~ '^[a-z0-9-]{3,80}$'),
+  name          text not null check (char_length(name) between 2 and 80),
+  category      text not null default 'run_club' check (category in ('run_club', 'race', 'gym', 'community')),
+  sport         text not null check (sport in ('run', 'hybrid', 'strength', 'bike', 'swim', 'trail', 'tennis')),
+  description   text not null default '' check (char_length(description) <= 600),
+  schedule      text not null default '' check (char_length(schedule) <= 120),
+  event_date    timestamptz,
+  pace_info     text not null default '' check (char_length(pace_info) <= 120),
+  price_info    text not null default 'Kostenlos' check (char_length(price_info) between 1 and 60),
+  join_mode     text not null default 'open' check (join_mode in ('open', 'request', 'external')),
+  meeting_point text not null default '' check (char_length(meeting_point) <= 120),
+  city          text not null default '' check (char_length(city) <= 80),
+  lat           double precision check (lat between -90 and 90),
+  lng           double precision check (lng between -180 and 180),
+  instagram     text not null default '' check (instagram ~ '^[A-Za-z0-9._]{0,30}$'),          -- Handle ohne @
+  website       text not null default '' check (website = '' or (website ~ '^https://[^[:space:]"''<>]+$' and char_length(website) <= 300)),
+  is_private    boolean not null default false,
+  invite_code   text unique default substr(replace(gen_random_uuid()::text, '-', ''), 1, 10) check (invite_code ~ '^[a-z0-9]{6,40}$'),
+  source        text not null default 'user' check (source in ('curated', 'user', 'auto')),
+  creator_id    uuid references auth.users (id) on delete set null,
+  created_at    timestamptz not null default now()
+);
+create index if not exists clubs_creator_idx on public.clubs (creator_id);
+create index if not exists clubs_event_date_idx on public.clubs (event_date);
+
+create table if not exists public.club_members (
+  club_id   uuid not null references public.clubs (id) on delete cascade,
+  user_id   uuid not null references auth.users (id) on delete cascade,
+  role      text not null default 'member' check (role in ('owner', 'member')),
+  status    text not null default 'accepted' check (status in ('accepted', 'pending')),
+  joined_at timestamptz not null default now(),
+  primary key (club_id, user_id)
+);
+create index if not exists club_members_user_idx on public.club_members (user_id);
+
+-- Hilfsfunktionen für RLS (security definer: kein Rekursionsfehler zwischen clubs und club_members)
+create or replace function private.club_creator(cid uuid)
+returns uuid
+language sql stable security definer set search_path = ''
+as $$ select creator_id from public.clubs where id = cid $$;
+
+create or replace function private.club_needs_request(cid uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$ select coalesce((select join_mode = 'request' or is_private from public.clubs where id = cid), true) $$;
+
+create or replace function private.is_club_member(cid uuid, uid uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.club_members where club_id = cid and user_id = uid) $$;
+
+create or replace function private.club_visible(cid uuid, uid uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.clubs c where c.id = cid and (not c.is_private or c.creator_id = uid))
+      or exists (select 1 from public.club_members m where m.club_id = cid and m.user_id = uid)
+$$;
+
+-- Wer einen Club erstellt, ist automatisch Owner
+create or replace function private.on_club_created()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.creator_id is not null then
+    insert into public.club_members (club_id, user_id, role, status)
+    values (new.id, new.creator_id, 'owner', 'accepted')
+    on conflict (club_id, user_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists clubs_owner on public.clubs;
+create trigger clubs_owner after insert on public.clubs
+  for each row execute function private.on_club_created();
+
+-- Einladungslink ?club=CODE: löst auch private Clubs auf (nur für Angemeldete)
+create or replace function public.get_club_by_invite(code text)
+returns setof public.clubs
+language sql stable security definer set search_path = ''
+as $$
+  select c.* from public.clubs c
+  where (select auth.uid()) is not null and c.invite_code = lower(btrim(code))
+  limit 1
+$$;
+revoke all on function public.get_club_by_invite(text) from public, anon;
+grant execute on function public.get_club_by_invite(text) to authenticated;
+
+revoke all on table public.clubs, public.club_members from anon, authenticated;
+grant select, insert, update, delete on table public.clubs to authenticated;
+grant select, insert, delete on table public.club_members to authenticated;
+grant update (status) on table public.club_members to authenticated;  -- nur Anfrage annehmen
+
+alter table public.clubs enable row level security;
+alter table public.club_members enable row level security;
+
+-- clubs: öffentliche, eigene und Clubs mit eigener Mitgliedschaft/Anfrage
+drop policy if exists "clubs_select" on public.clubs;
+create policy "clubs_select" on public.clubs for select to authenticated
+  using (not is_private or creator_id = (select auth.uid()) or private.is_club_member(id, (select auth.uid())));
+-- Erstellen nur als eigene:r Creator:in; OSM-Orte (source auto) nur als neutrale, offene Einträge ohne Creator
+drop policy if exists "clubs_insert_own" on public.clubs;
+create policy "clubs_insert_own" on public.clubs for insert to authenticated
+  with check (
+    (source = 'user' and creator_id = (select auth.uid()) and slug is null)
+    or (source = 'auto' and creator_id is null and slug ~ '^osm-[nwr][0-9]{1,12}$' and join_mode = 'open'
+        and not is_private and category in ('gym', 'community') and website = '' and instagram = '')
+  );
+drop policy if exists "clubs_update_own" on public.clubs;
+create policy "clubs_update_own" on public.clubs for update to authenticated
+  using (creator_id = (select auth.uid()))
+  with check (creator_id = (select auth.uid()) and source = 'user' and slug is null);
+drop policy if exists "clubs_delete_own" on public.clubs;
+create policy "clubs_delete_own" on public.clubs for delete to authenticated
+  using (creator_id = (select auth.uid()));
+
+-- club_members: bestätigte Mitglieder sichtbarer Clubs, eigene Einträge, Anfragen an eigene Clubs
+drop policy if exists "club_members_select" on public.club_members;
+create policy "club_members_select" on public.club_members for select to authenticated
+  using (
+    user_id = (select auth.uid())
+    or private.club_creator(club_id) = (select auth.uid())
+    or (status = 'accepted' and private.club_visible(club_id, (select auth.uid()))
+        and not private.is_blocked(user_id, (select auth.uid())))
+  );
+-- nur sich selbst eintragen; bei Anfrage-Clubs und privaten Clubs nur als „pending“ (außer Creator)
+drop policy if exists "club_members_insert_self" on public.club_members;
+create policy "club_members_insert_self" on public.club_members for insert to authenticated
+  with check (
+    user_id = (select auth.uid())
+    and (role = 'member' or private.club_creator(club_id) = (select auth.uid()))
+    and (status = 'pending' or private.club_creator(club_id) = (select auth.uid()) or not private.club_needs_request(club_id))
+  );
+-- Anfrage annehmen: nur Creator, nur auf „accepted“
+drop policy if exists "club_members_accept" on public.club_members;
+create policy "club_members_accept" on public.club_members for update to authenticated
+  using (private.club_creator(club_id) = (select auth.uid()))
+  with check (private.club_creator(club_id) = (select auth.uid()) and status = 'accepted');
+-- austreten (selbst) oder ablehnen/entfernen (Creator)
+drop policy if exists "club_members_delete" on public.club_members;
+create policy "club_members_delete" on public.club_members for delete to authenticated
+  using (user_id = (select auth.uid()) or private.club_creator(club_id) = (select auth.uid()));
+
+-- Seed: echte Run Clubs, Races 2026/27 und HYROX-/FitX-Gyms (Richtpreise, Anmeldung beim Veranstalter)
+insert into public.clubs (slug, name, category, sport, schedule, event_date, pace_info, price_info, join_mode,
+  meeting_point, city, lat, lng, instagram, website, source)
+values
+  ('oace-club-koeln', 'OACE Club Köln', 'run_club', 'run', 'Do · 18:30', null, '6 km · ~6:30 /km', 'Kostenlos', 'open', 'Iron&Soul', 'Köln', 50.9205, 6.929, 'oace.club', '', 'curated'),
+  ('oace-club-duesseldorf', 'OACE Club Düsseldorf', 'run_club', 'run', 'Do · 18:30', null, '6 km · ~6:30 /km', 'Kostenlos', 'open', 'Café DAILYDOSE', 'Düsseldorf', 51.221, 6.779, 'oace.club', '', 'curated'),
+  ('oace-club-berlin', 'OACE Club Berlin', 'run_club', 'run', 'Do · 18:30', null, '6 km · ~6:30 /km', 'Kostenlos', 'open', 'Mindspace', 'Berlin', 52.5268, 13.4013, 'oace.club', '', 'curated'),
+  ('oace-club-hamburg', 'OACE Club Hamburg', 'run_club', 'run', 'Do · 18:30', null, '6 km · ~6:30 /km', 'Kostenlos', 'open', 'Maora Matcha', 'Hamburg', 53.556, 9.968, 'oace.club', '', 'curated'),
+  ('oace-club-muenchen', 'OACE Club München', 'run_club', 'run', 'Do · 18:30', null, '6 km · ~6:30 /km', 'Kostenlos', 'open', 'Daily Matcha', 'München', 48.1372, 11.5755, 'oace.club', '', 'curated'),
+  ('oace-club-frankfurt', 'OACE Club Frankfurt', 'run_club', 'run', 'Do · 18:30', null, '6 km · ~6:30 /km', 'Kostenlos', 'open', 'Braky Café', 'Frankfurt am Main', 50.115, 8.688, 'oace.club', '', 'curated'),
+  ('oace-club-muenster', 'OACE Club Münster', 'run_club', 'run', 'Do · 18:30', null, '6 km · ~6:30 /km', 'Kostenlos', 'open', 'LunaVia Manufaktur', 'Münster', 51.9625, 7.625, 'oace.club', '', 'curated'),
+  ('runclub42', 'RUNCLUB42', 'run_club', 'run', 'Do · 18:00', null, 'Alle Level', 'Kostenlos', 'open', 'Ottenbrucher Bahnhof', 'Wuppertal', 51.2611, 7.1253, 'runclub42', '', 'curated'),
+  ('wuppertal-running-club', 'Wuppertal Running Club', 'run_club', 'run', 'Mi · 18:30', null, 'Alle Level', 'Kostenlos', 'open', 'Mirker Bahnhof', 'Wuppertal', 51.2673, 7.1517, 'wtalrunning', '', 'curated'),
+  ('pace-chasers-wuppertal', 'Pace Chasers Wuppertal', 'run_club', 'run', 'So · 10:00', null, '5–6 km + Kaffee', 'Kostenlos', 'open', 'Xafé Elberfeld', 'Wuppertal', 51.2565, 7.145, 'pacechaserswuppertal', '', 'curated'),
+  ('first-miles-running-club', 'First Miles Running Club', 'run_club', 'run', 'Mo · 18:00', null, 'Alle Level', 'Kostenlos', 'open', 'Bahnhof Varresbeck', 'Wuppertal', 51.256, 7.102, 'firstmilescrew', '', 'curated'),
+  ('bunert-lauftreff', 'Bunert Lauftreff', 'run_club', 'run', 'Sa · 09:00', null, '5:00–6:00 /km', 'Kostenlos', 'open', 'Friedrich-Ebert-Straße', 'Wuppertal', 51.2555, 7.1365, 'bunertwuppertal', '', 'curated'),
+  ('tal-tiger-runclub', 'Tal Tiger Runclub', 'run_club', 'run', 'So · 11:00', null, 'Alle Level', 'Kostenlos', 'open', 'Mirker Bahnhof', 'Wuppertal', 51.2673, 7.1517, 'taltiger.wpt', '', 'curated'),
+  ('social-run-cologne', 'Social Run Cologne', 'run_club', 'run', 'So · 09:30', null, 'Alle Level', 'Kostenlos', 'open', 'Sporthochschule', 'Köln', 50.9367, 6.8755, 'socialruncgn', '', 'curated'),
+  ('sunday-running-club', 'Sunday Running Club', 'run_club', 'run', 'So · 10:00', null, 'Social Run', 'Kostenlos', 'open', 'Another Cotton Lab', 'Düsseldorf', 51.22, 6.7745, '', '', 'curated'),
+  ('paus-run-club', 'PAUS Run Club', 'run_club', 'run', 'Sa · 10:00', null, 'Locker', 'Kostenlos', 'open', 'Zeit für Brot', 'Düsseldorf', 51.2265, 6.78, '', '', 'curated'),
+  ('bridge-runners-duesseldorf', 'Bridge Runners Düsseldorf', 'run_club', 'run', 'So · 10:00', null, 'Long Run', 'Kostenlos', 'open', 'Theodor-Heuss-Brücke', 'Düsseldorf', 51.24, 6.7675, '', '', 'curated'),
+  ('hy-pe-collective', 'hy:pe collective', 'run_club', 'run', 'Wöchentlich', null, 'Social Run', 'Kostenlos', 'open', 'Kaiserstraße 28', 'Düsseldorf', 51.231, 6.782, '', '', 'curated'),
+  ('then-n-there-by-afew', 'THEN ''N'' THERE by AFEW', 'run_club', 'run', 'Wöchentlich', null, 'Community Run', 'Kostenlos', 'open', 'Jacobistraße 2', 'Düsseldorf', 51.229, 6.786, '', '', 'curated'),
+  ('kraft-runners-berlin', 'KRAFT Runners Berlin', 'run_club', 'run', 'Di · 19:00', null, 'Alle Level', 'Kostenlos', 'open', 'Berlin-Mitte', 'Berlin', 52.525, 13.395, 'kraftrunners', '', 'curated'),
+  ('midnight-runners-berlin', 'Midnight Runners Berlin', 'run_club', 'run', 'Mi · 19:00', null, '10 km · 5 Stops', 'Kostenlos', 'open', 'Berlin-Mitte', 'Berlin', 52.5205, 13.409, '', '', 'curated'),
+  ('adidas-runners-hamburg', 'Adidas Runners Hamburg', 'run_club', 'run', 'Di & Do · 19:00', null, 'Pace-Gruppen', 'Kostenlos', 'open', 'Alster', 'Hamburg', 53.565, 10.003, 'runnershamburg', '', 'curated'),
+  ('social-run-club-hamburg', 'Social Run Club Hamburg', 'run_club', 'run', 'Sa · 15:00', null, '5 km · Good Vibes', 'Kostenlos', 'open', 'Ballindamm', 'Hamburg', 53.5525, 9.9955, 'socialrun.club', '', 'curated'),
+  ('salty-sports-club-muenchen', 'Salty Sports Club München', 'run_club', 'run', 'So · 10:00', null, 'Social Run', 'Kostenlos', 'open', '', 'München', 48.144, 11.585, 'saltysportsclub', '', 'curated'),
+  ('salty-sports-club-hamburg', 'Salty Sports Club Hamburg', 'run_club', 'run', 'So · 10:00', null, 'Social Run', 'Kostenlos', 'open', '', 'Hamburg', 53.559, 9.985, 'saltysportsclub', '', 'curated'),
+  ('bad-habits-run-club', 'Bad Habits Run Club', 'run_club', 'run', 'Do · 19:00', null, 'Alle Level', 'Kostenlos', 'open', 'Asphaltgold Store', 'Frankfurt am Main', 50.114, 8.679, 'badhabitsrunclub', '', 'curated'),
+  ('social-sports-club-dresden', 'Social Sports Club Dresden', 'run_club', 'run', 'So · 10:00', null, 'Social Run', 'Kostenlos', 'open', '', 'Dresden', 51.0504, 13.7373, 'socialsportsclub.de', '', 'curated'),
+  ('hyrox-frankfurt-2026', 'HYROX Frankfurt', 'race', 'hybrid', '10.–13.12.2026', '2026-12-10T09:00:00Z'::timestamptz, '8 km + 8 Workouts', 'ab ca. 75–119 €', 'external', 'Messe Frankfurt', 'Frankfurt am Main', 50.1117, 8.647, '', 'https://hyrox.com', 'curated'),
+  ('hyrox-koeln-fibo-2027', 'HYROX Köln (FIBO)', 'race', 'hybrid', '08.–11.04.2027', '2027-04-08T09:00:00Z'::timestamptz, '8 km + 8 Workouts', 'ab ca. 84–129 €', 'external', 'Koelnmesse Halle 10.1', 'Köln', 50.9466, 6.984, '', 'https://hyrox.com', 'curated'),
+  ('athx-berlin-2027', 'ATHX Berlin', 'race', 'hybrid', '14.–15.08.2027', '2027-08-14T09:00:00Z'::timestamptz, 'Hybrid-Wettkampf', 'ca. 90–130 €', 'external', 'Arena Berlin', 'Berlin', 52.4966, 13.4535, '', 'https://athxgames.com', 'curated'),
+  ('ironman-70-3-kraichgau-2027', 'IRONMAN 70.3 Kraichgau', 'race', 'swim', '23.05.2027', '2027-05-23T07:00:00Z'::timestamptz, '1,9 · 90 · 21,1 km', 'ab ca. 360 €', 'external', 'Hardtsee Ubstadt-Weiher', 'Kraichgau', 49.17, 8.613, '', 'https://www.ironman.com/races/im703-kraichgau', 'curated'),
+  ('ironman-hamburg-2027', 'IRONMAN Hamburg', 'race', 'swim', '06.06.2027', '2027-06-06T06:30:00Z'::timestamptz, '3,8 · 180 · 42,2 km', 'ab ca. 680 €', 'external', 'Jungfernstieg', 'Hamburg', 53.553, 9.9925, '', 'https://www.ironman.com', 'curated'),
+  ('ironman-european-championship-frankfurt-2027', 'IRONMAN European Championship Frankfurt', 'race', 'swim', '27.06.2027', '2027-06-27T06:30:00Z'::timestamptz, '3,8 · 180 · 42,2 km', 'ab ca. 700 €', 'external', 'Langener Waldsee / Römerberg', 'Frankfurt am Main', 50.1106, 8.682, '', 'https://www.ironman.com', 'curated'),
+  ('datev-challenge-roth-2027', 'DATEV Challenge Roth', 'race', 'swim', '04.07.2027', '2027-07-04T06:30:00Z'::timestamptz, '3,8 · 180 · 42,2 km', 'ab ca. 690 €', 'external', 'Main-Donau-Kanal', 'Roth', 49.2456, 11.091, '', 'https://www.challenge-roth.com', 'curated'),
+  ('ironman-70-3-leipzig-2027', 'IRONMAN 70.3 Leipzig', 'race', 'swim', '08.08.2027', '2027-08-08T07:00:00Z'::timestamptz, '1,9 · 90 · 21,1 km', 'ab ca. 360 €', 'external', '', 'Leipzig', 51.3397, 12.3731, '', 'https://www.ironman.com', 'curated'),
+  ('ironman-70-3-duisburg-2027', 'IRONMAN 70.3 Duisburg', 'race', 'swim', '29.08.2027', '2027-08-29T07:00:00Z'::timestamptz, '1,9 · 90 · 21,1 km', 'ab ca. 360 €', 'external', 'Sportpark Wedau', 'Duisburg', 51.404, 6.779, '', 'https://www.ironman.com', 'curated'),
+  ('koeln-triathlon-2027', 'Köln Triathlon', 'race', 'swim', '05.09.2027', '2027-09-05T08:00:00Z'::timestamptz, 'Mitteldistanz / Olympisch', 'ca. 95–260 €', 'external', 'Fühlinger See', 'Köln', 51.022, 6.933, '', 'https://www.carglass-koeln-triathlon.de', 'curated'),
+  ('ironman-70-3-erkner-2027', 'IRONMAN 70.3 Erkner', 'race', 'swim', '12.09.2027', '2027-09-12T07:00:00Z'::timestamptz, '1,9 · 90 · 21,1 km', 'ab ca. 360 €', 'external', 'Dämeritzsee', 'Erkner', 52.425, 13.735, '', 'https://www.ironman.com', 'curated'),
+  ('berliner-halbmarathon-2027', 'Berliner Halbmarathon', 'race', 'run', '04.04.2027', '2027-04-04T09:00:00Z'::timestamptz, '21,1 km', 'ab ca. 75 €', 'external', 'Straße des 17. Juni', 'Berlin', 52.5145, 13.36, '', 'https://www.generali-berliner-halbmarathon.de', 'curated'),
+  ('hannover-marathon-2027', 'Hannover Marathon', 'race', 'run', '11.04.2027', '2027-04-11T09:00:00Z'::timestamptz, '10 km · HM · Marathon', 'ca. 35–105 €', 'external', 'Neues Rathaus', 'Hannover', 52.3667, 9.7383, '', 'https://www.marathon-hannover.de', 'curated'),
+  ('uniper-duesseldorf-marathon-2027', 'Uniper Düsseldorf Marathon', 'race', 'run', '18.04.2027', '2027-04-18T08:00:00Z'::timestamptz, 'HM · Marathon · Staffel', 'ca. 65–125 €', 'external', 'Rheinpromenade', 'Düsseldorf', 51.2265, 6.771, '', 'https://www.duesseldorf-marathon.de', 'curated'),
+  ('haspa-marathon-hamburg-2027', 'Haspa Marathon Hamburg', 'race', 'run', '25.04.2027', '2027-04-25T08:30:00Z'::timestamptz, 'HM · Marathon', 'ca. 75–135 €', 'external', 'Karolinenstraße', 'Hamburg', 53.562, 9.975, '', 'https://www.haspa-marathon-hamburg.de', 'curated'),
+  ('15-schwebebahn-lauf-wuppertal-2027', '15. Schwebebahn-Lauf Wuppertal', 'race', 'run', '13.06.2027', '2027-06-13T09:15:00Z'::timestamptz, '5 km · 10 km · 21,1 km', 'ca. 20–45 €', 'external', 'Opernhaus / B7', 'Wuppertal', 51.27, 7.195, '', 'https://schwebebahn-lauf.de', 'curated'),
+  ('bmw-berlin-marathon-2027', 'BMW BERLIN-MARATHON', 'race', 'run', '26.09.2027', '2027-09-26T09:15:00Z'::timestamptz, '42,195 km', 'ca. 200 € (Losverfahren)', 'external', 'Straße des 17. Juni', 'Berlin', 52.5145, 13.36, '', 'https://www.bmw-berlin-marathon.com', 'curated'),
+  ('generali-koeln-marathon-2027', 'Generali Köln Marathon', 'race', 'run', '03.10.2027', '2027-10-03T09:00:00Z'::timestamptz, 'HM · Marathon', 'ca. 75–140 €', 'external', 'Ottoplatz / Dom', 'Köln', 50.9405, 6.9745, '', 'https://generali-koeln-marathon.de', 'curated'),
+  ('bremen-marathon-2027', 'Bremen Marathon', 'race', 'run', '03.10.2027', '2027-10-03T09:30:00Z'::timestamptz, '10 km · HM · Marathon', 'ca. 30–95 €', 'external', 'Marktplatz', 'Bremen', 53.0758, 8.8072, '', 'https://www.swb-marathon.de', 'curated'),
+  ('mainova-frankfurt-marathon-2027', 'Mainova Frankfurt Marathon', 'race', 'run', '31.10.2027', '2027-10-31T10:00:00Z'::timestamptz, '42,195 km', 'ca. 100–145 €', 'external', 'Festhalle', 'Frankfurt am Main', 50.1122, 8.6497, '', 'https://www.frankfurt-marathon.com', 'curated'),
+  ('25-roentgenlauf-remscheid-2027', '25. Röntgenlauf Remscheid', 'race', 'trail', '31.10.2027', '2027-10-31T08:30:00Z'::timestamptz, '5 km · 10 km · HM · M · 63,3 km Ultra', 'ca. 14–50 €', 'external', 'Sportzentrum Hackenberg, Lennep', 'Remscheid', 51.189, 7.258, '', 'https://www.roentgenlauf.de', 'curated'),
+  ('fitx-classx-remscheid', 'FitX ClassX Remscheid', 'gym', 'strength', 'Täglich', null, '37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x', 'Im FitX-Abo enthalten', 'external', 'FitX Studio Remscheid', 'Remscheid', 51.179, 7.193, '', 'https://www.fitx.de/fitnesskurse', 'curated'),
+  ('fitx-classx-wuppertal-langerfeld', 'FitX ClassX Wuppertal-Langerfeld', 'gym', 'strength', 'Täglich', null, '37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x', 'Im FitX-Abo enthalten', 'external', 'FitX Wuppertal-Langerfeld', 'Wuppertal', 51.279, 7.241, '', 'https://www.fitx.de/fitnesskurse', 'curated'),
+  ('fitx-classx-koeln-duesseldorf', 'FitX ClassX Köln & Düsseldorf', 'gym', 'strength', 'Täglich', null, 'Live-Kurse mit Coaches · body x · hix · functional x · fatburn x · yogilatix', 'Im FitX-Abo enthalten', 'external', 'FitX Studios NRW', 'Köln', 50.9375, 6.9603, '', 'https://www.fitx.de/fitnesskurse', 'curated'),
+  ('crossfit-wuppertal-hyrox-gym', 'CrossFit Wuppertal · HYROX Gym', 'gym', 'hybrid', 'Wöchentlich', null, 'Offizielles HYROX Training', 'Mitgliedschaft / Drop-in', 'external', 'Solinger Str. 38b', 'Wuppertal', 51.244, 7.13, '', 'https://crossfitwuppertal.de/hyrox-wuppertal/', 'curated'),
+  ('skill-cologne-hyrox-gym', 'SKILL Cologne · HYROX Gym', 'gym', 'hybrid', 'Wöchentlich', null, 'Offizielles HYROX Gym', 'Mitgliedschaft / Drop-in', 'external', 'Herzogstr. 16', 'Köln', 50.9395, 6.95, '', 'https://www.skill-cologne.de', 'curated'),
+  ('iron-soul-koeln', 'Iron&Soul Köln', 'gym', 'hybrid', 'Täglich', null, 'Functional, Kraft & HYROX', 'Mitgliedschaft / Tageskarte', 'external', 'Weyerstraßerweg 10A', 'Köln', 50.9205, 6.929, '', '', 'curated'),
+  ('rheingym-koeln-hyrox-area', 'RheinGym Köln · HYROX Area', 'gym', 'hybrid', 'Täglich', null, '330 m² Turf & HYROX Equipment', 'Mitgliedschaft / Tageskarte', 'external', 'Kölner Str. 60', 'Köln', 50.93, 6.98, '', '', 'curated'),
+  ('die-krafthalle-koeln-hyrox-partner', 'Die Krafthalle Köln · HYROX Partner', 'gym', 'hybrid', 'Wöchentlich', null, '30 m Sprintbahn & Athletik', 'Mitgliedschaft / Drop-in', 'external', 'Köln-Porz', 'Köln', 50.883, 7.056, '', '', 'curated'),
+  ('beat81-koeln', 'BEAT81 Köln', 'gym', 'hybrid', 'Täglich', null, 'HIIT & Endurance Workouts', 'Abo / Urban Sports Club', 'external', 'Hans-Sachs-Str. 18', 'Köln', 50.948, 6.92, '', 'https://www.beat81.com', 'curated')
+on conflict (slug) do nothing;
 
 notify pgrst, 'reload schema';

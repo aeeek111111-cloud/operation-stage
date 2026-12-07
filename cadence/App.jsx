@@ -26,7 +26,7 @@ import {
   Mountain, Trophy, Zap, Sparkles, Pencil, TrendingUp, Route, Search, Lock, ShieldCheck, Medal, Target, Coffee, Eye,
   EyeOff, Waves, SlidersHorizontal, Map as MapIcon, List, Ticket, LogOut, ArrowLeftRight, RotateCcw,
   Volume2, Camera, Trash2, Mail, ArrowRight, HeartPulse, Sunrise, Loader2, Info, Navigation, Minus, Hourglass,
-  CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, QrCode, Flag, Ban, AtSign, FileText, UserCheck,
+  CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, QrCode, Flag, Ban, AtSign, FileText, UserCheck, Euro,
 } from 'lucide-react';
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -276,15 +276,132 @@ const PEERS = new Map();
 POOL.forEach((p) => { p.username = `${p.id}.${p.sports[0]}`; });
 const byId = (id) => (id && PEERS.get(id)) || POOL.find((p) => p.id === id);
 
-const COMMUNITIES = [
-  { id: 'sunrise', name: 'Sunrise Run Club', sport: 'run', members: 1284, img: P.runSunrise, when: 'Di & Do · 06:45' },
-  { id: 'trail', name: 'Trail & Coffee', sport: 'trail', members: 642, img: P.forest, when: 'Sa · 08:00' },
-  { id: 'hybrid', name: 'Hybrid Collective', sport: 'hybrid', members: 918, img: P.hybrid, when: 'Mo, Mi, Fr · 19:00' },
-  { id: 'riders', name: 'Morning Riders', sport: 'bike', members: 451, img: P.peloton, when: 'So · 07:00' },
-  { id: 'night', name: 'Night Run Crew', sport: 'run', members: 733, img: P.nightRun, when: 'Do · 20:30' },
-  { id: 'water', name: 'Open Water Society', sport: 'swim', members: 268, img: P.pool, when: 'Sa · 07:30' },
-  { id: 'court', name: 'Court Social', sport: 'tennis', members: 214, img: P.tennis, when: 'Sa · 17:00' },
-];
+/* Sport-Hub: echte Run Clubs, Races 2026/27 und HYROX-/FitX-Gyms – Spiegel von supabase.sql §10.
+   Offline-/Demo-Fallback, bis die Clubs aus Supabase geladen sind (keine erfundenen Platzhalter). */
+const CLUB_CATS = { run_club: 'Run Club', race: 'Race', gym: 'Gym & Kurs', community: 'Verein' };
+const CLUB_MODES = ['open', 'request', 'external'];
+const CLUB_SEED = [
+  ["oace-club-koeln", "OACE Club Köln", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Iron&Soul", "Köln", 50.9205, 6.929, "oace.club", ""],
+  ["oace-club-duesseldorf", "OACE Club Düsseldorf", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Café DAILYDOSE", "Düsseldorf", 51.221, 6.779, "oace.club", ""],
+  ["oace-club-berlin", "OACE Club Berlin", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Mindspace", "Berlin", 52.5268, 13.4013, "oace.club", ""],
+  ["oace-club-hamburg", "OACE Club Hamburg", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Maora Matcha", "Hamburg", 53.556, 9.968, "oace.club", ""],
+  ["oace-club-muenchen", "OACE Club München", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Daily Matcha", "München", 48.1372, 11.5755, "oace.club", ""],
+  ["oace-club-frankfurt", "OACE Club Frankfurt", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Braky Café", "Frankfurt am Main", 50.115, 8.688, "oace.club", ""],
+  ["oace-club-muenster", "OACE Club Münster", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "LunaVia Manufaktur", "Münster", 51.9625, 7.625, "oace.club", ""],
+  ["runclub42", "RUNCLUB42", "run_club", "run", "Do · 18:00", null, "Alle Level", "Kostenlos", "open", "Ottenbrucher Bahnhof", "Wuppertal", 51.2611, 7.1253, "runclub42", ""],
+  ["wuppertal-running-club", "Wuppertal Running Club", "run_club", "run", "Mi · 18:30", null, "Alle Level", "Kostenlos", "open", "Mirker Bahnhof", "Wuppertal", 51.2673, 7.1517, "wtalrunning", ""],
+  ["pace-chasers-wuppertal", "Pace Chasers Wuppertal", "run_club", "run", "So · 10:00", null, "5–6 km + Kaffee", "Kostenlos", "open", "Xafé Elberfeld", "Wuppertal", 51.2565, 7.145, "pacechaserswuppertal", ""],
+  ["first-miles-running-club", "First Miles Running Club", "run_club", "run", "Mo · 18:00", null, "Alle Level", "Kostenlos", "open", "Bahnhof Varresbeck", "Wuppertal", 51.256, 7.102, "firstmilescrew", ""],
+  ["bunert-lauftreff", "Bunert Lauftreff", "run_club", "run", "Sa · 09:00", null, "5:00–6:00 /km", "Kostenlos", "open", "Friedrich-Ebert-Straße", "Wuppertal", 51.2555, 7.1365, "bunertwuppertal", ""],
+  ["tal-tiger-runclub", "Tal Tiger Runclub", "run_club", "run", "So · 11:00", null, "Alle Level", "Kostenlos", "open", "Mirker Bahnhof", "Wuppertal", 51.2673, 7.1517, "taltiger.wpt", ""],
+  ["social-run-cologne", "Social Run Cologne", "run_club", "run", "So · 09:30", null, "Alle Level", "Kostenlos", "open", "Sporthochschule", "Köln", 50.9367, 6.8755, "socialruncgn", ""],
+  ["sunday-running-club", "Sunday Running Club", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "Another Cotton Lab", "Düsseldorf", 51.22, 6.7745, "", ""],
+  ["paus-run-club", "PAUS Run Club", "run_club", "run", "Sa · 10:00", null, "Locker", "Kostenlos", "open", "Zeit für Brot", "Düsseldorf", 51.2265, 6.78, "", ""],
+  ["bridge-runners-duesseldorf", "Bridge Runners Düsseldorf", "run_club", "run", "So · 10:00", null, "Long Run", "Kostenlos", "open", "Theodor-Heuss-Brücke", "Düsseldorf", 51.24, 6.7675, "", ""],
+  ["hy-pe-collective", "hy:pe collective", "run_club", "run", "Wöchentlich", null, "Social Run", "Kostenlos", "open", "Kaiserstraße 28", "Düsseldorf", 51.231, 6.782, "", ""],
+  ["then-n-there-by-afew", "THEN 'N' THERE by AFEW", "run_club", "run", "Wöchentlich", null, "Community Run", "Kostenlos", "open", "Jacobistraße 2", "Düsseldorf", 51.229, 6.786, "", ""],
+  ["kraft-runners-berlin", "KRAFT Runners Berlin", "run_club", "run", "Di · 19:00", null, "Alle Level", "Kostenlos", "open", "Berlin-Mitte", "Berlin", 52.525, 13.395, "kraftrunners", ""],
+  ["midnight-runners-berlin", "Midnight Runners Berlin", "run_club", "run", "Mi · 19:00", null, "10 km · 5 Stops", "Kostenlos", "open", "Berlin-Mitte", "Berlin", 52.5205, 13.409, "", ""],
+  ["adidas-runners-hamburg", "Adidas Runners Hamburg", "run_club", "run", "Di & Do · 19:00", null, "Pace-Gruppen", "Kostenlos", "open", "Alster", "Hamburg", 53.565, 10.003, "runnershamburg", ""],
+  ["social-run-club-hamburg", "Social Run Club Hamburg", "run_club", "run", "Sa · 15:00", null, "5 km · Good Vibes", "Kostenlos", "open", "Ballindamm", "Hamburg", 53.5525, 9.9955, "socialrun.club", ""],
+  ["salty-sports-club-muenchen", "Salty Sports Club München", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "München", 48.144, 11.585, "saltysportsclub", ""],
+  ["salty-sports-club-hamburg", "Salty Sports Club Hamburg", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "Hamburg", 53.559, 9.985, "saltysportsclub", ""],
+  ["bad-habits-run-club", "Bad Habits Run Club", "run_club", "run", "Do · 19:00", null, "Alle Level", "Kostenlos", "open", "Asphaltgold Store", "Frankfurt am Main", 50.114, 8.679, "badhabitsrunclub", ""],
+  ["social-sports-club-dresden", "Social Sports Club Dresden", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "Dresden", 51.0504, 13.7373, "socialsportsclub.de", ""],
+  ["hyrox-frankfurt-2026", "HYROX Frankfurt", "race", "hybrid", "10.–13.12.2026", "2026-12-10T09:00:00Z", "8 km + 8 Workouts", "ab ca. 75–119 €", "external", "Messe Frankfurt", "Frankfurt am Main", 50.1117, 8.647, "", "https://hyrox.com"],
+  ["hyrox-koeln-fibo-2027", "HYROX Köln (FIBO)", "race", "hybrid", "08.–11.04.2027", "2027-04-08T09:00:00Z", "8 km + 8 Workouts", "ab ca. 84–129 €", "external", "Koelnmesse Halle 10.1", "Köln", 50.9466, 6.984, "", "https://hyrox.com"],
+  ["athx-berlin-2027", "ATHX Berlin", "race", "hybrid", "14.–15.08.2027", "2027-08-14T09:00:00Z", "Hybrid-Wettkampf", "ca. 90–130 €", "external", "Arena Berlin", "Berlin", 52.4966, 13.4535, "", "https://athxgames.com"],
+  ["ironman-70-3-kraichgau-2027", "IRONMAN 70.3 Kraichgau", "race", "swim", "23.05.2027", "2027-05-23T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Hardtsee Ubstadt-Weiher", "Kraichgau", 49.17, 8.613, "", "https://www.ironman.com/races/im703-kraichgau"],
+  ["ironman-hamburg-2027", "IRONMAN Hamburg", "race", "swim", "06.06.2027", "2027-06-06T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 680 €", "external", "Jungfernstieg", "Hamburg", 53.553, 9.9925, "", "https://www.ironman.com"],
+  ["ironman-european-championship-frankfurt-2027", "IRONMAN European Championship Frankfurt", "race", "swim", "27.06.2027", "2027-06-27T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 700 €", "external", "Langener Waldsee / Römerberg", "Frankfurt am Main", 50.1106, 8.682, "", "https://www.ironman.com"],
+  ["datev-challenge-roth-2027", "DATEV Challenge Roth", "race", "swim", "04.07.2027", "2027-07-04T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 690 €", "external", "Main-Donau-Kanal", "Roth", 49.2456, 11.091, "", "https://www.challenge-roth.com"],
+  ["ironman-70-3-leipzig-2027", "IRONMAN 70.3 Leipzig", "race", "swim", "08.08.2027", "2027-08-08T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "", "Leipzig", 51.3397, 12.3731, "", "https://www.ironman.com"],
+  ["ironman-70-3-duisburg-2027", "IRONMAN 70.3 Duisburg", "race", "swim", "29.08.2027", "2027-08-29T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Sportpark Wedau", "Duisburg", 51.404, 6.779, "", "https://www.ironman.com"],
+  ["koeln-triathlon-2027", "Köln Triathlon", "race", "swim", "05.09.2027", "2027-09-05T08:00:00Z", "Mitteldistanz / Olympisch", "ca. 95–260 €", "external", "Fühlinger See", "Köln", 51.022, 6.933, "", "https://www.carglass-koeln-triathlon.de"],
+  ["ironman-70-3-erkner-2027", "IRONMAN 70.3 Erkner", "race", "swim", "12.09.2027", "2027-09-12T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Dämeritzsee", "Erkner", 52.425, 13.735, "", "https://www.ironman.com"],
+  ["berliner-halbmarathon-2027", "Berliner Halbmarathon", "race", "run", "04.04.2027", "2027-04-04T09:00:00Z", "21,1 km", "ab ca. 75 €", "external", "Straße des 17. Juni", "Berlin", 52.5145, 13.36, "", "https://www.generali-berliner-halbmarathon.de"],
+  ["hannover-marathon-2027", "Hannover Marathon", "race", "run", "11.04.2027", "2027-04-11T09:00:00Z", "10 km · HM · Marathon", "ca. 35–105 €", "external", "Neues Rathaus", "Hannover", 52.3667, 9.7383, "", "https://www.marathon-hannover.de"],
+  ["uniper-duesseldorf-marathon-2027", "Uniper Düsseldorf Marathon", "race", "run", "18.04.2027", "2027-04-18T08:00:00Z", "HM · Marathon · Staffel", "ca. 65–125 €", "external", "Rheinpromenade", "Düsseldorf", 51.2265, 6.771, "", "https://www.duesseldorf-marathon.de"],
+  ["haspa-marathon-hamburg-2027", "Haspa Marathon Hamburg", "race", "run", "25.04.2027", "2027-04-25T08:30:00Z", "HM · Marathon", "ca. 75–135 €", "external", "Karolinenstraße", "Hamburg", 53.562, 9.975, "", "https://www.haspa-marathon-hamburg.de"],
+  ["15-schwebebahn-lauf-wuppertal-2027", "15. Schwebebahn-Lauf Wuppertal", "race", "run", "13.06.2027", "2027-06-13T09:15:00Z", "5 km · 10 km · 21,1 km", "ca. 20–45 €", "external", "Opernhaus / B7", "Wuppertal", 51.27, 7.195, "", "https://schwebebahn-lauf.de"],
+  ["bmw-berlin-marathon-2027", "BMW BERLIN-MARATHON", "race", "run", "26.09.2027", "2027-09-26T09:15:00Z", "42,195 km", "ca. 200 € (Losverfahren)", "external", "Straße des 17. Juni", "Berlin", 52.5145, 13.36, "", "https://www.bmw-berlin-marathon.com"],
+  ["generali-koeln-marathon-2027", "Generali Köln Marathon", "race", "run", "03.10.2027", "2027-10-03T09:00:00Z", "HM · Marathon", "ca. 75–140 €", "external", "Ottoplatz / Dom", "Köln", 50.9405, 6.9745, "", "https://generali-koeln-marathon.de"],
+  ["bremen-marathon-2027", "Bremen Marathon", "race", "run", "03.10.2027", "2027-10-03T09:30:00Z", "10 km · HM · Marathon", "ca. 30–95 €", "external", "Marktplatz", "Bremen", 53.0758, 8.8072, "", "https://www.swb-marathon.de"],
+  ["mainova-frankfurt-marathon-2027", "Mainova Frankfurt Marathon", "race", "run", "31.10.2027", "2027-10-31T10:00:00Z", "42,195 km", "ca. 100–145 €", "external", "Festhalle", "Frankfurt am Main", 50.1122, 8.6497, "", "https://www.frankfurt-marathon.com"],
+  ["25-roentgenlauf-remscheid-2027", "25. Röntgenlauf Remscheid", "race", "trail", "31.10.2027", "2027-10-31T08:30:00Z", "5 km · 10 km · HM · M · 63,3 km Ultra", "ca. 14–50 €", "external", "Sportzentrum Hackenberg, Lennep", "Remscheid", 51.189, 7.258, "", "https://www.roentgenlauf.de"],
+  ["fitx-classx-remscheid", "FitX ClassX Remscheid", "gym", "strength", "Täglich", null, "37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x", "Im FitX-Abo enthalten", "external", "FitX Studio Remscheid", "Remscheid", 51.179, 7.193, "", "https://www.fitx.de/fitnesskurse"],
+  ["fitx-classx-wuppertal-langerfeld", "FitX ClassX Wuppertal-Langerfeld", "gym", "strength", "Täglich", null, "37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x", "Im FitX-Abo enthalten", "external", "FitX Wuppertal-Langerfeld", "Wuppertal", 51.279, 7.241, "", "https://www.fitx.de/fitnesskurse"],
+  ["fitx-classx-koeln-duesseldorf", "FitX ClassX Köln & Düsseldorf", "gym", "strength", "Täglich", null, "Live-Kurse mit Coaches · body x · hix · functional x · fatburn x · yogilatix", "Im FitX-Abo enthalten", "external", "FitX Studios NRW", "Köln", 50.9375, 6.9603, "", "https://www.fitx.de/fitnesskurse"],
+  ["crossfit-wuppertal-hyrox-gym", "CrossFit Wuppertal · HYROX Gym", "gym", "hybrid", "Wöchentlich", null, "Offizielles HYROX Training", "Mitgliedschaft / Drop-in", "external", "Solinger Str. 38b", "Wuppertal", 51.244, 7.13, "", "https://crossfitwuppertal.de/hyrox-wuppertal/"],
+  ["skill-cologne-hyrox-gym", "SKILL Cologne · HYROX Gym", "gym", "hybrid", "Wöchentlich", null, "Offizielles HYROX Gym", "Mitgliedschaft / Drop-in", "external", "Herzogstr. 16", "Köln", 50.9395, 6.95, "", "https://www.skill-cologne.de"],
+  ["iron-soul-koeln", "Iron&Soul Köln", "gym", "hybrid", "Täglich", null, "Functional, Kraft & HYROX", "Mitgliedschaft / Tageskarte", "external", "Weyerstraßerweg 10A", "Köln", 50.9205, 6.929, "", ""],
+  ["rheingym-koeln-hyrox-area", "RheinGym Köln · HYROX Area", "gym", "hybrid", "Täglich", null, "330 m² Turf & HYROX Equipment", "Mitgliedschaft / Tageskarte", "external", "Kölner Str. 60", "Köln", 50.93, 6.98, "", ""],
+  ["die-krafthalle-koeln-hyrox-partner", "Die Krafthalle Köln · HYROX Partner", "gym", "hybrid", "Wöchentlich", null, "30 m Sprintbahn & Athletik", "Mitgliedschaft / Drop-in", "external", "Köln-Porz", "Köln", 50.883, 7.056, "", ""],
+  ["beat81-koeln", "BEAT81 Köln", "gym", "hybrid", "Täglich", null, "HIIT & Endurance Workouts", "Abo / Urban Sports Club", "external", "Hans-Sachs-Str. 18", "Köln", 50.948, 6.92, "", "https://www.beat81.com"],
+].map(([slug, name, cat, sport, schedule, date, pace, price, mode, place, city, lat, lng, ig, web]) => ({
+  id: `seed-${slug}`, slug, name, cat, sport, desc: '', schedule, date: date ? Date.parse(date) : null, pace, price, mode, place, city, lat, lng, ig, web,
+  priv: false, code: slug, source: 'curated', creator: null,
+}));
+const clubStr = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+/** Supabase-Zeile → Club (jedes Feld geprüft; Links nur https) */
+function clubFromRow(r) {
+  if (!r || typeof r.id !== 'string' || typeof r.name !== 'string') return null;
+  const num = (x) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x));
+  const date = r.event_date ? Date.parse(r.event_date) : NaN;
+  return {
+    id: r.id, slug: clubStr(r.slug, 80), name: clubStr(r.name, 80), cat: CLUB_CATS[r.category] ? r.category : 'community', sport: SPORTS[r.sport] ? r.sport : 'run',
+    desc: clubStr(r.description, 600), schedule: clubStr(r.schedule, 120), date: Number.isFinite(date) ? date : null, pace: clubStr(r.pace_info, 120),
+    price: clubStr(r.price_info, 60) || 'Kostenlos', mode: CLUB_MODES.includes(r.join_mode) ? r.join_mode : 'open', place: clubStr(r.meeting_point, 120), city: clubStr(r.city, 80),
+    lat: num(r.lat), lng: num(r.lng), ig: /^[A-Za-z0-9._]{1,30}$/.test(r.instagram || '') ? r.instagram : '', web: safeUrl(r.website) ? r.website : '',
+    priv: r.is_private === true, code: /^[a-z0-9-]{6,80}$/.test(r.invite_code || '') ? r.invite_code : '', source: ['curated', 'user', 'auto'].includes(r.source) ? r.source : 'user',
+    creator: typeof r.creator_id === 'string' ? r.creator_id : null,
+  };
+}
+const OSM_SPORT = {
+  running: 'run', athletics: 'run', jogging: 'run', multi: 'run', orienteering: 'trail', hiking: 'trail', climbing: 'trail', triathlon: 'swim', swimming: 'swim',
+  cycling: 'bike', mtb: 'bike', tennis: 'tennis', padel: 'tennis', fitness: 'strength', weightlifting: 'strength', powerlifting: 'strength', crossfit: 'hybrid',
+};
+/** OpenStreetMap (Overpass): Sportvereine, Fitnessstudios und Laufbahnen im 12-km-Radius · 4,5-s-Timeout · 24-h-Cache · nie ein Absturz */
+async function osmClubs(at) {
+  if (!at || !Number.isFinite(at.lat) || !Number.isFinite(at.lng) || typeof fetch !== 'function') return [];
+  const KEY = 'cadence.v2.osm'; const cell = `${at.lat.toFixed(2)},${at.lng.toFixed(2)}`;
+  try { const c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c && c.cell === cell && Date.now() - c.at < 86400000 && Array.isArray(c.list)) return c.list; } catch { /* ignore */ }
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => { if (ctl) ctl.abort(); }, 4500);
+  try {
+    const near = `(around:12000,${at.lat.toFixed(4)},${at.lng.toFixed(4)})`;
+    const q = `[out:json][timeout:8];(nwr["club"="sport"]["name"]${near};nwr["leisure"="fitness_centre"]["name"]${near};nwr["leisure"="track"]["name"]${near};);out tags center 80;`;
+    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(q)}`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl ? ctl.signal : undefined });
+    if (!res.ok) return [];
+    const j = await res.json(); const seen = new Set();
+    const list = (Array.isArray(j && j.elements) ? j.elements : []).map((e) => {
+      const t = (e && e.tags) || {}; const name = clubStr(t.name, 80);
+      const lat = Number(e.lat != null ? e.lat : e.center && e.center.lat); const lng = Number(e.lon != null ? e.lon : e.center && e.center.lon);
+      const gym = t.leisure === 'fitness_centre'; const track = t.leisure === 'track';
+      const sport = gym ? 'strength' : track ? 'run' : OSM_SPORT[String(t.sport || '').split(';')[0].trim()];
+      const id = `osm-${String(e.type || 'n')[0]}${e.id}`;
+      if (name.length < 2 || !sport || !Number.isFinite(lat) || !Number.isFinite(lng) || !/^osm-[nwr][0-9]{1,12}$/.test(id) || seen.has(name.toLowerCase())) return null;
+      seen.add(name.toLowerCase());
+      return {
+        id, slug: id, name, cat: gym ? 'gym' : 'community', sport, desc: '', schedule: track ? 'Frei zugänglich' : gym ? 'Öffnungszeiten beim Anbieter' : 'Trainingszeiten beim Verein',
+        date: null, pace: track ? 'Laufbahn' : gym ? 'Fitnessstudio' : 'Sportverein', price: 'Siehe Anbieter', mode: 'open',
+        place: clubStr([t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), 120), city: clubStr(t['addr:city'], 80), lat, lng, ig: '', web: '',
+        priv: false, code: '', source: 'auto', creator: null,
+      };
+    }).filter(Boolean).slice(0, 40);
+    try { localStorage.setItem(KEY, JSON.stringify({ cell, at: Date.now(), list })); } catch { /* ignore */ }
+    return list;
+  } catch { return []; } finally { clearTimeout(timer); }
+}
+const CLUB_IMG = {
+  run: ['runSunrise', 'streetRun', 'duskRun', 'sunsetRun', 'nightRun'], trail: ['trailHill', 'forest', 'hikers', 'mist'], hybrid: ['hybrid', 'boxJumps', 'ropes', 'row', 'pullups'],
+  strength: ['barbellBack', 'deadlift', 'dumbbells', 'cable', 'grip'], bike: ['peloton', 'coastRide', 'gravel', 'forestRide'], swim: ['openWater', 'pool'], tennis: ['tennis', 'court', 'clay'],
+};
+const clubImg = (c) => {
+  const l = c.pace === 'Laufbahn' ? ['track', 'trackAerial'] : c.cat === 'race' && c.sport === 'run' ? ['marathon', 'streetRun'] : CLUB_IMG[c.sport] || CLUB_IMG.run;
+  return P[l[hashStr(c.slug || c.id) % l.length]];
+};
+const raceIn = (ts) => { const d = Math.round((startOfDay(ts).getTime() - startOfDay(Date.now()).getTime()) / 86400000); return d <= 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${int(d)} Tagen`; };
 
 /* Gesichter der Community (Hosts, Teilnehmer, „Neue Leute“) */
 const FACES = {
@@ -312,7 +429,7 @@ const EVENT_TEMPLATES = [
   { sport: 'bike', title: 'Morning Loop', dist: '60 km', level: 'Mittel', hours: [7], dur: 150, img: P.peloton, coffee: true, weekend: true, desc: 'Zweierreihe raus aus der Stadt, Kaffeestopp nach dreißig Kilometern. Helm ist Pflicht.' },
   { sport: 'tennis', title: 'Mixed-Doppel Social', dist: '2 Std.', level: 'Mittel', hours: [17], dur: 120, img: P.tennis, coffee: false, desc: 'Rotierende Doppel, jede Runde neue Partner. Bälle sind da, Getränke danach auch.' },
   { sport: 'swim', title: 'Open Water Session', dist: '2 km', level: 'Mittel', hours: [7.5], dur: 60, img: P.pool, coffee: true, desc: 'Technikfokus und zwei Kilometer im ruhigen Wasser. Neopren empfohlen, Boje ist Pflicht.' },
-  { sport: 'trail', title: 'Trail & Coffee', dist: '14 km', level: 'Mittel', off: 40, hours: [8.5], dur: 100, img: P.forest, coffee: true, weekend: true, desc: 'Weiche Wege, ein paar Höhenmeter und eine Thermoskanne am Ziel.' },
+  { sport: 'trail', title: 'Trail-Lauf + Kaffee', dist: '14 km', level: 'Mittel', off: 40, hours: [8.5], dur: 100, img: P.forest, coffee: true, weekend: true, desc: 'Weiche Wege, ein paar Höhenmeter und eine Thermoskanne am Ziel.' },
 ];
 const SPORT_IMG = { run: P.runSunrise, hybrid: P.hybrid, strength: P.dumbbells, bike: P.peloton, tennis: P.tennis, swim: P.pool, trail: P.forest };
 
@@ -776,6 +893,26 @@ class DataService {
   async listEvents() { return this.s.get('events', []); }
   async saveEvent(evt) { const list = [...this.s.get('events', []).filter((e) => e.id !== evt.id), evt]; this.s.set('events', list); return list; }
   async deleteEvent(id) { const list = this.s.get('events', []).filter((e) => e.id !== id); this.s.set('events', list); return list; }
+  /* ── Sport-Hub (lokaler Demo-Modus: kuratierte Einträge + eigene Clubs auf dem Gerät) ── */
+  async listClubs() { return [...CLUB_SEED, ...this.s.get('clubs', [])]; }
+  async myClubs(uid) { return { mem: this.s.get(`clubmem.${uid}`, {}), clubs: [] }; }
+  async joinClub(uid, c, status) {
+    if (c.source === 'auto' && !this.s.get('clubs', []).some((x) => x.id === c.id)) this.s.set('clubs', [...this.s.get('clubs', []), c]);
+    this.s.set(`clubmem.${uid}`, { ...this.s.get(`clubmem.${uid}`, {}), [c.id]: { status, role: c.creator === uid ? 'owner' : 'member' } });
+    return c.id;
+  }
+  async leaveClub(uid, id) { const m = { ...this.s.get(`clubmem.${uid}`, {}) }; delete m[id]; this.s.set(`clubmem.${uid}`, m); return true; }
+  async createClub(uid, f) {
+    const c = { ...f, id: newId('club_'), slug: '', source: 'user', creator: uid, code: newId().replace(/[^a-z0-9]/g, '').slice(0, 10) };
+    this.s.set('clubs', [...this.s.get('clubs', []), c]);
+    await this.joinClub(uid, c, 'accepted');
+    return c;
+  }
+  async deleteClub(uid, id) { this.s.set('clubs', this.s.get('clubs', []).filter((c) => c.id !== id)); return this.leaveClub(uid, id); }
+  async clubMembers(id, uid) { const m = this.s.get(`clubmem.${uid}`, {})[id]; return m ? [{ user: uid, status: m.status, role: m.role, at: 0 }] : []; }
+  async setClubMember() { return true; }
+  async removeClubMember() { return true; }
+  async clubByCode(code) { return (await this.listClubs()).find((c) => c.code === code) || null; }
   device() { return this.s.get('device', {}); }
   async setDevice(patch) { const d = { ...this.s.get('device', {}), ...patch }; this.s.set('device', d); return d; }
 }
@@ -1170,6 +1307,97 @@ class CloudBackend extends DataService {
     const { error } = await sb.from('profiles').update({ week_km: clamp(Math.round((+weekKm || 0) * 10) / 10, 0, 2000) }).eq('id', uid);
     if (error) throw this._err(error);
     return true;
+  }
+  /* ── Sport-Hub: Clubs (RLS: öffentliche, eigene, mit Mitgliedschaft), Beitritte und Anfragen ── */
+  async listClubs() {
+    const sb = await this.client();
+    const { data, error } = await sb.from('clubs').select('*').neq('source', 'auto').order('created_at').limit(600);
+    if (error) throw this._err(error);
+    const list = (data || []).map(clubFromRow).filter(Boolean);
+    this.s.set('cloud.clubs', list); return list;
+  }
+  async myClubs(uid) {
+    const sb = await this.client();
+    const { data, error } = await sb.from('club_members').select('club_id,status,role,club:clubs(*)').eq('user_id', uid).limit(600);
+    if (error) throw this._err(error);
+    const mem = {}; const clubs = [];
+    (data || []).forEach((r) => {
+      if (typeof r.club_id !== 'string') return;
+      mem[r.club_id] = { status: r.status === 'pending' ? 'pending' : 'accepted', role: r.role === 'owner' ? 'owner' : 'member' };
+      const c = clubFromRow(r.club); if (c) clubs.push(c);
+    });
+    return { mem, clubs };
+  }
+  /** Seed- und OSM-Einträge auf die echte Zeile abbilden; OSM-Orte werden dabei einmalig als neutrale „auto“-Einträge angelegt. */
+  async _clubId(c) {
+    if (/^[0-9a-f-]{36}$/.test(c.id)) return c.id;
+    const sb = await this.client();
+    if (c.source === 'auto') {
+      const { error } = await sb.from('clubs').upsert({
+        slug: c.slug, name: c.name, category: c.cat, sport: c.sport, schedule: c.schedule, pace_info: c.pace, price_info: c.price, join_mode: 'open',
+        meeting_point: c.place, city: c.city, lat: c.lat, lng: c.lng, source: 'auto',
+      }, { onConflict: 'slug', ignoreDuplicates: true });
+      if (error) throw this._err(error);
+    }
+    const { data, error } = await sb.from('clubs').select('id').eq('slug', c.slug).maybeSingle();
+    if (error) throw this._err(error);
+    if (!data) throw new AuthError('server');
+    return data.id;
+  }
+  async joinClub(uid, c, status) {
+    const id = await this._clubId(c);
+    const sb = await this.client();
+    const { error } = await sb.from('club_members').insert({ club_id: id, user_id: uid, status, role: 'member' });
+    if (error && error.code !== '23505') throw this._err(error);
+    return id;
+  }
+  async leaveClub(uid, id) {
+    const sb = await this.client();
+    const { error } = await sb.from('club_members').delete().eq('club_id', id).eq('user_id', uid);
+    if (error) throw this._err(error);
+    return true;
+  }
+  async createClub(uid, f) {
+    const sb = await this.client();
+    const { data, error } = await sb.from('clubs').insert({
+      name: f.name, category: f.cat, sport: f.sport, description: f.desc, schedule: f.schedule, event_date: f.date ? new Date(f.date).toISOString() : null,
+      pace_info: f.pace, price_info: f.price, join_mode: f.mode, meeting_point: f.place, city: f.city, lat: f.lat, lng: f.lng, instagram: f.ig, website: f.web,
+      is_private: f.priv, source: 'user', creator_id: uid,
+    }).select('*').single();
+    if (error) throw this._err(error);
+    return clubFromRow(data);
+  }
+  async deleteClub(uid, id) {
+    const sb = await this.client();
+    const { error } = await sb.from('clubs').delete().eq('id', id).eq('creator_id', uid);
+    if (error) throw this._err(error);
+    return true;
+  }
+  async clubMembers(id) {
+    if (!/^[0-9a-f-]{36}$/.test(id)) return [];
+    const sb = await this.client();
+    const { data, error } = await sb.from('club_members').select('user_id,status,role,joined_at').eq('club_id', id).order('joined_at').limit(300);
+    if (error) throw this._err(error);
+    return (data || []).filter((r) => typeof r.user_id === 'string')
+      .map((r) => ({ user: r.user_id, status: r.status === 'pending' ? 'pending' : 'accepted', role: r.role === 'owner' ? 'owner' : 'member', at: Date.parse(r.joined_at) || 0 }));
+  }
+  async setClubMember(id, user) {
+    const sb = await this.client();
+    const { error } = await sb.from('club_members').update({ status: 'accepted' }).eq('club_id', id).eq('user_id', user);
+    if (error) throw this._err(error);
+    return true;
+  }
+  async removeClubMember(id, user) {
+    const sb = await this.client();
+    const { error } = await sb.from('club_members').delete().eq('club_id', id).eq('user_id', user);
+    if (error) throw this._err(error);
+    return true;
+  }
+  async clubByCode(code) {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('get_club_by_invite', { code });
+    if (error) throw this._err(error);
+    return clubFromRow(Array.isArray(data) ? data[0] : data);
   }
 }
 const ds = CLOUD ? new CloudBackend(new LocalStore('cadence.v2.')) : new DataService(new LocalStore('cadence.v2.'));
@@ -3430,28 +3658,372 @@ function SummaryCard() {
   );
 }
 
-function CommunityCard({ c, joined, onToggle, city }) {
-  const S = SPORTS[c.sport];
+/* ── Sport-Hub: Clubs, Races & Gyms in der Nähe (Supabase + OpenStreetMap) ───────────────── */
+/** App-weiter Zustand: Clubs, eigene Mitgliedschaften/Anfragen, OSM-Fill, offenes ClubSheet */
+function useClubHub({ uid, at, active, notify }) {
+  const [clubs, setClubs] = useState(() => { const c = CLOUD ? ds.s.get('cloud.clubs', null) : null; return Array.isArray(c) && c.length ? c : CLUB_SEED; });
+  const [mine, setMine] = useState({});
+  const [extra, setExtra] = useState([]);
+  const [osm, setOsm] = useState([]);
+  const [openId, setOpenId] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [ver, setVer] = useState(0);
+  const load = useCallback(async () => {
+    if (!uid) return;
+    const [l, m] = await Promise.allSettled([ds.listClubs(), ds.myClubs(uid)]);
+    if (l.status === 'fulfilled' && Array.isArray(l.value) && l.value.length) setClubs(l.value);
+    if (m.status === 'fulfilled' && m.value) { setMine(m.value.mem || {}); setExtra(m.value.clubs || []); }
+    setVer((v) => v + 1);
+  }, [uid]);
+  useEffect(() => { if (active && uid) load(); else if (!uid) { setMine({}); setExtra([]); } }, [active, uid, load]);
+  const cell = at ? `${at.lat.toFixed(2)},${at.lng.toFixed(2)}` : '';
+  useEffect(() => {
+    if (!active || !cell) return undefined;
+    let off = false;
+    const t = setTimeout(() => { osmClubs(at).then((l) => { if (!off) setOsm(l); }); }, 1200);
+    return () => { off = true; clearTimeout(t); };
+  }, [active, cell]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => {
+    const today = startOfDay(Date.now()).getTime(); const ids = new Set(); const slugs = new Set(); const out = [];
+    [...clubs, ...extra, ...osm].forEach((c) => {
+      if (!c || ids.has(c.id) || (c.slug && slugs.has(c.slug))) return;
+      ids.add(c.id); if (c.slug) slugs.add(c.slug);
+      if (c.cat === 'race' && c.date && c.date < today) return; // abgelaufene Races ausblenden
+      out.push({ ...c, away: at && c.lat != null && c.lng != null ? haversine(at, c) : null });
+    });
+    return out.sort((a, b) => (a.away == null ? 1e9 : a.away) - (b.away == null ? 1e9 : b.away));
+  }, [clubs, extra, osm, at]);
+  const byId = useCallback((id) => all.find((c) => c.id === id) || null, [all]);
+  const run = async (fn) => {
+    try { return await fn(); } catch (e) {
+      notify(e && e.code === 'network' ? 'Keine Verbindung – bitte gleich erneut versuchen' : 'Das hat gerade nicht geklappt', Info);
+      throw e;
+    }
+  };
+  const join = (c, status) => run(async () => {
+    const id = await ds.joinClub(uid, c, status);
+    setMine((m) => ({ ...m, [id]: { status, role: 'member' } }));
+    if (id !== c.id) { await load(); setOpenId((o) => (o === c.id ? id : o)); } else setVer((v) => v + 1);
+    return id;
+  });
+  const leave = (c) => run(async () => {
+    await ds.leaveClub(uid, c.id);
+    setMine((m) => { const n = { ...m }; delete n[c.id]; return n; }); setVer((v) => v + 1);
+  });
+  const create = (f) => run(async () => {
+    const c = await ds.createClub(uid, f);
+    if (c) { setExtra((x) => [...x, c]); setMine((m) => ({ ...m, [c.id]: { status: 'accepted', role: 'owner' } })); }
+    load();
+    return c;
+  });
+  const remove = (c) => run(async () => { await ds.deleteClub(uid, c.id); setOpenId(null); await load(); });
+  const accept = (c, user) => run(async () => { await ds.setClubMember(c.id, user); setVer((v) => v + 1); });
+  const reject = (c, user) => run(async () => { await ds.removeClubMember(c.id, user); setVer((v) => v + 1); });
+  const openCode = async (code) => {
+    const hit = all.find((c) => c.code === code || c.slug === code);
+    if (hit) { setOpenId(hit.id); return true; }
+    try {
+      const c = await ds.clubByCode(code); if (!c) return false;
+      setExtra((x) => (x.some((y) => y.id === c.id) ? x : [...x, c])); setOpenId(c.id); return true;
+    } catch { return false; }
+  };
+  const count = Object.values(mine).filter((m) => m && m.status === 'accepted').length;
+  return { all, mine, ver, byId, openId, open: setOpenId, creating, setCreating, join, leave, create, remove, accept, reject, openCode, count };
+}
+
+function ClubCard({ c, m, onOpen }) {
+  const S = SPORTS[c.sport] || SPORTS.run;
+  const where = [c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
+  const kind = c.source === 'auto' ? c.pace : c.cat === 'gym' ? S.short : CLUB_CATS[c.cat];
   return (
-    <div className="relative h-[196px] w-[272px] shrink-0 snap-start overflow-hidden rounded-[28px] bg-[#E6E2DA] shadow-[0_14px_30px_-18px_rgba(24,26,29,.45)]">
-      <Photo id={c.img} className="absolute inset-0" />
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(24,26,29,.05) 0%,rgba(24,26,29,0) 35%,rgba(24,26,29,.78) 100%)' }} />
-      <span className="glass-ph absolute left-3 top-3 flex h-[26px] items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold"><S.icon size={12} /> {S.label}</span>
+    <button type="button" onClick={onOpen} aria-label={`${c.name} öffnen`}
+      className="tap relative h-[196px] w-[272px] shrink-0 snap-start overflow-hidden rounded-[28px] bg-[#E6E2DA] text-left shadow-[0_14px_30px_-18px_rgba(24,26,29,.45)]">
+      <Photo id={clubImg(c)} className="absolute inset-0" />
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(24,26,29,.3) 0%,rgba(24,26,29,0) 36%,rgba(24,26,29,.82) 100%)' }} />
+      <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+        <span className="glass-ph flex h-[26px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold">
+          {c.cat === 'race' && c.date ? <><Trophy size={12} /> {raceIn(c.date)}</> : <><S.icon size={12} /> {kind}</>}
+        </span>
+        <span className="glass-ph block h-[26px] max-w-[150px] truncate rounded-full px-2.5 text-[11.5px] font-semibold leading-[26px]">{c.price}</span>
+      </div>
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
         <div className="min-w-0 text-white">
           <p className="line-clamp-2 text-[17px] font-semibold leading-[1.15]">{c.name}</p>
-          <p className="mt-0.5 truncate text-[12px] text-white/75">{city} · {int(c.members + (joined ? 1 : 0))} Mitglieder · {c.when}</p>
+          <p className="mt-0.5 truncate text-[12px] text-white/80">{where || 'In deiner Nähe'}</p>
+          {c.schedule && <p className="truncate text-[12px] text-white/65">{c.schedule}</p>}
         </div>
-        <Press scale={0.92} onClick={onToggle} aria-pressed={joined}
-          className={`flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-300 ${joined ? 'bg-white text-[#181A1D]' : 'glass-ph'}`}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span key={joined ? 'y' : 'n'} className="flex items-center gap-1" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}>
-              {joined ? <><Check size={14} className="bold" /> Dabei</> : 'Beitreten'}
-            </motion.span>
-          </AnimatePresence>
-        </Press>
+        {m ? (
+          <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold ${m.status === 'pending' ? 'glass-ph' : 'bg-white text-[#181A1D]'}`}>
+            {m.status === 'pending' ? <><Hourglass size={13} /> Angefragt</> : <><Check size={14} className="bold" /> Dabei</>}
+          </span>
+        ) : (c.priv || c.mode === 'request') ? (
+          <span className="glass-ph flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full" aria-label="Beitritt auf Anfrage"><Lock size={13} /></span>
+        ) : null}
       </div>
-    </div>
+    </button>
+  );
+}
+
+const CLUB_FILTERS = [
+  { id: 'all', label: 'Alle', test: () => true },
+  { id: 'run', label: 'Run Clubs', test: (c) => c.cat === 'run_club' },
+  { id: 'race', label: 'Races', test: (c) => c.cat === 'race' },
+  { id: 'gym', label: 'HYROX & Gym', test: (c) => c.cat === 'gym' || c.sport === 'hybrid' },
+  { id: 'private', label: 'Privat', test: (c) => c.priv || c.mode === 'request' },
+];
+function ClubHub() {
+  const { hub, profile } = useApp();
+  const [f, setF] = useState('all');
+  const flt = CLUB_FILTERS.find((x) => x.id === f) || CLUB_FILTERS[0];
+  const list = useMemo(() => hub.all.filter(flt.test).slice(0, 30), [hub.all, flt]);
+  return (
+    <>
+      <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
+        <div className="min-w-0">
+          <h2 className="text-[21px] font-semibold tracking-[-0.022em]">Communities & Events</h2>
+          <p className="mt-0.5 truncate text-[13px] text-[#7E838A]">Clubs, Races & Gyms nahe {profile.city || 'dir'}</p>
+        </div>
+        <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[13.5px] font-semibold"><Plus size={15} /> Club</Press>
+      </div>
+      <div className="noscroll flex gap-2 overflow-x-auto px-4 pb-3">
+        {CLUB_FILTERS.map((x) => <Chip key={x.id} small active={f === x.id} onClick={() => setF(x.id)}>{x.label}</Chip>)}
+      </div>
+      <div className="noscroll flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-6 -mb-6">
+        {list.map((c) => <ClubCard key={c.id} c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} />)}
+        {!list.length && (
+          <div className="card flex h-[196px] w-full shrink-0 flex-col items-center justify-center gap-1.5 rounded-[28px] px-6 text-center">
+            <p className="text-[15px] font-semibold">{f === 'private' ? 'Noch keine privaten Clubs' : 'Hier ist noch nichts'}</p>
+            <p className="text-[12.5px] leading-snug text-[#7E838A]">Gründe deinen eigenen Club – offen, auf Anfrage oder privat per Einladungslink.</p>
+            <Press onClick={() => hub.setCreating(true)} className="ink mt-2 flex h-[38px] items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold"><Plus size={15} /> Club gründen</Press>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+async function shareClub(c, notify) {
+  const url = `${appUrl()}?club=${encodeURIComponent(c.code)}`;
+  const text = `${c.name} auf CADENCE – komm mit!`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'CADENCE', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  notify((await copyText(url)) ? 'Link kopiert' : url, Copy);
+}
+
+const ClubFact = ({ icon: I, label, value, sub, href }) => (
+  <div className="card flex min-h-[96px] min-w-0 flex-col rounded-[20px] p-3.5">
+    <span className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]"><I size={13} /> {label}</span>
+    <span className="mt-1 line-clamp-3 break-words text-[14.5px] font-semibold leading-snug">{value}</span>
+    {sub && <span className="mt-0.5 text-[11.5px] leading-snug text-[#7E838A]">{sub}</span>}
+    {href && <a href={href} target="_blank" rel="noopener noreferrer" className="mt-auto pt-1.5 text-[12.5px] font-semibold" style={{ color: C.blue }}>In Karten öffnen</a>}
+  </div>
+);
+
+function ClubSheet() {
+  const { hub, uid, profile, notify } = useApp();
+  const live = hub.openId ? hub.byId(hub.openId) : null;
+  const last = useRef(null); if (live) last.current = live;
+  const c = live || last.current;
+  const [members, setMembers] = useState([]);
+  const [, setPv] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState(false);
+  const [del, setDel] = useState(false);
+  const open = !!hub.openId && !!c;
+  const cid = c ? c.id : '';
+  useEffect(() => { setBanner(false); setDel(false); }, [cid]);
+  useEffect(() => {
+    if (!open || !cid) return undefined;
+    let off = false;
+    ds.clubMembers(cid, uid).then(async (l) => {
+      if (off) return;
+      setMembers(l);
+      const miss = l.map((x) => x.user).filter((u) => u !== uid && !byId(u));
+      if (miss.length && ds.fetchPeers) { try { await ds.fetchPeers(miss, profile); if (!off) setPv((v) => v + 1); } catch { /* Profile optional */ } }
+    }).catch(() => { if (!off) setMembers([]); });
+    return () => { off = true; };
+  }, [open, cid, hub.ver]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!c) return <Sheet open={false} onClose={() => hub.open(null)} title="Club">{null}</Sheet>;
+  const S = SPORTS[c.sport] || SPORTS.run;
+  const m = hub.mine[c.id];
+  const owner = !!uid && c.creator === uid;
+  const isIn = !!m && m.status === 'accepted'; const isPending = !!m && m.status === 'pending';
+  const ext = c.mode === 'external'; const ask = c.mode === 'request' || c.priv;
+  const accepted = members.filter((x) => x.status === 'accepted'); const pending = members.filter((x) => x.status === 'pending');
+  const who = (id) => (id === uid ? profile : byId(id)) || {};
+  const igUrl = c.ig ? `https://www.instagram.com/${c.ig}/` : '';
+  const official = c.web || igUrl;
+  const officialLabel = c.web ? (/fitx\.de/i.test(c.web) ? 'Kursplan öffnen ↗' : 'Offiziell beim Veranstalter anmelden ↗') : `@${c.ig} auf Instagram ↗`;
+  const act = (fn) => async () => { if (busy) return; setBusy(true); try { await fn(); } catch { /* Hinweis kam per notify */ } finally { setBusy(false); } };
+  const doJoin = act(async () => {
+    if (ext) { await hub.join(c, 'accepted'); setBanner(true); fx.sync(); notify('Du bist dabei', CircleCheck); }
+    else if (ask && !owner) { await hub.join(c, 'pending'); notify('Anfrage gesendet', Send); }
+    else { await hub.join(c, 'accepted'); fx.sync(); notify(`Willkommen bei ${c.name}`, Users); }
+  });
+  const doLeave = act(async () => { await hub.leave(c); notify(isPending ? 'Anfrage zurückgezogen' : ext ? 'Ausgetragen' : 'Ausgetreten', Users); });
+  const doDelete = act(async () => { if (!del) { setDel(true); return; } await hub.remove(c); notify('Club gelöscht', Trash2); });
+  const big = 'flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold';
+  const state = (icon, text, tone) => <div className={`${big} ${tone}`} role="status">{icon}{text}</div>;
+  let primary;
+  if (owner) primary = <Press onClick={() => shareClub(c, notify)} disabled={!c.code} className={`ink ${big}`}><Share size={17} /> {c.priv ? 'Einladungslink teilen' : 'Club teilen'}</Press>;
+  else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-[#E9EFE5] text-[#4E6248]');
+  else if (isPending) primary = state(<Hourglass size={17} />, 'Anfrage gesendet · wartet auf Freigabe', 'soft !text-[15px]');
+  else if (ext) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Ticket size={17} /> Teilnehmen & Anmelden</>}</Press>;
+  else if (ask) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><UserPlus size={17} /> Beitritt anfragen</>}</Press>;
+  else primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Users size={17} /> Beitreten</>}</Press>;
+  const link = !ext && (c.ig || c.web) ? (
+    <a href={c.ig ? igUrl : c.web} target="_blank" rel="noopener noreferrer" className="soft flex h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 truncate rounded-full px-4 text-[14.5px] font-semibold">
+      {c.ig ? <><AtSign size={15} /> {c.ig} auf Instagram ↗</> : 'Website öffnen ↗'}
+    </a>
+  ) : null;
+  const share = !owner && c.code ? <Press scale={0.94} onClick={() => shareClub(c, notify)} aria-label="Club teilen" className={`soft flex h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-[14.5px] font-semibold ${link ? '' : 'flex-1'}`}><Share size={16} /> Teilen</Press> : null;
+  const sub = [c.source === 'auto' ? c.pace : CLUB_CATS[c.cat], c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
+  return (
+    <Sheet open={open} onClose={() => hub.open(null)} title={c.name} subtitle={sub} bodyClass="pb-[190px]"
+      footer={(
+        <div className="flex flex-col gap-2 px-4 pt-2">
+          {primary}
+          {(link || share) && <div className="flex gap-2">{link}{share}</div>}
+          {owner ? (
+            <button type="button" onClick={doDelete} className="tap h-[36px] text-[13.5px] font-semibold text-[#D70015]">{del ? 'Wirklich löschen? Nochmal tippen' : 'Club löschen'}</button>
+          ) : (isIn || isPending) ? (
+            <button type="button" onClick={doLeave} disabled={busy} className="tap h-[36px] text-[13.5px] font-semibold text-[#6C7178]">{isPending ? 'Anfrage zurückziehen' : ext ? 'Austragen' : 'Austreten'}</button>
+          ) : null}
+        </div>
+      )}>
+      <div className="px-4 pb-4">
+        <div className="relative h-[168px] overflow-hidden rounded-[26px] bg-[#E6E2DA]">
+          <Photo id={clubImg(c)} className="absolute inset-0" eager />
+          <span className="glass-ph absolute left-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold">
+            {c.cat === 'race' && c.date ? <><Trophy size={13} /> {raceIn(c.date)}</> : <><S.icon size={13} /> {S.label}</>}
+          </span>
+          {(c.priv || c.mode === 'request') && <span className="glass-ph absolute right-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold"><Lock size={12} /> {c.priv ? 'Privat' : 'Auf Anfrage'}</span>}
+        </div>
+        <AnimatePresence initial={false}>
+          {ext && (banner || isIn) && (
+            <motion.div key="reg" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.26, ease: EASE }} role="status"
+              className="mt-4 rounded-[24px] bg-[#181A1D] p-4 text-white">
+              <p className="flex items-center gap-2 text-[15.5px] font-semibold"><CircleCheck size={18} /> {official ? 'Letzter Schritt: offizielle Anmeldung' : 'Du bist in CADENCE eingetragen'}</p>
+              <p className="mt-1 text-[12.5px] leading-snug text-white/70">{official ? 'In CADENCE sehen alle, dass du dabei bist. Deinen Start- bzw. Kursplatz sicherst du direkt beim Veranstalter.' : 'Buchung, Preise und Zeiten direkt vor Ort beim Anbieter.'}</p>
+              {official && <a href={official} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[48px] items-center justify-center rounded-full bg-white px-4 text-center text-[14.5px] font-semibold text-[#181A1D]">{officialLabel}</a>}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {c.desc && <p className="mt-4 px-1 text-[14.5px] leading-relaxed text-[#3D4148]">{c.desc}</p>}
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <ClubFact icon={CalendarDays} label="Termin" value={c.schedule || '–'} sub={c.date ? raceIn(c.date) : ''} />
+          <ClubFact icon={Route} label={c.cat === 'gym' ? 'Programm' : 'Distanz / Pace'} value={c.pace || 'Alle Level'} />
+          <ClubFact icon={Euro} label="Kosten" value={c.price} sub={ext ? 'Richtwert – finaler Preis beim Veranstalter' : ''} />
+          <ClubFact icon={MapPin} label="Treffpunkt" value={c.place || c.city || '–'} href={c.lat != null && c.lng != null ? appleMapsUrl(c.lat, c.lng, c.place || c.name) : ''} />
+        </div>
+        <div className="mt-5 flex items-center gap-3 px-1">
+          {accepted.length > 0 && (
+            <div className="flex shrink-0 -space-x-2">
+              {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-[#F7F6F2]" />; })}
+            </div>
+          )}
+          <p className="text-[13.5px] leading-snug text-[#6C7178]">{accepted.length ? `${int(accepted.length)} aus CADENCE ${ext ? 'sind dabei' : 'im Club'}` : 'Noch niemand aus CADENCE dabei – sei die erste Person.'}</p>
+        </div>
+        {owner && (
+          <div className="mt-6">
+            <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]">Offene Anfragen ({pending.length})</p>
+            {pending.length ? pending.map((x) => {
+              const p = who(x.user);
+              return (
+                <div key={x.user} className="card mb-2 flex items-center gap-3 rounded-[20px] p-3">
+                  <Avatar src={(p.photos || [])[0]} name={p.name || '?'} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold">{p.name || 'CADENCE-Mitglied'}</p>
+                    {p.username && <p className="truncate text-[12.5px] text-[#7E838A]">@{p.username}</p>}
+                  </div>
+                  <Press scale={0.94} onClick={act(async () => { await hub.reject(c, x.user); notify('Anfrage abgelehnt', X); })} className="soft flex h-[34px] shrink-0 items-center rounded-full px-3 text-[13px] font-semibold">Ablehnen</Press>
+                  <Press scale={0.94} onClick={act(async () => { await hub.accept(c, x.user); fx.sync(); notify(`${p.name || 'Neues Mitglied'} ist jetzt dabei`, UserCheck); })} className="ink flex h-[34px] shrink-0 items-center rounded-full px-3 text-[13px] font-semibold">Annehmen</Press>
+                </div>
+              );
+            }) : <p className="px-1 text-[13px] text-[#7E838A]">Keine offenen Anfragen.</p>}
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+const CLUB_KINDS = [{ id: 'run_club', label: 'Run Club' }, { id: 'race', label: 'Race / Event' }, { id: 'gym', label: 'Gym / Kurs' }, { id: 'community', label: 'Community' }];
+const ClubSwitch = ({ title, sub, on, onChange, disabled = false }) => (
+  <div className="flex items-center justify-between gap-3 border-b border-[rgba(24,26,29,.06)] px-4 py-3 last:border-b-0">
+    <span className="min-w-0"><span className="block text-[15px] font-semibold">{title}</span><span className="block text-[12.5px] leading-snug text-[#7E838A]">{sub}</span></span>
+    <Switch on={on} onChange={onChange} label={title} disabled={disabled} />
+  </div>
+);
+function CreateClubSheet() {
+  const { hub, home, origin, notify } = useApp();
+  const blank = () => ({ cat: 'run_club', name: '', sport: 'run', schedule: '', date: '', place: '', pace: '', price: 'Kostenlos', web: '', ig: '', desc: '', request: false, priv: false, external: false });
+  const [f, setF] = useState(blank);
+  const [err, setErr] = useState(null); const [shake, setShake] = useState(0); const [busy, setBusy] = useState(false);
+  useEffect(() => { if (hub.creating) { setF(blank()); setErr(null); } }, [hub.creating]);
+  const set = (p) => { setF((x) => ({ ...x, ...p })); setErr(null); };
+  const web = f.web.trim(); const webOk = !web || safeUrl(web);
+  const canExt = !!web && webOk && !f.request && !f.priv;
+  const fail = (k, t) => { setErr({ k, t }); setShake((n) => n + 1); };
+  const e = (k) => (err && err.k === k ? err.t : null);
+  const sh = (k) => (err && err.k === k ? shake : 0);
+  const label = 'mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]';
+  const submit = async () => {
+    if (busy) return;
+    const name = f.name.trim().replace(/\s+/g, ' '); const ig = f.ig.trim().replace(/^@/, '');
+    if (name.length < 2) { fail('name', 'Gib deinem Club einen Namen.'); return; }
+    if (!webOk) { fail('web', 'Nur sichere Links mit https:// sind erlaubt.'); return; }
+    if (ig && !/^[A-Za-z0-9._]{1,30}$/.test(ig)) { fail('ig', 'Nur Buchstaben, Zahlen, Punkt und Unterstrich.'); return; }
+    let date = null;
+    if (f.cat === 'race') {
+      date = f.date ? new Date(`${f.date}T09:00:00`).getTime() : NaN;
+      if (!Number.isFinite(date) || date < startOfDay(Date.now()).getTime()) { fail('date', 'Wähle ein Datum in der Zukunft.'); return; }
+    }
+    const at = origin.pos || home;
+    setBusy(true);
+    try {
+      const c = await hub.create({
+        name, cat: f.cat, sport: f.sport, desc: f.desc.trim().slice(0, 600),
+        schedule: (date ? new Date(date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : f.schedule.trim()).slice(0, 120), date,
+        pace: f.pace.trim().slice(0, 120), price: f.price.trim().slice(0, 60) || 'Kostenlos', mode: f.priv || f.request ? 'request' : f.external && canExt ? 'external' : 'open',
+        place: f.place.trim().slice(0, 120), city: clubStr(home.city, 80), lat: Math.round(at.lat * 100) / 100, lng: Math.round(at.lng * 100) / 100, ig, web, priv: f.priv,
+      });
+      hub.setCreating(false); fx.sync(); notify('Club erstellt', CircleCheck);
+      if (c) setTimeout(() => hub.open(c.id), 340);
+    } catch { /* Hinweis kam per notify */ } finally { setBusy(false); }
+  };
+  return (
+    <Sheet open={hub.creating} onClose={() => hub.setCreating(false)} title="Club gründen" subtitle="Offen, auf Anfrage oder privat per Link" bodyClass="pb-[120px]"
+      footer={<div className="px-4 pt-2"><Press onClick={submit} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Club erstellen</>}</Press></div>}>
+      <div className="flex flex-col gap-4 px-4 pb-4">
+        <div>
+          <p className={label}>Kategorie</p>
+          <div className="flex flex-wrap gap-2">{CLUB_KINDS.map((k) => <Chip key={k.id} small active={f.cat === k.id} onClick={() => set({ cat: k.id })}>{k.label}</Chip>)}</div>
+        </div>
+        <Field label="Name" value={f.name} onChange={(ev) => set({ name: ev.target.value.slice(0, 60) })} error={e('name')} shake={sh('name')} placeholder="z. B. Nordbahntrasse Morning Run" />
+        <div>
+          <p className={label}>Sportart</p>
+          <div className="flex flex-wrap gap-2">{SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k })}>{SPORTS[k].short}</Chip>)}</div>
+        </div>
+        {f.cat === 'race'
+          ? <Field label="Datum" type="date" value={f.date} onChange={(ev) => set({ date: ev.target.value })} error={e('date')} shake={sh('date')} />
+          : <Field label="Rhythmus" value={f.schedule} onChange={(ev) => set({ schedule: ev.target.value.slice(0, 60) })} placeholder="z. B. Do · 18:30" />}
+        <Field label="Treffpunkt" value={f.place} onChange={(ev) => set({ place: ev.target.value.slice(0, 80) })} placeholder="z. B. Mirker Bahnhof" />
+        <div className="flex gap-3">
+          <Field className="min-w-0 flex-1" label="Pace / Distanz" value={f.pace} onChange={(ev) => set({ pace: ev.target.value.slice(0, 40) })} placeholder="6 km · 6:00 /km" />
+          <Field className="min-w-0 flex-1" label="Kosten" value={f.price} onChange={(ev) => set({ price: ev.target.value.slice(0, 40) })} placeholder="Kostenlos" />
+        </div>
+        <Field label="Anmelde-Website (optional)" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" value={f.web} onChange={(ev) => set({ web: ev.target.value.slice(0, 300) })} placeholder="https://…" error={e('web')} shake={sh('web')} />
+        <Field label="Instagram (optional)" left="@" autoCapitalize="none" autoCorrect="off" value={f.ig} onChange={(ev) => set({ ig: ev.target.value.replace(/^@/, '').slice(0, 30) })} placeholder="deinclub" error={e('ig')} shake={sh('ig')} />
+        <Field as="textarea" rows={3} label="Beschreibung" value={f.desc} onChange={(ev) => set({ desc: ev.target.value.slice(0, 600) })} placeholder="Worum geht's, wer ist willkommen?" />
+        <div className="card overflow-hidden rounded-[22px]">
+          <ClubSwitch title="Beitritt nur auf Anfrage" sub="Du nimmst Anfragen an oder lehnst sie ab" on={f.request || f.priv} disabled={f.priv} onChange={(v) => set({ request: v })} />
+          <ClubSwitch title="Privat (nur per Einladungslink)" sub="Nicht in der Liste sichtbar – Beitritt per Link und Freigabe" on={f.priv} onChange={(v) => set({ priv: v })} />
+          {canExt && <ClubSwitch title="Anmeldung über die Website" sub="„Teilnehmen & Anmelden“ führt zur offiziellen Anmeldung" on={f.external} onChange={(v) => set({ external: v })} />}
+        </div>
+      </div>
+    </Sheet>
   );
 }
 
@@ -3562,11 +4134,8 @@ function ChallengeSheet({ open, onClose }) {
 }
 
 function HomeTab() {
-  const { profile, data, setData, sessions, openPlanned, setTab, focusMatch, upcoming, openWatch, daily } = useApp();
+  const { profile, sessions, openPlanned, setTab, focusMatch, upcoming, openWatch, daily } = useApp();
   const [challenge, setChallenge] = useState(false);
-  const joined = data.communities || [];
-  const comms = useMemo(() => [...COMMUNITIES].sort((a, b) => Number(profile.sports.includes(b.sport)) - Number(profile.sports.includes(a.sport))), [profile.sports]);
-  const toggleComm = (id) => setData((d) => ({ ...d, communities: (d.communities || []).includes(id) ? d.communities.filter((x) => x !== id) : [...(d.communities || []), id] }));
   const spot = daily.remaining[0] || null;
   const planned = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > Date.now()).length;
   return (
@@ -3586,10 +4155,7 @@ function HomeTab() {
       </div>
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
       <SummaryCard />
-      <SectionTitle action="Karte" onAction={() => setTab('community')} sub={`Clubs & Runs in ${profile.city || 'deiner Nähe'}`}>Communities</SectionTitle>
-      <div className="noscroll flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-6 -mb-6">
-        {comms.map((c) => <CommunityCard key={c.id} c={c} city={profile.city || 'In deiner Nähe'} joined={joined.includes(c.id)} onToggle={() => toggleComm(c.id)} />)}
-      </div>
+      <ClubHub />
       {spot && (
         <>
           <SectionTitle action="Alle" onAction={() => setTab('matches')} sub={profile.mode === 'dating' ? 'Gleiche Pace, gleiche Ziele – vielleicht mehr.' : 'Dein Tempo, deine Sportarten.'}>Dein Rhythmus-Match</SectionTitle>
@@ -5262,7 +5828,7 @@ function Badge3D({ b }) {
   );
 }
 function StatsView() {
-  const { profile, training: tr, data, sessions, openWatch } = useApp();
+  const { profile, training: tr, data, sessions, openWatch, hub } = useApp();
   if (!(IS_NATIVE && profile.watch) && !tr.hasData) {
     return (
       <div className="card rim mx-4 mt-4 flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
@@ -5285,7 +5851,7 @@ function StatsView() {
   const badges = [
     { id: 'first', title: 'Erste Session', icon: Footprints, on: sessions.length > 0, back: 'Erste gemeinsame Session geplant', hint: 'Sag bei einem Run zu' },
     { id: 'host', title: 'Host', icon: MapPin, on: (data.hosted || 0) > 0, back: `${data.hosted || 0} Session${(data.hosted || 0) === 1 ? '' : 's'} erstellt`, hint: 'Erstelle eine Session' },
-    { id: 'club', title: 'Community', icon: Users, on: (data.communities || []).length > 0, back: `${(data.communities || []).length} Club${(data.communities || []).length === 1 ? '' : 's'} beigetreten`, hint: 'Tritt einem Club bei' },
+    { id: 'club', title: 'Community', icon: Users, on: hub.count > 0, back: `${hub.count} Club${hub.count === 1 ? '' : 's'} beigetreten`, hint: 'Tritt einem Club bei' },
     { id: 'match', title: 'Gleicher Takt', icon: Heart, on: matched > 0, back: `${matched} Match${matched === 1 ? '' : 'es'}`, hint: 'Finde ein Match' },
     { id: 'early', title: 'Frühaufsteher', icon: Sunrise, on: early, back: 'Session vor 8 Uhr', hint: 'Plane eine Session vor 8 Uhr' },
     { id: 'goal', title: 'Wochenziel', icon: Target, on: (g.type === 'km' ? tr.weekKm : tr.sessions) >= g.value, back: 'Wochenziel erreicht', hint: 'Schaffe dein Wochenziel' },
@@ -5736,6 +6302,7 @@ function CadenceApp() {
     const c = profile && Geo.findCity(profile.city || '');
     return c ? { lat: c.lat, lng: c.lng, city: c.name } : { ...DEFAULT_CENTER, city: (profile && profile.city) || DEFAULT_CENTER.city };
   }, [profile]);
+  const hub = useClubHub({ uid, at: origin.pos || home, active: phase === 'app', notify });
   const saveToCalendar = useCallback(async (s) => {
     const ics = buildICS({ id: s.id, title: `${s.title} · CADENCE`, start: s.start, dur: s.dur || 60, place: s.place || '', lat: s.lat, lng: s.lng,
       desc: `${s.pace ? `Pace: ${s.pace}\n` : ''}Check-in-Code: ${s.code || checkCode(s.id)}\nCADENCE – Same rhythm. Same pace.` });
@@ -5990,6 +6557,13 @@ function CadenceApp() {
     sp.delete('add'); history.replaceState(null, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`);
     setFriendsSheet({ open: true, q: `@${cleanUsername(add)}` });
   }, [phase]);
+  // Deep Link ?club=CODE (Einladungs-/Teilen-Link) → nach dem Login direkt das ClubSheet öffnen
+  useEffect(() => {
+    if (phase !== 'app' || typeof location === 'undefined') return;
+    const sp = new URLSearchParams(location.search); const code = (sp.get('club') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80); if (!code) return;
+    sp.delete('club'); history.replaceState(null, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`);
+    hub.openCode(code).then((ok) => { if (!ok) notify('Einladung nicht gefunden', Info); });
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   /* ── Aktivitäten: Apple Health (iOS-App) · .GPX & manuell (Web) → lokal + Supabase ── */
   const [hk, setHk] = useState(null);
   const addActivities = useCallback(async (list, opts = {}) => {
@@ -6087,7 +6661,7 @@ function CadenceApp() {
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, like, pass,
     signOut, switchTo, replayIntro: () => { flush(); setPhase('replay'); },
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
-    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync,
+    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub,
   };
 
   const depth = stack.length;
@@ -6158,6 +6732,8 @@ function CadenceApp() {
                 <MatchOverlay p={match} onClose={() => setMatch(null)} onMessage={() => { const p = match; setMatch(null); setTimeout(() => openChat(p.id, { propose: true }), 280); }} />
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
+                <ClubSheet />
+                <CreateClubSheet />
               </>
             )}
             <Toast toast={toast} depth={depth} />
