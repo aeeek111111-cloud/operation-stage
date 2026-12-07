@@ -103,7 +103,7 @@ Downloads gesperrt. Die App erkennt das und weicht aus:
 - stilisierte Vektor-Karte statt CARTO-Kacheln;
 - Wohnort statt GPS;
 - Schnellauswahl statt Nominatim;
-- Kalendereintrag in die Zwischenablage statt Download.
+- Kalenderdatei über die Download-Freigabe des Viewers (`downloads`-Fähigkeit). Fehlt sie, wird der Eintrag in die Zwischenablage kopiert.
 
 ## Quellen und Lizenzen
 
