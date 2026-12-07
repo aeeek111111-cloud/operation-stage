@@ -11,11 +11,13 @@
   "dependencies": {
     "framer-motion": "11.11.17",
     "lucide-react": "0.460.0",
+    "qrcode-generator": "1.4.4",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
     "esbuild": "0.24.0",
+    "leaflet": "1.9.4",
     "tailwindcss": "3.4.17"
   }
 }

@@ -1,43 +1,116 @@
 # CADENCE – Same rhythm. Same pace.
 
-Interaktiver Mobile-App-Prototyp für eine Sport-Community- und Dating-App im Stil
-„Apple × Netflix × Quiet Luxury“: mattes Anthrazit, Platin, Liquid Glass.
+Voll funktionsfähige Web-App für eine Sport-Community (optional mit Dating) im hellen
+Apple-Look: warmes Alabaster `#F7F6F2`, Sand- und Salbei-Morgenlicht, Liquid Glass mit
+mehrschichtigen Schatten, SF-Schrift und Instrument Serif für Headlines.
 
 | Datei | Inhalt |
 |---|---|
-| `App.jsx` | **Die komplette App als eine React-Datei** (Tailwind, Framer Motion, Lucide, Web Audio API) |
-| `index.html` | Fertig gebaute, eigenständige Version – einfach im Browser öffnen |
-| `build.mjs` | Baut `index.html` aus `App.jsx` (esbuild + Tailwind) |
+| `App.jsx` | **Die komplette App in einer React-Datei** (Tailwind, Framer Motion, Lucide, Leaflet, Web Audio) |
+| `index.html` | Fertig gebaute, eigenständige Version: im Browser öffnen. Fotos und Leaflet kommen vom CDN |
+| `build.mjs` | Baut `index.html` aus `App.jsx` (esbuild + Tailwind, nur genutzte Klassen) |
+| `main.jsx` | Einstiegspunkt für den Build |
 
-## Starten
+## Starten und bauen
 
-- **Sofort:** `index.html` im Browser öffnen (Fotos kommen vom Unsplash-CDN).
+- **Sofort:** `index.html` im Browser öffnen.
 - **Neu bauen:** `npm install && npm run build`
-- **Offline-Variante mit gebündelten Fotos:** `npm run build:offline` → `dist/`
-- **In ein eigenes Projekt:** `App.jsx` kopieren, `react`, `react-dom`, `framer-motion`, `lucide-react`
-  installieren und die Datei in die `content`-Liste von Tailwind aufnehmen.
+- **Offline-Variante:** `npm run build:offline` erzeugt `dist/` mit lokal gebündelten Fotos
+  und eingebettetem Leaflet. Gedacht für Umgebungen ohne externe Bilder und Skripte.
+- **In ein eigenes Projekt:** `App.jsx` kopieren, die Pakete aus `package.json` installieren,
+  die Datei in Tailwinds `content`-Liste aufnehmen.
 
-Auf dem Desktop erscheint die App in einem iPhone-Rahmen, auf dem Handy randlos im Vollbild.
+Auf dem Desktop läuft die App in einem iPhone-Rahmen (mit Dynamic Island und Live Activity),
+auf dem Handy randlos im Vollbild mit Safe Areas.
 
-## Was alles funktioniert
+## Funktionen
 
-- **Intro „CADENCE Pulse“:** zwei Lichtimpulse, das Emblem zeichnet sich, die Wortmarke läuft
-  Buchstabe für Buchstabe zusammen und schimmert, dann der Übergang ins Dashboard. Der Sound
-  wird live synthetisiert: doppelter Sub-Bass-Herzschlag, danach ein gläserner Akkord.
-  Wiederholen über das Replay-Symbol oben auf Home.
-- **Home:** Garmin-Pill mit Geräte-Sheet (Sync, Apple Watch koppeln, Strava), Glas-Aktivitätsringe,
-  Trendkurve (Pace/Cadence, antippbar), Communities beitreten, Spotlight → Matches,
-  Leute hinzufügen, Challenge-Details.
-- **Community:** eigene Vektor-Karte (verschieben, Zwei-Finger-Zoom, Mausrad, Zoom-Tasten,
-  Standort). Pins öffnen Event-Details mit „Teilnehmen“. Ein Tipp auf die Karte setzt einen
-  3D-Pin und öffnet das Formular; „Event starten“ zeigt das Event sofort auf der Karte und
-  unter „Entdecken“ (mit Suche und Filtern).
-- **Matches:** kuratierte Profile mit Fotos, Garmin-Daten und Prompts. Fotos und Prompts lassen
-  sich gezielt kommentieren, `✕` und `Connect` blättern weiter; bei gegenseitigem Interesse
-  erscheint „Gleicher Rhythmus.“
-- **Profil:** Sportliche Bilanz (Kennzahlen, Woche/Monat-Chart, HF-Zonen, Rekorde, drehbare
-  3D-Abzeichen) und Mein Profil (Vorschau, Prompts/Tags/Ziel bearbeiten, Sichtbarkeitsmodus
-  „Nur Sport-Community“ ↔ „Sport & Dating“, der Matches und Home live umstellt).
+**Intro in vier Akten** (überspringbar, im Profil wiederholbar)
+1. Die Nadel des Metronom-A schwingt ein, die Wortmarke erscheint, dazu „Same rhythm. Same pace.“
+2. Drei Glaskarten mit Parallax: „Echte Menschen. Verifiziertes Tempo. Gemeinsame Sessions.“
+3. Watch-Sheet mit grünem Puls.
+4. Moduswahl, dann „CADENCE starten“ mit Zoom ins Home, Ringen und gezeichneter Kurve.
 
-Alle Trainings- und Profildaten sind Beispieldaten. Fotos: [Unsplash](https://unsplash.com) (Unsplash License).
-Die Wortmarke ist eine Vektorisierung des CADENCE-Logos.
+**Accounts**
+- „Mit Apple anmelden“ (simuliert, inklusive „E-Mail-Adresse verbergen“) oder E-Mail und Passwort.
+- Validierung mit Shake-Animation, Passwort-Umschalter und Login.
+- Account wechseln (E-Mail-Accounts mit Passwort), Abmelden.
+- Passwörter werden mit PBKDF2 und Salt gehasht (WebCrypto).
+
+**Onboarding in fünf Schritten**
+- Fotos: werden im Browser auf max. 600 px verkleinert.
+- Wohnort per GPS (Reverse-Geocoding).
+- Sportarten und Pace-Slider von 3:30 bis 8:00 /km, Wochenziel.
+- Zwei Prompts.
+- Watch verbinden oder später, danach Sichtbarkeit „Nur Sport“ oder „Sport & Dating“.
+
+**Home**
+- Brand-neutrale Pill „Watch connected“ mit grünem Licht.
+- Aktivitätsringe und Trendkurve.
+- Live Activity zur nächsten Session.
+- Profile des Tages.
+
+**Community**
+- Leaflet-Karte mit CARTO-Kacheln.
+- Standort mit Flug und blauem Puls-Punkt; ohne Freigabe nach 4 s Fallback auf den Wohnort.
+- Ortssuche über Nominatim plus Schnellauswahl.
+- Filter-Pills, Liste/Karte, Zentrieren.
+- Glas-Pins mit Vorschau und „Dabei“.
+- „+ Session erstellen“ mit frei setzbarem Treffpunkt.
+- Events werden pro Gebiet und Tag deterministisch erzeugt, Entfernungen per Haversine berechnet.
+
+**Matches**
+- Vier kuratierte Profile pro Tag mit „Rhythmus-Match“ in Prozent.
+- Fotos und Prompts lassen sich gezielt kommentieren.
+- Filter-Sheet.
+- Bei gegenseitigem Interesse erscheint „Gleicher Rhythmus.“
+- Leerzustand mit Countdown bis 08:00.
+
+**Nachrichten**
+- Runde Chat-Bubble mit Ungelesen-Punkt neben der Tab-Leiste.
+- Sheet mit Match-Leiste und Verlauf.
+- iMessage-Chat mit Tippindikator.
+- Über „+“ lässt sich eine Session vorschlagen, die die andere Seite mit „Zusagen“ annimmt.
+
+**Pro Session**
+- Echter `.ics`-Download.
+- Apple-Maps-Link.
+- Event-Pass im Wallet-Stil mit QR-Check-in-Code.
+
+**Profil**
+- Statistik: Woche/Monat, HF-Zonen, Rekorde, drehbare Abzeichen.
+- Profil-Editor mit Live-Vorschau.
+- Einstellungen, darunter „Subtile App-Sounds“ und „Intro erneut abspielen“.
+
+**Sounds**: vier synthetisierte Klänge (Intro-Chime, Crown-Tick, Watch-Sync, Match-Puls),
+Master-Gain höchstens 0,08. Im iOS-Lautlos-Modus bleiben sie stumm.
+
+## Daten
+
+`DataService` speichert alles lokal im `localStorage` des Browsers. Ist der Speicher nicht
+verfügbar, hält es die Daten im Arbeitsspeicher. Gespeichert wird entprellt und beim
+Verlassen der Seite. Alle Methoden sind `async`, z. B.:
+- `register`, `login`, `switchAccount`
+- `updateProfile`, `saveData`, `sendMessage`
+- `saveEvent`
+
+Für ein echtes Backend (z. B. Supabase oder Firebase) reicht eine Klasse mit denselben Methoden.
+
+## Eingebettete Vorschauen
+
+In Sandbox-Vorschauen (iframe mit strenger CSP) sind Kartenkacheln, GPS, externe Anfragen und
+Downloads gesperrt. Die App erkennt das und weicht aus:
+- stilisierte Vektor-Karte statt CARTO-Kacheln;
+- Wohnort statt GPS;
+- Schnellauswahl statt Nominatim;
+- Kalendereintrag in die Zwischenablage statt Download.
+
+## Quellen und Lizenzen
+
+- Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL).
+- Kartenstil © [CARTO](https://carto.com/attributions). Die CARTO-Basemaps sind nur für nicht-kommerzielle Nutzung frei. Für ein kommerzielles Produkt braucht es eine CARTO-Lizenz oder einen anderen Kachel-Anbieter.
+- Geocoding: [Nominatim](https://operations.osmfoundation.org/policies/nominatim/). Gesucht wird nur auf Absenden, ohne Autovervollständigung. Es geht höchstens 1 Anfrage pro Sekunde raus, Antworten werden zwischengespeichert. Für viele Nutzer einen eigenen Geocoder verwenden.
+- [Leaflet](https://leafletjs.com) (BSD-2-Clause).
+- Fotos: [Unsplash](https://unsplash.com) (Unsplash License).
+
+Alle Personen, Trainings und Events sind Beispieldaten.
