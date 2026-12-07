@@ -1,5 +1,44 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.jsx';
 
-createRoot(document.getElementById('root')).render(<App />);
+/* Notnetz außerhalb von React: Bleibt #root nach einem Fehler leer (oder hängt am Boot-Platzhalter),
+   erscheint eine sichtbare Fehlerseite statt einer weißen Seite. App.jsx wird erst danach geladen,
+   damit auch Fehler beim Modulstart hier landen. */
+const root = document.getElementById('root');
+let shown = false;
+function fatal(err, wait = 6) {
+  const msg = String((err && err.message) || err || 'Unbekannter Fehler').slice(0, 200);
+  if (shown || /ResizeObserver loop/i.test(msg)) return;
+  setTimeout(() => {
+    const first = root && root.firstElementChild;
+    if (shown || (first && first.id !== 'boot')) return; // UI steht → nichts überlagern
+    if (first && wait > 0) { fatal(err, wait - 1); return; } // React mountet evtl. noch
+    shown = true;
+    const el = (tag, css, text) => { const n = document.createElement(tag); n.style.cssText = css; if (text) n.textContent = text; return n; };
+    const box = el('div', 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 28px;text-align:center;background:#F7F6F2;color:#181A1D;font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif');
+    box.id = 'cad-fatal';
+    box.setAttribute('role', 'alert');
+    const btn = 'width:100%;max-width:320px;height:50px;margin-top:10px;border:0;border-radius:999px;font:600 15.5px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;cursor:pointer';
+    const reload = el('button', `${btn};margin-top:22px;background:#181A1D;color:#fff`, 'Neu laden');
+    const reset = el('button', `${btn};background:rgba(24,26,29,.06);color:#181A1D`, 'Lokalen Cache zurücksetzen');
+    reload.onclick = () => location.reload();
+    reset.onclick = () => {
+      try { Object.keys(localStorage).filter((k) => k.startsWith('cadence.v2.')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+      location.reload();
+    };
+    box.append(
+      el('p', 'margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em', 'Kurz aus dem Takt.'),
+      el('p', 'margin:8px 0 0;max-width:320px;font-size:14.5px;line-height:1.4;color:#6C7178', 'CADENCE konnte nicht starten. Deine Daten in der Cloud sind sicher.'),
+      el('p', 'margin:10px 0 0;max-width:320px;font-size:12px;color:#A7ABB1;word-break:break-word', msg),
+      reload,
+      reset,
+    );
+    document.body.appendChild(box);
+  }, 250);
+}
+window.onerror = (message, _src, _line, _col, error) => { fatal(error || message); };
+window.addEventListener('unhandledrejection', (e) => fatal(e.reason));
+
+import('./App.jsx')
+  .then(({ default: App }) => createRoot(root).render(<App />))
+  .catch((e) => fatal(e, 0));

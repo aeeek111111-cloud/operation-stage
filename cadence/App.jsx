@@ -5969,7 +5969,7 @@ function CadenceApp() {
       if (b.uid !== uidRef.current) { enter(b); return; }
       profileRef.current = b.profile; setProfileState(b.profile); // gleiche Person: Stand aus der Cloud übernehmen
       if (b.profile.onboarded && phaseRef.current === 'wizard') setPhase('app');
-    });
+    }).catch((e) => { if (!off) setRestoring(false); console.error('CADENCE restore', e); });
     const stop = ds.onAuth((event) => { if (event === 'SIGNED_OUT' && uidRef.current) signOut(); });
     return () => { off = true; stop(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
