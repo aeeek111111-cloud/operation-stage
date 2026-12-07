@@ -665,6 +665,19 @@ const EMPTY_PROFILE = () => ({
   name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 42 },
   prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0, username: '', human: false,
 });
+/** Gespeicherte Werte über Defaults legen – null/undefined und falsche Typen (Array/Objekt) behalten den Default. */
+function withDefaults(base, src) {
+  const o = { ...base };
+  if (!src || typeof src !== 'object') return o;
+  Object.keys(src).forEach((k) => {
+    const v = src[k]; const b = base[k];
+    if (v == null) return;
+    if (Array.isArray(b) && !Array.isArray(v)) return;
+    if (b && typeof b === 'object' && !Array.isArray(b) && (typeof v !== 'object' || Array.isArray(v))) return;
+    o[k] = v;
+  });
+  return o;
+}
 const EMPTY_DATA = () => ({
   communities: [], people: [], joined: {}, likes: {}, passes: {}, matches: {}, chats: {}, reads: {}, sessions: [],
   filters: null, hosted: 0, seeded: false, friends: {}, blocked: {}, activities: [],
@@ -672,8 +685,8 @@ const EMPTY_DATA = () => ({
 class DataService {
   constructor(store) { this.s = store; }
   _accounts() { return this.s.get('accounts', {}); }
-  _data(uid) { return { ...EMPTY_DATA(), ...this.s.get(`data.${uid}`, {}) }; }
-  _bundle(uid) { return { uid, account: this._accounts()[uid], profile: { ...EMPTY_PROFILE(), ...this.s.get(`profile.${uid}`, {}), id: uid }, data: this._data(uid) }; }
+  _data(uid) { return withDefaults(EMPTY_DATA(), this.s.get(`data.${uid}`, {})); }
+  _bundle(uid) { return { uid, account: this._accounts()[uid], profile: { ...withDefaults(EMPTY_PROFILE(), this.s.get(`profile.${uid}`, {})), id: uid }, data: this._data(uid) }; }
   _activate(uid) {
     const acc = this._accounts(); acc[uid] = { ...acc[uid], lastLogin: Date.now() }; this.s.set('accounts', acc);
     this.s.set('session', { uid }); return this._bundle(uid);
@@ -793,8 +806,9 @@ const profileToRow = (uid, p) => ({
 });
 const profileFromRow = (r) => ({
   name: r.name || '', age: r.age ? String(r.age) : '', city: r.city || '', coords: r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null,
-  photos: r.photos || [], sports: (r.sports || []).filter((s) => SPORTS[s]), pace: r.pace || 330, goal: r.goal || { type: 'km', value: 42 },
-  prompts: r.prompts || [], mode: r.mode || 'sport', watch: r.watch || null, username: r.username || '', human: !!r.is_human_verified, onboarded: !!r.onboarded,
+  photos: Array.isArray(r.photos) ? r.photos : [], sports: (Array.isArray(r.sports) ? r.sports : []).filter((s) => SPORTS[s]), pace: r.pace || 330,
+  goal: r.goal && typeof r.goal === 'object' && r.goal.type ? r.goal : { type: 'km', value: 42 },
+  prompts: Array.isArray(r.prompts) ? r.prompts.filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string') : [], mode: r.mode || 'sport', watch: r.watch || null, username: r.username || '', human: !!r.is_human_verified, onboarded: !!r.onboarded,
 });
 /** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). */
 function peerFromRow(r, me) {
@@ -885,7 +899,7 @@ class CloudBackend extends DataService {
   }
   _bundle(uid) {
     const sess = this.s.get('cloud.session', {}) || {};
-    return { uid, account: { id: uid, provider: sess.provider || 'email', email: sess.email || null }, profile: { ...EMPTY_PROFILE(), ...this.s.get(`profile.${uid}`, {}), id: uid }, data: this._data(uid) };
+    return { uid, account: { id: uid, provider: sess.provider || 'email', email: sess.email || null }, profile: { ...withDefaults(EMPTY_PROFILE(), this.s.get(`profile.${uid}`, {})), id: uid }, data: this._data(uid) };
   }
   snapshot() {
     const sess = this.s.get('cloud.session', null); const uid = sess && sess.uid ? sess.uid : null;
@@ -1186,11 +1200,13 @@ const HealthBridge = {
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
     const from = (n) => { const d = new Date(d0); d.setDate(d.getDate() - n); return d.toISOString(); };
     const end = new Date().toISOString();
-    const [dist, cal, wk] = await Promise.all([
+    const [dist, cal, wk, st] = await Promise.all([
       H.queryAggregated({ dataType: 'distance', startDate: from(6), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
       H.queryAggregated({ dataType: 'calories', startDate: from(0), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
       H.queryWorkouts({ startDate: from(29), endDate: end, limit: 200, ascending: false }).catch(() => null),
+      H.queryAggregated({ dataType: 'steps', startDate: from(0), endDate: end, bucket: 'day', aggregation: 'sum' }).catch(() => null),
     ]);
+    const steps = ((st && st.samples) || []).reduce((t, s) => t + Math.max(0, +s.value || 0), 0);
     const days = Array(7).fill(0);
     ((dist && dist.samples) || []).forEach((s) => {
       const d = new Date(s.startDate); d.setHours(0, 0, 0, 0);
@@ -1205,7 +1221,7 @@ const HealthBridge = {
         km: Math.round((Math.max(0, +w.totalDistance || 0) / 1000) * 100) / 100, min, kcal: w.totalEnergyBurned != null ? Math.round(+w.totalEnergyBurned || 0) : null, source: 'health',
       };
     }).filter(Boolean);
-    return { today: { km: Math.round(days[6] * 100) / 100, kcal: Math.round(kcal) }, days: days.map((v) => Math.round(v * 100) / 100), workouts, at: Date.now() };
+    return { today: { km: Math.round(days[6] * 100) / 100, kcal: Math.round(kcal), steps: Math.round(steps) }, days: days.map((v) => Math.round(v * 100) / 100), workouts, at: Date.now() };
   },
 };
 
@@ -2081,7 +2097,7 @@ function TabBar({ tab, onTab, unread, onChat }) {
         {TABS.map((t) => {
           const A = t.id === tab;
           return (
-            <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={() => onTab(t.id)} aria-current={A ? 'page' : undefined}
+            <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={(e) => { if (e.detail === 0) onTab(t.id); }} aria-current={A ? 'page' : undefined}
               className="tap relative z-[1] flex h-full flex-1 flex-col items-center justify-center gap-[2px]">
               <t.icon size={23} className={A ? 'text-[#181A1D]' : 'text-[#868A91]'} />
               <span className={`text-[10px] font-semibold tracking-[-0.005em] ${A ? 'text-[#181A1D]' : 'text-[#868A91]'}`}>{t.label}</span>
@@ -3348,8 +3364,9 @@ function TrendCurve({ metric, tr }) {
 }
 
 function SummaryCard() {
-  const { profile, training: tr, openWatch } = useApp();
+  const { profile, training: tr, openWatch, hk } = useApp();
   const [metric, setMetric] = useState('pace');
+  const steps = hk && hk.today && hk.today.steps ? ` · ${hk.today.steps.toLocaleString('de-DE')} Schritte` : '';
   const connected = IS_NATIVE && !!profile.watch;
   const g = profile.goal;
   const weekVal = g.type === 'km' ? tr.weekKm : tr.sessions;
@@ -3364,7 +3381,7 @@ function SummaryCard() {
     <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.05 }} className="card rim mx-4 mt-4 rounded-[30px] p-[18px]">
       <div className="flex items-center justify-between">
         <span className="text-[15px] font-semibold">Tagesbilanz</span>
-        {connected ? <span className="flex items-center gap-1.5 text-[12px] text-[#7E838A]"><LiveDot size={6} /> Live · Apple Health</span>
+        {connected ? <span className="flex items-center gap-1.5 text-[12px] text-[#7E838A]"><LiveDot size={6} /> Live · Apple Health{steps}</span>
           : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[12px] font-medium text-[#7E838A]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Health verbinden</button>}
       </div>
       <div className="relative mt-3 flex items-center gap-4">
@@ -3441,7 +3458,8 @@ function CommunityCard({ c, joined, onToggle, city }) {
 function Spotlight({ p, onOpen }) {
   const { profile } = useApp();
   const c = compat(profile, p);
-  const prompt = p.prompts.find((x) => !x.dating) || p.prompts[0];
+  const prompts = Array.isArray(p.prompts) ? p.prompts : [];
+  const prompt = prompts.find((x) => x && !x.dating) || prompts[0] || null;
   return (
     <Press scale={0.985} onClick={onOpen} className="relative mx-4 block h-[340px] w-[calc(100%-32px)] overflow-hidden rounded-[30px] bg-[#E6E2DA] text-left shadow-[0_20px_40px_-24px_rgba(24,26,29,.55)]">
       <Photo id={p.photos[0]} className="absolute inset-0" pos="50% 25%" />
@@ -3451,10 +3469,10 @@ function Spotlight({ p, onOpen }) {
         <span className="flex h-[28px] items-center gap-1.5 rounded-full bg-white px-3 text-[11.5px] font-semibold text-[#181A1D]"><Activity size={12} /> {c.score} % Rhythmus-Match</span>
       </div>
       <div className="absolute inset-x-0 bottom-0 p-5 text-white">
-        <p className="text-[12.5px] text-white/70">{prompt.q}</p>
-        <p className="serif mt-1 text-[26px] leading-[1.08]">„{prompt.a}“</p>
+        <p className="text-[12.5px] text-white/70">{prompt ? prompt.q : p.label}</p>
+        <p className="serif mt-1 text-[26px] leading-[1.08]">{prompt ? `„${prompt.a}“` : p.goal}</p>
         <div className="mt-4 flex items-center justify-between">
-          <span className="text-[13.5px] text-white/80"><span className="font-semibold text-white">{p.name}, {p.age}</span> · {p.label} · {fmtDist(p.dist)}</span>
+          <span className="text-[13.5px] text-white/80"><span className="font-semibold text-white">{p.name}{p.age ? `, ${p.age}` : ''}</span> · {p.label}{p.dist != null ? ` · ${fmtDist(p.dist)}` : p.city ? ` · ${p.city}` : ''}</span>
           <span className="glass-ph flex h-[36px] items-center gap-1 rounded-full px-3.5 text-[12.5px] font-semibold">Profil <ChevronRight size={14} /></span>
         </div>
       </div>
@@ -4635,7 +4653,7 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
   blocks.push(
     <div key="st" className="card rim rounded-[26px] px-4 py-3.5">
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#5E6168]"><ShieldCheck size={14} /> {p.watch === null ? 'Selbst angegeben' : 'Verifiziert über Watch'}</span>
+        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#5E6168]"><ShieldCheck size={14} /> {p.watch === null ? 'Selbst angegeben' : 'Verifiziert über Apple Health'}</span>
         <span className="text-[11.5px] text-[#A7ABB1]">letzte 4 Wochen</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -5519,7 +5537,36 @@ function seedData(profile) {
   void lena;
 }
 
+/** Nie wieder weißer Bildschirm: ruhige Fehlerseite mit Neu laden / Cache zurücksetzen. */
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error, info) { try { console.error('CADENCE', error, info && info.componentStack); } catch { /* ignore */ } }
+  reset() {
+    try { Object.keys(localStorage).filter((k) => k.startsWith('cadence.v2.')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+    location.reload();
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    const msg = String((this.state.error && this.state.error.message) || this.state.error).slice(0, 160);
+    const btn = { height: 50, borderRadius: 999, border: 0, fontSize: 15.5, fontWeight: 600, width: '100%', cursor: 'pointer' };
+    return (
+      <div role="alert" style={{ position: 'fixed', inset: 0, background: C.bg, color: C.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 28px', textAlign: 'center', fontFamily: '-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif' }}>
+        <p style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>Kurz aus dem Takt.</p>
+        <p style={{ fontSize: 14.5, color: '#6C7178', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>CADENCE ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
+        <p style={{ fontSize: 12, color: '#A7ABB1', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
+        <div style={{ marginTop: 22, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <button type="button" onClick={() => location.reload()} style={{ ...btn, background: C.ink, color: '#fff' }}>Neu laden</button>
+          <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(24,26,29,.06)', color: C.ink }}>Lokalen Cache zurücksetzen</button>
+        </div>
+      </div>
+    );
+  }
+}
 export default function App() {
+  return <ErrorBoundary><CadenceApp /></ErrorBoundary>;
+}
+function CadenceApp() {
   const { compact, scale } = useViewport();
   const boot = useMemo(() => ds.snapshot(), []);
   const initialPhase = boot.uid ? (boot.profile.onboarded ? 'app' : 'wizard') : boot.device.introSeen ? 'auth' : 'intro';
