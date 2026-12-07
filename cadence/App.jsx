@@ -512,6 +512,13 @@ async function copyText(text) {
     } catch { return false; }
   }
 }
+/** Artifact-Viewer: Dateien nur über dessen freigegebene downloads-Fähigkeit (null = in dieser Ansicht nicht verfügbar). */
+let dlNs = null;
+const viewerDownloads = () => {
+  const c = typeof window !== 'undefined' ? window.claude : null;
+  if (!dlNs && c && typeof c.use === 'function') dlNs = Promise.resolve(c.use('downloads')).catch(() => null);
+  return dlNs || Promise.resolve(null);
+};
 const appleMapsUrl = (lat, lng, q) => `https://maps.apple.com/?ll=${lat.toFixed(5)},${lng.toFixed(5)}&q=${encodeURIComponent(q)}&z=16`;
 
 /* Passwort-Hash: PBKDF2 (WebCrypto) mit Salt; ohne sicheren Kontext ein iteriertes SHA-256 (kompakte Implementierung). */
@@ -4274,6 +4281,7 @@ export default function App() {
     window.addEventListener('pagehide', f);
     return () => window.removeEventListener('pagehide', f);
   }, [flush]);
+  useEffect(() => { if (SANDBOXED) viewerDownloads(); }, []);
   const later = useCallback((fn, ms) => {
     const owner = uidRef.current;
     const t = setTimeout(() => { sim.current.delete(t); if (uidRef.current === owner) fn(); }, ms);
@@ -4357,8 +4365,22 @@ export default function App() {
   const saveToCalendar = useCallback(async (s) => {
     const ics = buildICS({ id: s.id, title: `${s.title} · CADENCE`, start: s.start, dur: s.dur || 60, place: s.place || '', lat: s.lat, lng: s.lng,
       desc: `${s.pace ? `Pace: ${s.pace}\n` : ''}Check-in-Code: ${s.code || checkCode(s.id)}\nCADENCE – Same rhythm. Same pace.` });
-    if (SANDBOXED) { notify((await copyText(ics)) ? 'Termin kopiert · Vorschau ohne Downloads' : 'Downloads sind in der Vorschau gesperrt', CalendarPlus); return; }
-    try { downloadFile(`cadence-${new Date(s.start).toISOString().slice(0, 10)}.ics`, ics, 'text/calendar;charset=utf-8'); notify('Kalenderdatei gesichert', CalendarPlus); }
+    const name = `cadence-${new Date(s.start).toISOString().slice(0, 10)}.ics`;
+    if (SANDBOXED) {
+      const dl = await viewerDownloads();
+      if (dl) {
+        try { await dl.save({ filename: name, data: ics }); notify('Kalenderdatei gesichert', CalendarPlus); return; } catch (e) {
+          const code = e && e.code;
+          if (code === 'declined') return;
+          if (code === 'rate_limited') { notify('Einen Moment – dann noch einmal tippen', CalendarPlus); return; }
+          if (code === 'host_unavailable') { notify('Zum Sichern im Browser öffnen', CalendarPlus); return; }
+          if (code === 'extension_not_enabled') { notify('Kalenderdateien sind hier nicht verfügbar', CalendarPlus); return; }
+        }
+      }
+      notify((await copyText(ics)) ? 'Termin kopiert · Vorschau ohne Downloads' : 'Downloads sind in der Vorschau gesperrt', CalendarPlus);
+      return;
+    }
+    try { downloadFile(name, ics, 'text/calendar;charset=utf-8'); notify('Kalenderdatei gesichert', CalendarPlus); }
     catch { notify((await copyText(ics)) ? 'Kalendereintrag kopiert' : 'Kalender nicht verfügbar', CalendarPlus); }
   }, [notify]);
   const joinEvent = useCallback((ev, opts = {}) => {
