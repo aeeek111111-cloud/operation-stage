@@ -1,0 +1,21 @@
+{
+  "name": "cadence-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CADENCE – interaktiver Mobile-App-Prototyp (Single-File React)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:offline": "node build.mjs --offline-images"
+  },
+  "dependencies": {
+    "framer-motion": "11.11.17",
+    "lucide-react": "0.460.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "tailwindcss": "3.4.17"
+  }
+}
