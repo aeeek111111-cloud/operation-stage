@@ -1529,6 +1529,7 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad input::placeholder,.cad textarea::placeholder{color:#A7ABB1}
 .cad select{-webkit-appearance:none;appearance:none}
 .cad .leaflet-container{background:#EEEBE4;font:inherit;outline:0;-webkit-tap-highlight-color:transparent}
+.cad .leaflet-tile-pane{will-change:transform}
 .cad .soft-tiles .leaflet-tile-pane{filter:grayscale(.55) brightness(1.06) contrast(.92) sepia(.08)}
 .cad .leaflet-control-attribution{background:rgba(255,255,255,.86)!important;border-radius:9px;margin:0 10px 0 0!important;padding:2px 7px!important;font-size:9.5px;line-height:1.5;color:${C.mute}}
 .cad .leaflet-control-attribution a{color:${C.ink2};text-decoration:none}
@@ -1766,12 +1767,12 @@ const Skeleton = ({ className = '', style }) => <span className={`skel block ${c
    12 · SHEETS — iOS-Physik: der Screen darunter skaliert auf 0,95, Radius 28, Dim.
    Gestapelte Sheets rücken nach hinten. Griff & Kopfzeile ziehen zum Schließen.
    ──────────────────────────────────────────────────────────────────────────── */
-const SHEET_IN = { duration: 0.5, ease: EASE };
-const SHEET_OUT = { duration: 0.34, ease: [0.32, 0, 0.67, 0] };
+const SHEET_IN = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
+const SHEET_OUT = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
 /** 0 = Sheet offen, 1 = ganz heruntergezogen – koppelt den Hintergrund (0,95 → 1) an den Finger. */
 const sheetPull = motionValue(0);
 const PULL_SPRING = { type: 'spring', stiffness: 420, damping: 38 };
-const SHEET_VARIANTS = { out: (v) => ({ y: '100%', transition: v ? { type: 'spring', stiffness: 260, damping: 32, velocity: v, restDelta: 1 } : SHEET_OUT }) };
+const SHEET_VARIANTS = { out: (v) => ({ y: '100%', transition: v ? { type: 'spring', stiffness: 520, damping: 46, velocity: v, restDelta: 1 } : SHEET_OUT }) };
 function Sheet({ open, onClose, label, title, subtitle, left, right, header, footer, children, size = 'large', bodyRef, bodyClass = '', closeLabel = 'Schließen' }) {
   const layer = useContext(LayerCtx);
   const { stack, push, pop } = useContext(SheetCtx);
@@ -2076,14 +2077,14 @@ function TabBar({ tab, onTab, unread, onChat }) {
       <nav className="glass-nav rim pointer-events-auto relative flex h-[62px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation">
         <motion.span aria-hidden className="absolute bottom-[5px] left-[5px] top-[5px] rounded-full"
           style={{ width: 'calc((100% - 10px) / 4)', background: 'linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78))', boxShadow: '0 1px 1px rgba(24,26,29,.06), 0 6px 16px -6px rgba(24,26,29,.22), inset 0 0 0 .5px rgba(24,26,29,.05)' }}
-          animate={{ x: `${i * 100}%` }} transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
+          animate={{ x: `${i * 100}%` }} transition={{ type: 'spring', stiffness: 700, damping: 42 }} />
         {TABS.map((t) => {
           const A = t.id === tab;
           return (
-            <button key={t.id} type="button" onClick={() => onTab(t.id)} aria-current={A ? 'page' : undefined}
+            <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={() => onTab(t.id)} aria-current={A ? 'page' : undefined}
               className="tap relative z-[1] flex h-full flex-1 flex-col items-center justify-center gap-[2px]">
-              <t.icon size={23} className={`transition-colors duration-300 ${A ? 'text-[#181A1D]' : 'text-[#868A91]'}`} />
-              <span className={`text-[10px] font-semibold tracking-[-0.005em] transition-colors duration-300 ${A ? 'text-[#181A1D]' : 'text-[#868A91]'}`}>{t.label}</span>
+              <t.icon size={23} className={A ? 'text-[#181A1D]' : 'text-[#868A91]'} />
+              <span className={`text-[10px] font-semibold tracking-[-0.005em] ${A ? 'text-[#181A1D]' : 'text-[#868A91]'}`}>{t.label}</span>
             </button>
           );
         })}
@@ -3746,7 +3747,7 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
     loadLeaflet().then((L) => {
       if (dead || !box.current) return;
       LRef.current = L;
-      const map = L.map(box.current, { preferCanvas: true, zoomControl: false, attributionControl: false, minZoom: 4, maxZoom: 19, zoomSnap: 0.5, worldCopyJump: true, fadeAnimation: true });
+      const map = L.map(box.current, { preferCanvas: true, zoomControl: false, attributionControl: false, minZoom: 4, maxZoom: 19, zoomSnap: 0.5, worldCopyJump: true, fadeAnimation: false, zoomAnimation: true });
       mapRef.current = map;
       map.setView([home.lat, home.lng], 13);
       const attr = L.control.attribution({ prefix: false, position: 'topright' }).addTo(map);
@@ -3765,7 +3766,7 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
         box.current.classList.add('soft-tiles');
         // OSM-Standardkacheln (kein API-Key). Retina: Kacheln eine Stufe feiner, maxNativeZoom hält Zoom 19 gefüllt.
         const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19, maxNativeZoom: 19, detectRetina: true,
+          maxZoom: 19, maxNativeZoom: 19, detectRetina: true, keepBuffer: 4, updateWhenIdle: false, updateWhenZooming: false,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
         });
         if (L.Browser.retina) { tl.options.maxZoom = 19; tl.options.maxNativeZoom = 18; }
@@ -5462,9 +5463,8 @@ function ProfileTab() {
         <p className="mt-0.5 flex items-center gap-1.5 text-[14px] text-[#7E838A]"><MapPin size={14} /> {profile.city || 'Ort fehlt'} · {paceStr(profile.pace)} /km · {profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport'}</p>
       </div>
       <div className="mt-5 px-4"><Segmented value={view} onChange={setView} label="Profilbereich" options={[{ value: 'stats', label: 'Statistik', icon: TrendingUp }, { value: 'me', label: 'Profil', icon: Pencil }]} /></div>
-      <AnimatePresence mode="wait" initial={false}>
-        {view === 'stats' ? <motion.div key="s" exit={{ opacity: 0 }}><StatsView /></motion.div> : <motion.div key="m" exit={{ opacity: 0 }}><MyProfileView onPreview={() => setPreview(true)} onAccounts={() => setAccounts(true)} /></motion.div>}
-      </AnimatePresence>
+      <div className={view === 'stats' ? '' : 'hidden'}><StatsView /></div>
+      <div className={view === 'me' ? '' : 'hidden'}><MyProfileView onPreview={() => setPreview(true)} onAccounts={() => setAccounts(true)} /></div>
       <Sheet open={preview} onClose={() => setPreview(false)} title="So sehen dich andere" subtitle={profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport & Community'}>
         <div className="px-4 pt-1"><ProfileFlow p={self} me={profile} mode={profile.mode} preview /></div>
       </Sheet>
@@ -5549,7 +5549,7 @@ export default function App() {
   const [restoring, setRestoring] = useState(() => CLOUD && typeof location !== 'undefined' && /access_token|refresh_token|[?&]code=/.test(location.hash + location.search));
   const [origin, setOriginState] = useState({ pos: null, approx: true, asked: false });
   const setOrigin = useCallback((patch) => setOriginState((o) => ({ ...o, ...(typeof patch === 'function' ? patch(o) : patch) })), []);
-  const [safeTop, setSafeTop] = useState(54);
+  const [_safeTop, setSafeTop] = useState(54);
   const probe = useRef(null);
 
   // Refs für Timer & Persistenz (immer aktueller Stand, keine veralteten Closures)
@@ -6045,15 +6045,12 @@ export default function App() {
   };
 
   const depth = stack.length;
-  // Hintergrund-Feder: 0,95 bei offenem Sheet → 1; folgt beim Herunterziehen direkt dem Finger (sheetPull)
+  // Hintergrund bei offenem Sheet nur abdunkeln (opacity) – kein Skalieren des ganzen DOMs; folgt beim Ziehen dem Finger
   const sunk = depth > 0;
   const sinkMv = useMotionValue(0);
-  useEffect(() => { const c = animate(sinkMv, sunk ? 1 : 0, { type: 'spring', stiffness: 260, damping: 30, restDelta: 0.0005 }); return () => c.stop(); }, [sunk, sinkMv]);
-  const yOff = Math.max(10, safeTop - 8);
-  const rootScale = useTransform([sinkMv, sheetPull], ([s, p]) => 1 - 0.05 * s * (1 - p));
-  const rootY = useTransform([sinkMv, sheetPull], ([s, p]) => yOff * s * (1 - p));
-  const rootDim = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, 0.18 * s * (1 - p)));
-  const surfaceRadius = depth > 0 || !compact ? 28 : 0;
+  useEffect(() => { const c = animate(sinkMv, sunk ? 1 : 0, SHEET_IN); return () => c.stop(); }, [sunk, sinkMv]);
+  const rootDim = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, 0.22 * s * (1 - p)));
+  const surfaceRadius = compact ? 0 : 28;
   const introDone = (next) => { ds.setDevice({ introSeen: true }); setPhase(next); };
   const showStatus = !compact;
   return (
@@ -6063,7 +6060,7 @@ export default function App() {
       <SheetCtx.Provider value={sheetCtx}>
         <LayerCtx.Provider value={layer}>
           <AppCtx.Provider value={ctx}>
-            <motion.div className="absolute inset-0 overflow-hidden" style={{ borderRadius: surfaceRadius, transformOrigin: '50% 0%', scale: rootScale, y: rootY }}>
+            <motion.div className="absolute inset-0 overflow-hidden" style={{ borderRadius: surfaceRadius }}>
               <AnimatePresence mode="wait" initial={false}>
                 {(phase === 'intro' || phase === 'replay') && (
                   <motion.div key="intro" className="absolute inset-0" exit={{ opacity: 0, scale: 1.06, transition: { duration: 0.55, ease: EASE } }}>
@@ -6084,7 +6081,7 @@ export default function App() {
                 {phase === 'app' && profile && data && (
                   <motion.div key="app" className="ambient absolute inset-0" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, ease: EASE }}>
                     {['home', 'community', 'matches', 'profile'].map((t) => visited.has(t) && (
-                      <div key={t} className={`absolute inset-0 transition-opacity duration-300 ${tab === t ? 'opacity-100' : 'pointer-events-none invisible opacity-0'}`} aria-hidden={tab !== t}>
+                      <div key={t} className={`absolute inset-0 ${tab === t ? '' : 'pointer-events-none invisible'}`} aria-hidden={tab !== t}>
                         {t === 'home' && <HomeTab />}
                         {t === 'community' && <CommunityTab active={tab === 'community'} />}
                         {t === 'matches' && <MatchesTab active={tab === 'matches'} />}
