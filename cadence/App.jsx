@@ -1913,6 +1913,11 @@ const CSS = `
 .skel::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.7) 50%,rgba(255,255,255,0) 80%);transform:translateX(-100%);animation:cadShimmer 1.35s ease-in-out infinite}
 .skel.done::after{display:none}
 @keyframes cadShimmer{to{transform:translateX(100%)}}
+.wm-shine-fast::after{animation-duration:.55s;animation-delay:.08s}
+.cmp-clip{clip-path:inset(0 calc(100% - var(--split)) 0 0);-webkit-clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.cmp-handle{transform:translateX(var(--split))}
+.cmp[data-anim='1'] .cmp-clip{transition:clip-path .38s cubic-bezier(.22,1,.36,1),-webkit-clip-path .38s cubic-bezier(.22,1,.36,1)}
+.cmp[data-anim='1'] .cmp-handle{transition:transform .38s cubic-bezier(.22,1,.36,1)}
 @keyframes cadPing{0%{transform:scale(1);opacity:.7}75%,100%{transform:scale(2.6);opacity:0}}
 @keyframes cadHalo{0%{transform:scale(.6);opacity:.55}100%{transform:scale(3.2);opacity:0}}
 @keyframes cadSpin{to{transform:rotate(360deg)}}
@@ -2332,23 +2337,28 @@ function Wordmark({ height = 18, color = C.ink, className = '' }) {
 function LaunchIntro({ onDone }) {
   const reduce = useReducedMotion();
   const [stage, setStage] = useState(0);
-  const doneRef = useRef(onDone); doneRef.current = onDone;
+  const doneRef = useRef(onDone); doneRef.current = onDone; const fired = useRef(false);
   useEffect(() => {
-    const t1 = setTimeout(() => setStage(1), reduce ? 0 : 620);
-    const t2 = setTimeout(() => doneRef.current(), reduce ? 450 : 1200);
+    const t1 = setTimeout(() => setStage(1), reduce ? 0 : 520);
+    const t2 = setTimeout(() => { if (!fired.current) { fired.current = true; doneRef.current(); } }, reduce ? 450 : 1150);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [reduce]);
   return (
     <motion.div className="absolute inset-0 z-[80] flex items-center justify-center" style={{ background: C.bg }} aria-hidden="true"
-      initial={false} exit={{ opacity: 0, transition: { duration: 0.38, ease: EASE } }}>
+      initial={false} exit={{ opacity: 0, scale: reduce ? 1 : 1.02, transition: { duration: 0.3, ease: EASE } }}>
+      {!reduce && stage === 0 && [0, 1].map((i) => (
+        <motion.span key={`ring${i}`} className="pointer-events-none absolute h-[120px] w-[120px] rounded-full" style={{ border: '1px solid rgba(24,26,29,0.10)' }}
+          initial={{ scale: 0.55, opacity: 0 }} animate={{ scale: [0.55, 1.55], opacity: [0.9, 0] }}
+          transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1], delay: i * 0.28, repeat: 1, repeatDelay: 0 }} />
+      ))}
       <AnimatePresence initial={false}>
         {stage === 0 ? (
           <motion.span key="a" className="absolute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.2, ease: EASE }}>
             <MetronomeA size={78} swing={1} swingOpts={{ frames: [0, 15, -15, 0], times: [0, 0.32, 0.74, 1], duration: 560 }} />
           </motion.span>
         ) : (
-          <motion.span key="w" className="absolute" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}>
-            <Wordmark height={30} />
+          <motion.span key="w" className="absolute" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: EASE }}>
+            <span className="relative block"><Wordmark height={30} />{!reduce && <span className="wm-shine wm-shine-fast pointer-events-none absolute inset-0" />}</span>
           </motion.span>
         )}
       </AnimatePresence>
@@ -4842,7 +4852,7 @@ function HomeTab() {
   const spot = daily.remaining[0] || null;
   const planned = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > Date.now()).length;
   return (
-    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
+    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 128px)' }}>
       <div className="flex items-center gap-2 px-4">
         <Press scale={0.92} onClick={() => setTab('profile')} aria-label="Zum Profil" className="rounded-full"><Avatar src={profile.photos[0]} name={profile.name} size={40} ring /></Press>
         <div className="flex-1" />
@@ -6534,6 +6544,103 @@ function Badge3D({ b }) {
     </button>
   );
 }
+/* ── Trainings-Säulen als Image-Accordion: reines Flex-Grow per CSS-Transition, keine layout-Projektion ─────────────── */
+const num0 = (v) => (Number.isFinite(+v) ? +v : 0);
+function PillarAccordion({ tr, profile }) {
+  const [on, setOn] = useState(0);
+  const g = (profile && profile.goal) || { type: 'km', value: 42 };
+  const week = num0(tr && tr.weekKm); const sess = num0(tr && tr.sessions); const sGoal = Math.max(1, num0(tr && tr.sessionsGoal) || 1);
+  const mins = num0(tr && tr.minutes); const hasPace = !!(tr && tr.hasPace) && num0(tr.avgPace) > 0;
+  const kmGoal = g.type === 'km' ? Math.max(1, num0(g.value)) : Math.max(1, num0(tr && tr.kmGoal) || 1);
+  const items = [
+    { k: 'Distanz', img: P.streetRun, v: de(week), u: 'km', s: `${Math.round(clamp((week / kmGoal) * 100, 0, 999))} % vom Wochenziel` },
+    { k: 'Tempo', img: P.trackAerial, v: hasPace ? paceStr(tr.avgPace) : '–', u: '/km', s: hasPace ? 'Ø-Pace · 14 Tage' : 'Noch kein Lauf mit Pace' },
+    { k: 'Konstanz', img: P.runSunrise, v: String(sess), u: `/ ${sGoal}`, s: `${sess === 1 ? 'Einheit' : 'Einheiten'} in 7 Tagen` },
+    { k: 'Intensität', img: P.ropes, v: hm(mins).replace(/ (h|min)$/, ''), u: mins >= 60 ? 'h' : 'min', s: 'Trainingszeit diese Woche' },
+  ];
+  return (
+    <section className="mt-3 flex h-[210px] gap-1.5 overflow-hidden rounded-[28px]" style={{ contain: 'layout paint' }} aria-label="Trainings-Säulen">
+      {items.map((x, i) => {
+        const act = i === on;
+        return (
+          <button key={x.k} type="button" aria-pressed={act} aria-label={`${x.k}: ${x.v} ${x.u}`}
+            onClick={() => { if (!act) { Haptics.tap(); setOn(i); } }}
+            className="relative min-w-0 overflow-hidden rounded-[22px] text-left"
+            style={{ flexGrow: act ? 3.4 : 1, flexBasis: 0, transition: 'flex-grow 420ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+            <Photo id={x.img} className="absolute inset-0" />
+            <span aria-hidden className="absolute inset-0" style={{ background: act ? 'linear-gradient(180deg,rgba(24,26,29,.05),rgba(24,26,29,.72))' : 'rgba(24,26,29,.42)' }} />
+            <span className="absolute bottom-3 left-3 right-3 text-white"
+              style={{ opacity: act ? 1 : 0, transform: `translateY(${act ? 0 : 8}px)`, transition: 'opacity 260ms ease 140ms, transform 360ms cubic-bezier(0.22, 1, 0.36, 1) 120ms' }}>
+              <span className="block text-[11.5px] font-semibold uppercase tracking-[0.08em] opacity-80">{x.k}</span>
+              <span className="tnum block text-[30px] font-semibold leading-tight tracking-[-0.03em]">{x.v}<span className="ml-1 text-[13px] font-medium opacity-80">{x.u}</span></span>
+              <span className="block truncate text-[12px] opacity-80">{x.s}</span>
+            </span>
+            <span aria-hidden className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-white [writing-mode:vertical-rl] rotate-180"
+              style={{ opacity: act ? 0 : 0.9, transition: 'opacity 200ms ease' }}>{x.k}</span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+/* ── Vorher/Nachher: Ist-Stand vs. Wochenziel – Ziehen setzt nur --split (0 React-Re-Renders) ─────────────── */
+function GoalCompare({ tr, profile }) {
+  const card = useRef(null); const drag = useRef(null);
+  const g = (profile && profile.goal) || { type: 'km', value: 42 };
+  const isKm = g.type !== 'sessions';
+  const cur = isKm ? num0(tr && tr.weekKm) : num0(tr && tr.sessions); const goal = Math.max(1, num0(g.value));
+  const hasPace = !!(tr && tr.hasPace) && num0(tr.avgPace) > 0; const tPace = num0(profile && profile.pace) || 330;
+  const pct = Math.round(clamp((cur / goal) * 100, 0, 999));
+  const setSplit = (v, anim = false) => {
+    const el = card.current; if (!el) return;
+    el.dataset.anim = anim ? '1' : '0';
+    el.style.setProperty('--split', `${clamp(v, 0, 100)}%`);
+  };
+  const fromX = (x) => { const r = drag.current; if (!r || !(r.width > 0)) return; setSplit(((x - r.left) / r.width) * 100); };
+  const down = (e) => { const el = card.current; if (!el) return; drag.current = el.getBoundingClientRect(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } fromX(e.clientX); };
+  const move = (e) => { if (drag.current) fromX(e.clientX); };
+  const up = () => { drag.current = null; };
+  const side = (dark, label, val, unit, sub, sub2) => (
+    <div className={`absolute inset-0 flex flex-col justify-between p-4 ${dark ? 'ink' : 'bg-[#F3F1EC] text-[#181A1D]'} ${dark ? '' : 'items-end text-right'}`}>
+      <span className={`text-[11.5px] font-semibold uppercase tracking-[0.08em] ${dark ? 'text-white/70' : 'text-[#7E838A]'}`}>{label}</span>
+      <div>
+        <span className="tnum block text-[38px] font-semibold leading-none tracking-[-0.04em]">{val}<span className={`ml-1 text-[14px] font-medium ${dark ? 'text-white/70' : 'text-[#7E838A]'}`}>{unit}</span></span>
+        <span className={`mt-1 block text-[12.5px] ${dark ? 'text-white/75' : 'text-[#5E6168]'}`}>{sub}</span>
+        <span className={`tnum block text-[12.5px] ${dark ? 'text-white/75' : 'text-[#5E6168]'}`}>{sub2}</span>
+      </div>
+    </div>
+  );
+  return (
+    <section className="card rim mt-3 rounded-[28px] p-3">
+      <div className="flex items-center justify-between px-1 pb-2">
+        <p className="text-[15px] font-semibold">Wochenziel vs. Aktuell</p>
+        <span className="tnum text-[12px] text-[#7E838A]">{pct} % erreicht</span>
+      </div>
+      <div ref={card} className="cmp relative h-[164px] select-none overflow-hidden rounded-[22px]" style={{ '--split': '50%', touchAction: 'pan-y' }} data-anim="0">
+        {side(false, 'Ziel', isKm ? de(goal, 0) : String(goal), isKm ? 'km' : 'Sessions', 'pro Woche', `Ziel-Pace ${paceStr(tPace)} /km`)}
+        <div className="cmp-clip absolute inset-0">
+          {side(true, 'Aktuell', isKm ? de(cur) : String(cur), isKm ? 'km' : 'Sessions', 'letzte 7 Tage', hasPace ? `Ø-Pace ${paceStr(tr.avgPace)} /km` : 'Noch keine Lauf-Pace')}
+        </div>
+        <div className="cmp-handle pointer-events-none absolute inset-0">
+          <div className="absolute inset-y-0 left-0 w-px -translate-x-1/2 bg-white/80 shadow-[0_0_0_.5px_rgba(24,26,29,.15)]" />
+          <div role="slider" aria-label="Vergleich verschieben" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} tabIndex={0}
+            onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            onKeyDown={(e) => { if (e.key === 'ArrowLeft') setSplit(15, true); if (e.key === 'ArrowRight') setSplit(85, true); }}
+            className="pointer-events-auto absolute left-0 top-1/2 flex h-[44px] w-[26px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-white/85 shadow-[0_6px_16px_-6px_rgba(24,26,29,.45)]"
+            style={{ touchAction: 'none' }}>
+            <span className="h-[18px] w-[2px] rounded-full bg-[#181A1D]/40" />
+          </div>
+        </div>
+      </div>
+      <div className="mt-2 flex justify-between px-1">
+        <button type="button" onClick={() => { Haptics.tap(); setSplit(85, true); }} className="tap rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#181A1D]">← Aktuell</button>
+        <button type="button" onClick={() => { Haptics.tap(); setSplit(15, true); }} className="tap rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#181A1D]">Ziel →</button>
+      </div>
+    </section>
+  );
+}
+
 function StatsView() {
   const { profile, training: tr, data, sessions, openWatch, hub } = useApp();
   if (!(IS_NATIVE && profile.watch) && !tr.hasData) {
@@ -6577,6 +6684,8 @@ function StatsView() {
           </div>
         ))}
       </div>
+      <PillarAccordion tr={tr} profile={profile} />
+      <GoalCompare tr={tr} profile={profile} />
       <RivalryCard className="mt-3" />
       <PerformanceChart tr={tr} />
       {tr.hasHr && <HRZones tr={tr} />}
