@@ -523,7 +523,10 @@ function analyzeWorkout(a, profile, tr) {
   const note = (a.note && typeof a.note === 'string' ? a.note : `${s1}${hrTxt} ${s2}`).slice(0, 600);
   return { effort, zone, note, pace, kmh, steps, maxKmh, hr, km, min };
 }
-const withAnalysis = (a, profile, tr) => { const r = analyzeWorkout(a, profile, tr); return { ...a, steps: r.steps, rpe: r.effort, note: r.note }; };
+const withAnalysis = (a, profile, tr) => {
+  const r = analyzeWorkout(a, profile, tr);
+  return { ...a, steps: r.steps, rpe: r.effort, note: r.note, cal: actCal(a, profile && profile.body), rec: recoveryHours(r.effort) };
+};
 function trainingFrom(profile, acts, hk) {
   const goal = profile.goal || { type: 'km', value: 42 };
   const sessionsGoal = goal.type === 'sessions' ? goal.value : clamp(Math.round(goal.value / 8), 2, 7);
@@ -634,12 +637,12 @@ const geoAllowed = () => {
    5 · BROWSER-DIENSTE: Bilder, Kalender, Zwischenablage, Passwörter
    ──────────────────────────────────────────────────────────────────────────── */
 /** Foto clientseitig auf max. 600 px verkleinern (JPEG), damit localStorage nie überläuft. */
-async function compressImage(file, max = 600, quality = 0.8) {
+async function compressImage(file, max = 600, quality = 0.8, byWidth = false) {
   if (!file || !/^image\//.test(file.type || 'image/')) throw new Error('type');
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('decode')); i.src = url; });
-    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const s = Math.min(1, max / Math.max(1, byWidth ? img.naturalWidth : Math.max(img.naturalWidth, img.naturalHeight)));
     const w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, w, h);
@@ -754,7 +757,7 @@ class LocalStore {
 }
 const EMPTY_PROFILE = () => ({
   name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 42 },
-  prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0, username: '', human: false,
+  prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0, username: '', human: false, body: {}, tier: 'bronze',
 });
 /** Gespeicherte Werte über Defaults legen – null/undefined und falsche Typen (Array/Objekt) behalten den Default. */
 function withDefaults(base, src) {
@@ -919,13 +922,22 @@ const profileToRow = (uid, p) => ({
   lat: p.coords ? roundCoord(p.coords.lat) : null, lng: p.coords ? roundCoord(p.coords.lng) : null,
   photos: (p.photos || []).filter((x) => /^https:/.test(x || '')), sports: p.sports || [], pace: p.pace || 330, goal: p.goal || null,
   prompts: (p.prompts || []).map((x) => ({ q: x.q, a: x.a })), mode: p.mode === 'dating' ? 'dating' : 'sport', watch: p.watch || null,
-  is_human_verified: !!p.human, onboarded: !!p.onboarded,
+  is_human_verified: !!p.human, onboarded: !!p.onboarded, highest_tier: TIER_IDS.includes(p.tier) ? p.tier : 'bronze',
 });
+/** Körperdaten → profile_body (RLS: nur die eigene Person) */
+const bodyToRow = (uid, b) => {
+  if (!b || typeof b !== 'object' || !Object.keys(b).length) return null;
+  const h = Math.round(num0(b.height_cm)); const w = Math.round(num0(b.weight_kg) * 10) / 10; const hr = Math.round(num0(b.resting_hr));
+  return { user_id: uid, height_cm: h >= 100 && h <= 250 ? h : null, weight_kg: w >= 30 && w <= 300 ? w : null, sex: ['male', 'female', 'diverse'].includes(b.sex) ? b.sex : 'male',
+    resting_hr: hr >= 35 && hr <= 110 ? hr : null, goal_focus: ['endurance', 'strength', 'hybrid', 'definition'].includes(b.goal_focus) ? b.goal_focus : 'hybrid' };
+};
+const bodyFromRow = (r) => (r ? { height_cm: r.height_cm ? String(r.height_cm) : '', weight_kg: r.weight_kg != null ? String(Number(r.weight_kg)) : '', sex: r.sex || 'male', resting_hr: r.resting_hr ? String(r.resting_hr) : '', goal_focus: r.goal_focus || 'hybrid' } : null);
 const profileFromRow = (r) => ({
   name: r.name || '', age: r.age ? String(r.age) : '', city: r.city || '', coords: r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null,
   photos: Array.isArray(r.photos) ? r.photos : [], sports: (Array.isArray(r.sports) ? r.sports : []).filter((s) => SPORTS[s]), pace: r.pace || 330,
   goal: r.goal && typeof r.goal === 'object' && r.goal.type ? r.goal : { type: 'km', value: 42 },
   prompts: Array.isArray(r.prompts) ? r.prompts.filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string') : [], mode: r.mode || 'sport', watch: r.watch || null, username: r.username || '', human: !!r.is_human_verified, onboarded: !!r.onboarded,
+  tier: typeof r.highest_tier === 'string' ? r.highest_tier : 'bronze',
 });
 /** Monats-Summen fürs 1v1 (Freund:innen sehen nur diese Zahlen, nie Rohdaten) */
 const monthFromRow = (r) => ({ key: typeof r.month_key === 'string' ? r.month_key : '', km: Number(r.month_km) || 0, steps: Number(r.month_steps) || 0, pace: Number(r.month_best_pace) > 0 ? Number(r.month_best_pace) : null, kmh: Number(r.month_max_kmh) || 0 });
@@ -1049,6 +1061,8 @@ class CloudBackend extends DataService {
       if (!ins.error) this.s.remove(`cloud.dirty.${uid}`);
     }
     this.lastRow = JSON.stringify(profileToRow(uid, profile));
+    if (!dirty) { const bq = await sb.from('profile_body').select('height_cm,weight_kg,sex,resting_hr,goal_focus').eq('user_id', uid).maybeSingle(); const bd = !bq.error && bodyFromRow(bq.data); if (bd) profile.body = bd; }
+    this.lastBody = JSON.stringify(bodyToRow(uid, profile.body));
     this.s.set(`profile.${uid}`, profile);
     this.s.set('cloud.session', { uid, email: user.email || null, provider: (user.app_metadata && user.app_metadata.provider) || 'email' });
     this.uid = uid;
@@ -1102,6 +1116,8 @@ class CloudBackend extends DataService {
   async updateProfile(uid, profile) {
     await super.updateProfile(uid, profile);
     const row = profileToRow(uid, profile); const key = JSON.stringify(row);
+    const bRow = bodyToRow(uid, profile.body); const bKey = JSON.stringify(bRow);
+    if (bRow && bKey !== this.lastBody) { try { const sb0 = await this.client(); const { error: be } = await sb0.from('profile_body').upsert(bRow); if (!be) this.lastBody = bKey; } catch { /* offline – nächster Versuch beim nächsten Speichern */ } }
     if (key === this.lastRow) return profile;
     let sb; try { sb = await this.client(); } catch { this.s.set(`cloud.dirty.${uid}`, true); throw new AuthError('network'); }
     const { error } = await sb.from('profiles').upsert(row);
@@ -1224,7 +1240,7 @@ class CloudBackend extends DataService {
   async uploadPhoto(uid, dataUrl) {
     const sb = await this.client();
     const blob = await (await fetch(dataUrl)).blob();
-    const path = `${uid}/${uuid()}.jpg`;
+    const path = `${uid}/${Date.now()}.jpg`;
     const { error } = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
     if (error) throw this._err(error);
     return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
@@ -1273,14 +1289,15 @@ class CloudBackend extends DataService {
   /** Eigene Aktivitäten (RLS: nur eigene Zeilen) der letzten 35 Tage. */
   async listActivities(uid) {
     const sb = await this.client();
-    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source,steps,max_kmh,avg_hr,rpe_effort,analysis_note,pr_label,pr_weight,pr_reps').eq('user_id', uid)
-      .or(`start_at.gte."${new Date(Date.now() - 35 * 86400000).toISOString()}",pr_weight.gt.0`).order('start_at', { ascending: false }).limit(400);
+    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source,steps,max_kmh,avg_hr,rpe_effort,analysis_note,pr_label,pr_weight,pr_reps,calories_kcal,recovery_hours').eq('user_id', uid)
+      .or(`start_at.gte."${new Date(Date.now() - 95 * 86400000).toISOString()}",pr_weight.gt.0`).order('start_at', { ascending: false }).limit(800);
     if (error) throw this._err(error);
     return (data || []).map((r) => ({
       id: r.ext_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'other', start: Date.parse(r.start_at), km: Number(r.km) || 0, min: Number(r.minutes) || 0,
       kcal: r.kcal == null ? null : Number(r.kcal), source: r.source, synced: true, steps: Number(r.steps) || 0, maxKmh: Number(r.max_kmh) || 0,
       hr: r.avg_hr == null ? null : Number(r.avg_hr), rpe: r.rpe_effort == null ? null : Number(r.rpe_effort), note: typeof r.analysis_note === 'string' ? r.analysis_note.slice(0, 600) : '',
       prLabel: typeof r.pr_label === 'string' ? r.pr_label.slice(0, 40) : '', prWeight: r.pr_weight == null ? null : Number(r.pr_weight), prReps: r.pr_reps == null ? null : Number(r.pr_reps),
+      cal: Number(r.calories_kcal) || 0, rec: Number(r.recovery_hours) || 0,
     })).filter((x) => Number.isFinite(x.start));
   }
   async saveActivities(uid, list) {
@@ -1295,6 +1312,7 @@ class CloudBackend extends DataService {
       analysis_note: typeof x.note === 'string' ? x.note.slice(0, 600) : '',
       pr_label: typeof x.prLabel === 'string' ? x.prLabel.trim().slice(0, 40) : '', pr_weight: num0(x.prWeight) > 0 && num0(x.prWeight) <= 1000 ? Math.round(num0(x.prWeight) * 10) / 10 : null,
       pr_reps: num0(x.prReps) >= 1 && num0(x.prReps) <= 100 ? Math.round(num0(x.prReps)) : null,
+      calories_kcal: clamp(Math.round(num0(x.cal)), 0, 20000), recovery_hours: clamp(Math.round(num0(x.rec)) || 12, 0, 96),
     })), { onConflict: 'user_id,ext_id' });
     if (error) throw this._err(error);
     return true;
@@ -1657,7 +1675,7 @@ const Haptics = (() => {
       label.click();
     } catch { /* ignore */ }
   };
-  const buzz = (p, kind = 'light') => { if (!enabled) return; if (triggerHaptic(kind)) return; if (typeof navigator !== 'undefined' && navigator.vibrate) { try { navigator.vibrate(p); } catch { /* ignore */ } } else ios(); };
+  const buzz = (p, kind = 'light') => { if (!enabled) return; if (triggerHaptic(kind)) return; if (typeof navigator !== 'undefined' && navigator.vibrate) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; /* ohne erste Nutzer-Geste blockt der Browser */ try { navigator.vibrate(p); } catch { /* ignore */ } } else ios(); };
   return { setEnabled(v) { enabled = !!v; }, tap: (kind) => buzz(8, kind || 'light'), pulse: () => buzz([12, 90, 12], 'success'), success: () => buzz([10, 60, 16], 'success') };
 })();
 const fx = {
@@ -1875,6 +1893,24 @@ const CSS = `
 @keyframes cadMet{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
 .ptr-on .ptr-body{transform:translate3d(0,var(--pull,0px),0)}
 .ptr-rel .ptr-body{transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.pcard{position:relative;overflow:hidden;isolation:isolate}
+.pcard-sweep::after{content:"";position:absolute;inset:-10% -70%;pointer-events:none;z-index:1;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.34) 50%,transparent 58%);transform:translateX(-62%);animation:cadSweep 6s cubic-bezier(.45,0,.2,1) infinite}
+@keyframes cadSweep{0%,58%{transform:translateX(-62%)}100%{transform:translateX(62%)}}
+.pcard-gold::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;box-shadow:inset 0 0 0 1px rgba(230,202,138,.55),inset 0 0 22px rgba(230,202,138,.22);opacity:.45;animation:cadGlow 4.8s ease-in-out infinite}
+@keyframes cadGlow{50%{opacity:1}}
+.apex-rim{position:relative;padding:1.5px;border-radius:29.5px;overflow:hidden;isolation:isolate}
+.apex-rim::before{content:"";position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;margin:-85% 0 0 -85%;z-index:-1;background:conic-gradient(from 0deg,#6E5A2E,#F3D892,#FFF6D8,#C9A24E,#6E5A2E,#E8C77A,#F3D892,#6E5A2E);animation:cadSpin 9s linear infinite}
+@keyframes cadSpin{to{transform:rotate(360deg)}}
+.pcard-wm{opacity:.14;filter:drop-shadow(0 1px 0 rgba(255,255,255,.18)) drop-shadow(0 -1px 0 rgba(0,0,0,.7))}
+.unlock-rings,.unlock-sparks{position:absolute;left:50%;top:46%;width:0;height:0;pointer-events:none}
+.unlock-rings span{position:absolute;left:-170px;top:-170px;width:340px;height:340px;border-radius:50%;border:1px solid;opacity:0;transform:scale(.4);animation:cadRing 2.6s cubic-bezier(.22,1,.36,1) infinite}
+@keyframes cadRing{0%{opacity:0;transform:scale(.4)}20%{opacity:.75}100%{opacity:0;transform:scale(1.5)}}
+.unlock-sparks i{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;opacity:0;transform:rotate(var(--a)) translateY(-40px);animation:cadSpark 1.4s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes cadSpark{0%{opacity:0;transform:rotate(var(--a)) translateY(-40px) scale(1)}15%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-200px) scale(.3)}}
+.unlock-sweep{position:relative;overflow:hidden}
+.unlock-sweep::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%);transform:translateX(-120%);animation:cadSweepOnce 1.4s cubic-bezier(.22,1,.36,1) .7s forwards}
+@keyframes cadSweepOnce{to{transform:translateX(120%)}}
+@media (prefers-reduced-motion:reduce){.pcard-sweep::after,.pcard-gold::before,.apex-rim::before,.unlock-rings span,.unlock-sparks i,.unlock-sweep::after{animation:none}.unlock-sparks,.unlock-rings{display:none}}
 @media (prefers-reduced-motion:reduce){.scrub-draw{animation:none;stroke-dashoffset:0}.ptr-on .ptr-body{transform:none}.ptr-busy .met-needle{animation:none}.seg-pill,.seg-pill.seg-drag{transition:none}}
 .cmp-clip{clip-path:inset(0 calc(100% - var(--split)) 0 0);-webkit-clip-path:inset(0 calc(100% - var(--split)) 0 0)}
 .cmp-handle{transform:translateX(var(--split))}
@@ -3226,17 +3262,18 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
   const onFile = async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
     if (!f) return;
-    if (!/^image\/(jpeg|png|webp|heic|heif|gif|avif)$/i.test(f.type || '') && !/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(f.name || '')) { notify('Bitte ein Foto wählen (JPG, PNG oder HEIC)', Camera); return; }
-    if (f.size > 10 * 1024 * 1024) { notify('Das Foto ist zu groß (max. 10 MB)', Camera); return; }
     setBusy(true);
     try {
-      const small = await compressImage(f, 600, 0.8); // Canvas, max. 600 px, JPEG 0.8
-      const url = ds.cloud ? await ds.uploadPhoto(uid, small) : small; // Cloud: Storage-Bucket „avatars“/<uid>/
+      const url = await uploadProfilePhoto(f, uid); // Canvas: max. 900 px Breite, JPEG 0.82 → Bucket „avatars“/<uid>/
       onChange([...photos, url].slice(0, max));
-    } catch (x) { notify(x && x.code ? 'Upload fehlgeschlagen – bitte erneut versuchen' : 'Dieses Bild konnte nicht gelesen werden', Camera); }
+    } catch (x) { notify(photoErr(x), Camera); }
     finally { setBusy(false); }
   };
-  const drop = (i) => { const src = photos[i]; onChange(photos.filter((_, j) => j !== i)); if (ds.cloud) ds.removePhoto(uid, src).catch(() => {}); };
+  const last = photos.length <= 1;
+  const drop = (i) => {
+    if (last) { notify('Mindestens 1 Profilfoto erforderlich – lade erst ein neues hoch', Camera); return; }
+    const src = photos[i]; onChange(photos.filter((_, j) => j !== i)); if (ds.cloud) ds.removePhoto(uid, src).catch(() => {});
+  };
   const slot = (i, big) => {
     const src = photos[i];
     const cls = `relative overflow-hidden rounded-[22px] ${big ? 'row-span-2' : ''}`;
@@ -3246,7 +3283,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
           <Photo id={src} className="absolute inset-0" eager />
           {i > 0 && <button type="button" onClick={() => onChange([src, ...photos.filter((_, j) => j !== i)])} className="glass-ph tap absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-semibold">Als Hauptfoto</button>}
           {i === 0 && <span className="glass-ph absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-semibold">Hauptfoto</span>}
-          <button type="button" aria-label="Foto entfernen" onClick={() => drop(i)} className="glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full"><X size={15} /></button>
+          <button type="button" aria-label={last ? 'Letztes Foto – mindestens 1 Profilfoto erforderlich' : 'Foto entfernen'} aria-disabled={last} onClick={() => drop(i)} className={`glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full ${last ? 'opacity-40' : ''}`}><X size={15} /></button>
         </div>
       );
     }
@@ -3272,7 +3309,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     <div>
       <div className="grid h-[236px] grid-cols-[1.45fr_1fr] grid-rows-2 gap-2.5">{[0, 1, 2].map((i) => slot(i, i === 0))}</div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <p className="mt-2 px-1 text-[12px] text-[#A7ABB1]">Fotos werden auf deinem Gerät auf max. 600 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
+      <p className="mt-2 px-1 text-[12px] text-[#A7ABB1]">{photos.length === 1 ? 'Mindestens 1 Profilfoto erforderlich – zum Ersetzen erst ein neues hochladen. ' : !photos.length ? 'Mindestens 1 Foto ist Pflicht. ' : ''}Fotos werden auf deinem Gerät auf max. 900 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
     </div>
   );
 }
@@ -3439,6 +3476,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const nextStep = async () => {
     if (step === 1) {
       const e = {};
+      if (!(profile.photos || []).length) e.photos = 'Mindestens 1 Foto hinzufügen – erst dann geht es weiter.';
       if (profile.name.trim().length < 2) e.name = 'Bitte gib deinen Vornamen ein.';
       if (!USERNAME_RE.test(profile.username || '')) e.username = 'Wähle deinen @Benutzernamen (3–20 Zeichen: a–z, 0–9, . und _).';
       else if (uState === 'taken') e.username = `@${profile.username} ist bereits vergeben.`;
@@ -3446,7 +3484,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       const age = Number(profile.age);
       if (!Number.isFinite(age) || age < 18 || age > 99) e.age = 'CADENCE ist ab 18 Jahren.';
       if (profile.city.trim().length < 2) e.city = 'Wo trainierst du? Stadt eingeben oder Standort nutzen.';
-      if (Object.keys(e).length) { fail(e); return; }
+      if (Object.keys(e).length) { fail(e); if (e.photos && body.current) body.current.scrollTop = 0; return; }
       if (!profile.coords) {
         setBusy(true);
         const c = await Geo.geocodeCity(profile.city.trim());
@@ -3491,6 +3529,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
             {step === 1 && (
               <div className="flex flex-col gap-4">
                 <PhotoPicker photos={profile.photos} onChange={(photos) => set({ photos })} notify={notify} />
+                {err.photos && <p role="alert" className="-mt-2 px-1 text-[13px] font-medium text-[#D70015]">{err.photos}</p>}
                 <Field label="Vorname" value={profile.name} onChange={(e) => set({ name: e.target.value.slice(0, 24) })} error={err.name} shake={err.name ? shake : 0} autoComplete="given-name" placeholder="Dein Vorname" />
                 <UsernameField value={profile.username || ''} uid={uid} onChange={(v) => set({ username: v })} onStatus={setUState} error={err.username} shake={err.username ? shake : 0} />
                 <Field label="Alter" type="number" inputMode="numeric" min={18} max={99} value={profile.age} onChange={(e) => set({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} error={err.age} shake={err.age ? shake : 0} placeholder="z. B. 29" />
@@ -3502,6 +3541,8 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
               <div>
                 <SportPace p={profile} set={set} />
                 {err.sports && <p role="alert" className="mt-3 px-1 text-[13px] font-medium text-[#D70015]">{err.sports}</p>}
+                <p className="mb-2 mt-7 text-[16px] font-semibold">Körperdaten <span className="text-[13px] font-medium text-[#7E838A]">(Privat – nur für deine Berechnungen)</span></p>
+                <BodyDataForm p={profile} set={set} />
               </div>
             )}
             {step === 3 && (
@@ -3517,7 +3558,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       </div>
       <div className="relative z-[2] shrink-0 px-5 pt-2" style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), var(--bot)) + 14px)' }}>
         <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
-          {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? 'CADENCE starten' : <>Weiter <ArrowRight size={18} /></>}
+          {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? 'CADENCE starten' : step === 1 && !(profile.photos || []).length ? <><Camera size={18} /> Mindestens 1 Foto hinzufügen</> : <>Weiter <ArrowRight size={18} /></>}
         </Press>
         {step === 4 && !profile.watch && <p className="mt-2 text-center text-[12px] text-[#A7ABB1]">Kann jederzeit später verbunden werden</p>}
       </div>
@@ -3991,6 +4032,7 @@ function LiveSessionSheet({ open, onClose }) {
     bike ? { k: 'Aktuell', v: de(cur * 3.6), u: 'km/h' } : { k: 'Aktuelle Pace', v: cur > 0.5 && 1000 / cur < 1200 ? paceStr(1000 / cur) : '–:–', u: '/km' },
     bike ? { k: 'Ø-Tempo', v: secs > 0 ? de((km / secs) * 3600) : '0,0', u: 'km/h' } : { k: 'Ø-Pace', v: km >= 0.05 && secs / km < 3600 ? paceStr(secs / km) : '–:–', u: '/km' },
     bike ? null : { k: 'Tempo', v: de(cur * 3.6), u: 'km/h' },
+    { k: 'Kalorien', v: calcActivityCalories({ sport: s.sport, km, min: secs / 60 }, profile.body).toLocaleString('de-DE'), u: 'kcal' },
     { k: 'Top-Speed', v: de(s.top * 3.6), u: 'km/h' },
     bike ? null : { k: 'Schritte', v: liveSteps(s).toLocaleString('de-DE'), u: '' },
   ].filter(Boolean) : [];
@@ -4121,6 +4163,9 @@ function WorkoutSheet({ act, onClose }) {
     r.maxKmh > 0 && { k: 'Top-Speed', v: de(r.maxKmh), u: 'km/h' },
     r.steps > 0 && { k: 'Schritte', v: r.steps.toLocaleString('de-DE'), u: '' },
     r.hr && { k: 'Ø-Puls', v: String(r.hr), u: 'bpm' },
+    { k: 'Kalorien', v: actCal(a, profile.body).toLocaleString('de-DE'), u: 'kcal' },
+    { k: 'Belastung', v: de(r.effort), u: '/10' },
+    { k: 'Erholung', v: String(num0(a.rec) > 0 ? Math.round(num0(a.rec)) : recoveryHours(r.effort)), u: 'Std.' },
   ].filter(Boolean);
   const src = a.source === 'gps' ? 'Live-GPS' : a.source === 'gpx' ? '.GPX' : a.source === 'health' ? 'Apple Health' : 'Manuell';
   return (
@@ -4156,7 +4201,7 @@ function WorkoutSheet({ act, onClose }) {
           <div className="card rim mt-3 flex items-center gap-3 rounded-[22px] p-4">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#181A1D] text-white"><Medal size={18} /></span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold">{a.prLabel} · {kgStr(a.prWeight)} × {Math.round(num0(a.prReps)) || 1}</span>
-              <span className="text-[12px] text-[#7E838A]">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
+              <span className="text-[12px] text-[#7E838A]">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{num0((profile.body || {}).weight_kg) > 30 ? ` · ${de(e1rm(a.prWeight, a.prReps) / num0(profile.body.weight_kg), 2)}× KG` : ''}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
             <span className="shrink-0 rounded-full bg-[rgba(24,26,29,.07)] px-2.5 py-1 text-[11.5px] font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
           </div>
         )}
@@ -4981,7 +5026,7 @@ function HomeTab() {
       </div>
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
       <SummaryCard />
-      <AthleteIndexCard className="mx-4 mt-4" />
+      <AthleteIndexCard className="mx-4 mt-4" watch />
       <ProofStrip />
       <PulseCard />
       <RivalryCard className="mx-4 mt-4" />
@@ -6026,7 +6071,7 @@ function dailyProfiles(profile, data, now = Date.now()) {
   const likes = data.likes || {}, passes = data.passes || {}, matches = data.matches || {}, blocked = data.blocked || {};
   // Cloud: echte Profile aus Supabase · Demo-Modus: kuratierte Demo-Community
   const base = CLOUD ? [...PEERS.values()].filter((p) => p.candidate) : POOL;
-  const pool = base.filter((p) => !blocked[p.id]).filter((p) => (profile.mode === 'dating' ? p.dating : true))
+  const pool = base.filter((p) => !blocked[p.id] && Array.isArray(p.photos) && p.photos.some(Boolean)) // Matching nur mit mind. 1 Profilfoto.filter((p) => (profile.mode === 'dating' ? p.dating : true))
     .filter((p) => { const m = matches[p.id]; return !m || (m.day === key && m.via !== 'seed'); })
     .filter((p) => { const l = likes[p.id]; return !l || l.day === key; })
     .filter((p) => { const s = passes[p.id]; return !s || s.day === key || now - s.at > 3 * 86400000; });
@@ -6300,6 +6345,7 @@ function MatchesTab({ active }) {
   return (
     <>
       <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 244px)' }}>
+        <PhotoNudge className="mb-4" />
         <div className="flex items-end justify-between gap-3 px-1">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-[#7E838A]">
@@ -6981,50 +7027,376 @@ function GymPRCard({ acts }) {
   );
 }
 
-/* Athleten-Index 0–99: nur aus echten Aktivitäten der letzten 28 Tage (Konstanz, Umfang, Tempo/Intensität, Vielfalt) */
-const INDEX_TIERS = [[90, 'Obsidian'], [75, 'Titan'], [60, 'Platin'], [40, 'Silber'], [0, 'Stahl']];
-function athleteIndex(acts, now = Date.now()) {
-  const list = (acts || []).filter((a) => a && Number.isFinite(a.start) && a.start <= now + 60000 && now - a.start < 28 * 86400000);
-  if (!list.length) return { score: 0, parts: [0, 0, 0, 0], n: 0 };
-  const days = new Set(list.map((a) => startOfDay(a.start).getTime())).size;
-  const kon = clamp(days / 12, 0, 1);
-  const vol = clamp(list.reduce((s, a) => s + Math.max(0, num0(a.min)), 0) / 4 / 180, 0, 1);
-  const paces = list.filter((a) => isRun(a) && a.km >= 1).map((a) => (a.min * 60) / a.km).filter((p) => p >= 150 && p <= 1200);
-  const rpes = list.map((a) => num0(a.rpe)).filter((v) => v >= 1);
-  const tem = paces.length ? clamp((450 - Math.min(...paces)) / 225, 0, 1) : rpes.length ? clamp(rpes.reduce((s, v) => s + v, 0) / rpes.length / 9, 0, 1) * 0.8 : 0;
-  const vie = clamp(new Set(list.map((a) => a.sport)).size / 3, 0, 1);
-  const score = Math.round(clamp(15 + 84 * (0.32 * kon + 0.28 * vol + 0.22 * tem + 0.18 * vie), 0, 99));
-  return { score, parts: [kon, vol, tem, vie].map((v) => Math.round(v * 99)), n: list.length };
+/* ── Prestige-Index (Hard-Challenge, 7 Stufen) ─────────────────────────────── */
+const INDEX_TIERS = [
+  { id: 'bronze', name: 'BRONZE', min: 0, max: 19, dark: false, bg: 'linear-gradient(135deg,#E7D5C6 0%,#C8A487 52%,#B08362 100%)', border: 'rgba(130,82,48,0.32)', accent: '#6B3E20', badge: 'Grundstein' },
+  { id: 'silber', name: 'SILBER', min: 20, max: 34, dark: false, bg: 'linear-gradient(135deg,#F1F3F6 0%,#D8DDE5 52%,#BFC7D3 100%)', border: 'rgba(90,102,120,0.28)', accent: '#374151', badge: 'Im Takt' },
+  { id: 'gold', name: 'GOLD', min: 35, max: 49, dark: false, bg: 'linear-gradient(135deg,#F6E9C8 0%,#DEC17D 52%,#C39D4B 100%)', border: 'rgba(158,118,38,0.36)', accent: '#6E4E12', badge: 'Konstanz' },
+  { id: 'platin', name: 'PLATIN', min: 50, max: 64, dark: false, bg: 'linear-gradient(135deg,#FFFFFF 0%,#E5E9F0 48%,#C7D0DE 100%)', border: 'rgba(110,126,152,0.40)', accent: '#1F2937', badge: 'Performance' },
+  { id: 'titan', name: 'TITAN', min: 65, max: 79, dark: true, bg: 'linear-gradient(135deg,#3A404A 0%,#23272F 55%,#171A20 100%)', border: 'rgba(210,220,235,0.26)', accent: '#E5EAF2', badge: 'Elite-Basis' },
+  { id: 'obsidian', name: 'OBSIDIAN', min: 80, max: 91, dark: true, bg: 'linear-gradient(135deg,#1A1D24 0%,#0E1014 55%,#1C1914 100%)', border: 'rgba(214,182,114,0.42)', accent: '#E6CA8A', badge: 'Meisterklasse' },
+  { id: 'apex', name: 'APEX', min: 92, max: 99, dark: true, bg: 'linear-gradient(135deg,#0B0C0F 0%,#1A1712 45%,#090A0D 100%)', border: 'rgba(232,199,122,0.68)', accent: '#F3D892', badge: 'End-Level' },
+];
+const TIER_IDS = INDEX_TIERS.map((t) => t.id);
+const tierRank = (id) => Math.max(0, TIER_IDS.indexOf(id));
+const tierOf = (score) => INDEX_TIERS.find((t) => num0(score) >= t.min && num0(score) <= t.max) || INDEX_TIERS[0];
+const VERIFIED_SRC = new Set(['gps', 'health', 'healthkit', 'gpx', 'watch']);
+const actT = (a) => (a && Number.isFinite(+a.start) ? +a.start : NaN);
+/** Kalibrierter Hard-Challenge-Index (APEX = Spitzen-/Ultra-Niveau) inkl. Anti-Cheat-Cap über verifizierte Einheiten & Langzeit-Gates */
+const calcAthleteIndex = (activities = [], profile = {}) => {
+  const now = Date.now(), dayMs = 86400000;
+  const list = (Array.isArray(activities) ? activities : []).filter((a) => Number.isFinite(actT(a)) && actT(a) <= now + 60000);
+  const in30 = list.filter((a) => now - actT(a) <= 30 * dayMs); const in90 = list.filter((a) => now - actT(a) <= 90 * dayMs);
+  const kmOf = (a) => Math.max(0, num0(a.km)); const minOf = (a) => Math.max(0, num0(a.min));
+  const km30 = in30.reduce((s, a) => s + kmOf(a), 0); const hrs30 = in30.reduce((s, a) => s + minOf(a) / 60, 0);
+  // 1) Volumen (0–25): 520 Einheiten (km + Std. × 7,5) im Monat für 25/25
+  const effLoad = km30 + hrs30 * 7.5;
+  const vol = Math.min(25, 25 * Math.pow(Math.min(1, effLoad / 520), 0.68));
+  // 2) Konstanz (0–25): 12 aktive Wochen (90 Tage) + ~24 aktive Tage im Monat
+  const weekKey = (t) => { const y = new Date(t).getUTCFullYear(); return `${y}-${Math.floor((t - Date.UTC(y, 0, 1)) / (7 * dayMs))}`; };
+  const activeWeeks12 = new Set(in90.map((a) => weekKey(actT(a)))).size;
+  const activeDays30 = new Set(in30.map((a) => new Date(actT(a)).toISOString().slice(0, 10))).size;
+  const consistency = Math.min(25, 15 * Math.min(1, activeWeeks12 / 12) + 10 * Math.min(1, activeDays30 / 24));
+  // 3) Spitzenleistung (0–25): bestes aus Distanz, 5-km+-Tempo oder Gym-Relativkraft
+  const maxKm = in90.reduce((m, a) => Math.max(m, kmOf(a)), 0);
+  const distPts = maxKm >= 50 ? 25 : maxKm >= 42 ? 22 : maxKm >= 21 ? 15 : maxKm >= 10 ? 9 : maxKm > 0 ? Math.min(8, maxKm * 0.8) : 0;
+  const paceOf = (a) => (kmOf(a) > 0 && minOf(a) > 0 ? (minOf(a) * 60) / kmOf(a) : 0);
+  const fastRuns = in90.filter((a) => (a.sport === 'run' || a.sport === 'trail') && kmOf(a) >= 5 && paceOf(a) >= 180 && paceOf(a) <= 540);
+  const bestPace = fastRuns.length ? Math.min(...fastRuns.map(paceOf)) : 0;
+  const pacePts = bestPace ? Math.max(0, Math.min(25, ((450 - bestPace) / (450 - 215)) * 25)) : 0;
+  const body = (profile && profile.body) || {};
+  const bw = num0(body.weight_kg) > 30 ? num0(body.weight_kg) : 75;
+  const bestRel = in90.reduce((m, a) => Math.max(m, e1rm(a.prWeight, a.prReps) / bw), 0);
+  const strPts = bestRel > 0 ? Math.min(25, Math.max(0, ((bestRel - 0.5) / 1.5) * 25)) : 0;
+  const performance = Math.max(distPts, pacePts, strPts);
+  // 4) Intensität & Hybrid-Härte (0–25)
+  const hard30 = in30.filter((a) => num0(a.rpe) >= 7.5 || kmOf(a) >= 15 || minOf(a) >= 75).length;
+  const sports30 = new Set(in30.map((a) => a.sport).filter(Boolean)).size;
+  const intensity = Math.min(25, 19 * Math.min(1, hard30 / 12) + 6 * Math.min(1, sports30 / 3));
+  // Verifizierungs-Quote (GPS, Apple Health, GPX vs. manuell)
+  const verified30 = in30.filter((a) => VERIFIED_SRC.has(String(a.source || '').toLowerCase())).length;
+  const verifiedRatio = in30.length ? verified30 / in30.length : 0;
+  let raw = Math.round(vol + consistency + performance + intensity); let gateHint = '';
+  if (raw >= 50 && verifiedRatio < 0.5) { raw = 49; gateHint = 'Ab PLATIN mindestens 50 % GPS-/Watch-verifizierte Einheiten nötig.'; }
+  else if (raw >= 80 && (verifiedRatio < 0.8 || activeWeeks12 < 8)) { raw = 79; gateHint = 'Ab OBSIDIAN mind. 80 % verifiziert & 8 aktive Wochen nötig.'; }
+  else if (raw >= 92 && (activeWeeks12 < 10 || (km30 < 300 && hrs30 < 45))) { raw = 91; gateHint = 'APEX erfordert 10+ aktive Wochen & Ultra-Volumen (300+ km oder 45+ Std./30T).'; }
+  const score = Math.max(0, Math.min(99, Number.isFinite(raw) ? raw : 0));
+  return {
+    score, gateHint, verifiedRatio, verified30, n30: in30.length, n90: in90.length, activeWeeks12, activeDays30, hard30, sports30,
+    km30: Math.round(km30 * 10) / 10, hrs30: Math.round(hrs30 * 10) / 10, load: Math.round(effLoad), maxKm: Math.round(maxKm * 10) / 10, bestPace, bestRel,
+    pillars: { vol: Math.round(vol), consistency: Math.round(consistency), performance: Math.round(performance), intensity: Math.round(intensity) },
+  };
+};
+
+/* ── Physiologie-Engine (Mifflin-St Jeor, Karvonen, MET, Daniels-VO2max) ───── */
+const SPORT_MET = {
+  run: 9.8, trail: 10.5, walk: 3.8, hike: 6.0, bike: 7.5, swim: 8.3, row: 7.0, strength: 5.5, hybrid: 9.5, calisthenics: 6.5, climb: 7.5,
+  combat: 9.0, martial: 9.0, basketball: 8.0, padel: 6.5, tennis: 7.3, football: 8.5, volleyball: 4.5, yoga: 3.0, mobility: 3.0,
+};
+const calcPhysiology = (p = {}) => {
+  const w = num0(p.weight_kg) > 30 ? num0(p.weight_kg) : 0;
+  const h = num0(p.height_cm) > 100 ? num0(p.height_cm) : 0;
+  const age = num0(p.age) > 12 ? num0(p.age) : 24;
+  const sex = ['male', 'female', 'diverse'].includes(p.sex) ? p.sex : 'male';
+  const rhr = num0(p.resting_hr) >= 35 && num0(p.resting_hr) <= 110 ? num0(p.resting_hr) : 60;
+  const hrMax = Math.round(208 - 0.7 * age);
+  const hrr = Math.max(40, hrMax - rhr);
+  const zones = [
+    { z: 'Z1', label: 'Regeneration', min: Math.round(rhr + hrr * 0.5), max: Math.round(rhr + hrr * 0.6) },
+    { z: 'Z2', label: 'Grundlage', min: Math.round(rhr + hrr * 0.6), max: Math.round(rhr + hrr * 0.7) },
+    { z: 'Z3', label: 'Tempo', min: Math.round(rhr + hrr * 0.7), max: Math.round(rhr + hrr * 0.8) },
+    { z: 'Z4', label: 'Schwelle', min: Math.round(rhr + hrr * 0.8), max: Math.round(rhr + hrr * 0.9) },
+    { z: 'Z5', label: 'Maximal', min: Math.round(rhr + hrr * 0.9), max: hrMax },
+  ];
+  const bmr = w && h ? Math.round(10 * w + 6.25 * h - 5 * age + (sex === 'female' ? -161 : sex === 'diverse' ? -78 : 5)) : null;
+  const tdee = bmr ? Math.round(bmr * 1.55) : null;
+  const bmi = w && h ? Number((w / ((h / 100) ** 2)).toFixed(1)) : null;
+  return { ready: Boolean(w && h), w, h, age, sex, rhr, hrMax, zones, bmr, tdee, bmi };
+};
+const calcActivityCalories = (act, body) => {
+  const w = num0(body && body.weight_kg) > 30 ? num0(body.weight_kg) : 74;
+  const km = Math.max(0, num0(act && act.km)); const mins = Math.max(0, num0(act && act.min));
+  const sp = (act && act.sport) || 'run';
+  if ((sp === 'run' || sp === 'trail') && km > 0) return Math.round(w * km * 1.036);
+  if ((sp === 'walk' || sp === 'hike') && km > 0) return Math.round(w * km * 0.74);
+  const met = SPORT_MET[sp] || 6.5;
+  return mins > 0 ? Math.round(met * w * (mins / 60)) : 0;
+};
+const recoveryHours = (effort) => Math.round(Math.min(72, Math.max(8, (num0(effort) || 5) * 4.8)));
+const actCal = (a, body) => (num0(a && a.kcal) > 0 ? Math.round(num0(a.kcal)) : num0(a && a.cal) > 0 ? Math.round(num0(a.cal)) : calcActivityCalories(a, body));
+/** VO2max nach Daniels/Gilbert aus dem besten Lauf ≥ 1,5 km (90 Tage), begrenzt auf 28–80 */
+function estVo2max(acts, now = Date.now()) {
+  let best = 0;
+  (acts || []).forEach((a) => {
+    if (!a || a.sport !== 'run' || !(now - actT(a) <= 90 * 86400000)) return;
+    const km = num0(a.km), t = num0(a.min); if (km < 1.5 || t <= 0) return;
+    const pace = (t * 60) / km; if (pace < 150 || pace > 600) return;
+    const v = (km * 1000) / t; const vo2 = -4.6 + 0.182258 * v + 0.000104 * v * v;
+    const pct = 0.8 + 0.1894393 * Math.exp(-0.012778 * t) + 0.2989558 * Math.exp(-0.1932605 * t);
+    const x = pct > 0 ? vo2 / pct : 0; if (Number.isFinite(x) && x > best) best = x;
+  });
+  return best ? Math.round(clamp(best, 28, 80) * 10) / 10 : null;
 }
-function AthleteIndexCard({ className = '' }) {
-  const { data } = useApp();
-  const acts = data && data.activities;
-  const cur = useMemo(() => athleteIndex(acts), [acts]);
-  const prev = useMemo(() => athleteIndex(acts, Date.now() - 7 * 86400000), [acts]);
-  const tier = (INDEX_TIERS.find(([t]) => cur.score >= t) || INDEX_TIERS[4])[1];
-  const delta = cur.n && prev.n ? cur.score - prev.score : 0;
-  const labels = ['Konstanz', 'Umfang', 'Tempo', 'Vielfalt'];
+const bodyOf = (profile) => ({ ...((profile && profile.body) || {}), age: profile && profile.age });
+
+const BODY_FOCI = [['endurance', 'Ausdauer'], ['strength', 'Kraft'], ['hybrid', 'Hybrid'], ['definition', 'Definition']];
+/** Körperdaten (privat, nur Berechnungen) – live mit Grundumsatz, Tagesbedarf & Max-Puls */
+function BodyDataForm({ p, set }) {
+  const b = p && p.body && typeof p.body === 'object' ? p.body : {};
+  const put = (patch) => set({ body: { ...b, ...patch } });
+  const ph = calcPhysiology({ ...b, age: p && p.age });
   return (
-    <GlassTiltCard className={`rounded-[28px] ${className}`}>
-      <section className="metal relative overflow-hidden rounded-[28px] p-[18px] text-[#181A1D]" aria-label={`Athleten-Index ${cur.score} von 99`}>
-        <div className="flex items-start gap-4">
-          <div className="shrink-0">
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] opacity-60">Athleten-Index</p>
-            <p className="metal-num tnum mt-1 text-[64px] font-semibold leading-[0.9] tracking-[-0.05em]"><RollingNumber value={String(cur.score).padStart(2, '0')} /></p>
-            <p className="mt-1.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] opacity-70">{cur.n ? tier : 'Noch offen'}{delta ? <span className="tnum ml-1.5 normal-case tracking-normal">{delta > 0 ? `▲ +${delta}` : `▼ ${delta}`}</span> : null}</p>
-          </div>
-          <div className="min-w-0 flex-1 pt-1">
-            {labels.map((l, i) => (
-              <div key={l} className="mb-[7px]">
-                <div className="flex justify-between text-[11px] font-semibold"><span className="opacity-60">{l}</span><span className="tnum">{cur.parts[i]}</span></div>
-                <div className="mt-[3px] h-[4px] overflow-hidden rounded-full bg-[rgba(24,26,29,.12)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(cur.parts[i] / 99, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
-              </div>
-            ))}
-          </div>
+    <div className="flex flex-col gap-3">
+      <p className="flex items-start gap-1.5 rounded-[16px] bg-[#F3F1EC] px-3 py-2.5 text-[12.5px] leading-snug text-[#5E6168]"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat – wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        <Field label="Größe (cm)" inputMode="numeric" value={b.height_cm || ''} placeholder="178" onChange={(e) => put({ height_cm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+        <Field label="Gewicht (kg)" inputMode="decimal" value={b.weight_kg || ''} placeholder="74" onChange={(e) => put({ weight_kg: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5) })} />
+      </div>
+      <Segmented value={['male', 'female', 'diverse'].includes(b.sex) ? b.sex : 'male'} onChange={(v) => put({ sex: v })} label="Geschlecht" options={[{ value: 'male', label: 'Männlich' }, { value: 'female', label: 'Weiblich' }, { value: 'diverse', label: 'Divers' }]} />
+      <Field label="Ruhepuls (optional, bpm)" inputMode="numeric" value={b.resting_hr || ''} placeholder="58" onChange={(e) => put({ resting_hr: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+      <div>
+        <p className="mb-1.5 px-1 text-[12px] font-semibold text-[#7E838A]">Trainingsfokus</p>
+        <div className="flex flex-wrap gap-1.5">{BODY_FOCI.map(([v, l]) => <Chip key={v} small active={(b.goal_focus || 'hybrid') === v} onClick={() => put({ goal_focus: v })}>{l}</Chip>)}</div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        {[['Grundumsatz', ph.bmr ? ph.bmr.toLocaleString('de-DE') : '–', 'kcal'], ['Tagesbedarf', ph.tdee ? ph.tdee.toLocaleString('de-DE') : '–', 'kcal'], ['Max-Puls', String(ph.hrMax), 'bpm']].map(([k, v, u]) => (
+          <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-2 py-2.5"><span className="tnum block text-[17px] font-semibold">{v}<span className="ml-0.5 text-[10.5px] font-medium text-[#7E838A]">{u}</span></span><span className="text-[11px] text-[#7E838A]">{k}</span></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Prestige-Karte: Material je Stufe (Platin+ Metallic-Sweep, Obsidian Gold-Schimmer, APEX Prisma-Rand + Metronom-A-Prägung) */
+function PrestigeCard({ idx, tier, score, big = false, details = false }) {
+  const t = tier || INDEX_TIERS[0]; const r = tierRank(t.id);
+  const ink = t.dark ? '#F4F1EA' : '#181A1D';
+  const P4 = idx ? idx.pillars : { vol: 0, consistency: 0, performance: 0, intensity: 0 };
+  const rows = [['Volumen', P4.vol], ['Konstanz', P4.consistency], ['Leistung', P4.performance], ['Intensität', P4.intensity]];
+  const sc = Number.isFinite(score) ? score : idx ? idx.score : 0;
+  const card = (
+    <section className={`pcard ${r >= 3 ? 'pcard-sweep' : ''} ${r === 5 ? 'pcard-gold' : ''} rounded-[28px] ${big ? 'p-[22px]' : 'p-[18px]'}`}
+      style={{ background: t.bg, color: ink, boxShadow: `inset 0 0 0 1px ${t.border}, inset 0 1px 0 rgba(255,255,255,${t.dark ? 0.12 : 0.7}), 0 16px 32px -20px rgba(24,26,29,.55)` }}>
+      {r === 6 && <MetronomeA size={big ? 190 : 150} color={t.accent} className="pcard-wm pointer-events-none absolute -bottom-6 -right-4" />}
+      <div className="relative z-[2] flex items-start gap-4">
+        <div className="shrink-0">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.2em]" style={{ opacity: 0.62 }}>Athleten-Index</p>
+          <p className={`tnum mt-1 font-semibold leading-[0.9] tracking-[-0.05em] ${big ? 'text-[76px]' : 'text-[64px]'}`} style={{ textShadow: t.dark ? '0 1px 0 rgba(0,0,0,.6)' : '0 1px 0 rgba(255,255,255,.7)' }}><RollingNumber value={String(sc).padStart(2, '0')} /></p>
+          <p className="mt-1.5 text-[12px] font-bold uppercase tracking-[0.18em]" style={{ color: t.accent }}>{t.name}</p>
+          <p className="text-[11px] font-medium" style={{ opacity: 0.62 }}>{t.badge}</p>
         </div>
-        {!cur.n && <p className="mt-2 text-[12px] leading-snug opacity-70">Dein erstes Training prägt deinen Index – berechnet nur aus echten Einheiten der letzten 28 Tage.</p>}
-      </section>
-    </GlassTiltCard>
+        <div className="min-w-0 flex-1 pt-1">
+          {rows.map(([l, v]) => (
+            <div key={l} className="mb-[7px]">
+              <div className="flex justify-between text-[11px] font-semibold"><span style={{ opacity: 0.62 }}>{l}</span><span className="tnum">{v}/25</span></div>
+              <div className="mt-[3px] h-[4px] overflow-hidden rounded-full" style={{ background: t.dark ? 'rgba(255,255,255,.14)' : 'rgba(24,26,29,.12)' }}>
+                <span className="block h-full origin-left rounded-full" style={{ background: t.dark ? t.accent : '#181A1D', transform: `scaleX(${clamp(num0(v) / 25, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} />
+              </div>
+            </div>
+          ))}
+          {details && <p className="mt-1 flex items-center justify-end gap-0.5 text-[11.5px] font-semibold" style={{ opacity: 0.7 }}>Details <ChevronRight size={13} /></p>}
+        </div>
+      </div>
+    </section>
+  );
+  return r === 6 ? <div className="apex-rim">{card}</div> : card;
+}
+
+function AthleteIndexCard({ className = '', watch = false }) {
+  const { uid, data, profile, setProfile } = useApp();
+  const [open, setOpen] = useState(false); const [unlock, setUnlock] = useState(null);
+  const acts = data && data.activities;
+  const idx = useMemo(() => calcAthleteIndex(acts, profile), [acts, profile]);
+  const tier = tierOf(idx.score);
+  useEffect(() => {
+    if (!watch || !uid || !idx.n90) return;
+    let stored = 'bronze'; try { stored = localStorage.getItem(`cadence.v2.tier.${uid}`) || 'bronze'; } catch { /* privater Modus */ }
+    const best = tierRank(profile.tier) > tierRank(stored) ? profile.tier : stored;
+    if (tierRank(tier.id) > tierRank(best)) setUnlock(tier.id);
+  }, [watch, uid, tier.id, idx.n90]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeUnlock = () => {
+    const id = unlock; setUnlock(null);
+    if (!id) return;
+    try { localStorage.setItem(`cadence.v2.tier.${uid}`, id); } catch { /* privater Modus */ }
+    if (tierRank(id) > tierRank(profile.tier)) setProfile({ tier: id });
+  };
+  const onKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(true); } };
+  return (
+    <>
+      <GlassTiltCard className={`rounded-[28px] ${className}`}>
+        <div role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={onKey} aria-label={`Athleten-Index ${idx.score} von 99, Stufe ${tier.name} – Details öffnen`} className="cursor-pointer rounded-[28px] outline-none">
+          <PrestigeCard idx={idx} tier={tier} details />
+        </div>
+      </GlassTiltCard>
+      <IndexDetailSheet open={open} onClose={() => setOpen(false)} idx={idx} tier={tier} />
+      <AnimatePresence>{unlock && <TierUnlockOverlay key={unlock} tierId={unlock} idx={idx} onClose={closeUnlock} />}</AnimatePresence>
+    </>
+  );
+}
+
+function IndexDetailSheet({ open, onClose, idx, tier }) {
+  const { profile, setProfile, data } = useApp();
+  const [pick, setPick] = useState(tier.id); const [show, setShow] = useState(null); const [editBody, setEditBody] = useState(false);
+  useEffect(() => { if (open) setPick(tier.id); }, [open, tier.id]);
+  const acts = (data && data.activities) || [];
+  const now = Date.now();
+  const body = profile.body || {};
+  const ph = calcPhysiology(bodyOf(profile));
+  const next = INDEX_TIERS[tierRank(tier.id) + 1] || null;
+  const toNext = next ? Math.max(0, next.min - idx.score) : 0;
+  const prog = next ? clamp((idx.score - tier.min) / Math.max(1, next.min - tier.min), 0, 1) : 1;
+  const kcal7 = acts.filter((a) => Number.isFinite(actT(a)) && now - actT(a) <= 7 * 86400000).reduce((s, a) => s + actCal(a, body), 0);
+  const recLeft = acts.reduce((m, a) => {
+    if (!Number.isFinite(actT(a)) || now - actT(a) > 4 * 86400000) return m;
+    const rec = num0(a.rec) > 0 ? num0(a.rec) : recoveryHours(a.rpe); const end = actT(a) + Math.max(0, num0(a.min)) * 60000;
+    return Math.max(m, rec - (now - end) / 3600000);
+  }, 0);
+  const vo2 = estVo2max(acts, now);
+  const bw = num0(body.weight_kg) > 30 ? num0(body.weight_kg) : 0;
+  const relBest = bw ? prBoard(acts).reduce((m, x) => Math.max(m, x.v / bw), 0) : 0;
+  const P4 = idx.pillars;
+  const pillars = [
+    { k: 'Volumen', v: P4.vol, basis: `${de(idx.km30)} km · ${de(idx.hrs30)} Std. in 30 Tagen (${idx.load}/520 Einheiten)`, hint: P4.vol >= 25 ? 'Maximum erreicht – halte das Volumen.' : 'Mehr Umfang: jede Trainingsstunde zählt wie 7,5 km.' },
+    { k: 'Konstanz', v: P4.consistency, basis: `${idx.activeWeeks12}/12 aktive Wochen · ${idx.activeDays30}/24 aktive Tage`, hint: idx.activeWeeks12 < 12 ? 'Jede Woche mindestens eine Einheit – Wochen bringen bis zu 15 Punkte.' : 'Mehr aktive Tage im Monat holen die letzten 10 Punkte.' },
+    { k: 'Leistung', v: P4.performance, basis: `Längste Einheit ${de(idx.maxKm)} km · 5-km+-Pace ${idx.bestPace ? `${paceStr(idx.bestPace)} /km` : '–'} · Relativkraft ${idx.bestRel ? `${de(idx.bestRel, 2)}× KG` : '–'}`,
+      hint: idx.maxKm < 10 ? '10 km am Stück bringen 9 Punkte – oder ein Gym-PR mit Gewicht.' : idx.maxKm < 21 ? 'Ein Halbmarathon (21 km) bringt 15 Punkte.' : idx.maxKm < 42 ? 'Marathon-Distanz bringt 22 Punkte.' : 'Ultra (50 km+), 5 km unter 3:35 /km oder 2× KG Relativkraft für 25.' },
+    { k: 'Intensität', v: P4.intensity, basis: `${idx.hard30}/12 harte Einheiten · ${idx.sports30}/3 Sportarten in 30 Tagen`, hint: 'Hart zählt ab Anstrengung 7,5, 15 km oder 75 Minuten.' },
+  ];
+  const sel = INDEX_TIERS.find((t) => t.id === pick) || tier;
+  return (
+    <Sheet open={open} onClose={onClose} title="Athleten-Index" subtitle="Hard-Challenge · nur echte Einheiten der letzten 30–90 Tage">
+      <div className="px-4 pb-4">
+        <GlassTiltCard className="rounded-[28px]"><PrestigeCard idx={idx} tier={tier} big /></GlassTiltCard>
+        <div className="mt-3 px-1">
+          <div className="flex justify-between text-[12.5px] font-semibold"><span>{next ? `Noch ${toNext} ${toNext === 1 ? 'Punkt' : 'Punkte'} bis ${next.name}` : 'Höchste Stufe erreicht'}</span><span className="tnum text-[#7E838A]">{idx.score}/99</span></div>
+          <div className="mt-1.5 h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${prog})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+        </div>
+        {idx.gateHint && <p className="mt-3 flex items-start gap-2 rounded-[18px] border border-[rgba(194,80,45,.35)] bg-[rgba(194,80,45,.07)] px-3.5 py-3 text-[13px] font-semibold leading-snug text-[#8A3A1E]"><ShieldCheck size={16} className="mt-[1px] shrink-0" /> {idx.gateHint}</p>}
+        <div className="card rim mt-3 rounded-[24px] p-4">
+          {pillars.map((x, i) => (
+            <div key={x.k} className={i ? 'mt-3 border-t hair pt-3' : ''}>
+              <div className="flex items-baseline justify-between"><span className="text-[14.5px] font-semibold">{x.k}</span><span className="tnum text-[14.5px] font-semibold">{x.v}<span className="text-[12px] font-medium text-[#7E838A]">/25</span></span></div>
+              <div className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(num0(x.v) / 25, 0, 1)})` }} /></div>
+              <p className="mt-1.5 text-[12px] text-[#5E6168]">{x.basis}</p>
+              <p className="text-[12px] text-[#7E838A]">→ {x.hint}</p>
+            </div>
+          ))}
+        </div>
+        <div className="card rim mt-3 rounded-[24px] p-4">
+          <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-[14.5px] font-semibold"><ShieldCheck size={15} /> Verifizierung</span><span className="tnum text-[17px] font-semibold">{Math.round(idx.verifiedRatio * 100)} %</span></div>
+          <div className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(idx.verifiedRatio, 0, 1)})` }} /></div>
+          <p className="mt-1.5 text-[12px] text-[#7E838A]">{idx.verified30} von {idx.n30} Einheiten (30 Tage) per Live-GPS, Apple Health oder .GPX belegt. PLATIN braucht 50 %, OBSIDIAN 80 %.</p>
+        </div>
+        <div className="card rim mt-3 rounded-[24px] p-4">
+          <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-[14.5px] font-semibold"><HeartPulse size={15} /> Körper & Physiologie</span>
+            <button type="button" onClick={() => setEditBody((v) => !v)} className="tap text-[12.5px] font-semibold text-[#7E838A]">{editBody || !ph.ready ? 'Schließen' : 'Bearbeiten'}</button></div>
+          {(editBody || !ph.ready) && <div className="mt-3"><BodyDataForm p={profile} set={setProfile} /></div>}
+          {ph.ready && !editBody && (
+            <>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                {[['Grundumsatz', ph.bmr.toLocaleString('de-DE'), 'kcal'], ['Tagesbedarf', ph.tdee.toLocaleString('de-DE'), 'kcal'], ['Aktiv · 7 T.', Math.round(kcal7).toLocaleString('de-DE'), 'kcal'],
+                  ['Erholung', recLeft > 0.5 ? String(Math.round(recLeft)) : 'erholt', recLeft > 0.5 ? 'Std.' : ''], ['VO2max', vo2 ? de(vo2) : '–', vo2 ? 'ml/kg' : ''], ['Relativkraft', relBest ? `${de(relBest, 2)}×` : '–', relBest ? 'KG' : '']].map(([k, v, u]) => (
+                  <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-1.5 py-2.5"><span className="tnum block truncate text-[16px] font-semibold">{v}{u && <span className="ml-0.5 text-[10px] font-medium text-[#7E838A]">{u}</span>}</span><span className="text-[11px] text-[#7E838A]">{k}</span></div>
+                ))}
+              </div>
+              {!vo2 && <p className="mt-2 text-[11.5px] text-[#A7ABB1]">VO2max erscheint nach einem Lauf ab 1,5 km.</p>}
+            </>
+          )}
+          <p className="mt-3 text-[12.5px] font-semibold">Herzfrequenz-Zonen (Karvonen · Max {ph.hrMax} · Ruhe {ph.rhr} bpm)</p>
+          {ph.zones.map((z, i) => (
+            <div key={z.z} className="mt-1.5 flex items-center gap-2.5 text-[12.5px]">
+              <span className="w-7 font-semibold">{z.z}</span>
+              <span className="h-[6px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${0.2 + i * 0.2})`, opacity: 0.35 + i * 0.16 }} /></span>
+              <span className="w-[86px] text-[#7E838A]">{z.label}</span>
+              <span className="tnum w-[70px] text-right font-semibold">{z.min}–{z.max}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mb-2 mt-5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Stufen-Roadmap</p>
+        <div className="noscroll -mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1">
+          {INDEX_TIERS.map((t) => {
+            const got = tierRank(t.id) <= Math.max(tierRank(tier.id), tierRank(profile.tier));
+            return (
+              <button key={t.id} type="button" onClick={() => { Haptics.tap(); setPick(t.id); }} aria-pressed={pick === t.id} aria-label={`${t.name}, ab ${t.min} Punkten${got ? ', erreicht' : ''}`}
+                className={`tap relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left ${pick === t.id ? 'ring-2 ring-[#181A1D] ring-offset-2 ring-offset-[#F7F6F2]' : ''}`}
+                style={{ background: t.bg, color: t.dark ? '#F4F1EA' : '#181A1D', boxShadow: `inset 0 0 0 1px ${t.border}`, opacity: got ? 1 : 0.62 }}>
+                <span className="block text-[11.5px] font-bold tracking-[0.14em]" style={{ color: t.accent }}>{t.name}</span>
+                <span className="block text-[10.5px] opacity-70">ab {t.min} Punkten</span>
+                <span className="absolute bottom-2 left-3 text-[10px] font-semibold opacity-80">{got ? 'erreicht' : t.badge}</span>
+              </button>
+            );
+          })}
+        </div>
+        <Press onClick={() => setShow(sel.id)} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Sparkles size={17} /> Aufstiegs-Animation ansehen · {sel.name}</Press>
+      </div>
+      <AnimatePresence>{show && <TierUnlockOverlay key={show} tierId={show} idx={idx} preview={tierRank(show) > Math.max(tierRank(tier.id), tierRank(profile.tier))} onClose={() => setShow(null)} />}</AnimatePresence>
+    </Sheet>
+  );
+}
+
+function TierUnlockOverlay({ tierId, idx, onClose, preview = false }) {
+  const { profile, training: tr, notify } = useApp();
+  const reduce = useReducedMotion();
+  const t = INDEX_TIERS.find((x) => x.id === tierId) || INDEX_TIERS[0];
+  const cb = useRef(onClose); cb.current = onClose;
+  useEffect(() => {
+    Haptics.success();
+    const k = (e) => { if (e.key === 'Escape') cb.current(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+  const score = tierOf(idx.score).id === t.id ? idx.score : t.min;
+  const share = () => exportStoryCard({
+    dark: t.dark, file: `cadence-${t.id}`, kicker: 'Athleten-Index · Neue Stufe', title: t.name, subtitle: `${score} / 99 · ${t.badge}`,
+    stats: [['Volumen', `${idx.pillars.vol}/25`], ['Konstanz', `${idx.pillars.consistency}/25`], ['Leistung', `${idx.pillars.performance}/25`]], tr, username: profile.username,
+  }, notify);
+  return createPortal(
+    <motion.div className="fixed inset-0 z-[400] flex flex-col items-center justify-center px-6 text-center" role="dialog" aria-modal="true" aria-label={`Neue Stufe: ${t.name}`}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.35 }}
+      style={{ background: 'rgba(12,13,16,.74)', backdropFilter: 'blur(20px) saturate(1.25)', WebkitBackdropFilter: 'blur(20px) saturate(1.25)' }}>
+      <div className="unlock-rings" aria-hidden="true">{[0, 1, 2, 3].map((i) => <span key={i} style={{ animationDelay: `${i * 0.5}s`, borderColor: t.border }} />)}</div>
+      <div className="unlock-sparks" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--a': `${i * 30}deg`, background: t.accent, animationDelay: `${0.4 + (i % 4) * 0.06}s` }} />)}</div>
+      <p className="relative text-[12px] font-bold uppercase tracking-[0.24em] text-white/70">{preview ? 'Vorschau' : 'Neue Stufe erreicht'}</p>
+      <motion.div className="relative mt-5 w-full max-w-[360px]" style={{ transformPerspective: 900 }}
+        initial={reduce ? false : { scale: 0.84, rotateY: -18, opacity: 0 }} animate={{ scale: 1, rotateY: 0, opacity: 1 }} transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}>
+        <div className="unlock-sweep rounded-[28px]"><PrestigeCard idx={idx} tier={t} score={score} big /></div>
+      </motion.div>
+      <h2 className="relative mt-7 text-[32px] font-bold tracking-[0.14em]" style={{ color: t.dark ? t.accent : '#F7F6F2' }}>{t.name}</h2>
+      <p className="relative text-[14px] text-white/70">{t.badge} · ab {t.min} Punkten</p>
+      <div className="relative mt-7 flex w-full max-w-[360px] flex-col gap-2.5">
+        <Press onClick={share} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-white/10 text-[15px] font-semibold text-white" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.22)' }}><Share size={16} /> Als Story teilen</Press>
+        <Press onClick={onClose} className="flex h-[50px] w-full items-center justify-center rounded-full bg-[#F7F6F2] text-[15px] font-semibold text-[#181A1D]">Weiter</Press>
+      </div>
+    </motion.div>,
+    document.body,
+  );
+}
+
+/* Foto-Pflicht: max. 900 px Breite, JPEG 0.82 → Bucket avatars/<uid>/<zeit>.jpg */
+async function uploadProfilePhoto(file, uid) {
+  if (!file) throw new Error('type');
+  if (!/^image\/(jpeg|png|webp|heic|heif|gif|avif)$/i.test(file.type || '') && !/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(file.name || '')) throw new Error('type');
+  if (file.size > 10 * 1024 * 1024) throw new Error('size');
+  const small = await compressImage(file, 900, 0.82, true);
+  return ds.cloud ? ds.uploadPhoto(uid, small) : small;
+}
+const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && x.code ? 'Upload fehlgeschlagen – bitte erneut versuchen' : 'Dieses Bild konnte nicht gelesen werden');
+function PhotoNudge({ className = '' }) {
+  const { uid, profile, setProfile, notify } = useApp();
+  const input = useRef(null); const [busy, setBusy] = useState(false);
+  if ((profile.photos || []).length) return null;
+  const onFile = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || busy) return;
+    setBusy(true);
+    try { const url = await uploadProfilePhoto(f, uid); setProfile({ photos: [url] }); notify('Profilfoto gespeichert – du bist jetzt im Matching sichtbar', CircleCheck); } catch (x) { notify(photoErr(x), Camera); } finally { setBusy(false); }
+  };
+  return (
+    <div className={`ink flex items-center gap-3 rounded-[26px] p-4 shadow-[0_18px_36px_-22px_rgba(24,26,29,.7)] ${className}`}>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10"><Camera size={20} /></span>
+      <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold leading-snug">Lade mindestens 1 Foto hoch</span><span className="block text-[12.5px] leading-snug text-white/70">Erst dann bist du im Matching sichtbar.</span></span>
+      <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
+      <Press onClick={() => input.current && input.current.click()} disabled={busy} className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[#F7F6F2] px-3.5 text-[13.5px] font-semibold text-[#181A1D]">{busy ? <Loader2 size={15} className="spin" /> : <><Plus size={15} /> Foto</>}</Press>
+    </div>
   );
 }
 
@@ -7607,8 +7979,8 @@ function StatsView() {
         <Press onClick={openWatch} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
       </div>
       <RhythmCard tr={tr} className="mx-4 mt-3" />
+      <AthleteIndexCard className="mx-4 mt-3" />
       <div className="px-4"><PillarAccordion tr={tr} profile={profile} /><GoalCompare tr={tr} profile={profile} /></div>
-      <RivalryCard className="mx-4 mt-3" />
       </>
     );
   }
@@ -7632,6 +8004,7 @@ function StatsView() {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }} className="px-4">
       <RhythmCard tr={tr} className="mt-4" />
+      <AthleteIndexCard className="mt-3" />
       <div className="mt-3 grid grid-cols-2 gap-3">
         {kpis.map((k) => (
           <div key={k.label} className="card rim rounded-[24px] p-3.5">
@@ -7644,7 +8017,6 @@ function StatsView() {
       <PillarAccordion tr={tr} profile={profile} />
       <GoalCompare tr={tr} profile={profile} />
       <GymPRCard acts={data && data.activities} />
-      <RivalryCard className="mt-3" />
       <PerformanceChart tr={tr} />
       {tr.hasHr && <HRZones tr={tr} />}
       <section className="card rim mt-3 rounded-[28px] p-4">
@@ -7757,6 +8129,7 @@ function MyProfileView({ onPreview, onAccounts }) {
         </div>
       </Group>
       <Group title="Sport & Rhythmus"><div className="p-4"><SportPace p={profile} set={setProfile} /></div></Group>
+      <Group title="Körperdaten (Privat – nur für deine Berechnungen)"><div className="p-4"><BodyDataForm p={profile} set={setProfile} /></div></Group>
       <Group title="Prompts">
         <div className="flex flex-col gap-3 p-3">
           {prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} onChange={(v) => setPrompt(i, v)} />)}
@@ -7811,6 +8184,7 @@ function ProfileTab() {
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
       <div className="flex items-center justify-end px-4"><WatchPill watch={profile.watch} onClick={openWatch} /></div>
+      <PhotoNudge className="mx-4 mt-2" />
       <div className="mt-2 flex flex-col items-center px-5 text-center">
         <span className="rounded-full bg-white p-[3px] shadow-[0_16px_32px_-16px_rgba(24,26,29,.45)]"><Avatar src={profile.photos[0]} name={profile.name} size={96} /></span>
         <h1 className="mt-3 flex items-center justify-center gap-2 text-[28px] font-bold tracking-[-0.03em]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}{profile.human && <HumanCheck size={20} />}</h1>

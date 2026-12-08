@@ -1106,3 +1106,43 @@ alter table public.clubs add column if not exists pass_perk text not null defaul
 alter table public.clubs drop constraint if exists clubs_pass_perk_check;
 alter table public.clubs add constraint clubs_pass_perk_check check (char_length(pass_perk) <= 80);
 notify pgrst, 'reload schema';
+
+-- ── 13. Prestige-Index, Physiologie-Engine & Foto-Pflicht ─────────────────────
+-- Abweichung von der Vorlage (Datenschutz): profiles ist für alle Angemeldeten lesbar (Matching).
+-- Größe, Gewicht, Geschlecht, Ruhepuls & Fokus liegen deshalb in profile_body – lesbar NUR für die eigene Person.
+
+alter table if exists public.profiles add column if not exists highest_tier text not null default 'bronze';
+alter table public.profiles drop constraint if exists profiles_highest_tier_check;
+alter table public.profiles add constraint profiles_highest_tier_check
+  check (highest_tier in ('bronze', 'silber', 'gold', 'platin', 'titan', 'obsidian', 'apex'));
+
+create table if not exists public.profile_body (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  height_cm  integer check (height_cm between 100 and 250),
+  weight_kg  numeric(5,1) check (weight_kg between 30 and 300),
+  sex        text not null default 'male' check (sex in ('male', 'female', 'diverse')),
+  resting_hr integer check (resting_hr between 35 and 110),
+  goal_focus text not null default 'hybrid' check (goal_focus in ('endurance', 'strength', 'hybrid', 'definition')),
+  updated_at timestamptz not null default now()
+);
+alter table public.profile_body enable row level security;
+revoke all on table public.profile_body from anon, authenticated;
+grant select, insert, update, delete on table public.profile_body to authenticated;
+drop policy if exists "profile_body_own" on public.profile_body;
+create policy "profile_body_own" on public.profile_body for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- Berechnete Physiologie-Werte pro Aktivität
+alter table if exists public.activities add column if not exists calories_kcal integer default 0;
+alter table if exists public.activities add column if not exists recovery_hours integer default 12;
+alter table public.activities drop constraint if exists activities_physio_check;
+alter table public.activities add constraint activities_physio_check
+  check (coalesce(calories_kcal, 0) between 0 and 20000 and coalesce(recovery_hours, 12) between 0 and 96);
+
+-- Profilfotos: Bucket "avatars" (öffentliche URLs, Upload/Ändern/Löschen nur im eigenen Ordner) – Policies siehe Abschnitt 7.
+-- Kein zusätzliches öffentliches SELECT auf storage.objects: Public-URLs funktionieren ohne, und so lässt sich der Bucket nicht auflisten.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 2097152, array['image/jpeg', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg', 'image/webp'];
+
+notify pgrst, 'reload schema';
