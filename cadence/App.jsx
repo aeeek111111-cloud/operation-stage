@@ -1661,6 +1661,15 @@ const SoundEngine = (() => {
         voice(c, { f: 2641.5, t: t + 0.22, peak: 0.026, attack: 0.09, decay: 1.0 });
       });
     },
+    /** 5 · Stufen-Aufstieg: kurzer Sub-Boom + metallischer Klick */
+    impact() {
+      play((c, t) => {
+        voice(c, { f: 62, t, peak: 0.85, attack: 0.008, decay: 0.55, glide: 38 });
+        voice(c, { f: 124, t, type: 'triangle', peak: 0.16, attack: 0.006, decay: 0.22, glide: 74 });
+        voice(c, { f: 3520, t: t + 0.012, type: 'triangle', peak: 0.05, attack: 0.002, decay: 0.05 });
+        voice(c, { f: 5274, t: t + 0.02, peak: 0.028, attack: 0.002, decay: 0.09 });
+      });
+    },
   };
 })();
 /* Haptik: Android über navigator.vibrate, iOS 18+ über einen versteckten System-Switch */
@@ -1676,7 +1685,16 @@ const Haptics = (() => {
     } catch { /* ignore */ }
   };
   const buzz = (p, kind = 'light') => { if (!enabled) return; if (triggerHaptic(kind)) return; if (typeof navigator !== 'undefined' && navigator.vibrate) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; /* ohne erste Nutzer-Geste blockt der Browser */ try { navigator.vibrate(p); } catch { /* ignore */ } } else ios(); };
-  return { setEnabled(v) { enabled = !!v; }, tap: (kind) => buzz(8, kind || 'light'), pulse: () => buzz([12, 90, 12], 'success'), success: () => buzz([10, 60, 16], 'success') };
+  const vib = (p) => { if (typeof navigator === 'undefined' || !navigator.vibrate) return false; if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return true; try { navigator.vibrate(p); } catch { /* ignore */ } return true; };
+  return {
+    setEnabled(v) { enabled = !!v; }, tap: (kind) => buzz(8, kind || 'light'), pulse: () => buzz([12, 90, 12], 'success'), success: () => buzz([10, 60, 16], 'success'),
+    /** Aufbau-Rumpeln: nativ ein Impuls, Web ein durchgehendes Muster */
+    rumble: (p) => { if (!enabled) return; if (triggerHaptic('medium')) return; if (!vib(p)) ios(); },
+    /** Mikro-Impuls (nativ/iOS-Switch); im Web übernimmt das laufende rumble-Muster */
+    micro: () => { if (!enabled) return; if (triggerHaptic('light')) return; if (!(typeof navigator !== 'undefined' && navigator.vibrate)) ios(); },
+    /** Kräftiger Doppel-Einschlag */
+    impact: () => { if (!enabled) return; if (triggerHaptic('success')) { setTimeout(() => triggerHaptic('medium'), 90); return; } if (!vib([90, 35, 140])) { ios(); setTimeout(ios, 120); } },
+  };
 })();
 const fx = {
   tick() { SoundEngine.crownTick(); Haptics.tap(); },
@@ -1894,23 +1912,45 @@ const CSS = `
 .ptr-on .ptr-body{transform:translate3d(0,var(--pull,0px),0)}
 .ptr-rel .ptr-body{transition:transform .45s cubic-bezier(.22,1,.36,1)}
 .pcard{position:relative;overflow:hidden;isolation:isolate}
-.pcard-sweep::after{content:"";position:absolute;inset:-10% -70%;pointer-events:none;z-index:1;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.34) 50%,transparent 58%);transform:translateX(-62%);animation:cadSweep 6s cubic-bezier(.45,0,.2,1) infinite}
+.pm-bronze::before,.pm-silber::before,.pm-gold::before,.pm-platin::before,.pm-titan::before,.pm-obsidian::before,.pm-apex::before,.pm-platin::after,.pm-titan::after,.pm-obsidian::after{content:"";position:absolute;pointer-events:none;z-index:1}
+.pm-bronze::before,.pm-silber::before,.pm-gold::before{inset:0;border-radius:inherit;background:radial-gradient(120% 75% at 16% 0%,rgba(255,255,255,.62),transparent 62%)}
+.pm-platin::before{inset:0;border-radius:inherit;background:linear-gradient(158deg,rgba(255,255,255,.8) 0%,rgba(255,255,255,0) 40%)}
+.pm-platin::after,.pm-obsidian::after{inset:-10% -70%;transform:translateX(-62%);animation:cadSweep 6.5s cubic-bezier(.45,0,.2,1) infinite}
+.pm-platin::after{background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.6) 49%,rgba(214,226,244,.4) 52%,transparent 58%)}
+.pm-titan::before{inset:0;border-radius:inherit;background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px)}
+.pm-titan::after{inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 42%)}
+.pm-obsidian::before{inset:0;border-radius:inherit;background:linear-gradient(118deg,transparent 34%,rgba(196,220,255,.07) 34% 35%,transparent 35% 58%,rgba(196,220,255,.07) 58% 58.8%,transparent 58.8%),linear-gradient(62deg,transparent 66%,rgba(196,220,255,.07) 66% 66.8%,transparent 66.8%),radial-gradient(90% 60% at 12% 0%,rgba(156,194,248,.2),transparent 62%);box-shadow:inset 0 1px 0 rgba(196,220,255,.4),inset 0 0 0 1px rgba(165,198,245,.2)}
+.pm-obsidian::after{background:linear-gradient(115deg,transparent 44%,rgba(196,220,255,.16) 50%,transparent 56%);animation-duration:8.5s}
+.pm-apex::before{inset:0;border-radius:inherit;background:radial-gradient(80% 55% at 86% 0%,rgba(232,199,122,.13),transparent 65%)}
 @keyframes cadSweep{0%,58%{transform:translateX(-62%)}100%{transform:translateX(62%)}}
-.pcard-gold::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;box-shadow:inset 0 0 0 1px rgba(230,202,138,.55),inset 0 0 22px rgba(230,202,138,.22);opacity:.45;animation:cadGlow 4.8s ease-in-out infinite}
-@keyframes cadGlow{50%{opacity:1}}
-.apex-rim{position:relative;padding:1.5px;border-radius:29.5px;overflow:hidden;isolation:isolate}
-.apex-rim::before{content:"";position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;margin:-85% 0 0 -85%;z-index:-1;background:conic-gradient(from 0deg,#6E5A2E,#F3D892,#FFF6D8,#C9A24E,#6E5A2E,#E8C77A,#F3D892,#6E5A2E);animation:cadSpin 9s linear infinite}
+.apex-rim{position:relative;padding:1px;border-radius:29px;overflow:hidden;isolation:isolate}
+.apex-rim::before{content:"";position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;margin:-85% 0 0 -85%;z-index:-1;background:conic-gradient(from 0deg,#1B160D 0deg,#5C4A25 50deg,#E8C77A 92deg,#FFF6D8 106deg,#C9A24E 124deg,#1B160D 190deg,#1B160D 250deg,#8A6F32 300deg,#F3D892 330deg,#1B160D 360deg);animation:cadSpin 14s linear infinite}
 @keyframes cadSpin{to{transform:rotate(360deg)}}
-.pcard-wm{opacity:.14;filter:drop-shadow(0 1px 0 rgba(255,255,255,.18)) drop-shadow(0 -1px 0 rgba(0,0,0,.7))}
-.unlock-rings,.unlock-sparks{position:absolute;left:50%;top:46%;width:0;height:0;pointer-events:none}
-.unlock-rings span{position:absolute;left:-170px;top:-170px;width:340px;height:340px;border-radius:50%;border:1px solid;opacity:0;transform:scale(.4);animation:cadRing 2.6s cubic-bezier(.22,1,.36,1) infinite}
-@keyframes cadRing{0%{opacity:0;transform:scale(.4)}20%{opacity:.75}100%{opacity:0;transform:scale(1.5)}}
-.unlock-sparks i{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;opacity:0;transform:rotate(var(--a)) translateY(-40px);animation:cadSpark 1.4s cubic-bezier(.22,1,.36,1) forwards}
-@keyframes cadSpark{0%{opacity:0;transform:rotate(var(--a)) translateY(-40px) scale(1)}15%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-200px) scale(.3)}}
-.unlock-sweep{position:relative;overflow:hidden}
-.unlock-sweep::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%);transform:translateX(-120%);animation:cadSweepOnce 1.4s cubic-bezier(.22,1,.36,1) .7s forwards}
-@keyframes cadSweepOnce{to{transform:translateX(120%)}}
-@media (prefers-reduced-motion:reduce){.pcard-sweep::after,.pcard-gold::before,.apex-rim::before,.unlock-rings span,.unlock-sparks i,.unlock-sweep::after{animation:none}.unlock-sparks,.unlock-rings{display:none}}
+.pcard-wm{opacity:.12;filter:drop-shadow(0 1px 0 rgba(255,255,255,.16)) drop-shadow(0 -1px 0 rgba(0,0,0,.75))}
+.tier-lock{background:linear-gradient(150deg,rgba(255,255,255,.78),rgba(234,232,227,.72));box-shadow:inset 0 0 0 1px rgba(24,26,29,.08),inset 0 1px 0 rgba(255,255,255,.9);-webkit-backdrop-filter:blur(10px) saturate(.4);backdrop-filter:blur(10px) saturate(.4)}
+.tu-stage{position:relative;width:100%;max-width:360px}
+.tu-fx,.tu-parts{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.tu-fx span{position:absolute;left:-160px;top:-160px;width:320px;height:320px;border-radius:50%;border:1px solid rgba(255,255,255,.5);opacity:0}
+.tu-tense span{animation:cadTense .65s cubic-bezier(.5,0,.75,0) both}
+@keyframes cadTense{0%{opacity:0;transform:scale(1.75)}35%{opacity:.5}100%{opacity:.75;transform:scale(.6)}}
+.tu-wave span{animation:cadWave .95s cubic-bezier(.16,1,.3,1) both}
+@keyframes cadWave{0%{opacity:.65;transform:scale(.55)}100%{opacity:0;transform:scale(2.4)}}
+.tu-p{position:absolute;left:-3.5px;top:-1.25px;width:7px;height:2.5px;border-radius:2px;opacity:0;will-change:transform,opacity}
+.tu-shake{animation:cadShake .65s linear both}
+@keyframes cadShake{0%{transform:translate3d(0,0,0) rotate(0)}8%{transform:translate3d(-.8px,.4px,0) rotate(-.3deg)}16%{transform:translate3d(1.2px,-.6px,0) rotate(.5deg)}24%{transform:translate3d(-1.8px,.9px,0) rotate(-.8deg)}32%{transform:translate3d(2.5px,-1.2px,0) rotate(1.1deg)}40%{transform:translate3d(-3.2px,1.6px,0) rotate(-1.4deg)}48%{transform:translate3d(4px,-2px,0) rotate(1.8deg)}56%{transform:translate3d(-4.8px,2.4px,0) rotate(-2.1deg)}64%{transform:translate3d(5.6px,-2.8px,0) rotate(2.4deg)}72%{transform:translate3d(-6.4px,3.2px,0) rotate(-2.7deg)}80%{transform:translate3d(7px,-3.5px,0) rotate(2.9deg)}88%{transform:translate3d(-7.6px,3.8px,0) rotate(-3.1deg)}100%{transform:translate3d(8px,-4px,0) rotate(3.2deg)}}
+.tu-slam{animation:cadSlam .6s both}
+@keyframes cadSlam{0%{opacity:.4;transform:scale(1.18) rotate(-2.5deg);animation-timing-function:cubic-bezier(.3,0,.5,1)}12%{opacity:1}38%{transform:scale(.95) rotate(1.8deg);animation-timing-function:cubic-bezier(.4,0,.4,1)}68%{transform:scale(1.03) rotate(-.8deg);animation-timing-function:cubic-bezier(.4,0,.3,1)}100%{opacity:1;transform:scale(1) rotate(0)}}
+.tu-tilt{position:relative;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .75s cubic-bezier(.22,1.4,.36,1);will-change:transform}
+.tu-tilt.drag{transition:transform .07s linear}
+.tu-sweep{position:relative;overflow:hidden;border-radius:29px}
+.tu-sweep::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:linear-gradient(110deg,transparent 34%,rgba(255,255,255,.55) 48%,rgba(255,250,235,.25) 52%,transparent 66%);transform:translateX(-130%)}
+.tu-sweep.go::after{animation:cadSweepOnce .9s cubic-bezier(.22,1,.36,1) .05s forwards}
+@keyframes cadSweepOnce{to{transform:translateX(130%)}}
+.tu-glare{position:absolute;left:50%;top:50%;width:140%;aspect-ratio:1;margin:-70% 0 0 -70%;border-radius:50%;pointer-events:none;z-index:6;background:radial-gradient(circle,rgba(255,255,255,.3),transparent 55%);opacity:var(--go,0);transform:translate3d(var(--gx,0%),var(--gy,0%),0);transition:transform .75s cubic-bezier(.22,1.4,.36,1),opacity .4s}
+.tu-tilt.drag .tu-glare{transition:transform .07s linear,opacity .2s}
+.tu-rise{animation:cadRise .55s cubic-bezier(.22,1,.36,1) both}
+@keyframes cadRise{from{opacity:0;transform:translate3d(0,14px,0)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pm-platin::after,.pm-obsidian::after,.apex-rim::before,.tu-shake,.tu-slam,.tu-tense span,.tu-wave span,.tu-sweep.go::after,.tu-rise{animation:none}.tu-fx,.tu-parts{display:none}.tu-tilt,.tu-glare{transition:none}}
 @media (prefers-reduced-motion:reduce){.scrub-draw{animation:none;stroke-dashoffset:0}.ptr-on .ptr-body{transform:none}.ptr-busy .met-needle{animation:none}.seg-pill,.seg-pill.seg-drag{transition:none}}
 .cmp-clip{clip-path:inset(0 calc(100% - var(--split)) 0 0);-webkit-clip-path:inset(0 calc(100% - var(--split)) 0 0)}
 .cmp-handle{transform:translateX(var(--split))}
@@ -7029,62 +7069,65 @@ function GymPRCard({ acts }) {
 
 /* ── Prestige-Index (Hard-Challenge, 7 Stufen) ─────────────────────────────── */
 const INDEX_TIERS = [
-  { id: 'bronze', name: 'BRONZE', min: 0, max: 19, dark: false, bg: 'linear-gradient(135deg,#E7D5C6 0%,#C8A487 52%,#B08362 100%)', border: 'rgba(130,82,48,0.32)', accent: '#6B3E20', badge: 'Grundstein' },
-  { id: 'silber', name: 'SILBER', min: 20, max: 34, dark: false, bg: 'linear-gradient(135deg,#F1F3F6 0%,#D8DDE5 52%,#BFC7D3 100%)', border: 'rgba(90,102,120,0.28)', accent: '#374151', badge: 'Im Takt' },
-  { id: 'gold', name: 'GOLD', min: 35, max: 49, dark: false, bg: 'linear-gradient(135deg,#F6E9C8 0%,#DEC17D 52%,#C39D4B 100%)', border: 'rgba(158,118,38,0.36)', accent: '#6E4E12', badge: 'Konstanz' },
-  { id: 'platin', name: 'PLATIN', min: 50, max: 64, dark: false, bg: 'linear-gradient(135deg,#FFFFFF 0%,#E5E9F0 48%,#C7D0DE 100%)', border: 'rgba(110,126,152,0.40)', accent: '#1F2937', badge: 'Performance' },
-  { id: 'titan', name: 'TITAN', min: 65, max: 79, dark: true, bg: 'linear-gradient(135deg,#3A404A 0%,#23272F 55%,#171A20 100%)', border: 'rgba(210,220,235,0.26)', accent: '#E5EAF2', badge: 'Elite-Basis' },
-  { id: 'obsidian', name: 'OBSIDIAN', min: 80, max: 91, dark: true, bg: 'linear-gradient(135deg,#1A1D24 0%,#0E1014 55%,#1C1914 100%)', border: 'rgba(214,182,114,0.42)', accent: '#E6CA8A', badge: 'Meisterklasse' },
-  { id: 'apex', name: 'APEX', min: 92, max: 99, dark: true, bg: 'linear-gradient(135deg,#0B0C0F 0%,#1A1712 45%,#090A0D 100%)', border: 'rgba(232,199,122,0.68)', accent: '#F3D892', badge: 'End-Level' },
+  { id: 'bronze', name: 'BRONZE', min: 0, max: 19, dark: false, bg: 'linear-gradient(145deg,#F5F1EB 0%,#EAE2D7 55%,#DFD4C5 100%)', border: 'rgba(138,108,82,0.26)', accent: '#7D5D43', bar: '#8C6B4F', badge: 'Stufe I' },
+  { id: 'silber', name: 'SILBER', min: 20, max: 39, dark: false, bg: 'linear-gradient(145deg,#F9FAFC 0%,#EFF2F6 55%,#E2E7EF 100%)', border: 'rgba(105,118,136,0.26)', accent: '#475569', bar: '#64748B', badge: 'Stufe II' },
+  { id: 'gold', name: 'GOLD', min: 40, max: 59, dark: false, bg: 'linear-gradient(145deg,#FBF9F2 0%,#F3ECDB 55%,#E8DEC3 100%)', border: 'rgba(156,130,72,0.32)', accent: '#8A6F32', bar: '#A38642', badge: 'Stufe III' },
+  { id: 'platin', name: 'PLATIN', min: 60, max: 74, dark: false, bg: 'linear-gradient(145deg,#FFFFFF 0%,#F2F5FA 50%,#E4EAF3 100%)', border: 'rgba(116,134,162,0.40)', accent: '#1E293B', bar: '#334155', badge: 'Stufe IV' },
+  { id: 'titan', name: 'TITAN', min: 75, max: 87, dark: true, bg: 'linear-gradient(145deg,#2E323A 0%,#21252C 55%,#181B21 100%)', border: 'rgba(216,224,236,0.24)', accent: '#DDE3EC', bar: '#C8D2E0', badge: 'Stufe V' },
+  { id: 'obsidian', name: 'OBSIDIAN', min: 88, max: 95, dark: true, bg: 'linear-gradient(145deg,#0E121B 0%,#151D2E 48%,#090C12 100%)', border: 'rgba(165,198,245,0.42)', accent: '#C4DCFF', bar: '#9CC2F8', badge: 'Stufe VI' },
+  { id: 'apex', name: 'APEX', min: 96, max: 100, dark: true, bg: 'linear-gradient(145deg,#070708 0%,#16120B 48%,#050506 100%)', border: 'rgba(232,199,122,0.68)', accent: '#F3D892', bar: '#E8C77A', badge: 'End-Level' },
 ];
 const TIER_IDS = INDEX_TIERS.map((t) => t.id);
 const tierRank = (id) => Math.max(0, TIER_IDS.indexOf(id));
 const tierOf = (score) => INDEX_TIERS.find((t) => num0(score) >= t.min && num0(score) <= t.max) || INDEX_TIERS[0];
 const VERIFIED_SRC = new Set(['gps', 'health', 'healthkit', 'gpx', 'watch']);
 const actT = (a) => (a && Number.isFinite(+a.start) ? +a.start : NaN);
-/** Kalibrierter Hard-Challenge-Index (APEX = Spitzen-/Ultra-Niveau) inkl. Anti-Cheat-Cap über verifizierte Einheiten & Langzeit-Gates */
+/** Hard-Challenge-Index 0–100 (4 Säulen à 0–100, Mittelwert) inkl. Verifizierungs- & Langzeit-Gates; APEX nur mit allen 4 Säulen ≥ 92 */
 const calcAthleteIndex = (activities = [], profile = {}) => {
   const now = Date.now(), dayMs = 86400000;
-  const list = (Array.isArray(activities) ? activities : []).filter((a) => Number.isFinite(actT(a)) && actT(a) <= now + 60000);
+  const list = (Array.isArray(activities) ? activities : []).filter((a) => a && Number.isFinite(actT(a)) && actT(a) <= now + 60000);
   const in30 = list.filter((a) => now - actT(a) <= 30 * dayMs); const in90 = list.filter((a) => now - actT(a) <= 90 * dayMs);
   const kmOf = (a) => Math.max(0, num0(a.km)); const minOf = (a) => Math.max(0, num0(a.min));
+  const fin = (x) => (Number.isFinite(x) ? x : 0);
   const km30 = in30.reduce((s, a) => s + kmOf(a), 0); const hrs30 = in30.reduce((s, a) => s + minOf(a) / 60, 0);
-  // 1) Volumen (0–25): 520 Einheiten (km + Std. × 7,5) im Monat für 25/25
   const effLoad = km30 + hrs30 * 7.5;
-  const vol = Math.min(25, 25 * Math.pow(Math.min(1, effLoad / 520), 0.68));
-  // 2) Konstanz (0–25): 12 aktive Wochen (90 Tage) + ~24 aktive Tage im Monat
+  // 1) Volumen (0–100): 520 Einheiten (~520 km oder ~69 Std. in 30 Tagen) für 100
+  const vol = fin(Math.round(Math.min(100, 100 * Math.pow(Math.min(1, effLoad / 520), 0.72))));
+  // 2) Konstanz (0–100): 12 aktive Wochen (90 T.) + 25 aktive Tage (30 T.)
   const weekKey = (t) => { const y = new Date(t).getUTCFullYear(); return `${y}-${Math.floor((t - Date.UTC(y, 0, 1)) / (7 * dayMs))}`; };
   const activeWeeks12 = new Set(in90.map((a) => weekKey(actT(a)))).size;
   const activeDays30 = new Set(in30.map((a) => new Date(actT(a)).toISOString().slice(0, 10))).size;
-  const consistency = Math.min(25, 15 * Math.min(1, activeWeeks12 / 12) + 10 * Math.min(1, activeDays30 / 24));
-  // 3) Spitzenleistung (0–25): bestes aus Distanz, 5-km+-Tempo oder Gym-Relativkraft
+  const consistency = fin(Math.round(Math.min(100, 60 * Math.min(1, activeWeeks12 / 12) + 40 * Math.min(1, activeDays30 / 25))));
+  // 3) Leistung (0–100): Ultra-Distanz (50 km+), 5-km+-Tempo (sub 3:35 /km) oder Gym-Relativkraft (2,0× KG)
   const maxKm = in90.reduce((m, a) => Math.max(m, kmOf(a)), 0);
-  const distPts = maxKm >= 50 ? 25 : maxKm >= 42 ? 22 : maxKm >= 21 ? 15 : maxKm >= 10 ? 9 : maxKm > 0 ? Math.min(8, maxKm * 0.8) : 0;
+  const distPts = maxKm >= 50 ? 100 : maxKm >= 42 ? 88 : maxKm >= 21 ? 62 : maxKm >= 10 ? 36 : maxKm > 0 ? Math.min(32, maxKm * 3.2) : 0;
   const paceOf = (a) => (kmOf(a) > 0 && minOf(a) > 0 ? (minOf(a) * 60) / kmOf(a) : 0);
   const fastRuns = in90.filter((a) => (a.sport === 'run' || a.sport === 'trail') && kmOf(a) >= 5 && paceOf(a) >= 180 && paceOf(a) <= 540);
   const bestPace = fastRuns.length ? Math.min(...fastRuns.map(paceOf)) : 0;
-  const pacePts = bestPace ? Math.max(0, Math.min(25, ((450 - bestPace) / (450 - 215)) * 25)) : 0;
+  const pacePts = bestPace ? Math.max(0, Math.min(100, ((450 - bestPace) / (450 - 215)) * 100)) : 0;
   const body = (profile && profile.body) || {};
   const bw = num0(body.weight_kg) > 30 ? num0(body.weight_kg) : 75;
-  const bestRel = in90.reduce((m, a) => Math.max(m, e1rm(a.prWeight, a.prReps) / bw), 0);
-  const strPts = bestRel > 0 ? Math.min(25, Math.max(0, ((bestRel - 0.5) / 1.5) * 25)) : 0;
-  const performance = Math.max(distPts, pacePts, strPts);
-  // 4) Intensität & Hybrid-Härte (0–25)
+  const bestRel = fin(in90.reduce((m, a) => Math.max(m, e1rm(a.prWeight, a.prReps) / bw), 0));
+  const strPts = bestRel > 0 ? Math.min(100, Math.max(0, ((bestRel - 0.5) / 1.5) * 100)) : 0;
+  const performance = fin(Math.round(Math.max(distPts, pacePts, strPts)));
+  const perfBy = performance <= 0 ? 'dist' : strPts >= distPts && strPts >= pacePts ? 'str' : pacePts >= distPts ? 'pace' : 'dist';
+  // 4) Intensität (0–100): 14 harte Einheiten + 3 Sportarten in 30 Tagen
   const hard30 = in30.filter((a) => num0(a.rpe) >= 7.5 || kmOf(a) >= 15 || minOf(a) >= 75).length;
   const sports30 = new Set(in30.map((a) => a.sport).filter(Boolean)).size;
-  const intensity = Math.min(25, 19 * Math.min(1, hard30 / 12) + 6 * Math.min(1, sports30 / 3));
-  // Verifizierungs-Quote (GPS, Apple Health, GPX vs. manuell)
+  const intensity = fin(Math.round(Math.min(100, 76 * Math.min(1, hard30 / 14) + 24 * Math.min(1, sports30 / 3))));
+  // Verifizierungs-Quote (Live-GPS, Apple Health, GPX vs. manuell)
   const verified30 = in30.filter((a) => VERIFIED_SRC.has(String(a.source || '').toLowerCase())).length;
   const verifiedRatio = in30.length ? verified30 / in30.length : 0;
-  let raw = Math.round(vol + consistency + performance + intensity); let gateHint = '';
-  if (raw >= 50 && verifiedRatio < 0.5) { raw = 49; gateHint = 'Ab PLATIN mindestens 50 % GPS-/Watch-verifizierte Einheiten nötig.'; }
-  else if (raw >= 80 && (verifiedRatio < 0.8 || activeWeeks12 < 8)) { raw = 79; gateHint = 'Ab OBSIDIAN mind. 80 % verifiziert & 8 aktive Wochen nötig.'; }
-  else if (raw >= 92 && (activeWeeks12 < 10 || (km30 < 300 && hrs30 < 45))) { raw = 91; gateHint = 'APEX erfordert 10+ aktive Wochen & Ultra-Volumen (300+ km oder 45+ Std./30T).'; }
-  const score = Math.max(0, Math.min(99, Number.isFinite(raw) ? raw : 0));
+  let raw = Math.round((vol + consistency + performance + intensity) / 4); let gateHint = '';
+  const minPillar = Math.min(vol, consistency, performance, intensity);
+  if (raw >= 60 && verifiedRatio < 0.5) { raw = 59; gateHint = 'PLATIN: 50 % GPS/Watch'; }
+  else if (raw >= 88 && (verifiedRatio < 0.8 || activeWeeks12 < 8)) { raw = 87; gateHint = 'OBSIDIAN: 80 % verif. · 8 Wo.'; }
+  else if (raw >= 96 && (minPillar < 92 || activeWeeks12 < 10 || verifiedRatio < 0.85)) { raw = 95; gateHint = 'APEX: alle 4 Werte ≥ 92 · 10 Wo.'; }
+  const score = Math.max(0, Math.min(100, Number.isFinite(raw) ? raw : 0));
   return {
     score, gateHint, verifiedRatio, verified30, n30: in30.length, n90: in90.length, activeWeeks12, activeDays30, hard30, sports30,
-    km30: Math.round(km30 * 10) / 10, hrs30: Math.round(hrs30 * 10) / 10, load: Math.round(effLoad), maxKm: Math.round(maxKm * 10) / 10, bestPace, bestRel,
-    pillars: { vol: Math.round(vol), consistency: Math.round(consistency), performance: Math.round(performance), intensity: Math.round(intensity) },
+    km30: Math.round(km30 * 10) / 10, hrs30: Math.round(hrs30 * 10) / 10, maxKm: Math.round(maxKm * 10) / 10, bestPace, bestRel, perfBy,
+    pillars: { vol, consistency, performance, intensity },
   };
 };
 
@@ -7167,39 +7210,40 @@ function BodyDataForm({ p, set }) {
   );
 }
 
-/** Prestige-Karte: Material je Stufe (Platin+ Metallic-Sweep, Obsidian Gold-Schimmer, APEX Prisma-Rand + Metronom-A-Prägung) */
+/** Prestige-Karte: Quiet-Luxury-Material je Stufe (Satin · Liquid Glass · gebürstetes Titan · Eis-Rauchglas · Sovereign Noir) */
 function PrestigeCard({ idx, tier, score, big = false, details = false }) {
-  const t = tier || INDEX_TIERS[0]; const r = tierRank(t.id);
+  const t = tier || INDEX_TIERS[0]; const apex = t.id === 'apex';
   const ink = t.dark ? '#F4F1EA' : '#181A1D';
-  const P4 = idx ? idx.pillars : { vol: 0, consistency: 0, performance: 0, intensity: 0 };
+  const P4 = idx && idx.pillars ? idx.pillars : { vol: 0, consistency: 0, performance: 0, intensity: 0 };
   const rows = [['Volumen', P4.vol], ['Konstanz', P4.consistency], ['Leistung', P4.performance], ['Intensität', P4.intensity]];
-  const sc = Number.isFinite(score) ? score : idx ? idx.score : 0;
+  const sc = clamp(Math.round(num0(Number.isFinite(score) ? score : idx ? idx.score : 0)), 0, 100);
   const card = (
-    <section className={`pcard ${r >= 3 ? 'pcard-sweep' : ''} ${r === 5 ? 'pcard-gold' : ''} rounded-[28px] ${big ? 'p-[22px]' : 'p-[18px]'}`}
-      style={{ background: t.bg, color: ink, boxShadow: `inset 0 0 0 1px ${t.border}, inset 0 1px 0 rgba(255,255,255,${t.dark ? 0.12 : 0.7}), 0 16px 32px -20px rgba(24,26,29,.55)` }}>
-      {r === 6 && <MetronomeA size={big ? 190 : 150} color={t.accent} className="pcard-wm pointer-events-none absolute -bottom-6 -right-4" />}
+    <section className={`pcard pm-${t.id} rounded-[28px] ${big ? 'p-[22px]' : 'p-[18px]'}`}
+      style={{ background: t.bg, color: ink, boxShadow: `inset 0 0 0 1px ${t.border}, inset 0 1px 0 rgba(255,255,255,${t.dark ? 0.08 : 0.8}), 0 16px 32px -20px rgba(24,26,29,${t.dark ? 0.6 : 0.3})` }}>
+      {apex && <MetronomeA size={big ? 190 : 150} color={t.accent} className="pcard-wm pointer-events-none absolute -bottom-6 -right-4" />}
       <div className="relative z-[2] flex items-start gap-4">
         <div className="shrink-0">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.2em]" style={{ opacity: 0.62 }}>Athleten-Index</p>
-          <p className={`tnum mt-1 font-semibold leading-[0.9] tracking-[-0.05em] ${big ? 'text-[76px]' : 'text-[64px]'}`} style={{ textShadow: t.dark ? '0 1px 0 rgba(0,0,0,.6)' : '0 1px 0 rgba(255,255,255,.7)' }}><RollingNumber value={String(sc).padStart(2, '0')} /></p>
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.2em]" style={{ opacity: 0.58 }}>Athleten-Index</p>
+          <p className={`tnum mt-1 font-semibold leading-[0.9] tracking-[-0.05em] ${big ? 'text-[76px]' : 'text-[64px]'}`}
+            style={{ color: apex ? t.accent : undefined, textShadow: apex ? '0 0 24px rgba(243,216,146,.30), 0 1px 0 rgba(0,0,0,.6)' : t.dark ? '0 1px 0 rgba(0,0,0,.55)' : '0 1px 0 rgba(255,255,255,.8)' }}><RollingNumber value={String(sc).padStart(2, '0')} /></p>
           <p className="mt-1.5 text-[12px] font-bold uppercase tracking-[0.18em]" style={{ color: t.accent }}>{t.name}</p>
-          <p className="text-[11px] font-medium" style={{ opacity: 0.62 }}>{t.badge}</p>
+          <p className="text-[11px] font-medium" style={{ opacity: 0.58 }}>{t.badge}</p>
         </div>
         <div className="min-w-0 flex-1 pt-1">
           {rows.map(([l, v]) => (
             <div key={l} className="mb-[7px]">
-              <div className="flex justify-between text-[11px] font-semibold"><span style={{ opacity: 0.62 }}>{l}</span><span className="tnum">{v}/25</span></div>
-              <div className="mt-[3px] h-[4px] overflow-hidden rounded-full" style={{ background: t.dark ? 'rgba(255,255,255,.14)' : 'rgba(24,26,29,.12)' }}>
-                <span className="block h-full origin-left rounded-full" style={{ background: t.dark ? t.accent : '#181A1D', transform: `scaleX(${clamp(num0(v) / 25, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} />
+              <div className="flex justify-between text-[11px] font-semibold"><span style={{ opacity: 0.6 }}>{l}</span><span className="tnum">{clamp(Math.round(num0(v)), 0, 100)}</span></div>
+              <div className="mt-[3px] h-[3px] overflow-hidden rounded-full" style={{ background: t.dark ? 'rgba(255,255,255,.13)' : 'rgba(24,26,29,.10)' }}>
+                <span className="block h-full origin-left rounded-full" style={{ background: t.bar || t.accent, transform: `scaleX(${clamp(num0(v) / 100, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} />
               </div>
             </div>
           ))}
-          {details && <p className="mt-1 flex items-center justify-end gap-0.5 text-[11.5px] font-semibold" style={{ opacity: 0.7 }}>Details <ChevronRight size={13} /></p>}
+          {details && <p className="mt-1 flex items-center justify-end gap-0.5 text-[11.5px] font-semibold" style={{ opacity: 0.66 }}>Details <ChevronRight size={13} /></p>}
         </div>
       </div>
     </section>
   );
-  return r === 6 ? <div className="apex-rim">{card}</div> : card;
+  return apex ? <div className="apex-rim">{card}</div> : card;
 }
 
 function AthleteIndexCard({ className = '', watch = false }) {
@@ -7224,7 +7268,7 @@ function AthleteIndexCard({ className = '', watch = false }) {
   return (
     <>
       <GlassTiltCard className={`rounded-[28px] ${className}`}>
-        <div role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={onKey} aria-label={`Athleten-Index ${idx.score} von 99, Stufe ${tier.name} – Details öffnen`} className="cursor-pointer rounded-[28px] outline-none">
+        <div role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={onKey} aria-label={`Athleten-Index ${idx.score} von 100, Stufe ${tier.name} – Details öffnen`} className="cursor-pointer rounded-[28px] outline-none">
           <PrestigeCard idx={idx} tier={tier} details />
         </div>
       </GlassTiltCard>
@@ -7234,10 +7278,13 @@ function AthleteIndexCard({ className = '', watch = false }) {
   );
 }
 
+const n1 = (x) => { const v = num0(x); return de(v, Number.isInteger(v) ? 0 : 1); };
+const SHAKE_X = [0, -6, 5, -3, 2, 0].map((x) => ({ transform: `translate3d(${x}px,0,0)` }));
 function IndexDetailSheet({ open, onClose, idx, tier }) {
-  const { profile, setProfile, data } = useApp();
-  const [pick, setPick] = useState(tier.id); const [show, setShow] = useState(null); const [editBody, setEditBody] = useState(false);
-  useEffect(() => { if (open) setPick(tier.id); }, [open, tier.id]);
+  const { profile, setProfile, data, notify } = useApp();
+  const reduce = useReducedMotion();
+  const [show, setShow] = useState(null); const [editBody, setEditBody] = useState(false); const [info, setInfo] = useState(false);
+  useEffect(() => { if (!open) setInfo(false); }, [open]);
   const acts = (data && data.activities) || [];
   const now = Date.now();
   const body = profile.body || {};
@@ -7255,54 +7302,69 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
   const bw = num0(body.weight_kg) > 30 ? num0(body.weight_kg) : 0;
   const relBest = bw ? prBoard(acts).reduce((m, x) => Math.max(m, x.v / bw), 0) : 0;
   const P4 = idx.pillars;
+  const perf = idx.perfBy === 'str' && num0(idx.bestRel) > 0 ? `${de(num0(idx.bestRel), 2)}× KG` : idx.perfBy === 'pace' && num0(idx.bestPace) > 0 ? `Pace ${paceStr(idx.bestPace)} /km` : `Best ${n1(idx.maxKm)} km`;
   const pillars = [
-    { k: 'Volumen', v: P4.vol, basis: `${de(idx.km30)} km · ${de(idx.hrs30)} Std. in 30 Tagen (${idx.load}/520 Einheiten)`, hint: P4.vol >= 25 ? 'Maximum erreicht – halte das Volumen.' : 'Mehr Umfang: jede Trainingsstunde zählt wie 7,5 km.' },
-    { k: 'Konstanz', v: P4.consistency, basis: `${idx.activeWeeks12}/12 aktive Wochen · ${idx.activeDays30}/24 aktive Tage`, hint: idx.activeWeeks12 < 12 ? 'Jede Woche mindestens eine Einheit – Wochen bringen bis zu 15 Punkte.' : 'Mehr aktive Tage im Monat holen die letzten 10 Punkte.' },
-    { k: 'Leistung', v: P4.performance, basis: `Längste Einheit ${de(idx.maxKm)} km · 5-km+-Pace ${idx.bestPace ? `${paceStr(idx.bestPace)} /km` : '–'} · Relativkraft ${idx.bestRel ? `${de(idx.bestRel, 2)}× KG` : '–'}`,
-      hint: idx.maxKm < 10 ? '10 km am Stück bringen 9 Punkte – oder ein Gym-PR mit Gewicht.' : idx.maxKm < 21 ? 'Ein Halbmarathon (21 km) bringt 15 Punkte.' : idx.maxKm < 42 ? 'Marathon-Distanz bringt 22 Punkte.' : 'Ultra (50 km+), 5 km unter 3:35 /km oder 2× KG Relativkraft für 25.' },
-    { k: 'Intensität', v: P4.intensity, basis: `${idx.hard30}/12 harte Einheiten · ${idx.sports30}/3 Sportarten in 30 Tagen`, hint: 'Hart zählt ab Anstrengung 7,5, 15 km oder 75 Minuten.' },
+    ['Volumen', P4.vol, `${n1(idx.km30)} km · ${n1(idx.hrs30)} Std.`],
+    ['Konstanz', P4.consistency, `${num0(idx.activeWeeks12)}/12 Wo. · ${num0(idx.activeDays30)} ${idx.activeDays30 === 1 ? 'Tag' : 'Tage'}`],
+    ['Leistung', P4.performance, perf],
+    ['Intensität', P4.intensity, `${num0(idx.hard30)} hart · ${num0(idx.sports30)} ${idx.sports30 === 1 ? 'Sport' : 'Sportarten'}`],
   ];
-  const sel = INDEX_TIERS.find((t) => t.id === pick) || tier;
+  const unlocked = Math.max(tierRank(tier.id), tierRank(profile.tier));
+  const denied = (e, t) => {
+    Haptics.tap(); notify(`Erreiche ${t.min} Punkte zum Freischalten`, Lock);
+    const el = e.currentTarget; if (!reduce && el && typeof el.animate === 'function') el.animate(SHAKE_X, { duration: 340, easing: 'ease-out' });
+  };
+  const head = (
+    <span className="flex items-center gap-1.5">
+      <IconBtn label="Info zum Athleten-Index" onClick={() => setInfo((v) => !v)} size={34} tone="soft" aria-expanded={info}><Info size={16} /></IconBtn>
+      <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
+    </span>
+  );
   return (
-    <Sheet open={open} onClose={onClose} title="Athleten-Index" subtitle="Hard-Challenge · nur echte Einheiten der letzten 30–90 Tage">
-      <div className="px-4 pb-4">
+    <Sheet open={open} onClose={onClose} title="Athleten-Index" right={head}>
+      <div className="relative px-4 pb-4">
+        <AnimatePresence>
+          {info && (
+            <motion.button type="button" key="info" onClick={() => setInfo(false)} aria-label="Info schließen"
+              initial={reduce ? false : { opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.18 }}
+              className="ink absolute right-4 top-0 z-20 w-[248px] origin-top-right rounded-[20px] px-4 py-3 text-left text-[12.5px] leading-snug shadow-[0_18px_40px_-18px_rgba(24,26,29,.7)]">
+              <span className="block">· 4 Werte je 0–100, Index = Mittelwert</span>
+              <span className="mt-1 block">· Nur echte Einheiten der letzten 30–90 Tage</span>
+              <span className="mt-1 block">· Hohe Stufen brauchen GPS-/Watch-Belege</span>
+            </motion.button>
+          )}
+        </AnimatePresence>
         <GlassTiltCard className="rounded-[28px]"><PrestigeCard idx={idx} tier={tier} big /></GlassTiltCard>
         <div className="mt-3 px-1">
-          <div className="flex justify-between text-[12.5px] font-semibold"><span>{next ? `Noch ${toNext} ${toNext === 1 ? 'Punkt' : 'Punkte'} bis ${next.name}` : 'Höchste Stufe erreicht'}</span><span className="tnum text-[#7E838A]">{idx.score}/99</span></div>
-          <div className="mt-1.5 h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${prog})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+          <div className="flex justify-between text-[12.5px] font-semibold"><span>{next ? `Noch ${toNext} bis ${next.name}` : 'Höchste Stufe'}</span><span className="tnum text-[#7E838A]">{idx.score}/100</span></div>
+          <div className="mt-1.5 h-[4px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${prog})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
         </div>
-        {idx.gateHint && <p className="mt-3 flex items-start gap-2 rounded-[18px] border border-[rgba(194,80,45,.35)] bg-[rgba(194,80,45,.07)] px-3.5 py-3 text-[13px] font-semibold leading-snug text-[#8A3A1E]"><ShieldCheck size={16} className="mt-[1px] shrink-0" /> {idx.gateHint}</p>}
-        <div className="card rim mt-3 rounded-[24px] p-4">
-          {pillars.map((x, i) => (
-            <div key={x.k} className={i ? 'mt-3 border-t hair pt-3' : ''}>
-              <div className="flex items-baseline justify-between"><span className="text-[14.5px] font-semibold">{x.k}</span><span className="tnum text-[14.5px] font-semibold">{x.v}<span className="text-[12px] font-medium text-[#7E838A]">/25</span></span></div>
-              <div className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(num0(x.v) / 25, 0, 1)})` }} /></div>
-              <p className="mt-1.5 text-[12px] text-[#5E6168]">{x.basis}</p>
-              <p className="text-[12px] text-[#7E838A]">→ {x.hint}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(24,26,29,.06)] px-3 py-1.5 text-[12.5px] font-semibold"><ShieldCheck size={14} /> Verifiziert · <span className="tnum">{Math.round(clamp(num0(idx.verifiedRatio), 0, 1) * 100)} %</span></span>
+          {idx.gateHint && <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(194,80,45,.08)] px-3 py-1.5 text-[12.5px] font-semibold text-[#8A3A1E]"><Lock size={13} /> {idx.gateHint}</span>}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          {pillars.map(([k, v, f]) => (
+            <div key={k} className="card rim rounded-[20px] px-3.5 py-3">
+              <div className="flex items-baseline justify-between gap-2"><span className="text-[12.5px] font-semibold text-[#5E6168]">{k}</span><span className="tnum text-[21px] font-semibold leading-none tracking-[-0.02em]">{clamp(Math.round(num0(v)), 0, 100)}</span></div>
+              <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(num0(v) / 100, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+              <p className="mt-1.5 truncate text-[11.5px] text-[#7E838A]">{f}</p>
             </div>
           ))}
-        </div>
-        <div className="card rim mt-3 rounded-[24px] p-4">
-          <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-[14.5px] font-semibold"><ShieldCheck size={15} /> Verifizierung</span><span className="tnum text-[17px] font-semibold">{Math.round(idx.verifiedRatio * 100)} %</span></div>
-          <div className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(idx.verifiedRatio, 0, 1)})` }} /></div>
-          <p className="mt-1.5 text-[12px] text-[#7E838A]">{idx.verified30} von {idx.n30} Einheiten (30 Tage) per Live-GPS, Apple Health oder .GPX belegt. PLATIN braucht 50 %, OBSIDIAN 80 %.</p>
         </div>
         <div className="card rim mt-3 rounded-[24px] p-4">
           <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-[14.5px] font-semibold"><HeartPulse size={15} /> Körper & Physiologie</span>
             <button type="button" onClick={() => setEditBody((v) => !v)} className="tap text-[12.5px] font-semibold text-[#7E838A]">{editBody || !ph.ready ? 'Schließen' : 'Bearbeiten'}</button></div>
           {(editBody || !ph.ready) && <div className="mt-3"><BodyDataForm p={profile} set={setProfile} /></div>}
           {ph.ready && !editBody && (
-            <>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                {[['Grundumsatz', ph.bmr.toLocaleString('de-DE'), 'kcal'], ['Tagesbedarf', ph.tdee.toLocaleString('de-DE'), 'kcal'], ['Aktiv · 7 T.', Math.round(kcal7).toLocaleString('de-DE'), 'kcal'],
-                  ['Erholung', recLeft > 0.5 ? String(Math.round(recLeft)) : 'erholt', recLeft > 0.5 ? 'Std.' : ''], ['VO2max', vo2 ? de(vo2) : '–', vo2 ? 'ml/kg' : ''], ['Relativkraft', relBest ? `${de(relBest, 2)}×` : '–', relBest ? 'KG' : '']].map(([k, v, u]) => (
-                  <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-1.5 py-2.5"><span className="tnum block truncate text-[16px] font-semibold">{v}{u && <span className="ml-0.5 text-[10px] font-medium text-[#7E838A]">{u}</span>}</span><span className="text-[11px] text-[#7E838A]">{k}</span></div>
-                ))}
-              </div>
-              {!vo2 && <p className="mt-2 text-[11.5px] text-[#A7ABB1]">VO2max erscheint nach einem Lauf ab 1,5 km.</p>}
-            </>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              {[['Grundumsatz', ph.bmr.toLocaleString('de-DE'), 'kcal'], ['Tagesbedarf', ph.tdee.toLocaleString('de-DE'), 'kcal'], ['Aktiv · 7 T.', Math.round(num0(kcal7)).toLocaleString('de-DE'), 'kcal'],
+                ['Erholung', recLeft > 0.5 ? String(Math.round(recLeft)) : 'erholt', recLeft > 0.5 ? 'Std.' : ''], ['VO2max', vo2 ? de(vo2) : '—', vo2 ? 'ml/kg' : ''], ['Relativkraft', relBest ? `${de(relBest, 2)}×` : '—', relBest ? 'KG' : '']].map(([k, v, u]) => (
+                <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-1.5 py-2.5"><span className="tnum block truncate text-[16px] font-semibold">{v}{u && <span className="ml-0.5 text-[10px] font-medium text-[#7E838A]">{u}</span>}</span><span className="text-[11px] text-[#7E838A]">{k}</span></div>
+              ))}
+            </div>
           )}
-          <p className="mt-3 text-[12.5px] font-semibold">Herzfrequenz-Zonen (Karvonen · Max {ph.hrMax} · Ruhe {ph.rhr} bpm)</p>
+          <p className="mt-3 text-[12.5px] font-semibold">Puls-Zonen <span className="font-medium text-[#7E838A]">· Max {ph.hrMax} · Ruhe {ph.rhr}</span></p>
           {ph.zones.map((z, i) => (
             <div key={z.z} className="mt-1.5 flex items-center gap-2.5 text-[12.5px]">
               <span className="w-7 font-semibold">{z.z}</span>
@@ -7312,60 +7374,138 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
             </div>
           ))}
         </div>
-        <p className="mb-2 mt-5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Stufen-Roadmap</p>
-        <div className="noscroll -mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1">
+        <p className="mb-2 mt-5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Stufen</p>
+        <div className="noscroll -mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1" data-nodrag>
           {INDEX_TIERS.map((t) => {
-            const got = tierRank(t.id) <= Math.max(tierRank(tier.id), tierRank(profile.tier));
-            return (
-              <button key={t.id} type="button" onClick={() => { Haptics.tap(); setPick(t.id); }} aria-pressed={pick === t.id} aria-label={`${t.name}, ab ${t.min} Punkten${got ? ', erreicht' : ''}`}
-                className={`tap relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left ${pick === t.id ? 'ring-2 ring-[#181A1D] ring-offset-2 ring-offset-[#F7F6F2]' : ''}`}
-                style={{ background: t.bg, color: t.dark ? '#F4F1EA' : '#181A1D', boxShadow: `inset 0 0 0 1px ${t.border}`, opacity: got ? 1 : 0.62 }}>
+            const got = tierRank(t.id) <= unlocked; const cur = t.id === tier.id;
+            return got ? (
+              <button key={t.id} type="button" data-tier={t.id} onClick={() => { Haptics.tap(); setShow(t.id); }} aria-label={`${t.name} – Aufstieg erneut ansehen`}
+                className={`tap relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left ${cur ? 'ring-2 ring-[#181A1D] ring-offset-2 ring-offset-[#F7F6F2]' : ''}`}
+                style={{ background: t.bg, color: t.dark ? '#F4F1EA' : '#181A1D', boxShadow: `inset 0 0 0 1px ${t.border}` }}>
                 <span className="block text-[11.5px] font-bold tracking-[0.14em]" style={{ color: t.accent }}>{t.name}</span>
-                <span className="block text-[10.5px] opacity-70">ab {t.min} Punkten</span>
-                <span className="absolute bottom-2 left-3 text-[10px] font-semibold opacity-80">{got ? 'erreicht' : t.badge}</span>
+                <span className="block text-[10.5px] opacity-70">ab {t.min}</span>
+                <span className="absolute bottom-2 left-3 text-[10px] font-semibold opacity-80">{cur ? 'Aktuell' : 'Erreicht'}</span>
+              </button>
+            ) : (
+              <button key={t.id} type="button" data-tier={t.id} data-locked="true" onClick={(e) => denied(e, t)} aria-label={`${t.name} gesperrt – ab ${t.min} Punkten`}
+                className="tier-lock relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left text-[#8C9096]">
+                <Lock size={14} />
+                <span className="mt-1.5 block text-[11.5px] font-bold tracking-[0.14em]">{t.name}</span>
+                <span className="block text-[10.5px]">ab {t.min}</span>
               </button>
             );
           })}
         </div>
-        <Press onClick={() => setShow(sel.id)} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Sparkles size={17} /> Aufstiegs-Animation ansehen · {sel.name}</Press>
       </div>
-      <AnimatePresence>{show && <TierUnlockOverlay key={show} tierId={show} idx={idx} preview={tierRank(show) > Math.max(tierRank(tier.id), tierRank(profile.tier))} onClose={() => setShow(null)} />}</AnimatePresence>
+      <AnimatePresence>{show && <TierUnlockOverlay key={show} tierId={show} idx={idx} onClose={() => setShow(null)} />}</AnimatePresence>
     </Sheet>
   );
 }
 
-function TierUnlockOverlay({ tierId, idx, onClose, preview = false }) {
+const TU_PARTS = 20;
+/** Level-up: Aufbau (Wackeln + Spannungsringe) → Einschlag (Feder, Druckwellen, Metall-Partikel, Lichtsweep) → greifbare 3D-Karte */
+function TierUnlockOverlay({ tierId, idx, onClose }) {
   const { profile, training: tr, notify } = useApp();
-  const reduce = useReducedMotion();
+  const reduce = !!useReducedMotion();
   const t = INDEX_TIERS.find((x) => x.id === tierId) || INDEX_TIERS[0];
+  const prev = INDEX_TIERS[Math.max(0, tierRank(t.id) - 1)];
+  const [phase, setPhase] = useState(reduce ? 2 : 0);
   const cb = useRef(onClose); cb.current = onClose;
+  const stage = useRef(null); const tilt = useRef(null); const parts = useRef([]); const drag = useRef(null);
   useEffect(() => {
-    Haptics.success();
     const k = (e) => { if (e.key === 'Escape') cb.current(); };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, []);
+  // Choreografie + eskalierende Haptik (0–650 ms Aufbau, 650 ms Einschlag, ab 1250 ms interaktiv)
+  useEffect(() => {
+    if (reduce) { setPhase(2); Haptics.success(); return undefined; }
+    const T = []; const at = (ms, fn) => T.push(setTimeout(fn, ms));
+    Haptics.rumble([18, 90, 22, 75, 28, 60, 36, 45, 55]);
+    [120, 260, 380, 480, 560].forEach((ms) => at(ms, Haptics.micro));
+    at(650, () => { setPhase(1); try { SoundEngine.impact(); } catch { /* still */ } });
+    at(660, Haptics.impact);
+    at(1250, () => setPhase(2));
+    return () => T.forEach(clearTimeout);
+  }, [reduce]);
+  // Metall-Partikel: vx/vy, Luftwiderstand 0,95, leichte Gravitation, Rotation – nur transform/opacity
+  const fired = phase >= 1;
+  useEffect(() => {
+    if (!fired || reduce) return undefined;
+    const els = parts.current.filter(Boolean); const box = stage.current && stage.current.getBoundingClientRect();
+    if (!els.length) return undefined;
+    const hw = box && box.width > 0 ? box.width / 2 : 170, hh = box && box.height > 0 ? box.height / 2 : 100;
+    const ps = els.map((el, i) => {
+      const ang = (i / els.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const cx = Math.cos(ang), cy = Math.sin(ang);
+      const k = Math.min(hw / Math.max(1e-3, Math.abs(cx)), hh / Math.max(1e-3, Math.abs(cy)));
+      const sp = 5 + Math.random() * 6.5;
+      return { el, x: cx * k, y: cy * k, vx: cx * sp, vy: cy * sp - 1.6, r: Math.random() * 360, vr: (Math.random() - 0.5) * 26, life: 0, ttl: 850 + Math.random() * 650 };
+    });
+    let raf = 0; let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(48, Math.max(0, num0(now - last))); last = now; const f = dt / 16.667; const air = Math.pow(0.95, f); let alive = 0;
+      for (const p of ps) {
+        if (p.life >= p.ttl) continue;
+        p.life += dt;
+        if (p.life >= p.ttl) { p.el.style.opacity = '0'; continue; }
+        alive++;
+        p.vx *= air; p.vy = p.vy * air + 0.22 * f; p.x += p.vx * f; p.y += p.vy * f; p.r += p.vr * f;
+        p.el.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) rotate(${p.r.toFixed(0)}deg)`;
+        p.el.style.opacity = clamp((1 - p.life / p.ttl) * 1.4, 0, 1).toFixed(2);
+      }
+      if (alive) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [fired, reduce]);
+  // Phase 3: Karte greifen & kippen (±14°), Lichtreflex über CSS-Variablen – keine Re-Renders
+  const setVars = (el, rx, ry, gx, gy, go) => { el.style.setProperty('--rx', `${rx.toFixed(2)}deg`); el.style.setProperty('--ry', `${ry.toFixed(2)}deg`); el.style.setProperty('--gx', `${gx.toFixed(1)}%`); el.style.setProperty('--gy', `${gy.toFixed(1)}%`); el.style.setProperty('--go', String(go)); };
+  const onMove = (e) => {
+    const r = drag.current; const el = tilt.current; if (!r || !el || !(r.width > 0) || !(r.height > 0)) return;
+    const nx = clamp((num0(e.clientX) - r.left) / r.width, 0, 1) * 2 - 1, ny = clamp((num0(e.clientY) - r.top) / r.height, 0, 1) * 2 - 1;
+    setVars(el, -ny * 14, nx * 14, nx * 22, ny * 22, 1);
+  };
+  const onDown = (e) => {
+    const el = tilt.current; if (phase < 2 || reduce || !el) return;
+    drag.current = el.getBoundingClientRect(); el.classList.add('drag');
+    try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    onMove(e);
+  };
+  const onUp = () => { const el = tilt.current; drag.current = null; if (!el) return; el.classList.remove('drag'); setVars(el, 0, 0, 0, 0, 0); };
   const score = tierOf(idx.score).id === t.id ? idx.score : t.min;
   const share = () => exportStoryCard({
-    dark: t.dark, file: `cadence-${t.id}`, kicker: 'Athleten-Index · Neue Stufe', title: t.name, subtitle: `${score} / 99 · ${t.badge}`,
-    stats: [['Volumen', `${idx.pillars.vol}/25`], ['Konstanz', `${idx.pillars.consistency}/25`], ['Leistung', `${idx.pillars.performance}/25`]], tr, username: profile.username,
+    dark: t.dark, file: `cadence-${t.id}`, kicker: 'Athleten-Index · Neue Stufe', title: t.name, subtitle: `${score} / 100 · ${t.badge}`,
+    stats: [['Volumen', `${idx.pillars.vol}/100`], ['Konstanz', `${idx.pillars.consistency}/100`], ['Leistung', `${idx.pillars.performance}/100`]], tr, username: profile.username,
   }, notify);
+  const shown = phase === 0 ? prev : t;
   return createPortal(
-    <motion.div className="fixed inset-0 z-[400] flex flex-col items-center justify-center px-6 text-center" role="dialog" aria-modal="true" aria-label={`Neue Stufe: ${t.name}`}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.35 }}
-      style={{ background: 'rgba(12,13,16,.74)', backdropFilter: 'blur(20px) saturate(1.25)', WebkitBackdropFilter: 'blur(20px) saturate(1.25)' }}>
-      <div className="unlock-rings" aria-hidden="true">{[0, 1, 2, 3].map((i) => <span key={i} style={{ animationDelay: `${i * 0.5}s`, borderColor: t.border }} />)}</div>
-      <div className="unlock-sparks" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--a': `${i * 30}deg`, background: t.accent, animationDelay: `${0.4 + (i % 4) * 0.06}s` }} />)}</div>
-      <p className="relative text-[12px] font-bold uppercase tracking-[0.24em] text-white/70">{preview ? 'Vorschau' : 'Neue Stufe erreicht'}</p>
-      <motion.div className="relative mt-5 w-full max-w-[360px]" style={{ transformPerspective: 900 }}
-        initial={reduce ? false : { scale: 0.84, rotateY: -18, opacity: 0 }} animate={{ scale: 1, rotateY: 0, opacity: 1 }} transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}>
-        <div className="unlock-sweep rounded-[28px]"><PrestigeCard idx={idx} tier={t} score={score} big /></div>
-      </motion.div>
-      <h2 className="relative mt-7 text-[32px] font-bold tracking-[0.14em]" style={{ color: t.dark ? t.accent : '#F7F6F2' }}>{t.name}</h2>
-      <p className="relative text-[14px] text-white/70">{t.badge} · ab {t.min} Punkten</p>
-      <div className="relative mt-7 flex w-full max-w-[360px] flex-col gap-2.5">
-        <Press onClick={share} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-white/10 text-[15px] font-semibold text-white" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.22)' }}><Share size={16} /> Als Story teilen</Press>
-        <Press onClick={onClose} className="flex h-[50px] w-full items-center justify-center rounded-full bg-[#F7F6F2] text-[15px] font-semibold text-[#181A1D]">Weiter</Press>
+    <motion.div className="fixed inset-0 z-[400] flex flex-col items-center justify-center px-6 text-center" role="dialog" aria-modal="true" aria-label={`Freigeschaltet: ${t.name}`}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.3 }}
+      style={{ background: 'rgba(10,11,14,.78)', backdropFilter: 'blur(22px) saturate(1.2)', WebkitBackdropFilter: 'blur(22px) saturate(1.2)' }}>
+      <div ref={stage} className="tu-stage">
+        <div className={`tu-fx ${phase === 0 ? 'tu-tense' : 'tu-wave'}`} aria-hidden="true">
+          <span style={phase === 0 ? undefined : { borderColor: t.accent }} />
+          <span style={phase === 0 ? { animationDelay: '.08s' } : { borderColor: t.border, animationDelay: '.12s' }} />
+        </div>
+        {!reduce && <div className="tu-parts" aria-hidden="true">{Array.from({ length: TU_PARTS }, (_, i) => <i key={i} ref={(el) => { parts.current[i] = el; }} className="tu-p" style={{ background: `linear-gradient(90deg,${t.accent},${t.bar || t.accent})` }} />)}</div>}
+        <div className={phase === 0 && !reduce ? 'tu-shake' : phase === 1 ? 'tu-slam' : ''}>
+          <div ref={tilt} className="tu-tilt" style={{ touchAction: phase >= 2 ? 'none' : 'auto', cursor: phase >= 2 ? 'grab' : 'default' }}
+            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp}>
+            <div className={`tu-sweep ${phase >= 1 ? 'go' : ''}`}>
+              <PrestigeCard idx={idx} tier={shown} score={phase === 0 ? clamp(num0(idx.score), shown.min, shown.max) : score} big />
+              <span className="tu-glare" aria-hidden="true" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className={`relative mt-8 flex w-full max-w-[360px] flex-col items-center ${phase >= 2 ? 'tu-rise' : 'pointer-events-none opacity-0'}`} aria-hidden={phase < 2}>
+        <p className="text-[11.5px] font-bold uppercase tracking-[0.3em] text-white/55">Freigeschaltet</p>
+        <h2 className="mt-1 text-[40px] font-bold leading-none tracking-[0.16em]" style={{ color: t.dark ? t.accent : '#F7F6F2' }}>{t.name}</h2>
+        <div className="mt-7 flex w-full flex-col gap-2.5">
+          <Press onClick={share} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-white/10 text-[15px] font-semibold text-white" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.22)' }}><Share size={16} /> Als Story teilen</Press>
+          <Press onClick={onClose} className="flex h-[50px] w-full items-center justify-center rounded-full bg-[#F7F6F2] text-[15px] font-semibold text-[#181A1D]">Weiter</Press>
+        </div>
       </div>
     </motion.div>,
     document.body,
