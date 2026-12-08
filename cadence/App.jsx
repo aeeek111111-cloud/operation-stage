@@ -28,6 +28,7 @@ import {
   Volume2, Camera, Trash2, Mail, ArrowRight, HeartPulse, Sunrise, Loader2, Info, Navigation, Minus, Hourglass,
   CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, QrCode, Flag, Ban, AtSign, FileText, UserCheck, Euro,
   PersonStanding, Crown, HandHeart, Pause, Play, Square,
+  Hexagon, Signature, Gift, Sailboat, TreePine, MountainSnow, Flower2, Swords, Goal, Dribbble, Volleyball,
 } from 'lucide-react';
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -140,12 +141,20 @@ const TennisIcon = ({ size = 24, className = '' }) => (
 );
 const SPORTS = {
   run: { label: 'Laufen', short: 'Laufen', icon: Footprints },
+  trail: { label: 'Trail', short: 'Trail', icon: Mountain },
+  hike: { label: 'Wandern', short: 'Wandern', icon: TreePine },
+  bike: { label: 'Radfahren', short: 'Rad', icon: Bike },
+  swim: { label: 'Schwimmen', short: 'Schwimmen', icon: Waves },
+  row: { label: 'Rudern & Paddeln', short: 'Rudern', icon: Sailboat },
   hybrid: { label: 'Hybrid/Hyrox', short: 'Hybrid', icon: Zap },
   strength: { label: 'Krafttraining', short: 'Kraft', icon: Dumbbell },
-  bike: { label: 'Radfahren', short: 'Rad', icon: Bike },
-  tennis: { label: 'Tennis', short: 'Tennis', icon: TennisIcon },
-  swim: { label: 'Schwimmen', short: 'Schwimmen', icon: Waves },
-  trail: { label: 'Trail', short: 'Trail', icon: Mountain },
+  climb: { label: 'Bouldern & Klettern', short: 'Klettern', icon: MountainSnow },
+  yoga: { label: 'Yoga & Pilates', short: 'Yoga', icon: Flower2 },
+  martial: { label: 'Kampfsport', short: 'Kampfsport', icon: Swords },
+  football: { label: 'Fußball', short: 'Fußball', icon: Goal },
+  basketball: { label: 'Basketball', short: 'Basketball', icon: Dribbble },
+  volleyball: { label: 'Volleyball', short: 'Volleyball', icon: Volleyball },
+  tennis: { label: 'Tennis & Padel', short: 'Tennis', icon: TennisIcon },
 };
 const SPORT_KEYS = Object.keys(SPORTS);
 
@@ -258,13 +267,17 @@ function clubFromRow(r) {
     price: clubStr(r.price_info, 60) || 'Kostenlos', mode: CLUB_MODES.includes(r.join_mode) ? r.join_mode : 'open', place: clubStr(r.meeting_point, 120), city: clubStr(r.city, 80),
     lat: num(r.lat), lng: num(r.lng), ig: /^[A-Za-z0-9._]{1,30}$/.test(r.instagram || '') ? r.instagram : '', web: safeUrl(r.website) ? r.website : '',
     priv: r.is_private === true, code: /^[a-z0-9-]{6,80}$/.test(r.invite_code || '') ? r.invite_code : '', source: ['curated', 'user', 'auto'].includes(r.source) ? r.source : 'user',
-    creator: typeof r.creator_id === 'string' ? r.creator_id : null,
+    creator: typeof r.creator_id === 'string' ? r.creator_id : null, perk: clubStr(r.pass_perk, 80),
   };
 }
 const OSM_SPORT = {
-  running: 'run', athletics: 'run', jogging: 'run', multi: 'run', orienteering: 'trail', hiking: 'trail', climbing: 'trail', triathlon: 'swim', swimming: 'swim',
+  running: 'run', athletics: 'run', jogging: 'run', multi: 'run', orienteering: 'trail', hiking: 'hike', climbing: 'climb', triathlon: 'swim', swimming: 'swim',
   cycling: 'bike', mtb: 'bike', tennis: 'tennis', padel: 'tennis', fitness: 'strength', weightlifting: 'strength', powerlifting: 'strength', crossfit: 'hybrid',
+  rowing: 'row', canoe: 'row', yoga: 'yoga', martial_arts: 'martial', boxing: 'martial', karate: 'martial', judo: 'martial', taekwondo: 'martial', kickboxing: 'martial',
+  soccer: 'football', basketball: 'basketball', volleyball: 'volleyball', beachvolleyball: 'volleyball',
 };
+/** Vergleichs-Schlüssel für die Duplikat-Bereinigung (Groß/klein, Akzente, „e. V.“, Satzzeichen egal) */
+const clubKey = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\be\.?\s?v\.?$/, '').replace(/[^a-z0-9]/g, '');
 /** OpenStreetMap (Overpass): Sportvereine, Fitnessstudios und Laufbahnen im 12-km-Radius · 4,5-s-Timeout · 24-h-Cache · nie ein Absturz */
 async function osmClubs(at) {
   if (!at || !Number.isFinite(at.lat) || !Number.isFinite(at.lng) || typeof fetch !== 'function') return [];
@@ -300,6 +313,8 @@ async function osmClubs(at) {
 const CLUB_IMG = {
   run: ['runSunrise', 'streetRun', 'duskRun', 'sunsetRun', 'nightRun'], trail: ['trailHill', 'forest', 'hikers', 'mist'], hybrid: ['hybrid', 'boxJumps', 'ropes', 'row', 'pullups'],
   strength: ['barbellBack', 'deadlift', 'dumbbells', 'cable', 'grip'], bike: ['peloton', 'coastRide', 'gravel', 'forestRide'], swim: ['openWater', 'pool'], tennis: ['tennis', 'court', 'clay'],
+  hike: ['hikers', 'trailHill', 'forest'], row: ['row', 'openWater'], climb: ['grip', 'pullups'], yoga: ['mist', 'forest'], martial: ['ropes', 'grip'],
+  football: ['track', 'trackAerial'], basketball: ['court'], volleyball: ['court', 'track'],
 };
 const clubImg = (c) => {
   const l = c.pace === 'Laufbahn' ? ['track', 'trackAerial'] : c.cat === 'race' && c.sport === 'run' ? ['marathon', 'streetRun'] : CLUB_IMG[c.sport] || CLUB_IMG.run;
@@ -310,7 +325,7 @@ const raceIn = (ts) => { const d = Math.round((startOfDay(ts).getTime() - startO
 /* Keine erfundenen Gesichter mehr: Hosts & Teilnehmer stammen aus Supabase. */
 const FACES = {};
 
-const SPORT_IMG = { run: P.runSunrise, hybrid: P.hybrid, strength: P.dumbbells, bike: P.peloton, tennis: P.tennis, swim: P.pool, trail: P.forest };
+const SPORT_IMG = { run: P.runSunrise, hybrid: P.hybrid, strength: P.dumbbells, bike: P.peloton, tennis: P.tennis, swim: P.pool, trail: P.forest, hike: P.hikers, row: P.row, climb: P.grip, yoga: P.mist, martial: P.ropes, football: P.track, basketball: P.court, volleyball: P.court };
 
 /* Offline-Ortstabelle (Fallback, wenn keine Geocoding-Anfrage möglich ist) */
 const CITIES = {
@@ -431,11 +446,12 @@ const isRun = (a) => RUN_SPORTS.has(a.sport) && a.km > 0.3 && a.min > 0;
 /* Live-Training, Workout-Analyse & Monats-Rivalität: deterministische Engine direkt im Code (keine API, keine erfundenen Werte). */
 const WALK_SPORT = { label: 'Gehen', short: 'Gehen', icon: PersonStanding };
 const sportOf = (k) => SPORTS[k] || (k === 'walk' ? WALK_SPORT : SPORTS.hybrid);
-const FOOT = new Set(['run', 'trail', 'walk']);
+const FOOT = new Set(['run', 'trail', 'walk', 'hike']);
+const NO_STRIDE = new Set(['bike', 'swim', 'tennis', 'row', 'yoga', 'climb']);
 /** Schrittlänge in m: Gehen fest, Laufen aus der Geschwindigkeit über die Pace-Cadence (wie trainingFrom) */
 const strideM = (sport, v) => {
-  if (sport === 'bike' || sport === 'swim' || sport === 'tennis') return 0;
-  if (sport === 'walk') return 0.74;
+  if (NO_STRIDE.has(sport)) return 0;
+  if (sport === 'walk' || sport === 'hike') return sport === 'hike' ? 0.7 : 0.74;
   if (sport === 'hybrid' || sport === 'strength') return 0.78;
   if (!(v > 0.8)) return sport === 'trail' ? 0.9 : 1.0;
   const cad = clamp(212 - 1000 / v / 9.5, 150, 188);
@@ -484,7 +500,7 @@ function analyzeWorkout(a, profile, tr) {
   else if (runLike && pace) e = 5 + ((base / pace) - 1) * 18 + (sp === 'trail' ? 0.8 : 0);
   else if (sp === 'walk') e = 2 + clamp(kmh - 4.5, 0, 3) * 0.8;
   else if (sp === 'bike' && kmh > 0) e = 3.5 + (kmh - 20) * 0.18;
-  else e = { hybrid: 6, strength: 5, swim: 5.5, tennis: 5.5 }[sp] || 5;
+  else e = { hybrid: 6, strength: 5, swim: 5.5, tennis: 5.5, hike: 4.5, row: 6, climb: 6, yoga: 3, martial: 7, football: 6.5, basketball: 6.5, volleyball: 5 }[sp] || 5;
   e += clamp((min - 45) / 30, -1.2, 2.2) * 0.8;
   const effort = Number.isFinite(+a.rpe) && +a.rpe >= 1 ? clamp(Math.round(+a.rpe * 10) / 10, 1, 10) : clamp(Math.round(e * 10) / 10, 1, 10);
   const zone = effortZone(effort);
@@ -498,7 +514,7 @@ function analyzeWorkout(a, profile, tr) {
         : `Mit ${paceStr(pace)} /km bliebst du ${-d} s/km ruhiger als dein Schnitt (${paceStr(base)} /km)${tail}.`;
   } else if (sp === 'walk' && km > 0) s1 = `${de(km)} km Gehen mit Ø ${de(kmh)} km/h${steps ? ` und ${steps.toLocaleString('de-DE')} Schritten` : ''}.`;
   else if (sp === 'bike' && km > 0) s1 = `Ø ${de(kmh)} km/h über ${de(km)} km${maxKmh > 0 ? `, in der Spitze ${de(maxKmh)} km/h` : ''}.`;
-  else s1 = `${hm(min)} ${sportOf(sp).label}${km > 0 ? ` über ${de(km)} km` : ''}${steps > 0 ? ` mit ${steps.toLocaleString('de-DE')} Schritten` : ''}.`;
+  else s1 = `${hm(min)} ${sportOf(sp).label}${km > 0 ? ` über ${de(km)} km` : ''}${steps > 0 ? ` mit ${steps.toLocaleString('de-DE')} Schritten` : ''}.${a.prLabel && num0(a.prWeight) > 0 ? ` Top-Satz: ${a.prLabel} ${kgStr(a.prWeight)} × ${Math.round(num0(a.prReps)) || 1}.` : ''}`;
   const s2 = effort >= 8 ? 'Starker Reiz: Gönn dir 48 Stunden locker oder Pause, bevor die nächste harte Einheit kommt.'
     : effort >= 6.5 ? 'Morgen bewusst locker bleiben – 30 bis 40 Minuten in Zone 2 festigen die Form, ohne Ermüdung aufzustapeln.'
       : effort >= 4.5 ? 'Solide Basis: Die nächste Einheit darf ein kurzer Tempoblock sein, zum Beispiel 4 × 4 Minuten zügig.'
@@ -919,7 +935,8 @@ const pingFromRow = (r) => {
   const exp = Date.parse(r.expires_at); const at = Date.parse(r.created_at);
   if (!Number.isFinite(exp) || !Number.isFinite(at)) return null;
   return { id: r.id, uid: r.user_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'run', label: typeof r.label === 'string' ? r.label.slice(0, 140) : '', kind: r.kind === 'workout' ? 'workout' : 'plan',
-    effort: r.effort == null ? null : Number(r.effort), kudos: Array.isArray(r.kudos_ids) ? r.kudos_ids.filter((x) => typeof x === 'string') : [], at, exp };
+    effort: r.effort == null ? null : Number(r.effort), kudos: Array.isArray(r.kudos_ids) ? r.kudos_ids.filter((x) => typeof x === 'string') : [], at, exp,
+    photo: typeof r.photo_url === 'string' && r.photo_url.startsWith(`${SUPABASE_URL}/storage/v1/object/public/proofs/`) && r.photo_url.length <= 300 ? r.photo_url : '' };
 };
 /** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). */
 function peerFromRow(r, me) {
@@ -1256,13 +1273,14 @@ class CloudBackend extends DataService {
   /** Eigene Aktivitäten (RLS: nur eigene Zeilen) der letzten 35 Tage. */
   async listActivities(uid) {
     const sb = await this.client();
-    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source,steps,max_kmh,avg_hr,rpe_effort,analysis_note').eq('user_id', uid)
-      .gte('start_at', new Date(Date.now() - 35 * 86400000).toISOString()).order('start_at', { ascending: false }).limit(400);
+    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source,steps,max_kmh,avg_hr,rpe_effort,analysis_note,pr_label,pr_weight,pr_reps').eq('user_id', uid)
+      .or(`start_at.gte."${new Date(Date.now() - 35 * 86400000).toISOString()}",pr_weight.gt.0`).order('start_at', { ascending: false }).limit(400);
     if (error) throw this._err(error);
     return (data || []).map((r) => ({
       id: r.ext_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'other', start: Date.parse(r.start_at), km: Number(r.km) || 0, min: Number(r.minutes) || 0,
       kcal: r.kcal == null ? null : Number(r.kcal), source: r.source, synced: true, steps: Number(r.steps) || 0, maxKmh: Number(r.max_kmh) || 0,
       hr: r.avg_hr == null ? null : Number(r.avg_hr), rpe: r.rpe_effort == null ? null : Number(r.rpe_effort), note: typeof r.analysis_note === 'string' ? r.analysis_note.slice(0, 600) : '',
+      prLabel: typeof r.pr_label === 'string' ? r.pr_label.slice(0, 40) : '', prWeight: r.pr_weight == null ? null : Number(r.pr_weight), prReps: r.pr_reps == null ? null : Number(r.pr_reps),
     })).filter((x) => Number.isFinite(x.start));
   }
   async saveActivities(uid, list) {
@@ -1275,6 +1293,8 @@ class CloudBackend extends DataService {
       steps: clamp(Math.round(+x.steps || 0), 0, 500000), max_kmh: clamp(Math.round((+x.maxKmh || 0) * 10) / 10, 0, 150),
       avg_hr: +x.hr >= 30 && +x.hr <= 240 ? Math.round(+x.hr) : null, rpe_effort: +x.rpe >= 1 && +x.rpe <= 10 ? Math.round(+x.rpe * 10) / 10 : null,
       analysis_note: typeof x.note === 'string' ? x.note.slice(0, 600) : '',
+      pr_label: typeof x.prLabel === 'string' ? x.prLabel.trim().slice(0, 40) : '', pr_weight: num0(x.prWeight) > 0 && num0(x.prWeight) <= 1000 ? Math.round(num0(x.prWeight) * 10) / 10 : null,
+      pr_reps: num0(x.prReps) >= 1 && num0(x.prReps) <= 100 ? Math.round(num0(x.prReps)) : null,
     })), { onConflict: 'user_id,ext_id' });
     if (error) throw this._err(error);
     return true;
@@ -1296,7 +1316,7 @@ class CloudBackend extends DataService {
   /* ── Freunde-Puls (status_pings), Kudos & Duo-Flammen (friend_streaks) ── */
   async listPings() {
     const sb = await this.client();
-    const { data, error } = await sb.from('status_pings').select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at')
+    const { data, error } = await sb.from('status_pings').select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at,photo_url')
       .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(80);
     if (error) throw this._err(error);
     return (data || []).map(pingFromRow).filter(Boolean);
@@ -1306,7 +1326,8 @@ class CloudBackend extends DataService {
     const { data, error } = await sb.from('status_pings').insert({
       user_id: uid, sport: String(p.sport || 'run').slice(0, 24), label: String(p.label || '').slice(0, 140), kind: p.kind === 'workout' ? 'workout' : 'plan',
       effort: +p.effort >= 1 && +p.effort <= 10 ? Math.round(+p.effort * 10) / 10 : null, expires_at: new Date(Date.now() + clamp(+p.ttl || 0, 60000, 60 * 3600000)).toISOString(),
-    }).select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at').single();
+      ...(p.photo ? { photo_url: String(p.photo).slice(0, 300) } : {}),
+    }).select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at,photo_url').single();
     if (error) throw this._err(error);
     return pingFromRow(data);
   }
@@ -1321,6 +1342,64 @@ class CloudBackend extends DataService {
     const { data, error } = await sb.rpc('toggle_ping_kudos', { pid });
     if (error) throw this._err(error);
     return Array.isArray(data) ? data.filter((x) => typeof x === 'string') : null;
+  }
+  /* ── Territorium (Hex-Reviere), Pacts & Proof-Fotos ── */
+  async claimTerritory(h, sport) {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('claim_territory', { p_hex_id: h.id, p_q: h.q, p_r: h.r, p_lat: h.lat, p_lng: h.lng, p_points: clamp(Math.round(num0(h.pts)) || 1, 1, 50), p_sport: String(sport || 'run').slice(0, 24) });
+    if (error) throw this._err(error);
+    return data && typeof data === 'object' ? data : null;
+  }
+  async territoriesNear(lat, lng, km = 8) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('territories_near', { p_lat: lat, p_lng: lng, p_km: km });
+    if (error) throw this._err(error);
+    return (Array.isArray(data) ? data : []).filter((x) => x && Number.isInteger(x.q) && Number.isInteger(x.r))
+      .map((x) => ({ id: String(x.hex_id), q: x.q, r: x.r, mine: x.is_mine === true, friend: x.is_friend === true, owner: typeof x.owner_name === 'string' ? x.owner_name.slice(0, 60) : '', score: Number(x.score) || 0 }));
+  }
+  async listPacts(uid) {
+    const sb = await this.client();
+    const { data, error } = await sb.from('pacts').select('*').or(`creator_id.eq.${uid},opponent_id.eq.${uid}`).neq('status', 'declined').order('created_at', { ascending: false }).limit(30);
+    if (error) throw this._err(error);
+    return (data || []).map(pactFromRow).filter(Boolean);
+  }
+  async createPact(uid, f) {
+    const sb = await this.client();
+    const days = clamp(Math.round(num0(f.days)) || 7, 1, 30);
+    const { error } = await sb.from('pacts').insert({
+      creator_id: uid, opponent_id: f.opp, title: String(f.title || '').slice(0, 80) || 'Pact', target_type: ['sessions', 'km', 'steps'].includes(f.type) ? f.type : 'sessions',
+      target_value: clamp(num0(f.target), 1, 1000000), stake: String(f.stake || '').slice(0, 80) || 'Verlierer zahlt Kaffee', ends_at: new Date(Date.now() + days * 86400000).toISOString(),
+    });
+    if (error) throw this._err(error);
+    return true;
+  }
+  async setPactStatus(id, status) {
+    const sb = await this.client();
+    const { error } = await sb.from('pacts').update({ status }).eq('id', id);
+    if (error) throw this._err(error);
+    return true;
+  }
+  async deletePact(id) {
+    const sb = await this.client();
+    const { error } = await sb.from('pacts').delete().eq('id', id);
+    if (error) throw this._err(error);
+    return true;
+  }
+  async pactProgress(pid) {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('pact_progress', { pid });
+    if (error) throw this._err(error);
+    const out = {};
+    (Array.isArray(data) ? data : []).forEach((x) => { if (x && typeof x.user_id === 'string') out[x.user_id] = { sessions: Number(x.sessions) || 0, km: Number(x.km) || 0, steps: Number(x.steps) || 0 }; });
+    return out;
+  }
+  async uploadProof(uid, blob) {
+    const sb = await this.client();
+    const path = `${uid}/${uuid()}.jpg`;
+    const { error } = await sb.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    if (error) throw this._err(error);
+    return sb.storage.from('proofs').getPublicUrl(path).data.publicUrl;
   }
   /** Zündet/verlängert gemeinsame Wochen-Flammen serverseitig und liefert alle brennenden: { freundId: { weeks, lit } } */
   async refreshStreaks() {
@@ -1395,7 +1474,7 @@ class CloudBackend extends DataService {
     const { data, error } = await sb.from('clubs').insert({
       name: f.name, category: f.cat, sport: f.sport, description: f.desc, schedule: f.schedule, event_date: f.date ? new Date(f.date).toISOString() : null,
       pace_info: f.pace, price_info: f.price, join_mode: f.mode, meeting_point: f.place, city: f.city, lat: f.lat, lng: f.lng, instagram: f.ig, website: f.web,
-      is_private: f.priv, source: 'user', creator_id: uid,
+      is_private: f.priv, source: 'user', creator_id: uid, pass_perk: String(f.perk || '').slice(0, 80),
     }).select('*').single();
     if (error) throw this._err(error);
     return clubFromRow(data);
@@ -1440,10 +1519,12 @@ const ds = CLOUD ? new CloudBackend(new LocalStore('cadence.v2.')) : new DataSer
    Garmin, Whoop, Coros, Polar & Xiaomi schreiben ihre Trainings in Apple Health und kommen so mit.
    ──────────────────────────────────────────────────────────────────────────── */
 const HK_SPORT = {
-  running: 'run', runningTreadmill: 'run', trackAndField: 'run', hiking: 'trail', cycling: 'bike', bikingStationary: 'bike', handCycling: 'bike',
+  running: 'run', runningTreadmill: 'run', trackAndField: 'run', hiking: 'hike', cycling: 'bike', bikingStationary: 'bike', handCycling: 'bike',
   swimming: 'swim', swimmingPool: 'swim', swimmingOpenWater: 'swim', tennis: 'tennis', tableTennis: 'tennis', badminton: 'tennis', squash: 'tennis', pickleball: 'tennis',
   functionalStrengthTraining: 'strength', traditionalStrengthTraining: 'strength', strengthTraining: 'strength', weightlifting: 'strength', coreTraining: 'strength',
   highIntensityIntervalTraining: 'hybrid', crossTraining: 'hybrid', mixedCardio: 'hybrid', bootCamp: 'hybrid', walking: 'walk',
+  rowing: 'row', paddleSports: 'row', climbing: 'climb', yoga: 'yoga', pilates: 'yoga', mindAndBody: 'yoga', flexibility: 'yoga', boxing: 'martial', kickboxing: 'martial',
+  martialArts: 'martial', soccer: 'football', americanFootball: 'football', basketball: 'basketball', volleyball: 'volleyball',
 };
 const HK_READ = ['steps', 'distance', 'calories', 'heartRate', 'workouts'];
 const HealthBridge = {
@@ -1774,6 +1855,27 @@ const CSS = `
 .stamp{border:1.5px solid rgba(24,26,29,.82);background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.9),rgba(243,241,236,.9));box-shadow:inset 0 0 0 4px rgba(247,246,242,.9),inset 0 0 0 5px rgba(24,26,29,.28),inset 0 1px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.8),0 8px 18px -12px rgba(24,26,29,.35)}
 .stamp-empty{border-style:dashed;border-color:rgba(24,26,29,.22);box-shadow:none;background:transparent}
 @media (prefers-reduced-motion:reduce){.kburst.go i,.flame-pop,.rsig{animation:none}.gtilt{transform:none}}
+.metal{background:linear-gradient(135deg,#EDECE8 0%,#CFCEC9 24%,#F6F5F1 46%,#BDBCB7 72%,#E6E5E0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(24,26,29,.12),0 14px 30px -18px rgba(24,26,29,.45)}
+.metal::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,rgba(24,26,29,.022) 1px 2px)}
+.metal>*{position:relative}
+.metal-num{text-shadow:0 1px 0 rgba(255,255,255,.75),0 -1px 0 rgba(24,26,29,.12)}
+.scrub-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:cadDraw 1s cubic-bezier(.22,1,.36,1) .1s forwards}
+@keyframes cadDraw{to{stroke-dashoffset:0}}
+.sign{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.sign-ink{clip-path:inset(0 100% 0 0);transition:clip-path .28s cubic-bezier(.22,1,.36,1)}
+.sign.holding .sign-ink{clip-path:inset(0 0 0 0);transition:clip-path .9s linear}
+.sign.signed .sign-ink{clip-path:inset(0 0 0 0);transition:none}
+.sign-path{stroke-dasharray:1;stroke-dashoffset:1}
+.sign.signed .sign-path{stroke-dashoffset:0;transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)}
+.seg-pill{transition:transform .46s cubic-bezier(.34,1.36,.64,1)}
+.seg-pill.seg-drag{--seg-s:1.035;transition:transform .08s linear}
+.ptr-ind{opacity:var(--pp,0)}
+.met-needle{transform-origin:13px 22.5px;transform:rotate(calc((var(--pp,0) - .5) * 56deg))}
+.ptr-busy .met-needle{animation:cadMet .46s ease-in-out infinite alternate}
+@keyframes cadMet{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+.ptr-on .ptr-body{transform:translate3d(0,var(--pull,0px),0)}
+.ptr-rel .ptr-body{transition:transform .45s cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion:reduce){.scrub-draw{animation:none;stroke-dashoffset:0}.ptr-on .ptr-body{transform:none}.ptr-busy .met-needle{animation:none}.seg-pill,.seg-pill.seg-drag{transition:none}}
 .cmp-clip{clip-path:inset(0 calc(100% - var(--split)) 0 0);-webkit-clip-path:inset(0 calc(100% - var(--split)) 0 0)}
 .cmp-handle{transform:translateX(var(--split))}
 .cmp[data-anim='1'] .cmp-clip{transition:clip-path .38s cubic-bezier(.22,1,.36,1),-webkit-clip-path .38s cubic-bezier(.22,1,.36,1)}
@@ -1913,13 +2015,35 @@ function Switch({ on, onChange, label, disabled = false }) {
 /* Segmented Control: die Auswahl-Pille gleitet per Prozent-Translation (skalierungsfest) */
 function Segmented({ options, value, onChange, small = false, className = '', label }) {
   const i = Math.max(0, options.findIndex((o) => o.value === value));
+  const n = Math.max(1, options.length);
+  const box = useRef(null); const pill = useRef(null); const drag = useRef(null); const raf = useRef(0); const quiet = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  // Magnetisch: Pille folgt dem Finger (Ref-Style, 0 Re-Renders) und rastet mit Feder am nächsten Segment ein
+  const down = (e) => { if (n < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return; drag.current = { x0: e.clientX, id: e.pointerId, on: false }; };
+  const move = (e) => {
+    const d = drag.current; const b = box.current; const pl = pill.current; if (!d || !b || !pl) return;
+    if (!d.on) { if (Math.abs(e.clientX - d.x0) < 6) return; d.on = true; try { b.setPointerCapture(d.id); } catch { /* ältere Browser */ } pl.classList.add('seg-drag'); }
+    const rc = b.getBoundingClientRect(); const w = Math.max(1, (rc.width - 4) / n);
+    const x = clamp(e.clientX - rc.left - 2 - w / 2, -6, (n - 1) * w + 6);
+    cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => { if (pill.current) pill.current.style.setProperty('--seg-x', `${x.toFixed(1)}px`); });
+  };
+  const up = (e) => {
+    const d = drag.current; drag.current = null; if (!d || !d.on) return;
+    cancelAnimationFrame(raf.current); quiet.current = Date.now();
+    const pl = pill.current; if (pl) { pl.classList.remove('seg-drag'); pl.style.removeProperty('--seg-x'); }
+    const b = box.current; if (!b) return;
+    const rc = b.getBoundingClientRect(); const j = clamp(Math.floor(((e.clientX - rc.left) / Math.max(1, rc.width)) * n), 0, n - 1);
+    if (options[j] && options[j].value !== value) { Haptics.tap(); onChange(options[j].value); }
+  };
+  const cancel = () => { drag.current = null; const pl = pill.current; if (pl) { pl.classList.remove('seg-drag'); pl.style.removeProperty('--seg-x'); } };
   return (
-    <div className={`relative flex rounded-full bg-[rgba(118,118,128,.12)] p-[2px] ${className}`} role="radiogroup" aria-label={label}>
-      <motion.span aria-hidden className="absolute bottom-[2px] left-[2px] top-[2px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,.12),0_3px_1px_rgba(0,0,0,.04),0_0_0_.5px_rgba(0,0,0,.04)]"
-        style={{ width: `calc((100% - 4px) / ${options.length})` }} animate={{ x: `${i * 100}%` }} transition={spring} />
+    <div ref={box} className={`relative flex rounded-full bg-[rgba(118,118,128,.12)] p-[2px] ${className}`} role="radiogroup" aria-label={label} style={{ touchAction: 'pan-y' }}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
+      <span ref={pill} aria-hidden className="seg-pill absolute bottom-[2px] left-[2px] top-[2px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,.12),0_3px_1px_rgba(0,0,0,.04),0_0_0_.5px_rgba(0,0,0,.04)]"
+        style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(var(--seg-x, ${i * 100}%)) scale(var(--seg-s, 1))` }} />
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
-          onClick={() => { if (o.value !== value) onChange(o.value); }}
+          onClick={() => { if (Date.now() - quiet.current < 350) return; if (o.value !== value) onChange(o.value); }}
           className={`relative z-[1] flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 font-semibold transition-colors duration-200 ${small ? 'h-[28px] text-[12.5px]' : 'h-[34px] text-[13.5px]'} ${o.value === value ? 'text-[#181A1D]' : 'text-[#6C7178]'}`}>
           {o.icon && <o.icon size={small ? 13 : 15} />}{o.label}
         </button>
@@ -2650,13 +2774,14 @@ function parseGpx(text) {
   const min = Number.isFinite(t0) && t1 > t0 ? Math.min(2880, Math.round((t1 - t0) / 60000)) : 0;
   return { id: `gpx:${hashStr(`${start}:${km.toFixed(3)}`)}`, sport, start, km: Math.round(km * 100) / 100, min, kcal: null, source: 'gpx' };
 }
-const LOG_SPORTS = ['run', 'walk', 'trail', 'bike', 'swim', 'hybrid', 'strength', 'tennis'];
+const LOG_SPORTS = ['run', 'walk', ...SPORT_KEYS.filter((k) => k !== 'run')];
 /** Web: Aktivität eintragen oder .GPX importieren – wird live in Supabase gespeichert und füllt die Ringe. */
 function ActivityLogger() {
   const { data, addActivities, profile, training: tr, openWorkout } = useApp();
   const [sport, setSport] = useState('run');
   const [km, setKm] = useState(''); const [min, setMin] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [pr, setPr] = useState({ label: '', w: '', reps: '' });
   const file = useRef(null);
   const recent = ((data && data.activities) || []).slice().sort((a, b) => b.start - a.start).slice(0, 5);
   const num = (s) => parseFloat(String(s).replace(',', '.'));
@@ -2665,11 +2790,13 @@ function ActivityLogger() {
     const k = km.trim() ? num(km) : 0; const m = Math.round(num(min));
     if (!Number.isFinite(k) || k < 0 || k > 1000) { setErr('Bitte Kilometer zwischen 0 und 1000 angeben.'); return; }
     if (!Number.isFinite(m) || m < 1 || m > 2880) { setErr('Bitte die Dauer in Minuten angeben.'); return; }
+    const gym = sport === 'strength' || sport === 'hybrid'; const pl = gym ? pr.label.trim().slice(0, 40) : ''; const pw = num(pr.w); const prp = Math.round(num(pr.reps || '1'));
+    if (pl && (!Number.isFinite(pw) || pw <= 0 || pw > 1000 || !Number.isFinite(prp) || prp < 1 || prp > 100)) { setErr('Bitte Gewicht (kg) und Wiederholungen für den PR angeben.'); return; }
     setBusy(true); setErr('');
     try {
-      const act = withAnalysis({ id: newId('m_'), sport, start: Date.now() - m * 60000, km: Math.round(k * 100) / 100, min: m, kcal: null, source: 'manual' }, profile, tr);
+      const act = withAnalysis({ id: newId('m_'), sport, start: Date.now() - m * 60000, km: Math.round(k * 100) / 100, min: m, kcal: null, source: 'manual', ...(pl ? { prLabel: pl, prWeight: Math.round(pw * 10) / 10, prReps: prp } : {}) }, profile, tr);
       await addActivities([act]);
-      setKm(''); setMin('');
+      setKm(''); setMin(''); setPr({ label: '', w: '', reps: '' });
       openWorkout(act);
     } catch { setErr('Speichern fehlgeschlagen – bitte erneut versuchen.'); } finally { setBusy(false); }
   };
@@ -2696,6 +2823,17 @@ function ActivityLogger() {
           <Field label="Kilometer" value={km} inputMode="decimal" placeholder="0,0" onChange={(e) => { setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr(''); }} />
           <Field label="Minuten" value={min} inputMode="numeric" placeholder="45" onChange={(e) => { setMin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} />
         </div>
+        {(sport === 'strength' || sport === 'hybrid') && (
+          <div className="mt-3 rounded-[18px] bg-[#F3F1EC] p-3">
+            <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#7E838A]"><Medal size={13} /> Gym-PR (optional)</p>
+            <div className="noscroll -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">{PR_LIFTS.map((l) => <Chip key={l} small active={pr.label === l} onClick={() => { setPr((p) => ({ ...p, label: p.label === l ? '' : l })); setErr(''); }}>{l}</Chip>)}</div>
+            <Field className="mt-2" label="Übung" value={pr.label} placeholder="z. B. Bankdrücken" onChange={(e) => { setPr((p) => ({ ...p, label: e.target.value.slice(0, 40) })); setErr(''); }} />
+            <div className="mt-2 grid grid-cols-2 gap-2.5">
+              <Field label="Gewicht (kg)" value={pr.w} inputMode="decimal" placeholder="80" onChange={(e) => { setPr((p) => ({ ...p, w: e.target.value.replace(/[^\d.,]/g, '').slice(0, 6) })); setErr(''); }} />
+              <Field label="Wiederholungen" value={pr.reps} inputMode="numeric" placeholder="5" onChange={(e) => { setPr((p) => ({ ...p, reps: e.target.value.replace(/\D/g, '').slice(0, 3) })); setErr(''); }} />
+            </div>
+          </div>
+        )}
         {err && <p role="alert" className="mt-2 px-1 text-[12.5px] font-medium text-[#D70015]">{err}</p>}
         <Press onClick={save} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold">
           {busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Aktivität speichern</>}
@@ -3705,11 +3843,9 @@ function SummaryCard() {
 }
 
 /* ── Live-Training: echtes GPS ohne Smartwatch (Distanz, Pace, km/h, Top-Speed, Schritte) ─────────────── */
-const LIVE_SPORTS = [
-  { id: 'run', label: 'Laufen', icon: Footprints, vmax: 12 }, { id: 'walk', label: 'Gehen', icon: PersonStanding, vmax: 12 },
-  { id: 'trail', label: 'Trail', icon: Mountain, vmax: 12 }, { id: 'bike', label: 'Rad', icon: Bike, vmax: 28 },
-  { id: 'hybrid', label: 'Gym', icon: Dumbbell, vmax: 12 },
-];
+/* Live-Sportarten: Label & Icon kommen aus SPORTS (eine Quelle, keine Dubletten) */
+const LIVE_SPORTS = [['run', 12], ['walk', 12], ['trail', 12], ['hike', 12], ['bike', 28], ['row', 8], ['hybrid', 12], ['strength', 12]]
+  .map(([id, vmax]) => ({ id, vmax, label: sportOf(id).short, icon: sportOf(id).icon }));
 const GPS_TXT = { idle: '', search: 'GPS wird gesucht …', ok: 'GPS aktiv', weak: 'GPS-Signal schwach', denied: 'Standort nicht freigegeben', off: 'Kein GPS – Zeit & Schritte laufen' };
 /** Bildschirm-Sperre verhindern, solange das Training läuft (sauber freigeben, auch bei schnellen Wechseln). */
 const wakeLock = {
@@ -3725,9 +3861,10 @@ const wakeLock = {
   },
   off(ref) { const l = ref.current; ref.current = null; if (l && l !== 'pending' && l.release) l.release().catch(() => {}); },
 };
-const liveSteps = (s) => (s.sport === 'bike' ? 0 : s.m.on && (s.sport === 'hybrid' || s.dist < 50) ? s.m.n : Math.round(s.distSteps));
+const trkPush = (s, p, t) => { if (!s.trk || s.trk.length >= 20000) return; const last = s.trk.length ? s.trk[s.trk.length - 1][3] : 0; s.trk.push([p.lat, p.lng, s.dist, Math.max(last, s.active + (t - s.runFrom))]); };
+const liveSteps = (s) => (NO_STRIDE.has(s.sport) ? 0 : s.m.on && (s.sport === 'hybrid' || s.dist < 50) ? s.m.n : Math.round(s.distSteps));
 function LiveSessionSheet({ open, onClose }) {
-  const { profile, training: tr, addActivities, openWorkout, notify, pulse, friendIds, peersVer } = useApp();
+  const { uid, profile, training: tr, addActivities, openWorkout, notify, pulse, friendIds, peersVer } = useApp();
   const [ghostOn, setGhostOn] = useState(false); const [ghostId, setGhostId] = useState(null);
   const ghosts = useMemo(() => {
     const out = [];
@@ -3770,14 +3907,14 @@ function LiveSessionSheet({ open, onClose }) {
     if (!(c.accuracy <= 40)) { setGps('weak'); return; } // Jitter-Schutz: ungenaue Punkte verwerfen
     setGps('ok');
     const p = { lat: c.latitude, lng: c.longitude, t, acc: c.accuracy };
-    if (!s.runFrom || !s.last) { s.last = p; s.rej = 0; return; } // pausiert: kein Weg zählen
+    if (!s.runFrom || !s.last) { s.last = p; s.rej = 0; if (s.runFrom) trkPush(s, p, t); return; } // pausiert: kein Weg zählen
     const dt = (t - s.last.t) / 1000; if (dt < 0.5) return;
     const d = haversine(s.last, p) * 1000; const v = d / dt;
     if (v > s.vmax) { s.rej += 1; if (s.rej >= 4) { s.last = p; s.rej = 0; } return; } // unmöglicher Sprung
     s.rej = 0;
     if (d < Math.max(3, Math.min(s.last.acc, p.acc) * 0.5)) return; // Stillstand / Drift: Anker bleibt
     s.dist += d; const st = strideM(s.sport, v); if (st > 0) s.distSteps += d / st;
-    s.last = p; s.lastMove = t;
+    s.last = p; s.lastMove = t; trkPush(s, p, t);
     s.hist.push({ t, d: s.dist }); while (s.hist.length > 2 && t - s.hist[0].t > 30000) s.hist.shift();
     const h0 = s.hist[0]; const span = (t - h0.t) / 1000;
     const vw = span >= 4 ? (s.dist - h0.d) / span : v;
@@ -3796,7 +3933,7 @@ function LiveSessionSheet({ open, onClose }) {
     }
     const meta = LIVE_SPORTS.find((x) => x.id === sport) || LIVE_SPORTS[0];
     const now = Date.now();
-    S.current = { sport, vmax: meta.vmax, t0: now, active: 0, runFrom: now, dist: 0, last: null, rej: 0, hist: [], cur: 0, top: 0, lastMove: 0, distSteps: 0, m: { n: 0, avg: 9.81, armed: true, last: 0, on: false } };
+    S.current = { sport, vmax: meta.vmax, t0: now, active: 0, runFrom: now, dist: 0, last: null, rej: 0, hist: [], cur: 0, top: 0, lastMove: 0, distSteps: 0, trk: [], m: { n: 0, avg: 9.81, armed: true, last: 0, on: false } };
     if (motionOk) {
       const fn = (e) => {
         const s = S.current; const a = e.accelerationIncludingGravity; if (!s || !a || a.x == null) return;
@@ -3834,8 +3971,11 @@ function LiveSessionSheet({ open, onClose }) {
       id: newId('g_'), sport: s.sport, start: s.t0, km, min: clamp(Math.round(secs / 60), 1, 2880), kcal: null, source: 'gps',
       steps: liveSteps(s), maxKmh: Math.round(s.top * 36) / 10, hr: null,
     }, profile, tr);
+    const curve = curveFromTrack(s.trk); if (curve) curveStore.set(uid, act.id, curve);
+    const hx = CLOUD && GPS_CLAIM.has(s.sport) ? hexesFromTrack(s.trk) : [];
     setBusy(true);
     try { await addActivities([act], { label: `${sportOf(act.sport).label} gespeichert${km ? ` · ${de(km)} km` : ''}` }); } finally { setBusy(false); }
+    if (hx.length) claimHexes(hx, s.sport, uid, notify);
     reset(); onClose();
     setTimeout(() => openWorkout(act), 320);
   };
@@ -3861,7 +4001,7 @@ function LiveSessionSheet({ open, onClose }) {
       right={phase === 'live' ? null : undefined}>
       {phase !== 'live' ? (
         <div className="px-5 pt-2">
-          <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Sportart">
+          <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Sportart">
             {LIVE_SPORTS.map((x) => {
               const on = sport === x.id;
               return (
@@ -3955,14 +4095,24 @@ const pulseLabel = (a, r) => {
   return parts.join(' · ').slice(0, 140);
 };
 function WorkoutSheet({ act, onClose }) {
-  const { profile, training: tr, pulse, notify } = useApp();
+  const { uid, data, profile, training: tr, pulse, notify } = useApp();
   const last = useRef(act); if (act) last.current = act; const a = act || last.current;
   const r = useMemo(() => (a ? analyzeWorkout(a, profile, tr) : null), [a, profile, tr]);
   const [busy, setBusy] = useState(false);
+  const [proof, setProof] = useState(null); const pick = useRef(null);
+  const aid = a ? a.id : null;
+  const curve = useMemo(() => (aid ? curveStore.get(uid, aid) : null), [uid, aid]);
+  useEffect(() => { setProof(null); }, [aid]);
+  useEffect(() => () => { if (proof) URL.revokeObjectURL(proof.url); }, [proof]);
+  const prev = useMemo(() => (a && a.prLabel ? prBoard(((data && data.activities) || []).filter((x) => x && x.id !== a.id && x.start < a.start && String(x.prLabel || '').toLowerCase() === String(a.prLabel).toLowerCase()))[0] || null : null), [a, data]);
   if (!a || !r) return <Sheet open={false} onClose={onClose} />;
   const S = sportOf(a.sport);
   const done = pulse.shared.has(a.id);
-  const share = async () => { if (busy || done) return; setBusy(true); try { await pulse.shareWorkout(a, r); } finally { setBusy(false); } };
+  const share = async () => { if (busy || done) return; setBusy(true); try { await pulse.shareWorkout(a, r, proof && proof.blob); } finally { setBusy(false); } };
+  const onPick = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const blob = await compressProof(f); setProof({ blob, url: URL.createObjectURL(blob) }); } catch { notify('Dieses Foto konnte nicht gelesen werden', Info); }
+  };
   const tiles = [
     r.km > 0 && { k: 'Distanz', v: de(r.km, 2), u: 'km' },
     { k: 'Dauer', v: hm(r.min).replace(/ (h|min)$/, ''), u: r.min >= 60 ? 'h' : 'min' },
@@ -4001,10 +4151,33 @@ function WorkoutSheet({ act, onClose }) {
             </div>
           ))}
         </div>
+        {curve && <ScrubCurve curve={curve} bike={a.sport === 'bike'} />}
+        {a.prLabel && num0(a.prWeight) > 0 && (
+          <div className="card rim mt-3 flex items-center gap-3 rounded-[22px] p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#181A1D] text-white"><Medal size={18} /></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold">{a.prLabel} · {kgStr(a.prWeight)} × {Math.round(num0(a.prReps)) || 1}</span>
+              <span className="text-[12px] text-[#7E838A]">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
+            <span className="shrink-0 rounded-full bg-[rgba(24,26,29,.07)] px-2.5 py-1 text-[11.5px] font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
+          </div>
+        )}
         <div className="mt-3 rounded-[22px] bg-[#F3F1EC] p-4">
           <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#7E838A]"><Sparkles size={13} /> Coach</p>
           <p className="mt-1.5 text-[14.5px] leading-[1.45] text-[#2B2E33]">{r.note}</p>
         </div>
+        {CLOUD && !done && (
+          <div className="mt-4 flex items-center gap-3">
+            <input ref={pick} type="file" accept="image/*" className="hidden" onChange={onPick} />
+            {proof ? (
+              <>
+                <img src={proof.url} alt="Proof-Vorschau" className="h-[56px] w-[56px] shrink-0 rounded-[16px] object-cover" />
+                <span className="min-w-0 flex-1 text-[13px] leading-snug text-[#5E6168]">Foto wird mit dem Puls geteilt · ohne Standort-Daten</span>
+                <IconBtn label="Foto entfernen" size={34} tone="soft" onClick={() => setProof(null)}><X size={15} /></IconBtn>
+              </>
+            ) : (
+              <Press onClick={() => pick.current && pick.current.click()} className="soft flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Camera size={16} /> Foto als Proof anhängen</Press>
+            )}
+          </div>
+        )}
         {CLOUD && (
           <Press onClick={share} disabled={busy || done} className={`mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold ${done ? 'soft text-[#5E7158]' : 'ink'}`}>
             {busy ? <Loader2 size={18} className="spin" /> : done ? <><CircleCheck size={18} /> Im Freunde-Puls geteilt</> : <><Users size={17} /> Im Freunde-Puls teilen</>}
@@ -4072,10 +4245,12 @@ function usePulse({ uid, active, notify, getFriends, onPeers }) {
     setPings((ps) => ps.filter((x) => !(x.uid === uid && x.kind === 'plan')));
     try { await ds.deletePings(uid, 'plan'); } catch { refresh(true); }
   }, [uid, refresh]);
-  const shareWorkout = useCallback(async (a, r) => {
+  const shareWorkout = useCallback(async (a, r, photo) => {
     if (!CLOUD || !uid || !a || !r) return false;
     try {
-      const row = await ds.addPing(uid, { sport: a.sport, label: pulseLabel(a, r), kind: 'workout', effort: r.effort, ttl: PING_TTL.workout });
+      let url = '';
+      if (photo) { try { url = await ds.uploadProof(uid, photo); } catch { cb.current.notify('Foto-Upload fehlgeschlagen – bitte erneut versuchen', Info); return false; } }
+      const row = await ds.addPing(uid, { sport: a.sport, label: pulseLabel(a, r), kind: 'workout', effort: r.effort, ttl: PING_TTL.workout, photo: url });
       if (who.current !== uid) return false;
       if (row) setPings((ps) => [row, ...ps]);
       setShared((s) => { const n = new Set(s); n.add(a.id); try { localStorage.setItem(`cadence.v2.shared.${uid}`, JSON.stringify([...n].slice(-200))); } catch { /* privater Modus */ } return n; });
@@ -4320,9 +4495,13 @@ function useClubHub({ uid, at, active, notify }) {
   }, [active, cell]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => {
     const today = startOfDay(Date.now()).getTime(); const ids = new Set(); const slugs = new Set(); const out = [];
+    const names = new Set(); const kept = [];
     [...clubs, ...extra, ...osm].forEach((c) => {
       if (!c || ids.has(c.id) || (c.slug && slugs.has(c.slug))) return;
-      ids.add(c.id); if (c.slug) slugs.add(c.slug);
+      const nk = clubKey(c.name);
+      // Duplikat-Bereinigung: OpenStreetMap-Einträge, die es schon als echten Club gibt (gleicher Name oder < 120 m bei gleicher Kategorie)
+      if (c.source === 'auto' && ((nk && names.has(nk)) || kept.some((k) => k.cat === c.cat && Number.isFinite(k.lat) && Number.isFinite(c.lat) && haversine(k, c) < 0.12))) return;
+      ids.add(c.id); if (c.slug) slugs.add(c.slug); if (nk) names.add(nk); kept.push(c);
       if (c.cat === 'race' && c.date && c.date < today) return; // abgelaufene Races ausblenden
       out.push({ ...c, away: at && c.lat != null && c.lng != null ? haversine(at, c) : null });
     });
@@ -4552,6 +4731,7 @@ function ClubSheet() {
           <ClubFact icon={CalendarDays} label="Termin" value={c.schedule || '–'} sub={c.date ? raceIn(c.date) : ''} />
           <ClubFact icon={Route} label={c.cat === 'gym' ? 'Programm' : 'Distanz / Pace'} value={c.pace || 'Alle Level'} />
           <ClubFact icon={Euro} label="Kosten" value={c.price} sub={ext ? 'Richtwert – finaler Preis beim Veranstalter' : ''} />
+          {c.perk && <ClubFact icon={Gift} label="CADENCE-Pass-Vorteil" value={c.perk} sub="Mit deinem Pass beim Club einlösen" />}
           <ClubFact icon={MapPin} label="Treffpunkt" value={c.place || c.city || '–'} href={c.lat != null && c.lng != null ? appleMapsUrl(c.lat, c.lng, c.place || c.name) : ''} />
         </div>
         <div className="mt-5 flex items-center gap-3 px-1">
@@ -4595,7 +4775,7 @@ const ClubSwitch = ({ title, sub, on, onChange, disabled = false }) => (
 );
 function CreateClubSheet() {
   const { hub, home, origin, notify } = useApp();
-  const blank = () => ({ cat: 'run_club', name: '', sport: 'run', schedule: '', date: '', place: '', pace: '', price: 'Kostenlos', web: '', ig: '', desc: '', request: false, priv: false, external: false });
+  const blank = () => ({ cat: 'run_club', name: '', sport: 'run', schedule: '', date: '', place: '', pace: '', price: 'Kostenlos', perk: '', web: '', ig: '', desc: '', request: false, priv: false, external: false });
   const [f, setF] = useState(blank);
   const [err, setErr] = useState(null); const [shake, setShake] = useState(0); const [busy, setBusy] = useState(false);
   useEffect(() => { if (hub.creating) { setF(blank()); setErr(null); } }, [hub.creating]);
@@ -4624,7 +4804,7 @@ function CreateClubSheet() {
         name, cat: f.cat, sport: f.sport, desc: f.desc.trim().slice(0, 600),
         schedule: (date ? new Date(date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : f.schedule.trim()).slice(0, 120), date,
         pace: f.pace.trim().slice(0, 120), price: f.price.trim().slice(0, 60) || 'Kostenlos', mode: f.priv || f.request ? 'request' : f.external && canExt ? 'external' : 'open',
-        place: f.place.trim().slice(0, 120), city: clubStr(home.city, 80), lat: Math.round(at.lat * 100) / 100, lng: Math.round(at.lng * 100) / 100, ig, web, priv: f.priv,
+        perk: String(f.perk || '').trim().slice(0, 80), place: f.place.trim().slice(0, 120), city: clubStr(home.city, 80), lat: Math.round(at.lat * 100) / 100, lng: Math.round(at.lng * 100) / 100, ig, web, priv: f.priv,
       });
       hub.setCreating(false); fx.sync(); notify('Club erstellt', CircleCheck);
       if (c) setTimeout(() => hub.open(c.id), 340);
@@ -4651,6 +4831,7 @@ function CreateClubSheet() {
           <Field className="min-w-0 flex-1" label="Pace / Distanz" value={f.pace} onChange={(ev) => set({ pace: ev.target.value.slice(0, 40) })} placeholder="6 km · 6:00 /km" />
           <Field className="min-w-0 flex-1" label="Kosten" value={f.price} onChange={(ev) => set({ price: ev.target.value.slice(0, 40) })} placeholder="Kostenlos" />
         </div>
+        <Field label="Vorteil für CADENCE-Pass (optional)" value={f.perk || ''} onChange={(ev) => set({ perk: ev.target.value.slice(0, 80) })} placeholder="z. B. 10 % auf den Monatsbeitrag" />
         <Field label="Anmelde-Website (optional)" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" value={f.web} onChange={(ev) => set({ web: ev.target.value.slice(0, 300) })} placeholder="https://…" error={e('web')} shake={sh('web')} />
         <Field label="Instagram (optional)" left="@" autoCapitalize="none" autoCorrect="off" value={f.ig} onChange={(ev) => set({ ig: ev.target.value.replace(/^@/, '').slice(0, 30) })} placeholder="deinclub" error={e('ig')} shake={sh('ig')} />
         <Field as="textarea" rows={3} label="Beschreibung" value={f.desc} onChange={(ev) => set({ desc: ev.target.value.slice(0, 600) })} placeholder="Worum geht's, wer ist willkommen?" />
@@ -4775,12 +4956,16 @@ function ChallengeSheet({ open, onClose }) {
 }
 
 function HomeTab() {
-  const { profile, sessions, openPlanned, setTab, focusMatch, upcoming, openWatch, daily } = useApp();
+  const { profile, sessions, openPlanned, setTab, focusMatch, upcoming, openWatch, daily, pulse, pacts } = useApp();
   const [challenge, setChallenge] = useState(false);
+  const scroller = useRef(null);
+  usePullRefresh(scroller, () => Promise.all([pulse.refresh(true), pacts ? pacts.refresh() : null]));
   const spot = daily.remaining[0] || null;
   const planned = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > Date.now()).length;
   return (
-    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 128px)' }}>
+    <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 128px)' }}>
+      <MetronomePull />
+      <div className="ptr-body">
       <div className="flex items-center gap-2 px-4">
         <Press scale={0.92} onClick={() => setTab('profile')} aria-label="Zum Profil" className="rounded-full"><Avatar src={profile.photos[0]} name={profile.name} size={40} ring /></Press>
         <div className="flex-1" />
@@ -4796,8 +4981,11 @@ function HomeTab() {
       </div>
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
       <SummaryCard />
+      <AthleteIndexCard className="mx-4 mt-4" />
+      <ProofStrip />
       <PulseCard />
       <RivalryCard className="mx-4 mt-4" />
+      <PactsCard className="mx-4 mt-4" />
       <ClubHub />
       {spot && (
         <>
@@ -4810,6 +4998,7 @@ function HomeTab() {
       <div className="mt-12 flex flex-col items-center gap-2 pb-2 text-[#A7ABB1]">
         <Wordmark height={11} color="#A7ABB1" />
         <p className="serif text-[17px]">Same rhythm. Same pace.</p>
+      </div>
       </div>
       <ChallengeSheet open={challenge} onClose={() => setChallenge(false)} />
     </div>
@@ -4824,6 +5013,7 @@ const placeOf = (ev, origin) => ev.place || `Treffpunkt ${fmtDist(haversine(orig
 const MAP_FILTERS = [
   { id: 'all', label: 'Alle' }, { id: 'run', label: 'Laufen', icon: Footprints }, { id: 'hybrid', label: 'Hybrid', icon: Zap },
   { id: 'strength', label: 'Kraft', icon: Dumbbell }, { id: 'today', label: 'Heute', icon: Sunrise },
+  ...(CLOUD ? [{ id: 'terr', label: 'Reviere', icon: Hexagon }] : []),
 ];
 const NEARBY_KM = 15;
 const matchFilter = (ev, f) => f === 'all' || (f === 'run' ? ev.sport === 'run' || ev.sport === 'trail' : f === 'today' ? dayDiff(ev.start) === 0 : ev.sport === f);
@@ -4935,8 +5125,8 @@ function MarkerPin({ item, selected }) {
 }
 
 const pinLabel = (it) => (it.kind === 'club' ? `${it.title}, ${CLUB_CATS[it.cat] || 'Club'} – Details öffnen` : `${it.title}, ${shortWhen(it.start)}, ${it.going} dabei${it.joined ? ', du bist dabei' : ''}`);
-function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd, apiRef, onStatus }) {
-  const box = useRef(null);
+function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd, apiRef, onStatus, hexes }) {
+  const box = useRef(null); const hexLayer = useRef(null);
   const mapRef = useRef(null); const LRef = useRef(null);
   const markers = useRef(new Map()); const userM = useRef(null);
   const [els, setEls] = useState(() => new Map());
@@ -5038,7 +5228,7 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
       dead = true; clearTimeout(moveT); clearTimeout(failT); cancelAnimationFrame(raf);
       if (ro) ro.disconnect();
       if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
-      pins.clear(); clusters.current = []; userM.current = null; apiRef.current = null;
+      pins.clear(); clusters.current = []; userM.current = null; apiRef.current = null; hexLayer.current = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -5074,6 +5264,19 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
     if (rec) rec.m.setZIndexOffset(1000);
     return () => { if (rec) rec.m.setZIndexOffset(0); };
   }, [selectedId, ready]);
+  // Territorium: Hex-Reviere als ruhige Tinten-Flächen (Canvas-Renderer, nicht interaktiv)
+  useEffect(() => {
+    const L = LRef.current, map = mapRef.current; if (!ready || !L || !map) return;
+    if (!hexLayer.current) hexLayer.current = L.layerGroup().addTo(map);
+    const g = hexLayer.current; g.clearLayers();
+    (Array.isArray(hexes) ? hexes : []).slice(0, 600).forEach((h) => {
+      if (!h || !Number.isInteger(h.q) || !Number.isInteger(h.r)) return;
+      const st = h.mine ? { color: '#181A1D', weight: 1.6, opacity: 0.75, fillColor: '#181A1D', fillOpacity: 0.2 }
+        : h.friend ? { color: '#5E6369', weight: 1.2, opacity: 0.55, fillColor: '#7E838A', fillOpacity: 0.14, dashArray: '4 4' }
+          : { color: '#181A1D', weight: 1, opacity: 0.22, fillColor: '#181A1D', fillOpacity: 0.05 };
+      L.polygon(hexPolygon(h.q, h.r), { ...st, interactive: false, smoothFactor: 0.5 }).addTo(g);
+    });
+  }, [hexes, ready]);
   // Blauer Standort-Punkt mit Puls-Halo
   useEffect(() => {
     const L = LRef.current, map = mapRef.current; if (!ready || !L || !map || !user) return;
@@ -5372,6 +5575,18 @@ function CommunityTab({ active }) {
   const clubPins = useMemo(() => (hubAll || []).filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && haversine(me, c) <= 60).slice(0, 80)
     .map((c) => ({ id: `club:${c.id}`, kind: 'club', sport: c.sport, title: c.name, cat: c.cat, lat: c.lat, lng: c.lng })), [hubAll, me]);
   const items = useMemo(() => [...shown, ...(filter === 'all' || filter === 'run' ? spots : []), ...clubPins.filter((c) => filter === 'all' || (filter !== 'today' && matchFilter(c, filter)))], [shown, spots, filter, clubPins]);
+  const [hexes, setHexes] = useState([]);
+  const terrAt = me && Number.isFinite(me.lat) && Number.isFinite(me.lng) ? `${me.lat.toFixed(2)},${me.lng.toFixed(2)}` : '';
+  useEffect(() => {
+    if (!CLOUD || !uid || !active || !terrAt) return undefined;
+    let off = false; let last = 0;
+    const [la, ln] = terrAt.split(',').map(Number);
+    const load = () => { if (Date.now() - last < 20000) return; last = Date.now(); ds.territoriesNear(la, ln, 8).then((l) => { if (!off && Array.isArray(l)) setHexes(l); }).catch(() => {}); };
+    load();
+    const again = () => { last = 0; load(); };
+    window.addEventListener('cad:terr', again);
+    return () => { off = true; window.removeEventListener('cad:terr', again); };
+  }, [uid, active, terrAt]);
   const list = useMemo(() => shown.filter((e) => e.away <= NEARBY_KM).sort((a, b) => a.start - b.start || a.away - b.away), [shown]);
   const selEv = sel ? all.find((e) => e.id === sel) : null;
   useEffect(() => { if (sel && !shown.find((e) => e.id === sel)) setSel(null); }, [shown, sel]);
@@ -5408,7 +5623,7 @@ function CommunityTab({ active }) {
     const ev = {
       id: CLOUD ? uuid() : newId('e_'), host: uid, hostName: profile.name, hostPhoto: profile.photos[0] || null, sport: f.sport, title: f.title, lat: at.lat, lng: at.lng,
       start: f.start, dur: f.sport === 'bike' ? 120 : 60, pace: f.paceLabel, level: 'Alle Level', dist: f.dist, max: f.max, going: 1, coffee: f.coffee,
-      people: [], img: SPORT_IMG[f.sport], desc: `${f.title} – erstellt von ${firstName(profile.name)}. ${f.coffee ? 'Danach gemeinsam Kaffee.' : ''}`.trim(), place: f.place ? `Treffpunkt: ${f.place}` : '', createdAt: Date.now(),
+      people: [], img: SPORT_IMG[f.sport] || SPORT_IMG.run, desc: `${f.title} – erstellt von ${firstName(profile.name)}. ${f.coffee ? 'Danach gemeinsam Kaffee.' : ''}`.trim(), place: f.place ? `Treffpunkt: ${f.place}` : '', createdAt: Date.now(),
     };
     const ok = await saveUserEvent(ev);
     if (!ok) return;
@@ -5423,7 +5638,7 @@ function CommunityTab({ active }) {
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#EEEBE4]">
       <div className={`absolute inset-0 transition-opacity duration-300 ${view === 'map' ? 'opacity-100' : 'pointer-events-none opacity-0'}`} aria-hidden={view !== 'map'}>
-        <LeafletMap home={home} user={me} approx={!!origin.approx} items={items} selectedId={sel} onSelect={select} onMoveEnd={onMoveEnd} apiRef={api} onStatus={setStatus} />
+        <LeafletMap home={home} user={me} approx={!!origin.approx} items={items} selectedId={sel} onSelect={select} onMoveEnd={onMoveEnd} apiRef={api} onStatus={setStatus} hexes={hexes} />
         <AnimatePresence>
           {(status === 'loading' || status === 'loading-tiles') && (
             <motion.div key="sk" className="skel absolute inset-0 flex items-center justify-center" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>
@@ -5523,6 +5738,8 @@ function CommunityTab({ active }) {
               </motion.div>
             ) : selEv ? (
               <PreviewCard key={`p${selEv.id}`} ev={selEv} onClose={() => setSel(null)} onOpen={() => openEvent(selEv)} />
+            ) : filter === 'terr' ? (
+              <TerritoryLegend key="t" hexes={hexes} />
             ) : (
               <motion.div key="c" className="flex justify-center" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
                 <Press onClick={startCreate} className="ink pointer-events-auto flex h-[48px] items-center gap-2 rounded-full px-5 text-[15px] font-semibold"><Plus size={18} /> Session erstellen</Press>
@@ -6645,6 +6862,578 @@ function PassStamps() {
     </section>
   );
 }
+/* ────────────────────────────────────────────────────────────────────────────
+   SIGNATURE 2 — Territorium, Pacts, Athleten-Index, Proof-Streifen, Local Rewards, CADENCE+, 120-Hz-Physik
+   ──────────────────────────────────────────────────────────────────────────── */
+/* Territorium: 350-m-Hex-Reviere (Web-Mercator, axiale Koordinaten – identisch zur Server-Funktion claim_territory) */
+const HEX_M = 350;
+const toMerc = (lat, lng) => [(lng * Math.PI / 180) * 6378137, Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) * 6378137];
+const fromMerc = (x, y) => [(2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * 180 / Math.PI, (x / 6378137) * 180 / Math.PI];
+const latLngToHex = (lat, lng) => {
+  const [x, y] = toMerc(lat, lng);
+  const qf = (Math.sqrt(3) / 3 * x - y / 3) / HEX_M, rf = (2 / 3 * y) / HEX_M;
+  let q = Math.round(qf), r = Math.round(rf); const s = Math.round(-qf - rf);
+  const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds2 = Math.abs(s - (-qf - rf));
+  if (dq > dr && dq > ds2) q = -r - s; else if (dr > ds2) r = -q - s;
+  return { q, r, id: `${q}:${r}` };
+};
+const hexCenter = (q, r) => fromMerc(HEX_M * (Math.sqrt(3) * q + Math.sqrt(3) / 2 * r), HEX_M * (3 / 2 * r));
+const hexPolygon = (q, r) => {
+  const cx = HEX_M * (Math.sqrt(3) * q + Math.sqrt(3) / 2 * r), cy = HEX_M * (3 / 2 * r);
+  return Array.from({ length: 6 }, (_, i) => {
+    const a = (Math.PI / 180) * (60 * i - 30);
+    return fromMerc(cx + HEX_M * Math.cos(a), cy + HEX_M * Math.sin(a));
+  });
+};
+const GPS_CLAIM = new Set(['run', 'walk', 'trail', 'hike', 'bike', 'row']);
+/** Reviere aus der GPS-Spur [lat, lng, Meter kumuliert, aktive ms]: Meter je Hex; erste & letzte 400 m bleiben privat (Start/Ziel ≈ Zuhause). */
+function hexesFromTrack(trk) {
+  if (!Array.isArray(trk) || trk.length < 2) return [];
+  const total = num0(trk[trk.length - 1][2]); if (!(total > 900)) return [];
+  const acc = new Map();
+  for (let i = 1; i < trk.length; i++) {
+    const [lat, lng, d] = trk[i]; const seg = num0(d) - num0(trk[i - 1][2]);
+    if (!(seg > 0) || d < 400 || d > total - 400 || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const h = latLngToHex(lat, lng); const cur = acc.get(h.id);
+    if (cur) cur.m += seg; else acc.set(h.id, { ...h, m: seg });
+  }
+  return [...acc.values()].filter((h) => h.m >= 60).sort((a, b) => b.m - a.m).slice(0, 40).map((h) => {
+    const [lat, lng] = hexCenter(h.q, h.r);
+    return { ...h, lat, lng, pts: clamp(Math.round(h.m / 100), 1, 50) };
+  });
+}
+/** Gesicherte Reviere nach dem Training (im Hintergrund, max. 3 parallel) */
+async function claimHexes(hexes, sport, uid, notify) {
+  if (!CLOUD || !uid || !Array.isArray(hexes) || !hexes.length) return;
+  let held = 0, taken = 0; let i = 0;
+  const worker = async () => {
+    while (i < hexes.length) {
+      const h = hexes[i++];
+      try { const row = await ds.claimTerritory(h, sport); if (row && row.owner_id === uid) { held += 1; if (row.takeovers > 0 && row.score === h.pts) taken += 1; } } catch { /* einzelnes Feld überspringen */ }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (held) notify(`${held} ${held === 1 ? 'Revier' : 'Reviere'} gesichert${taken ? ` · ${taken} erobert` : ''}`, Hexagon);
+  try { window.dispatchEvent(new CustomEvent('cad:terr')); } catch { /* alte Browser */ }
+}
+/** Scrub-Kurve aus der GPS-Spur: ~96 geglättete Tempo-Punkte [km, km/h] */
+function curveFromTrack(trk, n = 96) {
+  if (!Array.isArray(trk) || trk.length < 6) return null;
+  const total = num0(trk[trk.length - 1][2]); if (!(total >= 300)) return null;
+  const step = total / n; const T = []; let j = 0;
+  for (let i = 0; i <= n; i++) {
+    const d = i * step;
+    while (j < trk.length - 2 && trk[j + 1][2] < d) j++;
+    const a = trk[j], b = trk[j + 1]; const f = b[2] > a[2] ? clamp((d - a[2]) / (b[2] - a[2]), 0, 1) : 0;
+    T.push(num0(a[3]) + (num0(b[3]) - num0(a[3])) * f);
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const i0 = Math.max(0, i - 2), i1 = Math.min(n, i + 3); const dt = (T[i1] - T[i0]) / 1000;
+    const v = dt > 0 ? (((i1 - i0) * step) / dt) * 3.6 : 0;
+    out.push([Math.round(((i + 0.5) * step) / 10) / 100, Math.round(clamp(Number.isFinite(v) ? v : 0, 0, 80) * 10) / 10]);
+  }
+  return out;
+}
+const curveStore = {
+  key: (uid) => `cadence.v2.curves.${uid || 'local'}`,
+  get(uid, id) { try { const m = JSON.parse(localStorage.getItem(this.key(uid)) || '{}'); const c = m && m[id]; return Array.isArray(c) && c.length >= 4 ? c : null; } catch { return null; } },
+  set(uid, id, c) {
+    try {
+      const m = JSON.parse(localStorage.getItem(this.key(uid)) || '{}') || {}; m[id] = c;
+      const keys = Object.keys(m); keys.slice(0, Math.max(0, keys.length - 30)).forEach((k) => { delete m[k]; });
+      localStorage.setItem(this.key(uid), JSON.stringify(m));
+    } catch { /* Speicher voll / privater Modus */ }
+  },
+};
+
+/* Gym-PRs: geschätztes 1RM (Epley) */
+const PR_LIFTS = ['Bankdrücken', 'Kniebeuge', 'Kreuzheben', 'Schulterdrücken', 'Klimmzüge', 'Rudern'];
+const kgStr = (v) => `${String(Math.round(num0(v) * 10) / 10).replace('.', ',')} kg`;
+const e1rm = (w, reps) => { const W = num0(w); const R = clamp(Math.round(num0(reps)) || 1, 1, 30); return W > 0 ? (R === 1 ? W : W * (1 + R / 30)) : 0; };
+function prBoard(acts) {
+  const best = new Map();
+  (acts || []).forEach((a) => {
+    if (!a || !a.prLabel || !(num0(a.prWeight) > 0)) return;
+    const k = String(a.prLabel).trim().slice(0, 40); const v = e1rm(a.prWeight, a.prReps);
+    const cur = best.get(k.toLowerCase());
+    if (!cur || v > cur.v) best.set(k.toLowerCase(), { label: k, v, w: num0(a.prWeight), reps: Math.round(num0(a.prReps)) || 1, at: a.start, id: a.id });
+  });
+  return [...best.values()].sort((a, b) => b.v - a.v);
+}
+function GymPRCard({ acts }) {
+  const list = useMemo(() => prBoard(acts).slice(0, 5), [acts]);
+  if (!list.length) return null;
+  return (
+    <div className="card rim mt-3 rounded-[26px] p-4">
+      <p className="flex items-center gap-1.5 text-[15px] font-semibold"><Medal size={15} /> Gym-PRs</p>
+      <p className="text-[12px] text-[#7E838A]">Bester Satz je Übung · geschätztes 1RM (Epley)</p>
+      <div className="mt-2">
+        {list.map((p, i) => (
+          <div key={p.label} className={`flex items-center gap-3 py-2 ${i ? 'border-t hair' : ''}`}>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{p.label}</span>
+              <span className="text-[12px] text-[#7E838A]">{kgStr(p.w)} × {p.reps} · {new Date(p.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</span></span>
+            <span className="tnum text-[17px] font-semibold tracking-[-0.02em]">{kgStr(p.v)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* Athleten-Index 0–99: nur aus echten Aktivitäten der letzten 28 Tage (Konstanz, Umfang, Tempo/Intensität, Vielfalt) */
+const INDEX_TIERS = [[90, 'Obsidian'], [75, 'Titan'], [60, 'Platin'], [40, 'Silber'], [0, 'Stahl']];
+function athleteIndex(acts, now = Date.now()) {
+  const list = (acts || []).filter((a) => a && Number.isFinite(a.start) && a.start <= now + 60000 && now - a.start < 28 * 86400000);
+  if (!list.length) return { score: 0, parts: [0, 0, 0, 0], n: 0 };
+  const days = new Set(list.map((a) => startOfDay(a.start).getTime())).size;
+  const kon = clamp(days / 12, 0, 1);
+  const vol = clamp(list.reduce((s, a) => s + Math.max(0, num0(a.min)), 0) / 4 / 180, 0, 1);
+  const paces = list.filter((a) => isRun(a) && a.km >= 1).map((a) => (a.min * 60) / a.km).filter((p) => p >= 150 && p <= 1200);
+  const rpes = list.map((a) => num0(a.rpe)).filter((v) => v >= 1);
+  const tem = paces.length ? clamp((450 - Math.min(...paces)) / 225, 0, 1) : rpes.length ? clamp(rpes.reduce((s, v) => s + v, 0) / rpes.length / 9, 0, 1) * 0.8 : 0;
+  const vie = clamp(new Set(list.map((a) => a.sport)).size / 3, 0, 1);
+  const score = Math.round(clamp(15 + 84 * (0.32 * kon + 0.28 * vol + 0.22 * tem + 0.18 * vie), 0, 99));
+  return { score, parts: [kon, vol, tem, vie].map((v) => Math.round(v * 99)), n: list.length };
+}
+function AthleteIndexCard({ className = '' }) {
+  const { data } = useApp();
+  const acts = data && data.activities;
+  const cur = useMemo(() => athleteIndex(acts), [acts]);
+  const prev = useMemo(() => athleteIndex(acts, Date.now() - 7 * 86400000), [acts]);
+  const tier = (INDEX_TIERS.find(([t]) => cur.score >= t) || INDEX_TIERS[4])[1];
+  const delta = cur.n && prev.n ? cur.score - prev.score : 0;
+  const labels = ['Konstanz', 'Umfang', 'Tempo', 'Vielfalt'];
+  return (
+    <GlassTiltCard className={`rounded-[28px] ${className}`}>
+      <section className="metal relative overflow-hidden rounded-[28px] p-[18px] text-[#181A1D]" aria-label={`Athleten-Index ${cur.score} von 99`}>
+        <div className="flex items-start gap-4">
+          <div className="shrink-0">
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] opacity-60">Athleten-Index</p>
+            <p className="metal-num tnum mt-1 text-[64px] font-semibold leading-[0.9] tracking-[-0.05em]"><RollingNumber value={String(cur.score).padStart(2, '0')} /></p>
+            <p className="mt-1.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] opacity-70">{cur.n ? tier : 'Noch offen'}{delta ? <span className="tnum ml-1.5 normal-case tracking-normal">{delta > 0 ? `▲ +${delta}` : `▼ ${delta}`}</span> : null}</p>
+          </div>
+          <div className="min-w-0 flex-1 pt-1">
+            {labels.map((l, i) => (
+              <div key={l} className="mb-[7px]">
+                <div className="flex justify-between text-[11px] font-semibold"><span className="opacity-60">{l}</span><span className="tnum">{cur.parts[i]}</span></div>
+                <div className="mt-[3px] h-[4px] overflow-hidden rounded-full bg-[rgba(24,26,29,.12)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(cur.parts[i] / 99, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+              </div>
+            ))}
+          </div>
+        </div>
+        {!cur.n && <p className="mt-2 text-[12px] leading-snug opacity-70">Dein erstes Training prägt deinen Index – berechnet nur aus echten Einheiten der letzten 28 Tage.</p>}
+      </section>
+    </GlassTiltCard>
+  );
+}
+
+/* Proof-Fotos: Kamera/Galerie → max. 1080 px JPEG (EXIF & GPS-Metadaten fallen beim Neu-Kodieren weg) */
+async function compressProof(file) {
+  if (!file || !/^image\//.test(file.type || '') || file.size > 30 * 1024 * 1024) throw new Error('type');
+  let src = null;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch {
+    src = await new Promise((res, rej) => { const u = URL.createObjectURL(file); const im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('decode')); }; im.src = u; });
+  }
+  const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
+  if (!(w0 > 0 && h0 > 0)) throw new Error('decode');
+  const k = Math.min(1, 1080 / Math.max(w0, h0)); const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'); if (!ctx) throw new Error('canvas');
+  ctx.drawImage(src, 0, 0, w, h); if (src.close) src.close();
+  let q = 0.82; let blob = null;
+  for (let i = 0; i < 4; i++) { blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q)); if (blob && blob.size <= 900 * 1024) break; q -= 0.14; }
+  if (!blob) throw new Error('encode');
+  return blob;
+}
+function ProofStrip() {
+  const { uid, pulse, data, openWorkout, peersVer } = useApp();
+  const [open, setOpen] = useState(null);
+  const now = Date.now();
+  const list = useMemo(() => pulse.pings.filter((x) => x.kind === 'workout' && x.photo && x.exp > now && (x.uid === uid || byId(x.uid))).slice(0, 12), [pulse.pings, uid, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const latest = useMemo(() => ((data && data.activities) || []).filter((a) => a && now - a.start < 48 * 3600000 && !pulse.shared.has(a.id)).sort((a, b) => b.start - a.start)[0] || null, [data, pulse.shared]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!CLOUD || (!list.length && !latest)) return null;
+  const who = (x) => (x.uid === uid ? 'Du' : firstName((byId(x.uid) || {}).name) || 'Freund:in');
+  const cur = open && list.find((x) => x.id === open);
+  return (
+    <>
+      <SectionTitle sub="Echte Fotos aus dem Freunde-Puls · 48 Std.">Proof</SectionTitle>
+      <div className="noscroll flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1">
+        {latest && (
+          <button type="button" onClick={() => openWorkout(latest)} className="stamp-empty tap flex h-[132px] w-[100px] shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-[22px] border-[1.5px] px-2 text-center text-[#7E838A]">
+            <Camera size={19} /><span className="text-[11.5px] font-semibold leading-tight">Proof zum letzten Training</span>
+          </button>
+        )}
+        {list.map((x) => (
+          <button key={x.id} type="button" onClick={() => setOpen(x.id)} aria-label={`Proof von ${who(x)}: ${x.label}`}
+            className="tap relative h-[132px] w-[100px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-[#E9E6DF] shadow-[0_10px_22px_-14px_rgba(24,26,29,.45)]">
+            <img src={x.photo} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgba(24,26,29,.72)] to-transparent px-2 pb-2 pt-6 text-left text-white">
+              <span className="block truncate text-[11.5px] font-semibold">{who(x)}</span>
+              <span className="block truncate text-[10px] opacity-80">{agoStr(x.at, now)}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <Sheet open={!!cur} onClose={() => setOpen(null)} size="auto" title={cur ? `Proof · ${who(cur)}` : 'Proof'} subtitle={cur ? `${cur.label} · ${agoStr(cur.at, now)}` : ''}>
+        {cur && (
+          <div className="px-5">
+            <img src={cur.photo} alt={`Proof-Foto: ${cur.label}`} className="max-h-[62vh] w-full rounded-[24px] object-cover" />
+            {cur.uid !== uid && <div className="mt-3 flex justify-end"><KudosButton on={cur.kudos.includes(uid)} count={cur.kudos.length} onFire={() => pulse.kudos(cur.id)} /></div>}
+          </div>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+/* Scrubbare Analyse-Kurve: 0 React-Renders beim Ziehen (Ref-Styles + textContent) */
+function ScrubCurve({ curve, bike }) {
+  const reduce = useReducedMotion();
+  const line = useRef(null); const dot = useRef(null); const lab = useRef(null); const svg = useRef(null); const raf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  const W = 320, H = 96;
+  const geo = useMemo(() => {
+    const pts = (Array.isArray(curve) ? curve : []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    if (pts.length < 4) return null;
+    const vs = pts.map((p) => p[1]); const lo = Math.min(...vs), hi = Math.max(...vs); const span = Math.max(0.5, hi - lo);
+    const xy = pts.map((p, i) => [(i / (pts.length - 1)) * W, H - 10 - ((p[1] - lo) / span) * (H - 24)]);
+    const d = xy.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' ');
+    return { pts, xy, d, area: `${d} L${W} ${H} L0 ${H} Z`, avg: vs.reduce((s, v) => s + v, 0) / vs.length };
+  }, [curve]);
+  if (!geo) return null;
+  const fmt = (v) => (bike ? `${de(v)} km/h` : v > 0.6 && 3600 / v < 1800 ? `${paceStr(3600 / v)} /km` : '–:–');
+  const idle = `Ø ${fmt(geo.avg)} · ziehen zum Erkunden`;
+  const at = (clientX) => {
+    const el = svg.current; if (!el) return;
+    const r = el.getBoundingClientRect(); const f = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);
+    const i = clamp(Math.round(f * (geo.pts.length - 1)), 0, geo.pts.length - 1); const [x, y] = geo.xy[i]; const p = geo.pts[i];
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      if (line.current) { line.current.style.transform = `translateX(${x.toFixed(1)}px)`; line.current.style.opacity = '1'; }
+      if (dot.current) { dot.current.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; dot.current.style.opacity = '1'; }
+      if (lab.current) lab.current.textContent = `${de(p[0], 2)} km · ${fmt(p[1])}`;
+    });
+  };
+  const leave = () => {
+    cancelAnimationFrame(raf.current);
+    if (line.current) line.current.style.opacity = '0'; if (dot.current) dot.current.style.opacity = '0';
+    if (lab.current) lab.current.textContent = idle;
+  };
+  return (
+    <div className="card rim mt-3 rounded-[24px] p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[14px] font-semibold">{bike ? 'Tempo-Verlauf' : 'Pace-Verlauf'}</p>
+        <p ref={lab} className="tnum truncate text-[12px] text-[#7E838A]" aria-live="polite">{idle}</p>
+      </div>
+      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-[96px] w-full select-none" style={{ touchAction: 'pan-y' }} role="img" aria-label={`${bike ? 'Tempo' : 'Pace'}-Verlauf über die Strecke`}
+        onPointerDown={(e) => at(e.clientX)} onPointerMove={(e) => at(e.clientX)} onPointerLeave={leave} onPointerCancel={leave}>
+        <path d={geo.area} fill="rgba(24,26,29,.06)" />
+        <path d={geo.d} fill="none" stroke="#181A1D" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className={reduce ? '' : 'scrub-draw'} />
+        <line ref={line} x1="0" x2="0" y1="4" y2={H} stroke="rgba(24,26,29,.35)" strokeWidth="1" style={{ opacity: 0 }} />
+        <circle ref={dot} cx="0" cy="0" r="4.5" fill="#181A1D" stroke="#F7F6F2" strokeWidth="2" style={{ opacity: 0 }} />
+      </svg>
+      <div className="mt-1 flex justify-between text-[10.5px] text-[#A7ABB1]"><span>Start</span><span>{de(geo.pts[geo.pts.length - 1][0], 1)} km</span></div>
+    </div>
+  );
+}
+
+/* Hold-to-Sign: Tinte füllt den Button per clip-path, Unterschrift zeichnet sich per stroke-dashoffset */
+function HoldToSign({ label, onSign, disabled = false, className = '' }) {
+  const ref = useRef(null); const t = useRef(0); const [busy, setBusy] = useState(false);
+  useEffect(() => () => clearTimeout(t.current), []);
+  const fire = async () => {
+    const el = ref.current; if (!el) return;
+    el.classList.remove('holding'); el.classList.add('signed'); Haptics.success(); setBusy(true);
+    try { await onSign(); } catch { if (ref.current) ref.current.classList.remove('signed'); } finally { if (ref.current) setBusy(false); }
+  };
+  const down = (e) => {
+    if (disabled || busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const el = ref.current; if (!el) return;
+    Haptics.tap(); el.classList.add('holding'); clearTimeout(t.current);
+    t.current = setTimeout(() => { t.current = 0; fire(); }, 900);
+  };
+  const up = () => { if (!t.current) return; clearTimeout(t.current); t.current = 0; if (ref.current) ref.current.classList.remove('holding'); };
+  return (
+    <button ref={ref} type="button" disabled={disabled || busy} aria-label={`${label} – gedrückt halten`}
+      onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => { if (e.detail === 0 && !disabled && !busy) fire(); }}
+      className={`sign relative flex h-[56px] w-full select-none items-center justify-center overflow-hidden rounded-full bg-[rgba(24,26,29,.07)] text-[15.5px] font-semibold text-[#181A1D] disabled:opacity-50 ${className}`}>
+      <span className="flex items-center gap-2"><Signature size={18} /> {label}</span>
+      <span className="sign-ink absolute inset-0 flex items-center justify-center gap-2 bg-[#181A1D] text-white" aria-hidden="true">
+        {busy ? <Loader2 size={18} className="spin" /> : <Signature size={18} />} {label}
+        <svg className="pointer-events-none absolute bottom-[9px] left-1/2 h-[10px] w-[120px] -translate-x-1/2" viewBox="0 0 120 10" fill="none"><path className="sign-path" pathLength="1" d="M2 7c10-8 16 4 24-1s10-5 16 0 12 2 18-2 10 4 18 1 14-4 22-1 10 2 18-1" stroke="rgba(255,255,255,.75)" strokeWidth="1.4" strokeLinecap="round" /></svg>
+      </span>
+    </button>
+  );
+}
+
+/* Pacts: verbindliche 1v1-Wetten unter Freund:innen (Supabase, RLS + Status-Trigger) */
+const PACT_TYPES = [{ value: 'sessions', label: 'Sessions' }, { value: 'km', label: 'Kilometer' }, { value: 'steps', label: 'Schritte' }];
+const PACT_PRESETS = { sessions: [2, 3, 4, 5], km: [10, 20, 30, 50], steps: [50000, 70000, 100000] };
+const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];
+const pactVal = (type, v) => (type === 'km' ? `${de(num0(v))} km` : type === 'steps' ? `${Math.round(num0(v)).toLocaleString('de-DE')} Schritte` : `${Math.round(num0(v))} ${Math.round(num0(v)) === 1 ? 'Session' : 'Sessions'}`);
+const pactFromRow = (r) => {
+  if (!r || typeof r.id !== 'string' || typeof r.creator_id !== 'string' || typeof r.opponent_id !== 'string') return null;
+  const ends = Date.parse(r.ends_at); const starts = Date.parse(r.starts_at);
+  if (!Number.isFinite(ends)) return null;
+  return {
+    id: r.id, creator: r.creator_id, opponent: r.opponent_id, title: String(r.title || '').slice(0, 80), type: ['sessions', 'km', 'steps'].includes(r.target_type) ? r.target_type : 'sessions',
+    target: Math.max(0, Number(r.target_value) || 0), stake: String(r.stake || '').slice(0, 80), status: ['pending', 'active', 'completed', 'declined'].includes(r.status) ? r.status : 'pending',
+    starts: Number.isFinite(starts) ? starts : Date.now(), ends,
+  };
+};
+function usePacts({ uid, active, notify }) {
+  const [list, setList] = useState([]); const [prog, setProg] = useState({});
+  const who = useRef(uid); who.current = uid; const busy = useRef(false); const cb = useRef(notify); cb.current = notify;
+  const refresh = useCallback(async () => {
+    if (!CLOUD || !uid || !active || busy.current) return;
+    busy.current = true;
+    try {
+      let l = await ds.listPacts(uid).catch(() => null); if (!l || who.current !== uid) return;
+      const due = l.filter((p) => p.status === 'active' && p.ends <= Date.now());
+      if (due.length) { await Promise.all(due.map((p) => ds.setPactStatus(p.id, 'completed').catch(() => null))); l = l.map((p) => (due.includes(p) ? { ...p, status: 'completed' } : p)); }
+      setList(l);
+      const need = l.filter((p) => p.status === 'active' || (p.status === 'completed' && Date.now() - p.ends < 7 * 86400000)).slice(0, 6);
+      const res = await Promise.all(need.map((p) => ds.pactProgress(p.id).then((v) => [p.id, v]).catch(() => null)));
+      if (who.current === uid) setProg(Object.fromEntries(res.filter(Boolean)));
+    } finally { busy.current = false; }
+  }, [uid, active]);
+  useEffect(() => { setList([]); setProg({}); }, [uid]);
+  useEffect(() => {
+    if (!CLOUD || !uid || !active) return undefined;
+    refresh();
+    const iv = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 120000);
+    const onVis = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
+  }, [uid, active, refresh]);
+  const act = useCallback(async (fn, ok) => {
+    try { await fn(); if (ok) cb.current(ok, CircleCheck); } catch (e) { cb.current(e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Das hat gerade nicht geklappt', Info); throw e; } finally { refresh(); }
+  }, [refresh]);
+  const create = useCallback((f) => act(() => ds.createPact(uid, f), 'Pact unterschrieben · wartet auf Gegenzeichnung'), [act, uid]);
+  const accept = useCallback((id) => act(() => ds.setPactStatus(id, 'active'), 'Pact gilt – ab jetzt zählt jede Einheit'), [act]);
+  const decline = useCallback((id) => act(() => ds.setPactStatus(id, 'declined'), 'Pact abgelehnt'), [act]);
+  const remove = useCallback((id) => act(() => ds.deletePact(id), 'Pact zurückgezogen'), [act]);
+  return useMemo(() => ({ list, prog, refresh, create, accept, decline, remove }), [list, prog, refresh, create, accept, decline, remove]);
+}
+function PactSheet({ open, onClose }) {
+  const { pacts, friendIds, peersVer } = useApp();
+  const [opp, setOpp] = useState(null); const [type, setType] = useState('sessions'); const [target, setTarget] = useState(3);
+  const [days, setDays] = useState(7); const [stake, setStake] = useState(PACT_STAKES[0]); const [own, setOwn] = useState('');
+  const friends = useMemo(() => friendIds.map((id) => byId(id)).filter(Boolean), [friendIds, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setOpp((o) => o || (friends[0] && friends[0].id) || null); } }, [open, friends]);
+  const st = (own.trim() || stake).slice(0, 80);
+  const sign = async () => {
+    if (!opp || !(target > 0)) throw new Error('form');
+    await pacts.create({ opp, type, target, days, stake: st, title: `${pactVal(type, target)} in ${days} Tagen` });
+    onClose();
+  };
+  return (
+    <Sheet open={open} onClose={onClose} size="auto" title="Neuer Pact" subtitle="Verbindlich · 1 gegen 1 · nur echte Trainings zählen">
+      <div className="px-5">
+        {!friends.length ? <p className="rounded-[18px] bg-[#F3F1EC] p-4 text-[13.5px] text-[#5E6168]">Füge zuerst Freund:innen per @Name hinzu – Pacts gibt es nur zwischen bestätigten Freund:innen.</p> : (
+          <>
+            <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Gegen</p>
+            <div className="noscroll -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+              {friends.map((p) => (
+                <Press key={p.id} scale={0.95} onClick={() => setOpp(p.id)} aria-pressed={opp === p.id}
+                  className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13.5px] font-semibold ${opp === p.id ? 'ink' : 'card'}`}>
+                  <Avatar src={(p.photos || [])[0]} name={p.name} size={28} />{firstName(p.name) || p.name}
+                </Press>
+              ))}
+            </div>
+            <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Ziel</p>
+            <Segmented className="mt-2" value={type} onChange={(v) => { setType(v); setTarget(PACT_PRESETS[v][1]); }} label="Pact-Art" options={PACT_TYPES} />
+            <div className="mt-2 flex flex-wrap gap-1.5">{PACT_PRESETS[type].map((v) => <Chip key={v} small active={target === v} onClick={() => setTarget(v)}>{pactVal(type, v)}</Chip>)}</div>
+            <div className="mt-2 flex gap-1.5">{[3, 7, 14].map((d) => <Chip key={d} small active={days === d} onClick={() => setDays(d)}>{d} Tage</Chip>)}</div>
+            <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Einsatz</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">{PACT_STAKES.map((s) => <Chip key={s} small active={!own.trim() && stake === s} onClick={() => { setStake(s); setOwn(''); }}>{s.replace('Verlierer ', '')}</Chip>)}</div>
+            <Field className="mt-2" label="Eigener Einsatz (optional)" value={own} onChange={(e) => setOwn(e.target.value.slice(0, 80))} placeholder="z. B. Verlierer putzt die Laufschuhe" />
+            <div className="mt-4 rounded-[20px] bg-[#F3F1EC] px-4 py-3 text-[13.5px] leading-snug text-[#3D4148]">
+              <span className="font-semibold">{pactVal(type, target)} in {days} Tagen</span> gegen {firstName((byId(opp) || {}).name) || 'deine:n Freund:in'} · {st}
+            </div>
+            <HoldToSign className="mt-4" label="Halten zum Unterschreiben" disabled={!opp} onSign={sign} />
+            <p className="mt-2 text-center text-[11.5px] text-[#A7ABB1]">Zählt ab der Gegenzeichnung · sichtbar sind nur Summen, keine einzelnen Trainings</p>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+function PactsCard({ className = '' }) {
+  const { uid, pacts, friendIds } = useApp();
+  const [sheet, setSheet] = useState(false);
+  if (!CLOUD || !pacts) return null;
+  const now = Date.now();
+  const list = pacts.list.filter((p) => p.status === 'pending' || p.status === 'active' || (p.status === 'completed' && now - p.ends < 7 * 86400000)).slice(0, 4);
+  if (!list.length && !friendIds.length) return null;
+  const name = (id) => (id === uid ? 'Du' : firstName((byId(id) || {}).name) || 'Freund:in');
+  const valOf = (p, id) => { const v = (pacts.prog[p.id] || {})[id]; return v ? num0(v[p.type]) : 0; };
+  return (
+    <section className={`card rim rounded-[30px] p-[18px] ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[15px] font-semibold"><Signature size={16} /> Pacts</span>
+        {friendIds.length > 0 && <Press onClick={() => setSheet(true)} className="soft flex h-[32px] items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold"><Plus size={14} /> Neuer Pact</Press>}
+      </div>
+      {!list.length && <p className="mt-2 text-[13px] leading-snug text-[#7E838A]">Wette verbindlich gegen eine:n Freund:in – Sessions, Kilometer oder Schritte. Per Halten unterschrieben, gewertet aus echten Trainings.</p>}
+      {list.map((p) => {
+        const mine = p.creator === uid; const other = mine ? p.opponent : p.creator;
+        if (p.status === 'pending') {
+          return (
+            <div key={p.id} className="mt-3 rounded-[22px] bg-[#F3F1EC] p-3.5">
+              <p className="text-[14px] font-semibold">{p.title}</p>
+              <p className="text-[12.5px] text-[#7E838A]">{mine ? `Wartet auf ${name(other)}` : `${name(other)} fordert dich heraus`} · {p.stake}</p>
+              {mine ? <button type="button" onClick={() => pacts.remove(p.id).catch(() => {})} className="tap mt-2 text-[12.5px] font-semibold text-[#7E838A]">Zurückziehen</button> : (
+                <div className="mt-2.5">
+                  <HoldToSign label="Halten zum Gegenzeichnen" onSign={() => pacts.accept(p.id)} />
+                  <button type="button" onClick={() => pacts.decline(p.id).catch(() => {})} className="tap mt-2 w-full text-center text-[12.5px] font-semibold text-[#7E838A]">Ablehnen</button>
+                </div>
+              )}
+            </div>
+          );
+        }
+        const a = valOf(p, uid), b = valOf(p, other); const T = Math.max(1e-6, p.target);
+        const left = Math.max(0, p.ends - now); const dLeft = Math.ceil(left / 86400000);
+        const result = p.status === 'completed' ? (a >= T && b >= T ? 'Beide geschafft – Pact erfüllt' : a === b ? 'Unentschieden' : a > b ? `Du gewinnst · ${p.stake.replace('Verlierer ', `${name(other)} `)}` : `${name(other)} gewinnt · ${p.stake.replace('Verlierer ', 'Du ')}`) : null;
+        return (
+          <div key={p.id} className="mt-3 rounded-[22px] bg-[#F3F1EC] p-3.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="truncate text-[14px] font-semibold">{p.title}</p>
+              <span className="tnum shrink-0 text-[12px] text-[#7E838A]">{result ? 'beendet' : dLeft <= 1 ? 'letzter Tag' : `noch ${dLeft} Tage`}</span>
+            </div>
+            {[[uid, a], [other, b]].map(([id, v]) => (
+              <div key={id} className="mt-2">
+                <div className="flex justify-between text-[12px]"><span className="font-semibold">{name(id)}</span><span className="tnum text-[#5E6168]">{pactVal(p.type, v)}</span></div>
+                <div className="mt-1 h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full" style={{ background: id === uid ? '#181A1D' : '#9DA2A8', transform: `scaleX(${clamp(v / T, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+              </div>
+            ))}
+            <p className="mt-2 text-[12px] text-[#7E838A]">{result || p.stake}</p>
+          </div>
+        );
+      })}
+      <PactSheet open={sheet} onClose={() => setSheet(false)} />
+    </section>
+  );
+}
+
+/* Local Rewards: echte, vom Club hinterlegte Vorteile für CADENCE-Pass-Inhaber:innen */
+function LocalRewards() {
+  const { hub } = useApp();
+  const list = useMemo(() => (hub.all || []).filter((c) => c && c.perk && ((hub.mine[c.id] && hub.mine[c.id].status === 'accepted') || (c.away != null && c.away <= 25)))
+    .sort((a, b) => Number(!!(hub.mine[b.id])) - Number(!!(hub.mine[a.id])) || (a.away || 0) - (b.away || 0)).slice(0, 8), [hub]);
+  return (
+    <div className="mx-4 mt-3 rounded-[22px] border border-[rgba(24,26,29,.08)] px-4 py-3">
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold"><Gift size={14} /> Local Rewards</p>
+      {list.length ? list.map((c) => {
+        const m = hub.mine[c.id] && hub.mine[c.id].status === 'accepted';
+        return (
+          <button key={c.id} type="button" onClick={() => hub.open(c.id)} className="tap flex w-full items-center gap-3 py-2 text-left">
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">{c.perk}</span>
+              <span className="block truncate text-[11.5px] text-[#7E838A]">{c.name} · {m ? 'für dich freigeschaltet' : c.away != null ? `bei Beitritt · ${fmtDist(c.away)}` : 'bei Beitritt'}</span></span>
+            <ChevronRight size={15} className="shrink-0 text-[#A7ABB1]" />
+          </button>
+        );
+      }) : (
+        <p className="mt-1 text-[12px] leading-snug text-[#7E838A]">Noch keine Vorteile in deiner Nähe. Clubs, Gyms & Races können beim Anlegen einen Vorteil für Pass-Inhaber:innen hinterlegen – er erscheint dann hier.</p>
+      )}
+    </div>
+  );
+}
+/* CADENCE+: ruhige Vorschau, keine Zahlung, keine Pop-ups – nur eine lokale Vormerkung */
+function PlusPreview() {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem('cadence.v2.plus') === '1'; } catch { return false; } });
+  const set = (v) => { setOn(v); try { localStorage.setItem('cadence.v2.plus', v ? '1' : '0'); } catch { /* privater Modus */ } };
+  return (
+    <section className="metal relative mx-4 mt-6 overflow-hidden rounded-[26px] p-[18px] text-[#181A1D]">
+      <div className="flex items-center justify-between">
+        <p className="text-[17px] font-semibold tracking-[-0.01em]">CADENCE<span className="align-super text-[12px]">+</span></p>
+        <span className="rounded-full bg-[rgba(24,26,29,.08)] px-2 py-[2px] text-[10.5px] font-bold uppercase tracking-[0.12em] opacity-70">Vorschau</span>
+      </div>
+      {[['Ghost-Bibliothek', 'Gegen jede eigene Bestzeit laufen'], ['Revier-Historie', 'Wer dein Hex wann erobert hat'], ['Tiefen-Analyse', 'Splits, Zonen & Formkurve']].map(([t, s]) => (
+        <p key={t} className="mt-2 text-[13px] leading-snug"><span className="font-semibold">{t}</span><span className="opacity-60"> · {s}</span></p>
+      ))}
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-[rgba(24,26,29,.1)] pt-3">
+        <span className="text-[12px] leading-snug opacity-70">Kein Abo, keine Zahlung – nur eine Vormerkung auf diesem Gerät.</span>
+        <Switch on={on} onChange={set} label="Bei Start von CADENCE+ erinnern" />
+      </div>
+    </section>
+  );
+}
+
+/* Metronom-Pull-to-Refresh: CSS-Variablen per rAF (0 React-Renders während der Geste) */
+function usePullRefresh(ref, onRefresh) {
+  const cb = useRef(onRefresh); cb.current = onRefresh;
+  useEffect(() => {
+    const el = ref.current; if (!el) return undefined;
+    let y0 = null, pull = 0, busy = false, armed = false, raf = 0, timer = 0, dead = false;
+    const set = (p) => {
+      pull = p; cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { el.style.setProperty('--pull', `${p.toFixed(1)}px`); el.style.setProperty('--pp', clamp(p / 72, 0, 1).toFixed(3)); });
+    };
+    const start = (e) => {
+      if (busy || el.scrollTop > 0 || !e.touches || e.touches.length !== 1) { y0 = null; return; }
+      y0 = e.touches[0].clientY; armed = false; el.classList.remove('ptr-rel');
+    };
+    const move = (e) => {
+      if (y0 == null || busy) return;
+      const dy = e.touches[0].clientY - y0;
+      if (dy <= 0 || el.scrollTop > 0) { if (pull) set(0); el.classList.remove('ptr-on'); return; }
+      if (e.cancelable) e.preventDefault();
+      el.classList.add('ptr-on');
+      const p = Math.min(118, dy * 0.42);
+      if (!armed && p >= 72) { armed = true; Haptics.tap(); } else if (armed && p < 72) armed = false;
+      set(p);
+    };
+    const end = async () => {
+      if (y0 == null) return; y0 = null; el.classList.add('ptr-rel');
+      if (armed && !busy) {
+        busy = true; set(54); el.classList.add('ptr-busy'); const t0 = Date.now();
+        try { await cb.current(); } catch { /* Fehler meldet der jeweilige Dienst */ }
+        if (dead) return;
+        timer = setTimeout(() => { el.classList.remove('ptr-busy'); set(0); busy = false; timer = setTimeout(() => el.classList.remove('ptr-on'), 450); }, Math.max(0, 900 - (Date.now() - t0)));
+      } else { set(0); timer = setTimeout(() => { if (!busy) el.classList.remove('ptr-on'); }, 450); }
+      armed = false;
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end, { passive: true });
+    el.addEventListener('touchcancel', end, { passive: true });
+    return () => {
+      dead = true; cancelAnimationFrame(raf); clearTimeout(timer);
+      el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end);
+    };
+  }, [ref]);
+}
+const MetronomePull = () => (
+  <div className="ptr-ind pointer-events-none absolute left-1/2 z-[2] -translate-x-1/2" style={{ top: 'calc(var(--top) + 2px)' }} aria-hidden="true">
+    <svg width="26" height="30" viewBox="0 0 26 30" fill="none">
+      <path d="M8 27h10L15 3.5h-4L8 27Z" stroke="#181A1D" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M9.4 20.5h7.2" stroke="#181A1D" strokeWidth="1.2" strokeLinecap="round" opacity=".45" />
+      <g className="met-needle"><path d="M13 22.5V7" stroke="#181A1D" strokeWidth="1.6" strokeLinecap="round" /><circle cx="13" cy="11" r="1.8" fill="#181A1D" /></g>
+    </svg>
+  </div>
+);
+
+/* Territorium-Legende (Karte, Filter „Reviere“) */
+function TerritoryLegend({ hexes }) {
+  const { openLive } = useApp();
+  const mine = hexes.filter((h) => h.mine).length; const fr = hexes.filter((h) => h.friend).length;
+  return (
+    <motion.div className="pointer-events-auto mx-3" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
+      <div className="chrome rounded-[24px] p-4">
+        <p className="flex items-center gap-1.5 text-[14.5px] font-semibold"><Hexagon size={15} /> Reviere in deiner Nähe</p>
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+          {[['Deine', mine], ['Freund:innen', fr], ['Gesamt', hexes.length]].map(([k, v]) => (
+            <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] py-2"><span className="tnum block text-[19px] font-semibold">{v}</span><span className="text-[11px] text-[#7E838A]">{k}</span></div>
+          ))}
+        </div>
+        <p className="mt-2 text-[12px] leading-snug text-[#7E838A]">Jede Live-GPS-Strecke sichert 350-m-Felder. Start & Ziel (je 400 m) bleiben privat, Fremde sehen keine Namen.</p>
+        <Press onClick={openLive} className="ink mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Play size={16} /> Revier-Lauf starten</Press>
+      </div>
+    </motion.div>
+  );
+}
 /** Story-Card (1080×1920) per Offscreen-Canvas → natives Teilen-Menü bzw. PNG-Download */
 function canvasRound(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -6854,6 +7643,7 @@ function StatsView() {
       </div>
       <PillarAccordion tr={tr} profile={profile} />
       <GoalCompare tr={tr} profile={profile} />
+      <GymPRCard acts={data && data.activities} />
       <RivalryCard className="mt-3" />
       <PerformanceChart tr={tr} />
       {tr.hasHr && <HRZones tr={tr} />}
@@ -7034,9 +7824,10 @@ function ProfileTab() {
         <p className="mt-0.5 flex items-center gap-1.5 text-[14px] text-[#7E838A]"><MapPin size={14} /> {profile.city || 'Ort fehlt'} · {paceStr(profile.pace)} /km · {profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport'}</p>
       </div>
       <PassStamps />
+      <LocalRewards />
       <div className="mt-5 px-4"><Segmented value={view} onChange={setView} label="Profilbereich" options={[{ value: 'stats', label: 'Statistik', icon: TrendingUp }, { value: 'me', label: 'Profil', icon: Pencil }]} /></div>
       <div className={view === 'stats' ? '' : 'hidden'}><StatsView /></div>
-      <div className={view === 'me' ? '' : 'hidden'}><MyProfileView onPreview={() => setPreview(true)} onAccounts={() => setAccounts(true)} /></div>
+      <div className={view === 'me' ? '' : 'hidden'}><MyProfileView onPreview={() => setPreview(true)} onAccounts={() => setAccounts(true)} />{CLOUD && <PlusPreview />}</div>
       <Sheet open={preview} onClose={() => setPreview(false)} title="So sehen dich andere" subtitle={profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport & Community'}>
         <div className="px-4 pt-1"><ProfileFlow p={self} me={profile} mode={profile.mode} preview /></div>
       </Sheet>
@@ -7655,6 +8446,8 @@ function CadenceApp() {
     onPeers: () => setPeersVer((v) => v + 1),
   });
   pulseRef.current = pulse;
+  // Pacts: verbindliche 1v1-Wetten (Supabase)
+  const pacts = usePacts({ uid, active: phase === 'app', notify });
 
   const ctx = {
     uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, daily, typing, home, origin, setOrigin,
@@ -7664,7 +8457,7 @@ function CadenceApp() {
     signOut, switchTo, replayIntro: () => { flush(); setPhase('replay'); },
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, pulse, month,
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, pulse, pacts, month,
   };
 
   const depth = stack.length;

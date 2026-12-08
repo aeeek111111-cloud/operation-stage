@@ -900,3 +900,209 @@ revoke all on function public.toggle_ping_kudos(uuid), public.refresh_friend_str
 grant execute on function public.toggle_ping_kudos(uuid), public.refresh_friend_streaks() to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ── 12. Multi-Sport, Gym-PRs, Proof-Fotos, Territorium (Hex-Reviere) & Pacts ──
+-- Idempotent. Sicherheitsnetz gegenüber der Vorlage: search_path = '' in allen security-definer-Funktionen,
+-- Hex-Zelle wird serverseitig aus lat/lng nachgerechnet, Pacts nur zwischen bestätigten Freund:innen,
+-- nach dem Anlegen ist bei Pacts nur noch der Status änderbar, Revier-Inhaber nur für sich & Freund:innen sichtbar.
+
+-- 15 Sportarten (Clubs & Sessions)
+alter table public.clubs drop constraint if exists clubs_sport_check;
+alter table public.clubs add constraint clubs_sport_check check (sport in (
+  'run', 'trail', 'hike', 'bike', 'swim', 'row', 'hybrid', 'strength', 'climb', 'yoga', 'martial', 'football', 'basketball', 'volleyball', 'tennis'));
+
+-- 1) Proof-Foto + Gym-PR-Metadaten
+alter table if exists public.status_pings add column if not exists photo_url text default '';
+alter table if exists public.activities add column if not exists pr_label text default '';
+alter table if exists public.activities add column if not exists pr_weight numeric;
+alter table if exists public.activities add column if not exists pr_reps integer;
+alter table public.status_pings drop constraint if exists status_pings_photo_url_check;
+alter table public.status_pings add constraint status_pings_photo_url_check check (
+  photo_url is null or photo_url = ''
+  or (photo_url ~ '^https://tjyhqmadpuxvghuepexp\.supabase\.co/storage/v1/object/public/proofs/[0-9a-f-]{36}/[A-Za-z0-9._-]{1,80}$' and char_length(photo_url) <= 300));
+alter table public.activities drop constraint if exists activities_pr_check;
+alter table public.activities add constraint activities_pr_check check (
+  char_length(coalesce(pr_label, '')) <= 40 and (pr_weight is null or pr_weight between 0 and 1000) and (pr_reps is null or pr_reps between 1 and 100));
+grant insert (user_id, sport, label, kind, effort, expires_at, photo_url) on table public.status_pings to authenticated;
+
+-- 2) Territorium (Hex-Reviere, 350 m, Web-Mercator-Axialkoordinaten wie in der App)
+create table if not exists public.territories (
+  hex_id     text primary key check (hex_id ~ '^-?[0-9]{1,7}:-?[0-9]{1,7}$'),
+  q          integer not null,
+  r          integer not null,
+  lat        double precision not null check (lat between -85 and 85),
+  lng        double precision not null check (lng between -180 and 180),
+  owner_id   uuid references auth.users (id) on delete set null,
+  owner_name text not null default '' check (char_length(owner_name) <= 60),
+  sport      text not null default 'run' check (char_length(sport) between 1 and 24),
+  score      numeric not null default 1 check (score >= 0),
+  takeovers  integer not null default 0 check (takeovers >= 0),
+  updated_at timestamptz default now()
+);
+create index if not exists territories_latlng_idx on public.territories (lat, lng);
+create index if not exists territories_owner_idx on public.territories (owner_id);
+alter table public.territories enable row level security;
+revoke all on table public.territories from anon, authenticated;
+grant select (hex_id, q, r, lat, lng, sport, score, takeovers, updated_at) on table public.territories to authenticated;
+drop policy if exists "territories_select" on public.territories;
+create policy "territories_select" on public.territories for select to authenticated using (true);
+
+create or replace function public.claim_territory(
+  p_hex_id text, p_q integer, p_r integer,
+  p_lat double precision, p_lng double precision,
+  p_points numeric, p_sport text default 'run'
+) returns public.territories
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid(); v_name text; v_pts numeric := greatest(1, least(coalesce(p_points, 1), 50));
+  v_x double precision; v_y double precision; v_qf double precision; v_rf double precision; v_sf double precision;
+  v_q integer; v_r integer; v_s integer; v_hex text; v_sport text := left(coalesce(nullif(p_sport, ''), 'run'), 24);
+  v_cur public.territories; v_res public.territories;
+begin
+  if v_uid is null then raise exception 'Not authenticated'; end if;
+  if p_lat is null or p_lng is null or p_lat not between -85 and 85 or p_lng not between -180 and 180 then raise exception 'invalid position'; end if;
+  -- Hex-Zelle serverseitig aus der Position (identisch zu latLngToHex in der App)
+  v_x := radians(p_lng) * 6378137; v_y := ln(tan(pi() / 4 + radians(p_lat) / 2)) * 6378137;
+  v_qf := (sqrt(3) / 3 * v_x - v_y / 3) / 350; v_rf := (2.0 / 3 * v_y) / 350; v_sf := -v_qf - v_rf;
+  v_q := round(v_qf); v_r := round(v_rf); v_s := round(v_sf);
+  if abs(v_q - v_qf) > abs(v_r - v_rf) and abs(v_q - v_qf) > abs(v_s - v_sf) then v_q := -v_r - v_s;
+  elsif abs(v_r - v_rf) > abs(v_s - v_sf) then v_r := -v_q - v_s; end if;
+  v_hex := v_q || ':' || v_r;
+  if v_hex <> p_hex_id or v_q <> p_q or v_r <> p_r then raise exception 'hex mismatch'; end if;
+  select coalesce(nullif(name, ''), username, 'Athlet') into v_name from public.profiles where id = v_uid;
+  select * into v_cur from public.territories where hex_id = v_hex for update;
+  if not found then
+    insert into public.territories (hex_id, q, r, lat, lng, owner_id, owner_name, sport, score, takeovers, updated_at)
+    values (v_hex, v_q, v_r, p_lat, p_lng, v_uid, left(coalesce(v_name, 'Athlet'), 60), v_sport, v_pts, 0, now())
+    on conflict (hex_id) do nothing returning * into v_res;
+    if v_res.hex_id is null then select * into v_res from public.territories where hex_id = v_hex; end if;
+  elsif v_cur.owner_id = v_uid then
+    update public.territories set score = least(v_cur.score + v_pts, 100000), sport = v_sport, owner_name = left(coalesce(v_name, v_cur.owner_name), 60), updated_at = now()
+    where hex_id = v_hex returning * into v_res;
+  elsif v_pts > v_cur.score or v_cur.updated_at < now() - interval '14 days' or v_cur.owner_id is null then
+    update public.territories set owner_id = v_uid, owner_name = left(coalesce(v_name, 'Athlet'), 60), sport = v_sport, score = v_pts, takeovers = v_cur.takeovers + 1, updated_at = now()
+    where hex_id = v_hex returning * into v_res;
+  else
+    v_res := v_cur;
+  end if;
+  return v_res;
+end;
+$$;
+
+-- Karte: Reviere im Umkreis; Inhaber:in nur sichtbar, wenn du selbst oder befreundet – sonst anonym
+create or replace function public.territories_near(p_lat double precision, p_lng double precision, p_km double precision default 8)
+returns table (hex_id text, q integer, r integer, lat double precision, lng double precision, sport text, score numeric, takeovers integer,
+               updated_at timestamptz, is_mine boolean, is_friend boolean, owner_name text)
+language sql stable security definer set search_path = ''
+as $$
+  select t.hex_id, t.q, t.r, t.lat, t.lng, t.sport, t.score, t.takeovers, t.updated_at,
+         t.owner_id = auth.uid(),
+         coalesce(t.owner_id <> auth.uid() and private.are_friends(auth.uid(), t.owner_id), false),
+         case when t.owner_id = auth.uid() or private.are_friends(auth.uid(), t.owner_id) then t.owner_name else '' end
+  from public.territories t
+  where auth.uid() is not null
+    and t.lat between p_lat - least(greatest(coalesce(p_km, 8), 1), 30) / 111.0 and p_lat + least(greatest(coalesce(p_km, 8), 1), 30) / 111.0
+    and t.lng between p_lng - least(greatest(coalesce(p_km, 8), 1), 30) / (111.0 * greatest(cos(radians(p_lat)), 0.2))
+                  and p_lng + least(greatest(coalesce(p_km, 8), 1), 30) / (111.0 * greatest(cos(radians(p_lat)), 0.2))
+  order by t.updated_at desc
+  limit 600;
+$$;
+revoke all on function public.claim_territory(text, integer, integer, double precision, double precision, numeric, text) from public, anon;
+grant execute on function public.claim_territory(text, integer, integer, double precision, double precision, numeric, text) to authenticated;
+revoke all on function public.territories_near(double precision, double precision, double precision) from public, anon;
+grant execute on function public.territories_near(double precision, double precision, double precision) to authenticated;
+
+-- 3) Pacts (verbindliche 1v1-Wetten unter Freund:innen)
+create table if not exists public.pacts (
+  id           uuid primary key default gen_random_uuid(),
+  creator_id   uuid not null references auth.users (id) on delete cascade,
+  opponent_id  uuid not null references auth.users (id) on delete cascade,
+  title        text not null check (char_length(title) between 1 and 80),
+  target_type  text not null default 'sessions' check (target_type in ('sessions', 'km', 'steps')),
+  target_value numeric not null default 3 check (target_value > 0 and target_value <= 1000000),
+  stake        text not null default 'Verlierer zahlt Kaffee' check (char_length(stake) between 1 and 80),
+  status       text not null default 'pending' check (status in ('pending', 'active', 'completed', 'declined')),
+  starts_at    timestamptz default now(),
+  ends_at      timestamptz not null default (now() + interval '7 days'),
+  created_at   timestamptz default now(),
+  check (ends_at > starts_at and ends_at <= starts_at + interval '31 days')
+);
+create index if not exists pacts_creator_idx on public.pacts (creator_id, created_at desc);
+create index if not exists pacts_opponent_idx on public.pacts (opponent_id, created_at desc);
+alter table public.pacts enable row level security;
+revoke all on table public.pacts from anon, authenticated;
+grant select, insert, delete on table public.pacts to authenticated;
+grant update (status) on table public.pacts to authenticated;   -- nach dem Anlegen ist nur der Status änderbar
+
+drop policy if exists "pacts_select" on public.pacts;
+create policy "pacts_select" on public.pacts for select to authenticated
+  using ((select auth.uid()) = creator_id or (select auth.uid()) = opponent_id);
+drop policy if exists "pacts_insert" on public.pacts;
+create policy "pacts_insert" on public.pacts for insert to authenticated
+  with check ((select auth.uid()) = creator_id and creator_id <> opponent_id and status = 'pending'
+              and private.are_friends(creator_id, opponent_id));
+drop policy if exists "pacts_update" on public.pacts;
+create policy "pacts_update" on public.pacts for update to authenticated
+  using ((select auth.uid()) = creator_id or (select auth.uid()) = opponent_id);
+drop policy if exists "pacts_delete" on public.pacts;
+create policy "pacts_delete" on public.pacts for delete to authenticated
+  using ((select auth.uid()) = creator_id or (select auth.uid()) = opponent_id);
+
+-- Status-Übergänge: annehmen nur durch die Gegenseite; Start der Wertung beim Annehmen
+create or replace function private.pacts_guard()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.status = old.status then return new; end if;
+  if old.status = 'pending' and new.status = 'active' then
+    if auth.uid() is distinct from old.opponent_id then raise exception 'only the opponent can accept'; end if;
+    new.starts_at := now(); new.ends_at := now() + (old.ends_at - old.starts_at);
+  elsif old.status = 'pending' and new.status = 'declined' then null;
+  elsif old.status = 'active' and new.status = 'completed' then
+    if now() < old.ends_at then raise exception 'pact still running'; end if;
+  else
+    raise exception 'invalid pact transition';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists pacts_guard on public.pacts;
+create trigger pacts_guard before update on public.pacts for each row execute function private.pacts_guard();
+
+-- Fortschritt beider Seiten im Pact-Zeitraum: nur Summen, nur für die zwei Beteiligten
+create or replace function public.pact_progress(pid uuid)
+returns table (user_id uuid, sessions integer, km numeric, steps bigint)
+language sql stable security definer set search_path = ''
+as $$
+  select u.id, count(a.*)::int, coalesce(round(sum(a.km)::numeric, 2), 0), coalesce(sum(a.steps), 0)::bigint
+  from public.pacts p
+  cross join lateral (values (p.creator_id), (p.opponent_id)) as u(id)
+  left join public.activities a on a.user_id = u.id and a.start_at >= p.starts_at and a.start_at < p.ends_at
+  where p.id = pid and p.status in ('active', 'completed')
+    and (select auth.uid()) in (p.creator_id, p.opponent_id)
+  group by u.id;
+$$;
+revoke all on function public.pact_progress(uuid) from public, anon;
+grant execute on function public.pact_progress(uuid) to authenticated;
+
+-- 4) Öffentlicher Bucket für komprimierte Proof-Fotos (nur JPEG, max. 1,5 MB, Upload nur in den eigenen Ordner)
+insert into storage.buckets (id, name, public) values ('proofs', 'proofs', true) on conflict (id) do nothing;
+update storage.buckets set file_size_limit = 1572864, allowed_mime_types = array['image/jpeg'] where id = 'proofs';
+drop policy if exists "proofs_read" on storage.objects;
+create policy "proofs_read" on storage.objects for select using (bucket_id = 'proofs');
+drop policy if exists "proofs_upload" on storage.objects;
+create policy "proofs_upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'proofs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "proofs_delete" on storage.objects;
+create policy "proofs_delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'proofs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+notify pgrst, 'reload schema';
+
+-- 5) Local Rewards: optionaler Vorteil, den ein Club/Gym/Race für CADENCE-Pass-Inhaber:innen hinterlegt
+alter table public.clubs add column if not exists pass_perk text not null default '';
+alter table public.clubs drop constraint if exists clubs_pass_perk_check;
+alter table public.clubs add constraint clubs_pass_perk_check check (char_length(pass_perk) <= 80);
+notify pgrst, 'reload schema';
