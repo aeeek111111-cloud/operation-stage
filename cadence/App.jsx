@@ -6047,7 +6047,7 @@ function ActionFirst({ id, p }) {
           </Press>
         ))}
       </div>
-      <PactSheet open={pact} onClose={() => setPact(false)} />
+      <PactSheet open={pact} onClose={() => setPact(false)} vs={p} />
     </div>
   );
 }
@@ -6203,13 +6203,13 @@ function SweatRow({ p, me, now }) {
   const T = s.tier && INDEX_TIERS.find((t) => t.id === s.tier);
   const chip = 'flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold';
   return (
-    <div className="noscroll -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1" aria-label="Sweat-Rank">
+    <div className="mb-3 flex max-h-[66px] flex-wrap gap-1.5 overflow-hidden" aria-label="Sweat-Rank">
       <span className={`${chip} ink`}><Footprints size={13} /> Sweat-Rank</span>
       {s.live && <span className={`${chip} bg-[#D3DCCB] text-[#5E7158]`}><Zap size={13} /> Live-Energie</span>}
       {s.fresh && !s.live && <span className={`${chip} bg-[#D3DCCB] text-[#5E7158]`}>Aktiv in 48 h</span>}
-      {s.km > 0 && <span className={`${chip} tnum bg-[#F3F1EC] text-[#5E6168]`}>{de(s.km)} km/Woche</span>}
-      {T && <span className={`${chip} bg-[#F3F1EC] text-[#5E6168]`}>Index {T.name}</span>}
-      <span className={`${chip} tnum bg-[#F3F1EC] text-[#5E6168]`}>{num0(c)} % Pace-Match</span>
+      {s.km > 0 && <span className={`${chip} tnum bg-[#F3F1EC] text-[#5E6168]`}>{de(s.km)} km/W</span>}
+      {T && <span className={`${chip} bg-[#F3F1EC] text-[#5E6168]`}>{T.name.charAt(0)}{T.name.slice(1).toLowerCase()}</span>}
+      <span className={`${chip} tnum bg-[#F3F1EC] text-[#5E6168]`}>{num0(c)} % Match</span>
     </div>
   );
 }
@@ -7954,18 +7954,30 @@ function usePacts({ uid, active, notify }) {
   const remove = useCallback((id) => act(() => ds.deletePact(id), 'Pact zurückgezogen'), [act]);
   return useMemo(() => ({ list, prog, refresh, create, accept, decline, remove }), [list, prog, refresh, create, accept, decline, remove]);
 }
-function PactSheet({ open, onClose }) {
-  const { pacts, friendIds, peersVer } = useApp();
+function PactSheet({ open, onClose, vs = null }) {
+  const { pacts, friendIds, peersVer, sendText } = useApp();
   const [opp, setOpp] = useState(null); const [type, setType] = useState('sessions'); const [target, setTarget] = useState(3);
   const [days, setDays] = useState(7); const [stake, setStake] = useState(PACT_STAKES[0]); const [own, setOwn] = useState('');
   const { notify } = useApp();
   const [invite, setInvite] = useState(null);
   const friends = useMemo(() => friendIds.map((id) => byId(id)).filter(Boolean), [friendIds, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (open) { setInvite(null); setOpp((o) => o || (friends[0] && friends[0].id) || DUEL_LINK); } }, [open, friends]);
+  const vsId = vs && vs.id ? vs.id : null; const vsName = vs ? firstName(vs.name) || vs.name || '' : '';
+  const vsFriend = !!vsId && friendIds.includes(vsId);
+  useEffect(() => { if (open) { setInvite(null); setOpp((o) => vsId || o || (friends[0] && friends[0].id) || DUEL_LINK); } }, [open, friends, vsId]);
   const st = (own.trim() || stake).slice(0, 80);
   const title = `${pactVal(type, target)} in ${days} Tagen`;
   const sign = async () => {
     if (!opp || !(target > 0)) throw new Error('form');
+    if (vsId && opp === vsId && !vsFriend) {
+      // Match ist (noch) keine Freundschaft: Pact-Challenge direkt in den Chat – Annahme macht euch zu Freund:innen und startet den Pact
+      let code = null;
+      try { code = await ds.createDuelInvite({ type, target, days, stake: st, title }); } catch (e) { notify(e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Pact konnte nicht gesendet werden', Info); throw e; }
+      if (!code) { notify('Pact konnte nicht gesendet werden', Info); throw new Error('invite'); }
+      Analytics.track(EV.DUEL_LINK_CREATED, { type, days });
+      sendText(vsId, `Pact-Challenge: ${title} · Einsatz: ${st}. Nimmst du an? ${appUrl()}?duel=${code}`);
+      notify(`Pact an ${vsName} gesendet`, CircleCheck);
+      onClose(); return;
+    }
     if (opp === DUEL_LINK) {
       let code = null;
       try { code = await ds.createDuelInvite({ type, target, days, stake: st, title }); } catch (e) { notify(e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Duell-Link konnte nicht erstellt werden', Info); throw e; }
@@ -8001,6 +8013,11 @@ function PactSheet({ open, onClose }) {
         ) : (
           <>
             <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#6E7278]">Gegen</p>
+            {vsId ? (
+              <div className="mt-2 flex">
+                <span className="ink flex items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-[13.5px] font-semibold"><Avatar src={(vs.photos || [])[0]} name={vs.name} size={28} />{vsName}</span>
+              </div>
+            ) : (<>
             {!friends.length && <p className="mt-1 text-[13px] leading-snug text-[#5E6168]">Noch keine Freund:innen hier? Fordere per Link heraus – wer annimmt, wird automatisch deine Freund:in.</p>}
             <div className="noscroll -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
               <Press scale={0.95} onClick={() => setOpp(DUEL_LINK)} aria-pressed={opp === DUEL_LINK}
@@ -8012,6 +8029,7 @@ function PactSheet({ open, onClose }) {
                 </Press>
               ))}
             </div>
+            </>)}
             <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Ziel</p>
             <Segmented className="mt-2" value={type} onChange={(v) => { setType(v); setTarget(PACT_PRESETS[v][1]); }} label="Pact-Art" options={PACT_TYPES} />
             <div className="mt-2 flex flex-wrap gap-1.5">{PACT_PRESETS[type].map((v) => <Chip key={v} small active={target === v} onClick={() => setTarget(v)}>{pactVal(type, v)}</Chip>)}</div>
@@ -8020,9 +8038,9 @@ function PactSheet({ open, onClose }) {
             <div className="mt-2 flex flex-wrap gap-1.5">{PACT_STAKES.map((s) => <Chip key={s} small active={!own.trim() && stake === s} onClick={() => { setStake(s); setOwn(''); }}>{s.replace('Verlierer ', '')}</Chip>)}</div>
             <Field className="mt-2" label="Eigener Einsatz (optional)" value={own} onChange={(e) => setOwn(e.target.value.slice(0, 80))} placeholder="z. B. Verlierer putzt die Laufschuhe" />
             <div className="mt-4 rounded-[20px] bg-[#F3F1EC] px-4 py-3 text-[13.5px] leading-snug text-[#3D4148]">
-              <span className="font-semibold">{title}</span> gegen {opp === DUEL_LINK ? 'die Person, die deinen Link annimmt' : firstName((byId(opp) || {}).name) || 'deine:n Freund:in'} · {st}
+              <span className="font-semibold">{title}</span> gegen {opp === DUEL_LINK ? 'die Person, die deinen Link annimmt' : (vsId && opp === vsId ? vsName : firstName((byId(opp) || {}).name)) || 'deine:n Freund:in'} · {st}
             </div>
-            <HoldToSign className="mt-4" label={opp === DUEL_LINK ? 'Halten · Duell-Link erstellen' : 'Halten zum Unterschreiben'} disabled={!opp} onSign={sign} />
+            <HoldToSign className="mt-4" label={vsId && opp === vsId ? `Halten · Pact an ${vsName} senden` : opp === DUEL_LINK ? 'Halten · Duell-Link erstellen' : 'Halten zum Unterschreiben'} disabled={!opp} onSign={sign} />
             <p className="mt-2 text-center text-[11.5px] text-[#6E7278]">Zählt ab der Annahme · sichtbar sind nur Summen, keine einzelnen Trainings</p>
           </>
         )}
