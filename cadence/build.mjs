@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BRAND } from './brand.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const offline = process.argv.includes('--offline-images');
@@ -69,12 +70,13 @@ const favicon = body && needle
 // PWA & Capacitor: Home-Bildschirm-Icon und Manifest – alle Pfade relativ (kopierbar nach www/)
 const pwaLinks = '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="manifest" href="manifest.webmanifest">\n';
 const manifest = {
-  name: 'CADENCE', short_name: 'CADENCE', description: 'Same rhythm. Same pace.', lang: 'de', start_url: './', scope: './', display: 'standalone',
+  name: BRAND.APP_NAME, short_name: BRAND.APP_NAME, description: BRAND.TAGLINE, lang: 'de', start_url: './', scope: './', display: 'standalone',
   background_color: '#F7F6F2', theme_color: '#F7F6F2',
   icons: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: 'apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
 };
 
-// 5 · HTML
+// 5 · HTML (Marke aus brand.js, HTML-escaped)
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const html = `<!DOCTYPE html>
 <html lang="de">
 <head>
@@ -85,16 +87,21 @@ const html = `<!DOCTYPE html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="CADENCE">
-<meta name="description" content="CADENCE – Same rhythm. Same pace. Finde Trainingspartner:innen in deinem Tempo.">
-<title>CADENCE</title>
+<meta name="apple-mobile-web-app-title" content="${esc(BRAND.APP_NAME)}">
+<meta name="description" content="${esc(BRAND.META_DESCRIPTION)}">
+<meta property="og:title" content="${esc(BRAND.META_TITLE)}">
+<meta property="og:description" content="${esc(BRAND.META_DESCRIPTION)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${esc(BRAND.APP_NAME)}">
+<meta name="twitter:card" content="summary">
+<title>${esc(BRAND.META_TITLE)}</title>
 ${favicon}${pwaLinks}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" data-cad-fonts href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
 <style>
 /* VOICE   stilles Apple-Niveau: warm, ruhig, präzise – Sport als gemeinsamer Rhythmus, nicht als Leistungsschau
    IDEA    ein Metronom für Menschen: zwei Rhythmen, die im selben Takt laufen
-   PICTURE ein iPhone mit CADENCE: Liquid-Glass-Karten auf Alabaster, Morgenlicht in Sand & Salbei
+   PICTURE ein iPhone mit der App: Liquid-Glass-Karten auf Alabaster, Morgenlicht in Sand & Salbei
    COLOUR  Alabaster #F7F6F2, Tinte #181A1D, Sand #E9DECB, Salbei #D3DCCB; Grün #34C759 nur für „Watch connected“
    TYPE    SF Pro (-apple-system, Fallback Inter) für die UI, Instrument Serif für Claims und Prompts
    LAYOUT  zentrierter Titan-Geräterahmen am Desktop; auf dem Handy randlos im Vollbild mit Safe Areas */
@@ -105,7 +112,7 @@ ${css}
 </style>
 ${leafletCss}</head>
 <body>
-<div id="root"><div id="boot">CADENCE</div></div>
+<div id="root"><div id="boot">${esc(BRAND.APP_NAME)}</div></div>
 ${offline ? '<script>window.CADENCE_LOCAL_IMAGES = "img/";</script>\n' : ''}${leafletJs}<script>${js}</script>
 </body>
 </html>

@@ -2,7 +2,7 @@
   "name": "cadence-prototype",
   "version": "1.0.0",
   "private": true,
-  "description": "CADENCE – Mobile-Web-App (Single-File React) mit Supabase-Backend, GitHub Pages & Capacitor",
+  "description": "AVRAN (vormals CADENCE) – Mobile-Web-App (Single-File React) mit Supabase-Backend, GitHub Pages & Capacitor",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

@@ -1,4 +1,9 @@
-# CADENCE – Same rhythm. Same pace.
+# AVRAN – Lauf vorneweg. Halte dein Revier.
+
+> Vormals **CADENCE** (Name im App Store vergeben). Name, Claim, Wortmarke und Meta-Daten stehen zentral in
+> [`brand.js`](brand.js): `BRAND_KEY = 'avran' | 'zavra' | 'daxon'` setzen, `npm run build` – fertig.
+> Interne Kennungen (localStorage-Präfix `cadence.v2.`, Supabase-Projekt, Bundle-ID, Pages-Pfad `/cadence/`)
+> bleiben bewusst stabil; Audit & Infra-Checkliste: [`docs/APEX-AUDIT.md`](../docs/APEX-AUDIT.md).
 
 Voll funktionsfähige Web-App für eine Sport-Community (optional mit Dating) im hellen
 Apple-Look: warmes Alabaster `#F7F6F2`, Sand- und Salbei-Morgenlicht, Liquid Glass mit
@@ -45,7 +50,7 @@ auf dem Handy randlos im Vollbild mit Safe Areas.
 1. Die Nadel des Metronom-A schwingt ein, die Wortmarke erscheint, dazu „Same rhythm. Same pace.“
 2. Drei Glaskarten mit Parallax: „Echte Menschen. Verifiziertes Tempo. Gemeinsame Sessions.“
 3. Watch-Sheet mit grünem Puls.
-4. Moduswahl, dann „CADENCE starten“ mit Zoom ins Home, Ringen und gezeichneter Kurve.
+4. Moduswahl, dann „AVRAN starten“ mit Zoom ins Home, Ringen und gezeichneter Kurve.
 
 **Accounts**
 - „Mit Apple anmelden“ (simuliert, inklusive „E-Mail-Adresse verbergen“) oder E-Mail und Passwort.

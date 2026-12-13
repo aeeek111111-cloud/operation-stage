@@ -1,16 +1,16 @@
 /**
- * CADENCE — Same rhythm. Same pace.
+ * AVRAN (vormals CADENCE) — Name, Claim & Wortmarke kommen aus brand.js (BRAND).
  * Voll funktionsfähige Web-App als Single-File React-Komponente.
  *
  * Stack: React 18 · Tailwind CSS · Framer Motion · Lucide Icons · Web Audio API · Leaflet (CDN, lazy)
  *
  * • Backend: gekapselter BackendService. Sind SUPABASE_URL und SUPABASE_ANON_KEY gesetzt, laufen Accounts,
  *   Profile, Fotos (Storage-Bucket „avatars“), Freundschaften, Likes, Matches, Realtime-Chat, Karten-Sessions,
- *   Melden/Blockieren und Account-Löschung über Supabase – geräteübergreifend. Sind beide leer, nutzt CADENCE
+ *   Melden/Blockieren und Account-Löschung über Supabase – geräteübergreifend. Sind beide leer, nutzt die App
  *   den lokalen Demo-Modus (localStorage mit Speicher-Fallback, simulierte Community).
  * • Capacitor-fähig: alle Pfade relativ (Ordner www/), Apple Health über HealthBridge (@capgo/capacitor-health), Haptik über @capacitor/haptics.
  * • Karte: Leaflet + CARTO Voyager (OpenStreetMap-Daten), echter Standort, Nominatim-Stadtsuche.
- *   Sind Kartenkacheln nicht erreichbar (offline, Sandbox), zeichnet CADENCE eine stilisierte Karte.
+ *   Sind Kartenkacheln nicht erreichbar (offline, Sandbox), zeichnet die App eine stilisierte Karte.
  * • Sounds: genau vier Signature-Sounds, vollständig mit der Web Audio API synthetisiert.
  * • Fotos: Unsplash-CDN (Unsplash License). Eigene Fotos werden im Browser auf max. 600 px verkleinert.
  *
@@ -20,6 +20,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useCon
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, useMotionValue, useSpring, useTransform, animate, motionValue } from 'framer-motion';
 import qrcode from 'qrcode-generator';
+import { BRAND } from './brand.js';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
   Clock, CalendarDays, CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer,
@@ -40,7 +41,9 @@ const SUPABASE_URL = "https://tjyhqmadpuxvghuepexp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__ZD5kavcIoh89te6NKpr9A_WMpPp36c";
 /** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
 const REQUIRE_INVITE_CODE = false;
-const INVITE_CODES = ['CADENCE-BETA'];
+const INVITE_CODES = ['CADENCE-BETA', `${BRAND.APP_NAME}-BETA`];
+/** Sichtbarer App-Name (zentral in brand.js) */
+const APP_NAME = BRAND.APP_NAME;
 const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 /** supabase-js v2 als ESM vom CDN (versioniert); zweite Quelle als Ausweichweg. */
 const SUPABASE_ESM = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm', 'https://esm.sh/@supabase/supabase-js@2.120.0'];
@@ -115,13 +118,13 @@ const ph = (id, tier = 'p') => {
    ──────────────────────────────────────────────────────────────────────────── */
 /* Wortmarke aus dem Original-Logo (Vektor, pro Buchstabe). Das „A“ ist in Körper und Nadel zerlegt,
    damit die Metronom-Nadel um ihren Drehpunkt schwingen kann (Drehpunkt = Mitte der Achse). */
-const WM_W = 2212, WM_H = 440;
-const WM = [{"x0":8,"x1":336,"d":"M188 13C168 15 146 20 127 28C120 31 112 35 110 36C109 37 105 39 102 41C89 49 79 56 67 69C55 81 49 88 40 103C18 141 8 180 9 228C10 267 18 300 35 329C37 333 39 337 39 337C39 338 47 351 53 358C63 370 74 381 87 391C91 394 95 397 95 397C95 399 113 409 123 413C141 421 161 426 182 429C190 430 222 429 231 428C260 425 283 418 305 407C314 402 320 399 320 397C321 397 322 395 324 394C327 391 330 388 331 385C332 382 333 379 334 355C335 345 336 331 336 325C337 313 337 312 335 309C333 307 331 307 329 308C327 309 326 311 321 321C319 325 316 330 315 332C314 335 313 337 313 337C313 338 311 340 309 343C296 365 278 384 262 395C260 396 259 397 259 397C258 400 240 408 229 410C211 415 191 415 174 410C163 407 144 399 144 397C144 397 142 396 140 395C127 386 114 375 104 362C99 356 91 344 89 340C88 338 86 334 85 332C69 300 61 263 61 222C61 201 62 189 65 172C71 142 77 124 89 102C104 74 127 51 153 40C156 39 159 37 159 37C161 36 170 33 175 32C189 28 207 28 221 31C229 32 239 35 241 37C242 37 244 38 247 40C270 51 288 69 302 92C305 97 312 111 315 119C319 128 320 131 323 131C325 131 328 129 328 126C328 125 329 110 329 92C329 56 329 56 326 51C324 48 319 43 314 40C312 39 310 37 309 36C308 35 304 33 301 32C270 17 226 9 188 13"},{"x0":347,"x1":706,"d":null},{"x0":727,"x1":1050,"d":"M730 19C726 22 728 25 735 28C741 31 744 34 747 40C750 45 751 52 752 61C754 71 754 369 752 380C752 386 750 393 749 395C749 396 749 396 749 397C749 399 746 403 743 407C741 410 737 412 733 414C729 415 728 417 728 419C728 420 728 421 729 422L730 424 802 423C864 423 874 423 879 422C897 420 915 416 929 411C940 407 958 399 958 397C958 397 960 395 962 394C983 382 1001 366 1015 346C1018 342 1020 338 1020 337C1021 337 1022 333 1024 330C1039 304 1047 277 1050 243C1051 234 1051 208 1050 200C1046 163 1036 131 1021 106C1019 104 1017 100 1016 99C1006 83 987 64 970 52C961 46 944 37 936 33C917 26 895 21 870 19C859 18 732 18 730 19M814 34C808 34 803 34 803 35C802 35 802 408 802 408C803 409 857 409 864 408C875 407 886 405 896 402C902 400 906 398 906 397C906 397 910 395 914 393C931 384 940 377 952 364C960 355 972 339 972 337C972 337 973 334 974 332C999 288 1006 220 992 160C987 138 981 121 968 101C950 70 922 49 890 40C888 40 884 38 881 38C867 34 842 32 814 34"},{"x0":1072,"x1":1284,"d":"M1074 19C1073 20 1072 21 1072 23C1072 24 1074 26 1076 27C1090 32 1095 45 1097 75C1097 92 1097 365 1097 374C1095 390 1092 401 1087 408C1084 411 1082 413 1077 415C1072 417 1071 418 1072 421C1073 424 1065 424 1175 424L1275 424 1275 422C1276 421 1278 410 1280 399C1280 397 1282 390 1283 384C1286 369 1286 368 1283 366C1280 365 1277 366 1273 374C1271 377 1268 380 1266 382C1263 386 1253 393 1248 395C1247 396 1246 397 1246 397C1246 400 1224 405 1204 408C1197 408 1148 409 1146 408C1146 408 1146 403 1146 318L1146 229 1168 229C1194 229 1203 230 1212 232C1227 236 1233 241 1237 253C1239 258 1240 260 1243 260C1245 260 1246 258 1247 256C1247 252 1247 185 1246 184C1244 179 1240 180 1238 186C1233 200 1225 207 1208 210C1197 212 1193 212 1169 212L1146 212 1146 123L1146 34 1155 34C1180 33 1206 34 1215 36C1245 43 1258 52 1268 72C1270 76 1272 78 1274 78C1275 78 1277 76 1278 73C1278 70 1278 71 1275 52C1274 45 1272 35 1271 30C1270 23 1269 20 1268 19C1267 18 1076 18 1074 19"},{"x0":1304,"x1":1623,"d":"M1307 19C1305 20 1304 21 1304 23C1304 25 1305 25 1311 28C1317 31 1321 34 1324 38C1329 45 1332 49 1334 55L1337 60 1338 70C1338 89 1338 348 1337 356C1335 378 1330 396 1323 406C1322 408 1320 410 1319 411C1317 412 1311 416 1310 416C1309 416 1307 418 1307 419C1307 420 1308 421 1308 422L1309 423 1346 423C1382 424 1383 424 1384 423C1386 421 1386 420 1386 418C1385 417 1384 416 1381 414C1373 411 1367 404 1364 396C1361 386 1359 382 1358 377C1356 367 1356 358 1355 343C1354 325 1354 83 1355 83C1355 83 1364 95 1364 97C1365 97 1367 101 1370 105C1372 109 1378 117 1381 123C1385 129 1392 139 1396 145C1400 152 1405 159 1406 162C1410 168 1421 185 1433 203C1438 210 1442 217 1442 217C1442 217 1443 219 1444 221C1445 223 1449 229 1452 234C1456 239 1464 251 1469 260C1475 268 1480 276 1481 277C1481 278 1485 284 1489 291C1494 298 1502 311 1508 320C1514 329 1519 336 1519 337C1520 338 1526 348 1533 359C1553 388 1558 397 1558 397C1558 398 1559 400 1561 402C1563 405 1566 410 1569 414C1578 428 1580 430 1585 430C1588 430 1591 428 1592 424C1592 422 1592 389 1592 265C1592 109 1593 94 1594 79C1597 51 1604 35 1618 28C1620 27 1623 25 1623 25C1624 24 1624 21 1623 20L1622 19 1585 19L1547 19 1546 20C1543 23 1544 25 1550 28C1556 31 1560 34 1563 39C1569 49 1572 63 1574 83C1575 90 1575 104 1575 213C1576 280 1575 335 1575 335C1575 335 1573 332 1571 328C1568 325 1560 312 1552 300C1544 288 1538 278 1537 277C1537 276 1532 269 1527 261C1511 236 1508 231 1492 206C1484 194 1476 181 1467 167C1463 162 1461 157 1461 157C1461 157 1459 154 1457 151C1454 148 1449 139 1444 131C1439 124 1433 113 1429 108C1426 103 1422 98 1422 97C1421 96 1420 93 1418 90C1416 87 1411 80 1407 73C1402 66 1396 56 1393 51C1390 47 1386 41 1385 38C1381 32 1376 24 1375 22C1372 18 1373 19 1338 19C1321 19 1307 19 1307 19"},{"x0":1638,"x1":1966,"d":"M1821 13C1792 15 1756 25 1737 38C1717 51 1709 57 1698 68C1687 79 1679 88 1674 97C1667 108 1666 111 1662 118C1642 158 1634 207 1641 255C1645 285 1652 307 1665 330C1667 334 1669 337 1669 338C1669 338 1675 347 1679 352C1691 368 1704 381 1721 394C1723 395 1725 397 1725 397C1725 398 1734 404 1743 409C1798 437 1876 437 1933 408C1942 404 1950 399 1950 398C1951 397 1953 395 1955 392C1963 385 1963 386 1965 355C1965 345 1966 333 1967 330C1967 318 1967 312 1966 310C1964 308 1962 307 1960 308C1957 309 1956 311 1952 319C1950 323 1947 328 1946 331C1944 334 1943 337 1943 337C1943 338 1936 349 1932 355C1920 372 1908 384 1893 394C1891 395 1890 397 1889 397C1888 400 1871 407 1860 410C1850 413 1845 413 1832 413C1818 413 1812 412 1801 409C1791 406 1774 399 1774 397C1774 397 1771 395 1767 392C1751 381 1740 370 1728 354C1724 349 1718 338 1718 337C1718 337 1716 333 1714 328C1706 312 1699 292 1696 276C1691 251 1691 245 1691 221C1691 208 1691 199 1691 195C1696 156 1703 131 1721 99C1734 74 1759 51 1784 40C1786 39 1789 38 1790 37C1793 35 1804 32 1813 30C1819 29 1837 29 1844 30C1857 31 1866 34 1877 39C1895 48 1904 56 1918 71C1929 84 1939 100 1946 119C1949 128 1951 131 1954 131C1956 131 1957 130 1958 127C1959 125 1959 123 1960 94C1960 71 1960 61 1960 59C1958 52 1954 47 1945 41C1943 39 1940 37 1939 37C1937 35 1924 28 1916 26C1888 15 1852 10 1821 13"},{"x0":1990,"x1":2203,"d":"M1991 20C1990 21 1990 23 1991 25C1991 25 1993 27 1996 28C2007 33 2012 41 2014 59C2015 67 2016 147 2016 263C2016 376 2016 379 2013 391C2012 393 2011 396 2011 397C2010 400 2007 405 2004 409C2001 412 2000 413 1996 414C1990 416 1988 419 1991 422L1992 423 2093 423L2194 423 2194 422C2196 420 2204 374 2204 370C2204 366 2200 364 2197 367C2196 368 2194 371 2192 373C2187 382 2177 390 2167 395C2165 396 2164 397 2164 397C2164 400 2143 405 2125 407C2116 408 2067 409 2065 408C2064 407 2064 229 2065 229C2066 228 2101 229 2109 229C2129 230 2141 234 2149 242C2151 244 2153 247 2157 255C2158 260 2162 261 2164 258C2165 256 2165 254 2165 225C2166 186 2165 184 2163 182C2162 181 2162 181 2160 181C2158 182 2157 183 2155 188C2151 199 2146 204 2134 208C2123 212 2111 213 2083 212L2064 212 2064 123L2064 34 2065 34C2067 33 2092 34 2108 34C2121 35 2131 35 2135 37C2136 37 2139 38 2142 39C2165 44 2176 53 2187 73C2190 78 2194 79 2196 75C2197 73 2196 69 2193 49C2189 28 2187 20 2186 19C2186 19 2169 19 2089 19L1993 19 1991 20"}];
+const WM_H = 440, WM_X = BRAND.WORDMARK.x0, WM_W = BRAND.WORDMARK.w;
+const WM = BRAND.WORDMARK.letters;
 const A_BODY = "M525 12C516 18 490 63 477 95C476 97 473 105 471 111C463 129 455 149 453 158C452 160 449 169 446 179C443 188 439 200 437 206C435 212 432 221 430 227C429 232 424 245 421 255C418 265 415 275 415 276C414 278 411 289 407 302C403 315 398 327 397 331C396 334 395 340 394 344C389 360 381 379 374 391C372 394 370 397 370 398C368 403 359 411 352 415C346 417 345 419 348 422L349 424L424 424C418 418 414 410 412 398C411 397 410 395 410 394C406 382 406 369 412 349C413 345 414 340 414 339C415 337 423 307 428 291C430 287 431 281 432 277C433 274 437 260 442 246C446 233 450 219 451 217C455 202 472 151 477 138C484 119 487 114 489 108C491 104 493 100 493 98C497 89 508 68 510 67C511 66 511 66 513 69C525 88 541 124 553 159C556 167 558 171 559 172C560 172 561 171 564 169C568 164 574 161 580 157C586 155 589 154 595 153C598 153 600 153 600 152C601 151 597 139 593 129C577 90 571 77 559 54C554 46 550 38 549 37C548 34 537 17 536 15C533 11 528 10 525 12ZM623 232C616 240 607 245 596 246L590 246 588 248L585 250 586 254C587 255 588 261 590 266C592 272 593 276 593 277C593 278 594 281 595 285C597 292 604 313 608 326C609 330 610 334 611 336C611 338 613 344 615 351C620 371 621 377 621 387C621 396 621 400 619 404C616 409 611 412 605 414C600 416 598 419 601 422L602 423 653 423L705 423 706 422C707 421 707 418 706 417C706 416 703 415 701 414C699 413 695 410 694 409C691 407 684 399 684 398C684 397 683 395 681 392C676 384 673 376 665 351C664 345 662 339 661 336C660 333 658 327 657 322C649 298 643 279 643 277C642 275 633 243 630 234C628 231 628 229 627 229C627 229 625 230 623 232";
 const A_NEEDLE = "M453 423C454 423 455 421 463 410C469 402 472 398 472 397C472 396 477 389 482 381C488 373 496 361 500 355C504 349 509 343 510 341C511 340 512 338 512 337C512 337 515 332 524 319C538 299 552 278 553 277C553 276 556 271 560 266C563 261 570 251 574 244L583 232 589 232C596 233 600 232 606 229C614 225 619 218 623 206C625 199 625 188 623 182C622 180 622 177 622 177C622 177 625 172 628 167C632 162 636 156 636 155C637 153 645 143 653 131C668 108 674 100 676 96C677 95 681 89 685 83C696 67 698 63 696 62C695 61 693 61 691 63C689 65 681 75 651 112C645 120 634 133 628 141C623 148 617 155 617 156C614 159 609 166 608 166C608 166 605 167 601 167C593 167 587 169 581 172C565 182 558 201 565 215L566 218 563 222C558 228 534 258 528 265C525 269 522 273 521 274C520 275 519 277 519 277C519 277 516 282 512 286C504 297 500 302 490 313C486 318 480 325 477 329C474 333 472 336 472 337C472 337 468 341 464 346C461 351 455 358 452 362C449 366 442 375 436 382C430 390 425 396 424 397C424 399 417 406 417 406L403 424Z";
 const A_PIVOT = [592.75, 199.75];
 const A_BOX = { x: 340, y: 6, w: 372, h: 424 }; // Begrenzungsrahmen des „A“ in Wortmarken-Koordinaten
-const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
+const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
 
 const C = {
   bg: '#F7F6F2', bg2: '#EFEDE7', ink: '#181A1D', ink2: '#3D4148', mute: '#7E838A', faint: '#A7ABB1',
@@ -664,7 +667,7 @@ function buildICS({ id, title, start, dur = 60, place = '', lat, lng, desc = '' 
     out.push(cur); return out.join('\r\n ');
   };
   const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CADENCE//Sessions//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${APP_NAME}//Sessions//DE`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
     `UID:${id}@cadence.app`, `DTSTAMP:${dt(Date.now())}`, `DTSTART:${dt(start)}`, `DTEND:${dt(start + dur * 60000)}`,
     `SUMMARY:${esc(title)}`, `LOCATION:${esc(place)}`, ...(lat != null ? [`GEO:${lat.toFixed(5)};${lng.toFixed(5)}`] : []),
     `DESCRIPTION:${esc(desc)}`, 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', `DESCRIPTION:${esc(title)}`, 'END:VALARM',
@@ -957,7 +960,7 @@ function peerFromRow(r, me) {
   const photos = (Array.isArray(r.photos) ? r.photos : []).filter(safeUrl);
   const here = me && me.coords;
   return {
-    id: r.id, remote: true, name: r.name || 'CADENCE', age: r.age || '', username: r.username || '', human: !!r.is_human_verified,
+    id: r.id, remote: true, name: r.name || APP_NAME, age: r.age || '', username: r.username || '', human: !!r.is_human_verified,
     label: sports.map((s) => SPORTS[s].label).slice(0, 2).join(' & ') || 'Sportler:in', sports: sports.length ? sports : ['run'], pace,
     dist: here && r.lat != null ? Math.round(haversine(here, { lat: r.lat, lng: r.lng }) * 10) / 10 : null, city: r.city || '',
     photos: photos.length ? photos : [null], prompts: (Array.isArray(r.prompts) ? r.prompts : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) })), watch: r.watch || null,
@@ -2387,7 +2390,7 @@ function MetronomeA({ size = 40, swing = 0, color = C.ink, className = '', onSwi
 }
 function Wordmark({ height = 18, color = C.ink, className = '' }) {
   return (
-    <svg viewBox={`0 0 ${WM_W} ${WM_H}`} height={height} width={(height * WM_W) / WM_H} className={className} role="img" aria-label="CADENCE">
+    <svg viewBox={`${WM_X} 0 ${WM_W} ${WM_H}`} height={height} width={(height * WM_W) / WM_H} className={className} role="img" aria-label={APP_NAME}>
       {WM.map((l, i) => (l.d ? <path key={i} d={l.d} fill={color} fillRule="evenodd" /> : null))}
       <path d={A_BODY_PATHS} fill={color} fillRule="evenodd" /><path d={A_NEEDLE} fill={color} />
     </svg>
@@ -2429,17 +2432,17 @@ function LaunchIntro({ onDone }) {
 function IntroWordmark({ height = 44, stage = 0, onSwingEnd }) {
   const k = height / WM_H; const W = WM_W * k; const S = 2.7;
   const slotW = A_BOX.w * k, slotH = A_BOX.h * k;
-  const sx = (A_BOX.x + A_BOX.w / 2) * k, sy = (A_BOX.y + A_BOX.h / 2) * k;
+  const sx = (A_BOX.x - WM_X + A_BOX.w / 2) * k, sy = (A_BOX.y + A_BOX.h / 2) * k;
   const big = { w: slotW * S, h: slotH * S };
   const AI = WM.findIndex((l) => !l.d);
   return (
-    <div className="relative" style={{ width: W, height }} role="img" aria-label="CADENCE">
+    <div className="relative" style={{ width: W, height }} role="img" aria-label={APP_NAME}>
       {WM.map((l, i) => {
         if (!l.d) return null;
         const vx = l.x0 - 6, vw = l.x1 - l.x0 + 12;
         const dir = i < AI ? -1 : 1;
         return (
-          <motion.svg key={i} viewBox={`${vx} 0 ${vw} ${WM_H}`} width={vw * k} height={height} className="absolute top-0" style={{ left: vx * k, overflow: 'visible' }}
+          <motion.svg key={i} viewBox={`${vx} 0 ${vw} ${WM_H}`} width={vw * k} height={height} className="absolute top-0" style={{ left: (vx - WM_X) * k, overflow: 'visible' }}
             initial={{ opacity: 0, x: -dir * 14 }} animate={stage >= 3 ? { opacity: 1, x: 0 } : { opacity: 0, x: -dir * 14 }}
             transition={{ duration: 0.9, ease: EASE, delay: stage >= 3 ? 0.18 + Math.abs(i - AI) * 0.06 : 0 }}>
             <path d={l.d} fill={C.ink} fillRule="evenodd" />
@@ -2769,7 +2772,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
   const head = !bare && (
     <div className="mb-5 px-1">
       <h2 className="serif text-[38px] leading-[1.02]">Verbinde deinen Rhythmus.</h2>
-      <p className="mt-2 text-[14.5px] leading-snug text-[#5E6168]">CADENCE liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr – so ist jedes Tempo verifiziert.</p>
+      <p className="mt-2 text-[14.5px] leading-snug text-[#5E6168]">{APP_NAME} liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr – so ist jedes Tempo verifiziert.</p>
     </div>
   );
   if (!IS_NATIVE) {
@@ -3018,8 +3021,8 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
             className="absolute inset-0 flex flex-col items-center justify-center" exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.45, ease: EASE } }}>
             <div className="-mt-10 flex flex-col items-center">
               <IntroWordmark height={46} stage={stage} onSwingEnd={onSwingEnd} />
-              <motion.p className="serif mt-7 text-[30px] leading-none" initial={{ opacity: 0, y: 10 }} animate={stage >= 4 ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={{ duration: 0.9, ease: EASE }}>
-                Same rhythm. Same pace.
+              <motion.p className="serif mt-7 text-center text-[30px] leading-[1.06]" initial={{ opacity: 0, y: 10 }} animate={stage >= 4 ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={{ duration: 0.9, ease: EASE }}>
+                {BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}
               </motion.p>
             </div>
             <div className="absolute inset-x-0 flex flex-col items-center gap-4" style={{ bottom: 'calc(var(--bot) + 34px)' }}>
@@ -3044,7 +3047,7 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
             <div className="flex justify-center" style={{ paddingTop: 'calc(var(--top) + 58px)' }}><Wordmark height={17} /></div>
             <div className="flex min-h-0 flex-1 items-center"><FanStage /></div>
             <div className="px-7 text-center">
-              {['Echte Menschen.', 'Verifiziertes Tempo.', 'Gemeinsame Sessions.'].map((l, i) => (
+              {['Echte Reviere.', 'Verifiziertes Tempo.', 'Echte Rivalen.'].map((l, i) => (
                 <motion.p key={l} className="serif text-[31px] leading-[1.08]" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.45 + i * 0.18 }}>{l}</motion.p>
               ))}
             </div>
@@ -3074,11 +3077,11 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
         {act === 4 && (
           <motion.div key="a4" className="absolute inset-0 flex flex-col px-5" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, scale: 1.08, transition: { duration: 0.5, ease: EASE } }} transition={{ duration: 0.5, ease: EASE }}
             style={{ paddingTop: 'calc(var(--top) + 64px)', paddingBottom: 'calc(var(--bot) + 22px)' }}>
-            <h2 className="serif text-[40px] leading-[1.02]">Wie möchtest du CADENCE nutzen?</h2>
+            <h2 className="serif text-[40px] leading-[1.02]">Wie möchtest du {APP_NAME} nutzen?</h2>
             <p className="mt-2 text-[14.5px] text-[#5E6168]">Du bestimmst, wer dich sieht.</p>
             <div className="mt-7"><ModePicker value={profile ? profile.mode : 'sport'} onChange={(m) => setProfile({ mode: m })} /></div>
             <div className="mt-auto flex flex-col items-center gap-4">
-              <Press onClick={next} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">CADENCE starten</Press>
+              <Press onClick={next} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">{APP_NAME} starten</Press>
               <ActDots act={4} />
             </div>
           </motion.div>
@@ -3145,7 +3148,7 @@ function AppleSheet({ open, onClose, onDone }) {
         <AnimatePresence mode="wait">
           {phase === 'form' ? (
             <motion.div key="f" className="w-full" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <p className="mt-4 text-[17px] font-semibold tracking-[-0.01em]">{existing ? `Weiter als ${existing.name || 'du'}?` : 'Account für CADENCE mit deiner Apple-ID erstellen'}</p>
+              <p className="mt-4 text-[17px] font-semibold tracking-[-0.01em]">{existing ? `Weiter als ${existing.name || 'du'}?` : `Account für ${APP_NAME} mit deiner Apple-ID erstellen`}</p>
               {!existing && (
                 <>
                   <Field className="mt-5 text-left" label="Vorname" value={name} onChange={(e) => { setName(e.target.value); setErr(null); }} error={err} shake={shake}
@@ -3231,14 +3234,14 @@ function AuthScreen({ onAuthed, restoring = false }) {
       <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
         <AppIcon size={78} />
         <Wordmark height={22} className="mt-6" />
-        <p className="serif mt-3 text-[24px] leading-none text-[#3D4148]">Same rhythm. Same pace.</p>
+        <p className="serif mt-3 text-[24px] leading-[1.08] text-[#3D4148]">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
       </motion.div>
       <div className="min-h-[24px] flex-1" />
       <motion.div layout animate={cardCtl} transition={{ layout: { duration: 0.45, ease: EASE } }} className="card rim rounded-[32px] p-5">
         <AnimatePresence mode="wait" initial={false}>
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-              <p className="text-center text-[15px] font-medium text-[#3D4148]">Finde Menschen mit deinem Tempo.</p>
+              <p className="text-center text-[15px] font-medium leading-snug text-[#3D4148]">{BRAND.CLAIM}</p>
               <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[16px] font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>
@@ -3443,7 +3446,7 @@ const WIZ = [
   { t: 'Dein Sport & Rhythmus.', s: 'Wir matchen dich nach Pace, Sportart und Wochenziel.' },
   { t: 'Zwei Sätze über dich.', s: 'Kuratierte Prompts – ehrlich schlägt perfekt.' },
   { t: 'Verbinde deinen Rhythmus.', s: 'Schritte, Distanz und Läufe aus Apple Health – mit oder ohne Smartwatch.' },
-  { t: 'Wie möchtest du CADENCE nutzen?', s: 'Sichtbarkeit – du bestimmst, wer dich sieht.' },
+  { t: `Wie möchtest du ${APP_NAME} nutzen?`, s: 'Sichtbarkeit – du bestimmst, wer dich sieht.' },
 ];
 /** @username mit Live-Verfügbarkeitsprüfung (debounced) gegen die Profile. */
 function UsernameField({ value, onChange, uid, onStatus, error, shake, current = '' }) {
@@ -3522,7 +3525,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       else if (uState === 'taken') e.username = `@${profile.username} ist bereits vergeben.`;
       else if (uState === 'checking') e.username = 'Einen Moment – die Verfügbarkeit wird noch geprüft.';
       const age = Number(profile.age);
-      if (!Number.isFinite(age) || age < 18 || age > 99) e.age = 'CADENCE ist ab 18 Jahren.';
+      if (!Number.isFinite(age) || age < 18 || age > 99) e.age = `${APP_NAME} ist ab 18 Jahren.`;
       if (profile.city.trim().length < 2) e.city = 'Wo trainierst du? Stadt eingeben oder Standort nutzen.';
       if (Object.keys(e).length) { fail(e); if (e.photos && body.current) body.current.scrollTop = 0; return; }
       if (!profile.coords) {
@@ -3598,7 +3601,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       </div>
       <div className="relative z-[2] shrink-0 px-5 pt-2" style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), var(--bot)) + 14px)' }}>
         <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
-          {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? 'CADENCE starten' : step === 1 && !(profile.photos || []).length ? <><Camera size={18} /> Mindestens 1 Foto hinzufügen</> : <>Weiter <ArrowRight size={18} /></>}
+          {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? `${APP_NAME} starten` : step === 1 && !(profile.photos || []).length ? <><Camera size={18} /> Mindestens 1 Foto hinzufügen</> : <>Weiter <ArrowRight size={18} /></>}
         </Press>
         {step === 4 && !profile.watch && <p className="mt-2 text-center text-[12px] text-[#A7ABB1]">Kann jederzeit später verbunden werden</p>}
       </div>
@@ -3684,7 +3687,7 @@ function EventPassSheet({ s, onClose }) {
               <span className="absolute inset-x-5 top-1/2 border-t-[1.5px] border-dashed border-[rgba(24,26,29,.14)]" />
             </div>
             <div className="flex flex-col items-center px-5 pb-6 pt-2">
-              <QR text={`CADENCE:CHECKIN:${p.code}:${p.id}`} />
+              <QR text={`${APP_NAME}:CHECKIN:${p.code}:${p.id}`} />
               <span className="tnum mt-3 font-mono text-[17px] font-semibold tracking-[0.22em]">{p.code}</span>
               <span className="mt-1 text-[12px] text-[#7E838A]">Check-in-Code</span>
             </div>
@@ -4053,10 +4056,12 @@ function LiveSessionSheet({ open, onClose }) {
       steps: liveSteps(s), maxKmh: Math.round(s.top * 36) / 10, hr: null,
     }, profile, tr);
     const curve = curveFromTrack(s.trk); if (curve) curveStore.set(uid, act.id, curve);
-    const hx = CLOUD && GPS_CLAIM.has(s.sport) ? hexesFromTrack(s.trk) : [];
+    const chk = CLOUD && GPS_CLAIM.has(s.sport) && s.dist > 900 ? trackCheck(s.trk, s.sport) : null;
+    const hx = chk && chk.ok ? hexesFromTrack(s.trk, s.sport, privZone.get(uid)) : [];
     setBusy(true);
     try { await addActivities([act], { label: `${sportOf(act.sport).label} gespeichert${km ? ` · ${de(km)} km` : ''}` }); } finally { setBusy(false); }
     if (hx.length) claimHexes(hx, s.sport, uid, notify);
+    else if (chk && !chk.ok) setTimeout(() => notify(chk.avg > (AVG_CAP[s.sport] || 45) ? `Keine Reviere: Ø ${de(Math.round(chk.avg * 10) / 10)} km/h ist für ${sportOf(s.sport).label} unrealistisch` : `Keine Reviere: ${Math.round(chk.share * 100)} % der Strecke schneller als ${SPEED_CAP[s.sport]} km/h`, Info), 1200);
     reset(); onClose();
     setTimeout(() => openWorkout(act), 320);
   };
@@ -4705,9 +4710,9 @@ function ClubHub() {
 
 async function shareClub(c, notify) {
   const url = `${appUrl()}?club=${encodeURIComponent(c.code)}`;
-  const text = `${c.name} auf CADENCE – komm mit!`;
+  const text = `${c.name} auf ${APP_NAME} – komm mit!`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'CADENCE', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   notify((await copyText(url)) ? 'Link kopiert' : url, Copy);
 }
@@ -4805,8 +4810,8 @@ function ClubSheet() {
           {ext && (banner || isIn) && (
             <motion.div key="reg" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.26, ease: EASE }} role="status"
               className="mt-4 rounded-[24px] bg-[#181A1D] p-4 text-white">
-              <p className="flex items-center gap-2 text-[15.5px] font-semibold"><CircleCheck size={18} /> {official ? 'Letzter Schritt: offizielle Anmeldung' : 'Du bist in CADENCE eingetragen'}</p>
-              <p className="mt-1 text-[12.5px] leading-snug text-white/70">{official ? 'In CADENCE sehen alle, dass du dabei bist. Deinen Start- bzw. Kursplatz sicherst du direkt beim Veranstalter.' : 'Buchung, Preise und Zeiten direkt vor Ort beim Anbieter.'}</p>
+              <p className="flex items-center gap-2 text-[15.5px] font-semibold"><CircleCheck size={18} /> {official ? 'Letzter Schritt: offizielle Anmeldung' : `Du bist in ${APP_NAME} eingetragen`}</p>
+              <p className="mt-1 text-[12.5px] leading-snug text-white/70">{official ? `In ${APP_NAME} sehen alle, dass du dabei bist. Deinen Start- bzw. Kursplatz sicherst du direkt beim Veranstalter.` : 'Buchung, Preise und Zeiten direkt vor Ort beim Anbieter.'}</p>
               {official && <a href={official} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[48px] items-center justify-center rounded-full bg-white px-4 text-center text-[14.5px] font-semibold text-[#181A1D]">{officialLabel}</a>}
             </motion.div>
           )}
@@ -4816,7 +4821,7 @@ function ClubSheet() {
           <ClubFact icon={CalendarDays} label="Termin" value={c.schedule || '–'} sub={c.date ? raceIn(c.date) : ''} />
           <ClubFact icon={Route} label={c.cat === 'gym' ? 'Programm' : 'Distanz / Pace'} value={c.pace || 'Alle Level'} />
           <ClubFact icon={Euro} label="Kosten" value={c.price} sub={ext ? 'Richtwert – finaler Preis beim Veranstalter' : ''} />
-          {c.perk && <ClubFact icon={Gift} label="CADENCE-Pass-Vorteil" value={c.perk} sub="Mit deinem Pass beim Club einlösen" />}
+          {c.perk && <ClubFact icon={Gift} label={`${APP_NAME}-Pass-Vorteil`} value={c.perk} sub="Mit deinem Pass beim Club einlösen" />}
           <ClubFact icon={MapPin} label="Treffpunkt" value={c.place || c.city || '–'} href={c.lat != null && c.lng != null ? appleMapsUrl(c.lat, c.lng, c.place || c.name) : ''} />
         </div>
         <div className="mt-5 flex items-center gap-3 px-1">
@@ -4825,7 +4830,7 @@ function ClubSheet() {
               {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-[#F7F6F2]" />; })}
             </div>
           )}
-          <p className="text-[13.5px] leading-snug text-[#6C7178]">{accepted.length ? `${int(accepted.length)} aus CADENCE ${ext ? 'sind dabei' : 'im Club'}` : 'Noch niemand aus CADENCE dabei – sei die erste Person.'}</p>
+          <p className="text-[13.5px] leading-snug text-[#6C7178]">{accepted.length ? `${int(accepted.length)} aus ${APP_NAME} ${ext ? 'sind dabei' : 'im Club'}` : `Noch niemand aus ${APP_NAME} dabei – sei die erste Person.`}</p>
         </div>
         {owner && (
           <div className="mt-6">
@@ -4836,7 +4841,7 @@ function ClubSheet() {
                 <div key={x.user} className="card mb-2 flex items-center gap-3 rounded-[20px] p-3">
                   <Avatar src={(p.photos || [])[0]} name={p.name || '?'} size={40} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold">{p.name || 'CADENCE-Mitglied'}</p>
+                    <p className="truncate text-[15px] font-semibold">{p.name || `${APP_NAME}-Mitglied`}</p>
                     {p.username && <p className="truncate text-[12.5px] text-[#7E838A]">@{p.username}</p>}
                   </div>
                   <Press scale={0.94} onClick={act(async () => { await hub.reject(c, x.user); notify('Anfrage abgelehnt', X); })} className="soft flex h-[34px] shrink-0 items-center rounded-full px-3 text-[13px] font-semibold">Ablehnen</Press>
@@ -4916,7 +4921,7 @@ function CreateClubSheet() {
           <Field className="min-w-0 flex-1" label="Pace / Distanz" value={f.pace} onChange={(ev) => set({ pace: ev.target.value.slice(0, 40) })} placeholder="6 km · 6:00 /km" />
           <Field className="min-w-0 flex-1" label="Kosten" value={f.price} onChange={(ev) => set({ price: ev.target.value.slice(0, 40) })} placeholder="Kostenlos" />
         </div>
-        <Field label="Vorteil für CADENCE-Pass (optional)" value={f.perk || ''} onChange={(ev) => set({ perk: ev.target.value.slice(0, 80) })} placeholder="z. B. 10 % auf den Monatsbeitrag" />
+        <Field label={`Vorteil für ${APP_NAME}-Pass (optional)`} value={f.perk || ''} onChange={(ev) => set({ perk: ev.target.value.slice(0, 80) })} placeholder="z. B. 10 % auf den Monatsbeitrag" />
         <Field label="Anmelde-Website (optional)" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" value={f.web} onChange={(ev) => set({ web: ev.target.value.slice(0, 300) })} placeholder="https://…" error={e('web')} shake={sh('web')} />
         <Field label="Instagram (optional)" left="@" autoCapitalize="none" autoCorrect="off" value={f.ig} onChange={(ev) => set({ ig: ev.target.value.replace(/^@/, '').slice(0, 30) })} placeholder="deinclub" error={e('ig')} shake={sh('ig')} />
         <Field as="textarea" rows={3} label="Beschreibung" value={f.desc} onChange={(ev) => set({ desc: ev.target.value.slice(0, 600) })} placeholder="Worum geht's, wer ist willkommen?" />
@@ -4965,7 +4970,7 @@ function PeopleCard() {
       <div className="card rim mx-4 rounded-[28px] py-4">
         <div className="px-4">
           <p className="text-[15px] font-semibold">Neue Leute</p>
-          <p className="text-[12px] text-[#7E838A]">Echte CADENCE-Mitglieder{profile.city ? ` · ${profile.city}` : ''}</p>
+          <p className="text-[12px] text-[#7E838A]">Echte {APP_NAME}-Mitglieder{profile.city ? ` · ${profile.city}` : ''}</p>
         </div>
         <div className="noscroll mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4">
           {list.map((p) => {
@@ -5034,7 +5039,7 @@ function ChallengeSheet({ open, onClose }) {
             <span className="tnum w-16 text-right text-[13.5px] font-semibold">{de(r.km)} km</span>
           </div>
         ))}
-        <p className="mt-4 px-2 text-[12.5px] leading-snug text-[#7E838A]">{rows.length > 1 ? 'Echte Wochen-Kilometer deiner Freund:innen aus CADENCE – gemessen an deinem Wochenziel.' : 'Füge Freund:innen per @Name hinzu, um sie in deiner Rhythm Week zu sehen.'}</p>
+        <p className="mt-4 px-2 text-[12.5px] leading-snug text-[#7E838A]">{rows.length > 1 ? `Echte Wochen-Kilometer deiner Freund:innen aus ${APP_NAME} – gemessen an deinem Wochenziel.` : 'Füge Freund:innen per @Name hinzu, um sie in deiner Rhythm Week zu sehen.'}</p>
       </div>
     </Sheet>
   );
@@ -5082,7 +5087,7 @@ function HomeTab() {
       <ChallengeCard onOpen={() => setChallenge(true)} />
       <div className="mt-12 flex flex-col items-center gap-2 pb-2 text-[#A7ABB1]">
         <Wordmark height={11} color="#A7ABB1" />
-        <p className="serif text-[17px]">Same rhythm. Same pace.</p>
+        <p className="serif text-[17px]">{BRAND.TAGLINE}</p>
       </div>
       </div>
       <ChallengeSheet open={challenge} onClose={() => setChallenge(false)} />
@@ -6352,7 +6357,7 @@ function EmptyDay({ total, onFilters, onFriends }) {
       ) : (
         <>
           <p className="serif mt-6 text-[33px] leading-[1.05]">{CLOUD ? 'Noch niemand in deinem Rhythmus.' : 'Keine Profile für diese Filter.'}</p>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-[#6C7178]">{CLOUD ? 'Erweitere Umkreis oder Pace-Bereich – oder lade Freund:innen per @Name ein. Neue Profile erscheinen hier automatisch.' : 'Erweitere Umkreis oder Pace-Bereich – CADENCE kuratiert dann sofort neu.'}</p>
+          <p className="mt-3 text-[14.5px] leading-relaxed text-[#6C7178]">{CLOUD ? 'Erweitere Umkreis oder Pace-Bereich – oder lade Freund:innen per @Name ein. Neue Profile erscheinen hier automatisch.' : `Erweitere Umkreis oder Pace-Bereich – ${APP_NAME} kuratiert dann sofort neu.`}</p>
           <Press onClick={onFilters} className="ink mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><SlidersHorizontal size={16} /> Filter anpassen</Press>
           {CLOUD && onFriends && <Press onClick={() => onFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold"><UserPlus size={16} /> Freunde finden</Press>}
         </>
@@ -6441,14 +6446,14 @@ const profileLink = (username) => `${appUrl()}?add=${encodeURIComponent(username
 async function shareProfile(profile, notify) {
   if (!profile.username) { notify('Lege zuerst deinen @Benutzernamen fest', AtSign); return; }
   const url = profileLink(profile.username);
-  const text = `Trainier mit mir auf CADENCE: @${profile.username}`;
+  const text = `Fordere mich auf ${APP_NAME} heraus: @${profile.username}`;
   if (navigator.share) {
-    try { await navigator.share({ title: 'CADENCE', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   notify((await copyText(`${text} ${url}`)) ? 'Profil-Link kopiert' : 'Teilen ist hier nicht möglich', Share);
 }
 
-/** Freundes-Pass: QR-Code zum schnellen Adden (öffnet CADENCE mit ?add=@username). */
+/** Freundes-Pass: QR-Code zum schnellen Adden (öffnet die App mit ?add=@username). */
 function AddPass({ profile }) {
   return (
     <div className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(24,26,29,.08),0_24px_50px_-20px_rgba(24,26,29,.35)]">
@@ -6467,7 +6472,7 @@ function AddPass({ profile }) {
         </div>
       </div>
       <div className="flex flex-col items-center px-5 pb-5 pt-4">
-        <QR text={profileLink(profile.username)} size={160} label={`QR-Code, um @${profile.username} auf CADENCE zu adden`} />
+        <QR text={profileLink(profile.username)} size={160} label={`QR-Code, um @${profile.username} auf ${APP_NAME} zu adden`} />
         <span className="mt-2.5 text-center text-[12px] text-[#7E838A]">Mit der iPhone-Kamera scannen, um dich zu adden</span>
       </div>
     </div>
@@ -6645,12 +6650,12 @@ const LEGAL = {
   agb: {
     title: 'AGB', subtitle: 'Nutzungsbedingungen · Stand Dezember 2026',
     sections: [
-      ['Geltungsbereich', 'CADENCE hilft dir, Trainingspartner:innen, Sessions und Communitys in deinem Tempo zu finden. Mit der Registrierung akzeptierst du diese Bedingungen.'],
+      ['Geltungsbereich', `${APP_NAME} hilft dir, Trainingspartner:innen, Sessions und Communitys in deinem Tempo zu finden. Mit der Registrierung akzeptierst du diese Bedingungen.`],
       ['Konto & Mindestalter', 'Die Nutzung ist ab 18 Jahren erlaubt. Mach wahrheitsgemäße Angaben, nutze nur ein Konto und halte deine Zugangsdaten geheim.'],
       ['Null Toleranz', 'Belästigende, diskriminierende, sexuell explizite, gewaltverherrlichende oder illegale Inhalte sind verboten – ebenso Fake-Profile, Spam und Werbung. Verstöße führen zur Entfernung der Inhalte und zum dauerhaften Ausschluss.'],
       ['Melden & Blockieren', 'Über „•••“ kannst du jedes Profil melden oder blockieren. Wir prüfen Meldungen innerhalb von 24 Stunden, entfernen beanstandete Inhalte und sperren verantwortliche Konten.'],
-      ['Sessions & Sicherheit', 'Gemeinsame Trainings finden eigenverantwortlich statt. Triff dich an öffentlichen Orten und achte auf deine Gesundheit – CADENCE ersetzt keine ärztliche Beratung.'],
-      ['Deine Inhalte', 'Du bist für deine Fotos und Texte verantwortlich und erlaubst CADENCE, sie zum Betrieb der App anzuzeigen. Lade nur Fotos hoch, an denen du die Rechte hast.'],
+      ['Sessions & Sicherheit', `Gemeinsame Trainings finden eigenverantwortlich statt. Triff dich an öffentlichen Orten und achte auf deine Gesundheit – ${APP_NAME} ersetzt keine ärztliche Beratung.`],
+      ['Deine Inhalte', `Du bist für deine Fotos und Texte verantwortlich und erlaubst ${APP_NAME}, sie zum Betrieb der App anzuzeigen. Lade nur Fotos hoch, an denen du die Rechte hast.`],
       ['Kündigung', 'Du kannst dein Konto jederzeit unter Profil → Einstellungen → „Account & alle Daten löschen“ entfernen.'],
       ['Haftung & Recht', 'Wir haften nur für Vorsatz und grobe Fahrlässigkeit, soweit gesetzlich zulässig. Es gilt deutsches Recht.'],
     ],
@@ -6658,10 +6663,11 @@ const LEGAL = {
   privacy: {
     title: 'Datenschutz', subtitle: 'Datenschutzerklärung · Stand Dezember 2026',
     sections: [
-      ['Verantwortlich', 'Verantwortlich ist der Betreiber von CADENCE (siehe Impressum im App Store-Eintrag).'],
+      ['Verantwortlich', `Verantwortlich ist der Betreiber von ${APP_NAME} (siehe Impressum im App Store-Eintrag).`],
       ['Welche Daten', 'Konto (E-Mail-Adresse oder Apple-ID), Profil (Vorname, @Benutzername, Alter, Stadt, Fotos, Sportarten, Pace, Wochenziel, Prompts, Sichtbarkeit), Aktivität (Likes, Matches, Freundschaften, Nachrichten, Sessions) sowie Meldungen und Blockierungen.'],
       ['Zweck & Rechtsgrundlage', 'Bereitstellung der App und Vermittlung von Trainingspartner:innen (Art. 6 Abs. 1 lit. b DSGVO); Sicherheit der Community und Bearbeitung von Meldungen (Art. 6 Abs. 1 lit. f DSGVO).'],
       ['Standort', 'Dein genauer Standort wird nur auf deinem Gerät für die Karte genutzt. In deinem Profil speichern wir höchstens deine Stadt und einen auf rund 1 km gerundeten Punkt.'],
+      ['Reviere', 'Nach einer GPS-Einheit speichern wir nur die Mittelpunkte der 350-m-Felder, die du gesichert hast – nie die Spur. Die ersten und letzten 400 m sowie deine Privatzone (nur auf deinem Gerät gespeichert) werden nie beansprucht. Deinen Namen an einem Revier sehen nur du und deine Freund:innen.'],
       ['Selfie-Verifizierung', 'Das Selfie bleibt auf deinem Gerät. Gespeichert wird nur der Status „als echter Mensch verifiziert“.'],
       ['Hosting & Empfänger', CLOUD
         ? 'Konto, Profile, Fotos und Nachrichten werden bei Supabase (Datenbank, Authentifizierung, Speicher) verarbeitet. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation). Keine Werbung, kein Verkauf von Daten.'
@@ -6916,7 +6922,7 @@ function RhythmCard({ tr, className = '' }) {
     </section>
   );
 }
-/** Dein CADENCE-Pass: geprägte Tinten-Stempel für jeden echten Club/Race mit bestätigter Mitgliedschaft */
+/** Dein Marken-Pass (BRAND): geprägte Tinten-Stempel für jeden echten Club/Race mit bestätigter Mitgliedschaft */
 function PassStamps() {
   const { hub } = useApp();
   const list = useMemo(() => Object.keys(hub.mine || {}).filter((id) => hub.mine[id] && hub.mine[id].status === 'accepted')
@@ -6924,7 +6930,7 @@ function PassStamps() {
   const mon = (t) => (Number.isFinite(t) ? new Date(t).toLocaleDateString('de-DE', { month: 'short', year: 'numeric' }) : '');
   return (
     <section className="mt-5">
-      <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Dein CADENCE-Pass{list.length ? ` · ${list.length}` : ''}</p>
+      <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Dein {APP_NAME}-Pass{list.length ? ` · ${list.length}` : ''}</p>
       <div className="noscroll flex gap-3 overflow-x-auto px-4 pb-2">
         {list.map(({ c, at }) => {
           const race = c.cat === 'race'; const rot = (hashStr(c.id) % 11) - 5; const m = mon(race ? c.date : at);
@@ -6949,7 +6955,7 @@ function PassStamps() {
   );
 }
 /* ────────────────────────────────────────────────────────────────────────────
-   SIGNATURE 2 — Territorium, Pacts, Athleten-Index, Proof-Streifen, Local Rewards, CADENCE+, 120-Hz-Physik
+   SIGNATURE 2 — Territorium, Pacts, Athleten-Index, Proof-Streifen, Local Rewards, Plus-Abo, 120-Hz-Physik
    ──────────────────────────────────────────────────────────────────────────── */
 /* Territorium: 350-m-Hex-Reviere (Web-Mercator, axiale Koordinaten – identisch zur Server-Funktion claim_territory) */
 const HEX_M = 350;
@@ -6972,21 +6978,53 @@ const hexPolygon = (q, r) => {
   });
 };
 const GPS_CLAIM = new Set(['run', 'walk', 'trail', 'hike', 'bike', 'row']);
-/** Reviere aus der GPS-Spur [lat, lng, Meter kumuliert, aktive ms]: Meter je Hex; erste & letzte 400 m bleiben privat (Start/Ziel ≈ Zuhause). */
-function hexesFromTrack(trk) {
+/** Tempo-Grenzen je Sportart in km/h, gemittelt über ≥ 10 s aktive Zeit: schneller = Fahrzeug, E-Scooter oder GPS-Sprung */
+const SPEED_CAP = { run: 26, trail: 24, walk: 14, hike: 14, bike: 60, row: 25 };
+/** Ø-Tempo der ganzen Einheit in km/h: darüber ist sie für die Sportart unrealistisch (Lauf 21 ≈ Marathon-Weltrekord; fängt E-Scooter & Co.) */
+const AVG_CAP = { run: 21, trail: 19, walk: 10, hike: 10, bike: 45, row: 20 };
+/** Anti-Cheat: markiert jeden Spur-Abschnitt über der Sport-Grenze; > 15 % der Strecke oder Ø-Tempo über AVG_CAP → keine Reviere für diese Einheit */
+function trackCheck(trk, sport) {
+  const n = Array.isArray(trk) ? trk.length : 0; const bad = new Uint8Array(n);
+  const cap = (SPEED_CAP[sport] || 30) / 3.6; let all = 0, over = 0, j = 0;
+  for (let i = 1; i < n; i++) {
+    const dt = (num0(trk[i][3]) - num0(trk[j][3])) / 1000;
+    if (dt < 10 && i < n - 1) continue;
+    const dd = num0(trk[i][2]) - num0(trk[j][2]);
+    if (dd > 0) { all += dd; if (!(dt > 0) || dd / dt > cap) { over += dd; bad.fill(1, j + 1, i + 1); } }
+    j = i;
+  }
+  const secs = n > 1 ? (num0(trk[n - 1][3]) - num0(trk[0][3])) / 1000 : 0;
+  const avg = secs > 0 ? (all / secs) * 3.6 : 0; const fast = avg > (AVG_CAP[sport] || 45);
+  const share = fast ? 1 : all > 0 ? over / all : 0;
+  return { ok: share <= 0.15, share, bad, avg };
+}
+/** Privatzone (z. B. Zuhause): Mittelpunkt + Radius nur auf diesem Gerät – Reviere darin werden nie beansprucht */
+const privZone = {
+  key: (uid) => `cadence.v2.privzone.${uid || 'local'}`,
+  get(uid) {
+    try { const z = JSON.parse(localStorage.getItem(privZone.key(uid)) || 'null'); return z && Number.isFinite(z.lat) && Number.isFinite(z.lng) && z.r > 0 ? z : null; } catch { return null; }
+  },
+  set(uid, z) {
+    try { if (z) localStorage.setItem(privZone.key(uid), JSON.stringify({ lat: z.lat, lng: z.lng, r: z.r })); else localStorage.removeItem(privZone.key(uid)); } catch { /* privater Modus */ }
+  },
+};
+/** Reviere aus der GPS-Spur [lat, lng, Meter kumuliert, aktive ms]: Meter je Hex; erste & letzte 400 m bleiben privat (Start/Ziel ≈ Zuhause),
+ *  Abschnitte über der Tempo-Grenze zählen nicht, Hexe in der Privatzone (Radius + eine Hex-Breite Puffer) werden nie beansprucht. */
+function hexesFromTrack(trk, sport, zone) {
   if (!Array.isArray(trk) || trk.length < 2) return [];
   const total = num0(trk[trk.length - 1][2]); if (!(total > 900)) return [];
+  const chk = trackCheck(trk, sport); if (!chk.ok) return [];
   const acc = new Map();
   for (let i = 1; i < trk.length; i++) {
     const [lat, lng, d] = trk[i]; const seg = num0(d) - num0(trk[i - 1][2]);
-    if (!(seg > 0) || d < 400 || d > total - 400 || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    if (chk.bad[i] || !(seg > 0) || d < 400 || d > total - 400 || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
     const h = latLngToHex(lat, lng); const cur = acc.get(h.id);
     if (cur) cur.m += seg; else acc.set(h.id, { ...h, m: seg });
   }
-  return [...acc.values()].filter((h) => h.m >= 60).sort((a, b) => b.m - a.m).slice(0, 40).map((h) => {
+  return [...acc.values()].filter((h) => h.m >= 60).map((h) => {
     const [lat, lng] = hexCenter(h.q, h.r);
     return { ...h, lat, lng, pts: clamp(Math.round(h.m / 100), 1, 50) };
-  });
+  }).filter((h) => !zone || haversine(zone, h) * 1000 > zone.r + HEX_M).sort((a, b) => b.m - a.m).slice(0, 40);
 }
 /** Gesicherte Reviere nach dem Training (im Hintergrund, max. 3 parallel) */
 async function claimHexes(hexes, sport, uid, notify) {
@@ -7475,7 +7513,7 @@ function TierUnlockOverlay({ tierId, idx, onClose }) {
   const onUp = () => { const el = tilt.current; drag.current = null; if (!el) return; el.classList.remove('drag'); setVars(el, 0, 0, 0, 0, 0); };
   const score = tierOf(idx.score).id === t.id ? idx.score : t.min;
   const share = () => exportStoryCard({
-    dark: t.dark, file: `cadence-${t.id}`, kicker: 'Athleten-Index · Neue Stufe', title: t.name, subtitle: `${score} / 100 · ${t.badge}`,
+    dark: t.dark, file: `${BRAND.SLUG}-${t.id}`, kicker: 'Athleten-Index · Neue Stufe', title: t.name, subtitle: `${score} / 100 · ${t.badge}`,
     stats: [['Volumen', `${idx.pillars.vol}/100`], ['Konstanz', `${idx.pillars.consistency}/100`], ['Leistung', `${idx.pillars.performance}/100`]], tr, username: profile.username,
   }, notify);
   const shown = phase === 0 ? prev : t;
@@ -7829,7 +7867,7 @@ function PactsCard({ className = '' }) {
   );
 }
 
-/* Local Rewards: echte, vom Club hinterlegte Vorteile für CADENCE-Pass-Inhaber:innen */
+/* Local Rewards: echte, vom Club hinterlegte Vorteile für Pass-Inhaber:innen */
 function LocalRewards() {
   const { hub } = useApp();
   const list = useMemo(() => (hub.all || []).filter((c) => c && c.perk && ((hub.mine[c.id] && hub.mine[c.id].status === 'accepted') || (c.away != null && c.away <= 25)))
@@ -7852,14 +7890,14 @@ function LocalRewards() {
     </div>
   );
 }
-/* CADENCE+: ruhige Vorschau, keine Zahlung, keine Pop-ups – nur eine lokale Vormerkung */
+/* Plus-Abo (BRAND.APP_PLUS_NAME): ruhige Vorschau, keine Zahlung, keine Pop-ups – nur eine lokale Vormerkung */
 function PlusPreview() {
   const [on, setOn] = useState(() => { try { return localStorage.getItem('cadence.v2.plus') === '1'; } catch { return false; } });
   const set = (v) => { setOn(v); try { localStorage.setItem('cadence.v2.plus', v ? '1' : '0'); } catch { /* privater Modus */ } };
   return (
     <section className="metal relative mx-4 mt-6 overflow-hidden rounded-[26px] p-[18px] text-[#181A1D]">
       <div className="flex items-center justify-between">
-        <p className="text-[17px] font-semibold tracking-[-0.01em]">CADENCE<span className="align-super text-[12px]">+</span></p>
+        <p className="text-[17px] font-semibold tracking-[-0.01em]">{APP_NAME}<span className="align-super text-[12px]">+</span></p>
         <span className="rounded-full bg-[rgba(24,26,29,.08)] px-2 py-[2px] text-[10.5px] font-bold uppercase tracking-[0.12em] opacity-70">Vorschau</span>
       </div>
       {[['Ghost-Bibliothek', 'Gegen jede eigene Bestzeit laufen'], ['Revier-Historie', 'Wer dein Hex wann erobert hat'], ['Tiefen-Analyse', 'Splits, Zonen & Formkurve']].map(([t, s]) => (
@@ -7867,7 +7905,7 @@ function PlusPreview() {
       ))}
       <div className="mt-3 flex items-center justify-between gap-3 border-t border-[rgba(24,26,29,.1)] pt-3">
         <span className="text-[12px] leading-snug opacity-70">Kein Abo, keine Zahlung – nur eine Vormerkung auf diesem Gerät.</span>
-        <Switch on={on} onChange={set} label="Bei Start von CADENCE+ erinnern" />
+        <Switch on={on} onChange={set} label={`Bei Start von ${BRAND.APP_PLUS_NAME} erinnern`} />
       </div>
     </section>
   );
@@ -7971,7 +8009,7 @@ async function exportStoryCard(spec, notify) {
     ctx.lineWidth = 2; ctx.strokeStyle = dark ? 'rgba(255,255,255,.14)' : 'rgba(24,26,29,.08)'; ctx.stroke();
     // Wortmarke + großes Metronom-A als Wasserzeichen
     const wmH = 62; const k = wmH / WM_H; const wmW = WM_W * k;
-    ctx.save(); ctx.translate((W - wmW) / 2, 170); ctx.scale(k, k); ctx.fillStyle = ink;
+    ctx.save(); ctx.translate((W - wmW) / 2, 170); ctx.scale(k, k); ctx.translate(-WM_X, 0); ctx.fillStyle = ink;
     WM.forEach((l) => { if (l.d) ctx.fill(new Path2D(l.d), 'evenodd'); }); ctx.fill(new Path2D(A_BODY_PATHS), 'evenodd'); ctx.fill(new Path2D(A_NEEDLE)); ctx.restore();
     const ak = 520 / A_BOX.h;
     ctx.save(); ctx.globalAlpha = dark ? 0.06 : 0.05; ctx.translate(W - 72 - A_BOX.w * ak - 30, 420); ctx.scale(ak, ak); ctx.translate(-A_BOX.x, -A_BOX.y);
@@ -7995,13 +8033,13 @@ async function exportStoryCard(spec, notify) {
     ctx.fillStyle = sub; ctx.font = `500 30px ${sans}`; ctx.fillText('Rhythmus-Signatur · 30 Tage', 150, 1470);
     ctx.textAlign = 'center';
     if (spec.username) { ctx.fillStyle = ink; ctx.font = `600 44px ${sans}`; ctx.fillText(`@${spec.username}`, W / 2, 1700); }
-    ctx.fillStyle = sub; ctx.font = `400 44px "Instrument Serif", Georgia, serif`; ctx.fillText('Same rhythm. Same pace.', W / 2, 1780);
+    ctx.fillStyle = sub; ctx.font = `400 44px "Instrument Serif", Georgia, serif`; ctx.fillText(BRAND.TAGLINE, W / 2, 1780);
     const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
     if (!blob) throw new Error('blob');
-    const name = `cadence-${spec.file || 'story'}.png`;
+    const name = `${BRAND.SLUG}-${spec.file || 'story'}.png`;
     let file = null; try { file = new File([blob], name, { type: 'image/png' }); } catch { file = null; }
     if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'CADENCE' }); return true; } catch (e) { if (e && e.name === 'AbortError') return false; }
+      try { await navigator.share({ files: [file], title: APP_NAME }); return true; } catch (e) { if (e && e.name === 'AbortError') return false; }
     }
     const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -8181,6 +8219,35 @@ function StatsView() {
   );
 }
 
+/** Privatzone: Reviere rund um einen Ort (z. B. Zuhause) werden nie beansprucht – gespeichert nur auf diesem Gerät */
+function PrivacyZoneRow({ uid, notify }) {
+  const [z, setZ] = useState(() => privZone.get(uid));
+  const [busy, setBusy] = useState(false);
+  const save = (v) => { privZone.set(uid, v); setZ(v); };
+  const toggle = async (on) => {
+    if (!on) { save(null); notify('Privatzone entfernt', MapPin); return; }
+    setBusy(true);
+    try {
+      const p = await Geo.locate(8000);
+      save({ lat: Math.round(p.lat * 1e5) / 1e5, lng: Math.round(p.lng * 1e5) / 1e5, r: 500 });
+      notify('Privatzone gesetzt · 500 m um diesen Ort', ShieldCheck);
+    } catch { notify('Standort nicht verfügbar – Privatzone nicht gesetzt', Info); } finally { setBusy(false); }
+  };
+  return (
+    <div>
+      <SettingRow icon={ShieldCheck} title="Privatzone" sub={z ? `${z.r >= 1000 ? '1 km' : `${z.r} m`} um deinen gespeicherten Ort · nur auf diesem Gerät` : 'Aus · Reviere um dein Zuhause nie beanspruchen'}
+        right={busy ? <Loader2 size={17} className="spin text-[#6E7278]" /> : <Switch on={!!z} label="Privatzone" onChange={toggle} />} />
+      {z ? (
+        <div className="flex gap-2 px-4 pb-3" role="group" aria-label="Radius der Privatzone">
+          {[500, 1000].map((r) => (
+            <Press key={r} onClick={() => save({ ...z, r })} aria-pressed={z.r === r}
+              className={`h-[34px] flex-1 rounded-full text-[13px] font-semibold ${z.r === r ? 'bg-[#181A1D] text-white' : 'bg-[#F1EEE7] text-[#3A3D42]'}`}>{r >= 1000 ? '1 km' : `${r} m`}</Press>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
   const inner = (
     <>
@@ -8278,6 +8345,7 @@ function MyProfileView({ onPreview, onAccounts }) {
       <Group title="Watch & Sichtbarkeit">
         <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Health verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-[#A7ABB1]" /></span> : undefined} />
+        <PrivacyZoneRow uid={uid} notify={notify} />
         <div className="p-4">
           <ModePicker value={profile.mode} onChange={(m) => { setProfile({ mode: m }); notify(m === 'dating' ? 'Sport & Dating aktiv' : 'Nur Sport & Community aktiv', m === 'dating' ? Heart : Users); }} />
         </div>
@@ -8290,12 +8358,12 @@ function MyProfileView({ onPreview, onAccounts }) {
       </Group>
       <Group title="Rechtliches">
         <SettingRow icon={FileText} title="AGB" sub="Nutzungsbedingungen & Community-Regeln" onClick={() => setLegal('agb')} />
-        <SettingRow icon={ShieldCheck} title="Datenschutz" sub="Welche Daten CADENCE nutzt – und wofür" onClick={() => setLegal('privacy')} />
+        <SettingRow icon={ShieldCheck} title="Datenschutz" sub={`Welche Daten ${APP_NAME} nutzt – und wofür`} onClick={() => setLegal('privacy')} />
       </Group>
       <div className="mt-6 px-4">
         <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(215,0,21,.16)] bg-[#FDEDED] text-[15px] font-semibold text-[#D70015]"><Trash2 size={17} /> Account & alle Daten löschen</Press>
       </div>
-      <p className="mt-4 px-6 text-center text-[11.5px] leading-snug text-[#A7ABB1]">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : 'Demo-Modus: CADENCE speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.'}</p>
+      <p className="mt-4 px-6 text-center text-[11.5px] leading-snug text-[#A7ABB1]">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
       <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Chats, Matches, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
         <div className="flex flex-col gap-2.5 px-4">
@@ -8304,7 +8372,7 @@ function MyProfileView({ onPreview, onAccounts }) {
           <Press disabled={deleting} onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
         </div>
       </Sheet>
-      <Sheet open={editing === 'logout'} onClose={() => setEditing(null)} size="auto" title="Abmelden?" subtitle={ds.cloud ? 'Deine Daten bleiben in deinem CADENCE-Konto gespeichert.' : 'Deine Daten bleiben auf diesem Gerät gespeichert.'}>
+      <Sheet open={editing === 'logout'} onClose={() => setEditing(null)} size="auto" title="Abmelden?" subtitle={ds.cloud ? `Deine Daten bleiben in deinem ${APP_NAME}-Konto gespeichert.` : 'Deine Daten bleiben auf diesem Gerät gespeichert.'}>
         <div className="flex flex-col gap-2.5 px-4">
           <Press onClick={() => { setEditing(null); signOut(); }} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white"><LogOut size={17} /> Abmelden</Press>
           <Press onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
@@ -8401,7 +8469,7 @@ function seedData(profile) {
 class ErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error, info) { try { console.error('CADENCE', error, info && info.componentStack); } catch { /* ignore */ } }
+  componentDidCatch(error, info) { try { console.error(APP_NAME, error, info && info.componentStack); } catch { /* ignore */ } }
   reset() {
     try { Object.keys(localStorage).filter((k) => k.startsWith('cadence.v2.')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
     location.reload();
@@ -8413,7 +8481,7 @@ class ErrorBoundary extends React.Component {
     return (
       <div role="alert" style={{ position: 'fixed', inset: 0, background: C.bg, color: C.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 28px', textAlign: 'center', fontFamily: '-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif' }}>
         <p style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>Kurz aus dem Takt.</p>
-        <p style={{ fontSize: 14.5, color: '#6C7178', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>CADENCE ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
+        <p style={{ fontSize: 14.5, color: '#6C7178', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
         <p style={{ fontSize: 12, color: '#A7ABB1', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
         <div style={{ marginTop: 22, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button type="button" onClick={() => location.reload()} style={{ ...btn, background: C.ink, color: '#fff' }}>Neu laden</button>
@@ -8601,9 +8669,9 @@ function CadenceApp() {
   }, [profile]);
   const hub = useClubHub({ uid, at: origin.pos || home, active: phase === 'app', notify });
   const saveToCalendar = useCallback(async (s) => {
-    const ics = buildICS({ id: s.id, title: `${s.title} · CADENCE`, start: s.start, dur: s.dur || 60, place: s.place || '', lat: s.lat, lng: s.lng,
-      desc: `${s.pace ? `Pace: ${s.pace}\n` : ''}Check-in-Code: ${s.code || checkCode(s.id)}\nCADENCE – Same rhythm. Same pace.` });
-    const name = `cadence-${new Date(s.start).toISOString().slice(0, 10)}.ics`;
+    const ics = buildICS({ id: s.id, title: `${s.title} · ${APP_NAME}`, start: s.start, dur: s.dur || 60, place: s.place || '', lat: s.lat, lng: s.lng,
+      desc: `${s.pace ? `Pace: ${s.pace}\n` : ''}Check-in-Code: ${s.code || checkCode(s.id)}\n${APP_NAME} – ${BRAND.TAGLINE}` });
+    const name = `${BRAND.SLUG}-${new Date(s.start).toISOString().slice(0, 10)}.ics`;
     try { downloadFile(name, ics, 'text/calendar;charset=utf-8'); notify('Kalenderdatei gesichert', CalendarPlus); }
     catch { notify((await copyText(ics)) ? 'Kalendereintrag kopiert' : 'Kalender nicht verfügbar', CalendarPlus); }
   }, [notify]);
@@ -8833,7 +8901,7 @@ function CadenceApp() {
       if (b.uid !== uidRef.current) { enter(b); return; }
       profileRef.current = b.profile; setProfileState(b.profile); // gleiche Person: Stand aus der Cloud übernehmen
       if (b.profile.onboarded && phaseRef.current === 'wizard') setPhase('app');
-    }).catch((e) => { if (!off) setRestoring(false); console.error('CADENCE restore', e); });
+    }).catch((e) => { if (!off) setRestoring(false); console.error(`${APP_NAME} restore`, e); });
     const stop = ds.onAuth((event) => { if (event === 'SIGNED_OUT' && uidRef.current) signOut(); });
     return () => { off = true; stop(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
