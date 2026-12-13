@@ -3546,7 +3546,10 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const promptCtl = useShake(err.prompts ? shake : 0);
   const set = (patch) => { setProfile(patch); setErr({}); };
   const prompts = profile.prompts.length >= 2 ? profile.prompts : [{ q: PROMPTS[0].q, a: '' }, { q: PROMPTS[2].q, a: '' }];
-  const go = (n) => { setDir(n > step ? 1 : -1); setProfile({ step: n }); setErr({}); if (body.current) body.current.scrollTop = 0; };
+  const go = (n) => {
+    if (n > step) Analytics.track(EV.ONBOARDING_STEP_COMPLETED, { step });
+    setDir(n > step ? 1 : -1); setProfile({ step: n }); setErr({}); if (body.current) body.current.scrollTop = 0;
+  };
   const fail = (e) => { setErr(e); setShake((s) => s + 1); };
   const nextStep = async () => {
     if (step === 1) {
@@ -4099,6 +4102,7 @@ function LiveSessionSheet({ open, onClose }) {
     Analytics.track(EV.GPS_SESSION_FINISHED, { sport: s.sport, km: bucket(km, [1, 3, 5, 10, 21, 42]), min: bucket(secs / 60, [10, 20, 30, 60, 120]), hexes: hx.length, plausible: chk ? chk.ok : true });
     if (chk && !chk.ok) Analytics.track(EV.TERRITORY_REJECTED, { sport: s.sport, share: chk.share, avg_over: chk.avg > (AVG_CAP[s.sport] || 45) });
     if (hx.length) claimHexes(hx, s.sport, uid, notify);
+    else if (CLOUD && GPS_CLAIM.has(s.sport) && s.dist <= 900 && km >= 0.05) setTimeout(() => notify(`Reviere zählen ab 1 km Strecke – diesmal ${de(km, 2)} km`, Hexagon), 1200);
     else if (chk && !chk.ok) setTimeout(() => notify(chk.avg > (AVG_CAP[s.sport] || 45) ? `Keine Reviere: Ø ${de(Math.round(chk.avg * 10) / 10)} km/h ist für ${sportOf(s.sport).label} unrealistisch` : `Keine Reviere: ${Math.round(chk.share * 100)} % der Strecke schneller als ${SPEED_CAP[s.sport]} km/h`, Info), 1200);
     reset(); onClose();
     setTimeout(() => openWorkout(act), 320);

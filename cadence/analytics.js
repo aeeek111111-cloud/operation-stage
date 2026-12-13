@@ -20,6 +20,7 @@ export const EV = Object.freeze({
   SIGNUP_COMPLETED: 'signup_completed',
   LOGIN_COMPLETED: 'login_completed',
   ONBOARDING_COMPLETED: 'onboarding_completed',
+  ONBOARDING_STEP_COMPLETED: 'onboarding_step_completed',
   PERMISSION_RESULT: 'permission_result',
   GPS_SESSION_STARTED: 'gps_session_started',
   GPS_SESSION_FINISHED: 'gps_session_finished',

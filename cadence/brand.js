@@ -24,7 +24,7 @@ export const BRAND_OPTIONS = {
   },
   zavra: {
     KEY: 'zavra', APP_NAME: 'ZAVRA', APP_NAME_TITLE: 'Zavra', APP_PLUS_NAME: 'ZAVRA+', SLUG: 'zavra', DOMAIN: 'zavra.app',
-    TAGLINE: 'Schneller als dein Revier.', TAGLINE_LINES: ['Schneller als', 'dein Revier.'],
+    TAGLINE: 'Sei schneller als dein Revier.', TAGLINE_LINES: ['Sei schneller', 'als dein Revier.'],
     CLAIM: 'Erobere Reviere. Steig im Rang. Fordere Freund:innen heraus.',
     STORE_SUBTITLE: 'Reviere erobern. Rang halten.',
     META_TITLE: 'ZAVRA – Lauf-Reviere, Athleten-Index & Rivalen',
@@ -35,7 +35,7 @@ export const BRAND_OPTIONS = {
   },
   daxon: {
     KEY: 'daxon', APP_NAME: 'DAXON', APP_NAME_TITLE: 'Daxon', APP_PLUS_NAME: 'DAXON+', SLUG: 'daxon', DOMAIN: 'daxon.app',
-    TAGLINE: 'Dein Rang. Deine Stadt.', TAGLINE_LINES: ['Dein Rang.', 'Deine Stadt.'],
+    TAGLINE: 'Dein Rang. Deine ganze Stadt.', TAGLINE_LINES: ['Dein Rang.', 'Deine ganze Stadt.'],
     CLAIM: 'Erobere Reviere. Steig im Rang. Fordere Freund:innen heraus.',
     STORE_SUBTITLE: 'Lauf-Reviere & Athleten-Rang',
     META_TITLE: 'DAXON – Lauf-Reviere, Athleten-Index & Rivalen',
