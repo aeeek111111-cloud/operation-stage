@@ -966,6 +966,7 @@ function peerFromRow(r, me) {
     dist: here && r.lat != null ? Math.round(haversine(here, { lat: r.lat, lng: r.lng }) * 10) / 10 : null, city: r.city || '',
     photos: photos.length ? photos : [null], prompts: (Array.isArray(r.prompts) ? r.prompts : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) })), watch: r.watch || null,
     weekly: `${de(Number(r.week_km) || 0)} km`, goal: goalStr(goal), dating: r.mode === 'dating', online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
+    activeAt: Date.parse(r.updated_at) || 0, weekKm: Number(r.week_km) || 0, tier: typeof r.highest_tier === 'string' ? r.highest_tier : null,
     likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']], month: monthFromRow(r),
   };
 }
@@ -3474,7 +3475,7 @@ function PromptEditor({ value, onChange, idx, exclude, error }) {
 }
 
 const WIZ = [
-  { t: 'Erzähl uns von dir.', s: 'Foto, Name, Alter und Stadt – die Basics deines Profils.' },
+  { t: 'Erzähl uns von dir.', s: 'Name, Alter und Stadt – in 30 Sekunden startklar. Foto & Prompts folgen im Matching.' },
   { t: 'Dein Sport & Rhythmus.', s: 'Wir matchen dich nach Pace, Sportart und Wochenziel.' },
   { t: 'Zwei Sätze über dich.', s: 'Kuratierte Prompts – ehrlich schlägt perfekt.' },
   { t: 'Verbinde deinen Rhythmus.', s: 'Schritte, Distanz und Läufe aus Apple Health – mit oder ohne Smartwatch.' },
@@ -3537,7 +3538,9 @@ function VerifyHuman({ verified, onVerified }) {
 }
 function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const { uid } = useApp() || {};
-  const step = clamp(profile.step || 1, 1, 5);
+  const wStep = clamp(profile.step || 1, 1, 5);
+  const step = wStep === 3 || wStep === 4 ? 5 : wStep; // Zero-Friction: Name/Stadt → Sport → Modus · Foto & Prompts kommen später
+  const pos = [1, 2, 5].indexOf(step) + 1;
   const [uState, setUState] = useState('idle');
   const [dir, setDir] = useState(1);
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
@@ -3554,7 +3557,6 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const nextStep = async () => {
     if (step === 1) {
       const e = {};
-      if (!(profile.photos || []).length) e.photos = 'Mindestens 1 Foto hinzufügen – erst dann geht es weiter.';
       if (profile.name.trim().length < 2) e.name = 'Bitte gib deinen Vornamen ein.';
       if (!USERNAME_RE.test(profile.username || '')) e.username = 'Wähle deinen @Benutzernamen (3–20 Zeichen: a–z, 0–9, . und _).';
       else if (uState === 'taken') e.username = `@${profile.username} ist bereits vergeben.`;
@@ -3562,7 +3564,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       const age = Number(profile.age);
       if (!Number.isFinite(age) || age < 18 || age > 99) e.age = `${APP_NAME} ist ab 18 Jahren.`;
       if (profile.city.trim().length < 2) e.city = 'Wo trainierst du? Stadt eingeben oder Standort nutzen.';
-      if (Object.keys(e).length) { fail(e); if (e.photos && body.current) body.current.scrollTop = 0; return; }
+      if (Object.keys(e).length) { fail(e); return; }
       if (!profile.coords) {
         setBusy(true);
         const c = await Geo.geocodeCity(profile.city.trim());
@@ -3571,7 +3573,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       }
       go(2); return;
     }
-    if (step === 2) { if (!profile.sports.length) { fail({ sports: 'Wähle mindestens eine Sportart.' }); return; } go(3); return; }
+    if (step === 2) { if (!profile.sports.length) { fail({ sports: 'Wähle mindestens eine Sportart.' }); return; } go(5); return; }
     if (step === 3) {
       const e = {}; prompts.forEach((p, i) => { if (p.a.trim().length < 3) e[`p${i}`] = true; });
       if (Object.keys(e).length) { fail({ ...e, prompts: 'Beantworte beide Prompts mit ein paar Worten.' }); return; }
@@ -3586,15 +3588,14 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
     <div className="ambient absolute inset-0 flex flex-col">
       <div className="shrink-0 px-5" style={{ paddingTop: 'calc(var(--top) + 6px)' }}>
         <div className="flex h-[40px] items-center gap-2">
-          {step > 1 ? <IconBtn label="Zurück" onClick={() => go(step - 1)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn>
+          {step > 1 ? <IconBtn label="Zurück" onClick={() => go(step === 5 ? 2 : step - 1)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn>
             : <IconBtn label="Abmelden" onClick={onExit} size={36} tone="card"><X size={17} /></IconBtn>}
-          <span className="tnum flex-1 text-[13px] font-semibold text-[#686C72]">Schritt {step} von 5</span>
-          <WatchPill watch={profile.watch} onClick={() => go(4)} />
+          <span className="tnum flex-1 text-[13px] font-semibold text-[#686C72]">Schritt {pos} von 3</span>
         </div>
         <div className="mt-3 flex gap-1.5" aria-hidden="true">
-          {[1, 2, 3, 4, 5].map((i) => (
+          {[1, 2, 3].map((i) => (
             <span key={i} className="h-[4px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.1)]">
-              <motion.span className="block h-full w-full origin-left rounded-full bg-[#181A1D]" initial={false} animate={{ scaleX: i <= step ? 1 : 0 }} transition={{ duration: 0.5, ease: EASE }} />
+              <motion.span className="block h-full w-full origin-left rounded-full bg-[#181A1D]" initial={false} animate={{ scaleX: i <= pos ? 1 : 0 }} transition={{ duration: 0.5, ease: EASE }} />
             </span>
           ))}
         </div>
@@ -3606,8 +3607,6 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
             <p className="mb-6 mt-2 text-[14.5px] leading-snug text-[#5E6168]">{W.s}</p>
             {step === 1 && (
               <div className="flex flex-col gap-4">
-                <PhotoPicker photos={profile.photos} onChange={(photos) => set({ photos })} notify={notify} />
-                {err.photos && <p role="alert" className="-mt-2 px-1 text-[13px] font-medium text-[#D70015]">{err.photos}</p>}
                 <Field label="Vorname" value={profile.name} onChange={(e) => set({ name: e.target.value.slice(0, 24) })} error={err.name} shake={err.name ? shake : 0} autoComplete="given-name" placeholder="Dein Vorname" />
                 <UsernameField value={profile.username || ''} uid={uid} onChange={(v) => set({ username: v })} onStatus={setUState} error={err.username} shake={err.username ? shake : 0} />
                 <Field label="Alter" type="number" inputMode="numeric" min={18} max={99} value={profile.age} onChange={(e) => set({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} error={err.age} shake={err.age ? shake : 0} placeholder="z. B. 29" />
@@ -3636,7 +3635,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       </div>
       <div className="relative z-[2] shrink-0 px-5 pt-2" style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), var(--bot)) + 14px)' }}>
         <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
-          {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? `${APP_NAME} starten` : step === 1 && !(profile.photos || []).length ? <><Camera size={18} /> Mindestens 1 Foto hinzufügen</> : <>Weiter <ArrowRight size={18} /></>}
+          {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? `${APP_NAME} starten` : <>Weiter <ArrowRight size={18} /></>}
         </Press>
         {step === 4 && !profile.watch && <p className="mt-2 text-center text-[12px] text-[#686C72]">Kann jederzeit später verbunden werden</p>}
       </div>
@@ -5980,6 +5979,7 @@ function ChatView({ id, bodyRef }) {
         <p className="mt-2 flex items-center gap-1.5 text-[16px] font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}{p.human && <HumanCheck size={15} />}</p>
         <p className="text-[12.5px] text-[#686C72]">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
       </div>
+      {!msgs.length && <ActionFirst id={id} p={p} />}
       {msgs.map((m, i) => {
         const dk = new Date(m.ts).toDateString();
         const sep = dk !== lastDay; lastDay = dk;
@@ -6019,6 +6019,35 @@ function ChatView({ id, bodyRef }) {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/* Action-First: leere Match-Chats starten mit einem Plan statt mit „Hey, wie geht's?" */
+function ActionFirst({ id, p }) {
+  const { sendText, proposeSession } = useApp();
+  const [pact, setPact] = useState(false);
+  const last = useRef(0);
+  const once = (kind, fn) => () => { if (Date.now() - last.current < 800) return; last.current = Date.now(); Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind }); fn(); };
+  const name = firstName(p.name) || 'du';
+  const acts = [
+    [Coffee, 'Sunday Run + Coffee vorschlagen', 'So · 9:30 · 6 km locker, danach Kaffee', once('sunday_run', () => proposeSession(id, { sport: 'run', title: 'Sunday Run + Coffee', start: nextWeekday(0, 9, 30).getTime(), dur: 90, km: 6 }))],
+    [Sparkles, '7-Tage-Duo-Pact starten', 'Gemeinsam unterschreiben, 7 Tage dranbleiben', once('duo_pact', () => setPact(true))],
+    [Swords, 'Revier-Duell herausfordern', 'Wer holt diese Woche mehr Zonen?', once('revier_duel', () => sendText(id, `Revier-Duell, ${name}: Wer holt diese Woche mehr Zonen in unserem Viertel? Wer verliert, gibt den Kaffee aus.`))],
+  ];
+  return (
+    <div className="mb-4 px-1">
+      <p className="text-center text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Weniger schreiben. Mehr erleben.</p>
+      <div className="mt-3 flex flex-col gap-2">
+        {acts.map(([I, t, s, fn]) => (
+          <Press key={t} scale={0.97} onClick={fn} className="card flex items-center gap-3 rounded-[22px] p-3.5 text-left">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#181A1D]"><I size={18} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold leading-snug">{t}</span><span className="block truncate text-[12.5px] text-[#686C72]">{s}</span></span>
+            <ArrowRight size={16} className="shrink-0 text-[#8E9298]" />
+          </Press>
+        ))}
+      </div>
+      <PactSheet open={pact} onClose={() => setPact(false)} />
     </div>
   );
 }
@@ -6160,6 +6189,31 @@ function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onC
    22 · TAB 3 — MATCHES: 4 kuratierte Profile pro Tag, Filter, Rhythmus-Match, Match-Moment
    ──────────────────────────────────────────────────────────────────────────── */
 const DEFAULT_FILTERS = { radius: 10, sport: 'all', pace: [210, 480] };
+/** Sweat-Rank: echte Aktivität (48 h) + Athlete-Index + Pace-Match. Kein Pay-to-Win, kein Boost-Kauf. */
+function sweatOf(p, c, now = Date.now()) {
+  const at = num0(p.activeAt); const age = at > 0 ? now - at : Infinity;
+  const live = age >= 0 && age < 30 * 60000; const fresh = age >= 0 && age < 48 * 3600000;
+  const km = Math.max(0, p.weekKm != null ? num0(p.weekKm) : num0(parseFloat(String(p.weekly || '').replace(',', '.'))));
+  const tier = TIER_IDS.includes(p.tier) ? p.tier : null;
+  const score = (live ? 15 : 0) + (fresh ? (km > 0 ? 35 : 10) : 0) + Math.min(20, km) + (tier ? tierRank(tier) * 4 : 0) + num0(c) * 0.3;
+  return { score: Number.isFinite(score) ? score : 0, live, fresh, km, tier };
+}
+function SweatRow({ p, me, now }) {
+  const c = compat(me, p).score; const s = sweatOf(p, c, now);
+  const T = s.tier && INDEX_TIERS.find((t) => t.id === s.tier);
+  const chip = 'flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold';
+  return (
+    <div className="noscroll -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1" aria-label="Sweat-Rank">
+      <span className={`${chip} ink`}><Footprints size={13} /> Sweat-Rank</span>
+      {s.live && <span className={`${chip} bg-[#D3DCCB] text-[#5E7158]`}><Zap size={13} /> Live-Energie</span>}
+      {s.fresh && !s.live && <span className={`${chip} bg-[#D3DCCB] text-[#5E7158]`}>Aktiv in 48 h</span>}
+      {s.km > 0 && <span className={`${chip} tnum bg-[#F3F1EC] text-[#5E6168]`}>{de(s.km)} km/Woche</span>}
+      {T && <span className={`${chip} bg-[#F3F1EC] text-[#5E6168]`}>Index {T.name}</span>}
+      <span className={`${chip} tnum bg-[#F3F1EC] text-[#5E6168]`}>{num0(c)} % Pace-Match</span>
+    </div>
+  );
+}
+
 function dailyProfiles(profile, data, now = Date.now()) {
   const key = dayKey(now);
   const f = { ...DEFAULT_FILTERS, ...(data.filters || {}) };
@@ -6171,7 +6225,8 @@ function dailyProfiles(profile, data, now = Date.now()) {
     .filter((p) => { const l = likes[p.id]; return !l || l.day === key; })
     .filter((p) => { const s = passes[p.id]; return !s || s.day === key || now - s.at > 3 * 86400000; });
   const fits = pool.filter((p) => p.dist <= f.radius && (f.sport === 'all' || p.sports.includes(f.sport)) && p.pace >= f.pace[0] && p.pace <= f.pace[1])
-    .map((p) => ({ p, c: compat(profile, p).score })).sort((a, b) => b.c - a.c || a.p.dist - b.p.dist).map((x) => x.p);
+    .map((p) => { const c = compat(profile, p).score; return { p, c, s: sweatOf(p, c, now).score }; })
+    .sort((a, b) => b.s - a.s || b.c - a.c || num0(a.p.dist) - num0(b.p.dist)).map((x) => x.p); // Sweat-Rank statt Pay-to-Win
   let todays = fits.slice(0, 4);
   const mutual = fits.find((p) => p.likesYou);
   if (mutual && !todays.includes(mutual)) todays = [todays[0], mutual, ...todays.slice(1, 3)].filter(Boolean);
@@ -6417,8 +6472,23 @@ function EmptyDay({ total, onFilters, onFriends }) {
 }
 
 function MatchesTab({ active }) {
-  const { profile, daily, like, pass, focusId, clearFocus, openUserActions, openFriends } = useApp();
+  const { profile, data, daily, like, pass, focusId, clearFocus, openUserActions, openFriends } = useApp();
   const [filters, setFilters] = useState(false);
+  const actList = data && data.activities;
+  const lastEnd = useMemo(() => (actList || []).reduce((m, a) => { const s = +(a && a.start); if (!Number.isFinite(s)) return m; const e = s + Math.max(0, num0(a.min)) * 60000; return e > m ? e : m; }, 0), [actList]);
+  const [now, setNow] = useState(() => Date.now());
+  const since = now - lastEnd;
+  const glow = lastEnd > 0 && since > -3600000 && since < 30 * 60000; // Afterglow: 30 Min nach dem Training
+  const stale = !lastEnd || since > 48 * 3600000;
+  useEffect(() => {
+    if (!active) return undefined;
+    setNow(Date.now());
+    if (!glow) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [active, glow, lastEnd]);
+  const left = clamp(30 * 60000 - Math.max(0, since), 0, 30 * 60000);
+  const glowClock = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
   const [comment, setComment] = useState(null);
   const [dir, setDir] = useState('skip');
   const [burst, setBurst] = useState(0);
@@ -6440,11 +6510,20 @@ function MatchesTab({ active }) {
   return (
     <>
       <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 244px)' }}>
-        <PhotoNudge className="mb-4" />
+        <UnlockCard className="mb-4" />
+        {glow ? (
+          <div role="status" className="mb-4 flex items-center gap-3 rounded-[24px] bg-[#D3DCCB] px-4 py-3 text-[#5E7158]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/55"><Zap size={17} /></span>
+            <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug">Afterglow aktiv<span className="block text-[12px] opacity-80">Frisch vom Training – der beste Moment für ein Match</span></span>
+            <span className="tnum shrink-0 text-[17px] font-bold tracking-[-0.02em]" aria-label={`Noch ${glowClock} Minuten`}>{glowClock}</span>
+          </div>
+        ) : stale ? (
+          <p className="mb-4 flex items-start gap-2.5 rounded-[22px] bg-[#F1EEE7] px-4 py-3 text-[13px] leading-snug text-[#5E6168]"><Footprints size={16} className="mt-px shrink-0 text-[#8E9298]" /> Kein Pay-to-Win. Geh 15 Min raus, um im Feed wieder ganz nach oben zu steigen.</p>
+        ) : null}
         <div className="flex items-end justify-between gap-3 px-1">
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-[#686C72]">
-              {dating ? 'Sport & Dating' : 'Nur Sport & Community'}
+              {glow ? <span className="font-semibold text-[#5E7158]">Gerade trainiert · Live-Energie</span> : dating ? 'Sport & Dating' : 'Nur Sport & Community'}
               {todays.length > 0 && <span className="tnum"> · {Math.min(idx + 1, todays.length)} von {todays.length}</span>}
             </p>
             <h1 className="truncate text-[34px] font-bold leading-[1.05] tracking-[-0.035em]">{dating ? 'Matches' : 'Trainingspartner'}</h1>
@@ -6457,6 +6536,7 @@ function MatchesTab({ active }) {
               <motion.div key={current.id} custom={dir}
                 variants={{ enter: { opacity: 0, y: 36, scale: 0.98 }, center: { opacity: 1, y: 0, scale: 1 }, exit: (d) => (d === 'like' ? { opacity: 0, y: -46, scale: 1.02 } : { opacity: 0, x: -80, rotate: -2 }) }}
                 initial="enter" animate="center" exit="exit" transition={{ duration: 0.45, ease: EASE }}>
+                <SweatRow p={current} me={profile} now={now} />
                 <ProfileFlow p={current} me={profile} mode={profile.mode} fit onLike={(c) => setComment({ ...c, profile: current })} onMore={() => openUserActions(current)} />
               </motion.div>
             ) : (
@@ -7615,6 +7695,55 @@ async function uploadProfilePhoto(file, uid) {
   return url;
 }
 const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && x.code ? 'Upload fehlgeschlagen – bitte erneut versuchen' : 'Dieses Bild konnte nicht gelesen werden');
+/* Freischalt-Card: Foto + 2 Prompts erst im Matching – Aufwand ist der Türsteher */
+function UnlockCard({ className = '' }) {
+  const { uid, profile, setProfile, notify } = useApp();
+  const dating = profile.mode === 'dating';
+  const input = useRef(null); const [busy, setBusy] = useState(false);
+  const hasPhoto = (profile.photos || []).some(Boolean);
+  const done = (profile.prompts || []).filter((x) => x && typeof x.a === 'string' && x.a.trim().length >= 3);
+  const [prompts, setPrompts] = useState(() => {
+    const base = done.slice(0, 2).map((x) => ({ q: x.q, a: x.a }));
+    const defs = (dating ? [PROMPTS[8], PROMPTS[9], PROMPTS[0]] : [PROMPTS[0], PROMPTS[7], PROMPTS[1]]).map((x) => x.q);
+    defs.forEach((q) => { if (base.length < 2 && !base.some((b) => b.q === q)) base.push({ q, a: '' }); });
+    return base;
+  });
+  const [err, setErr] = useState('');
+  if (hasPhoto && done.length >= 2) return null;
+  const onFile = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || busy) return;
+    setBusy(true);
+    try { const url = await uploadProfilePhoto(f, uid); setProfile({ photos: [url] }); Analytics.track(EV.PHOTO_UPLOADED, { where: 'unlock' }); notify('Foto gespeichert', CircleCheck); } catch (x) { notify(photoErr(x), Camera); } finally { setBusy(false); }
+  };
+  const ready = prompts.every((x) => x.a.trim().length >= 3);
+  const save = () => {
+    if (!ready) { setErr('Beantworte beide Prompts mit mindestens 3 Zeichen.'); return; }
+    setErr(''); setProfile({ prompts: prompts.map((x) => ({ q: x.q, a: x.a.trim().slice(0, 140) })) });
+    Analytics.track(EV.PROFILE_UNLOCKED, { photo: hasPhoto, mode: dating ? 'dating' : 'sport' });
+    notify(hasPhoto ? 'Profil freigeschaltet – du bist im Matching' : 'Prompts gespeichert – fehlt nur noch ein Foto', CircleCheck);
+  };
+  return (
+    <section className={`card rim rounded-[30px] p-[18px] ${className}`} aria-label="Profil freischalten">
+      <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Profil freischalten · {(hasPhoto ? 1 : 0) + Math.min(2, done.length)} von 3</p>
+      <h2 className="mt-1.5 text-[24px] font-bold leading-[1.1] tracking-[-0.03em]">Kein billiges Swipen. Zeig, wofür du dich bewegst.</h2>
+      <p className="mt-1.5 text-[13.5px] leading-snug text-[#5E6168]">1 echtes Foto und 2 Antworten – erst dann erscheinst du in den Feeds der anderen.</p>
+      {!hasPhoto && (
+        <Press onClick={() => input.current && input.current.click()} disabled={busy} className="soft mt-4 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold">
+          {busy ? <Loader2 size={17} className="spin" /> : <Camera size={17} />} Foto hinzufügen
+        </Press>
+      )}
+      <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
+      {done.length < 2 && (
+        <div className="mt-3 flex flex-col gap-2.5">
+          {prompts.map((x, i) => <PromptEditor key={i} idx={i} value={x} exclude={prompts[1 - i].q} onChange={(v) => setPrompts((ps) => ps.map((o, j) => (j === i ? { q: v.q, a: String(v.a || '').slice(0, 140) } : o)))} />)}
+          {err && <p role="alert" className="px-1 text-[13px] font-medium text-[#D70015]">{err}</p>}
+          <Press onClick={save} className="ink flex h-[48px] items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold">Antworten speichern <ArrowRight size={17} /></Press>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function PhotoNudge({ className = '' }) {
   const { uid, profile, setProfile, notify } = useApp();
   const input = useRef(null); const [busy, setBusy] = useState(false);

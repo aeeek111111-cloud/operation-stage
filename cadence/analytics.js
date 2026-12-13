@@ -43,6 +43,8 @@ export const EV = Object.freeze({
   PROFILE_LINK_SHARED: 'profile_link_shared',
   PHOTO_UPLOADED: 'photo_uploaded',
   ANALYTICS_CONSENT: 'analytics_consent',
+  PROFILE_UNLOCKED: 'profile_unlocked',
+  ICEBREAKER_TAPPED: 'icebreaker_tapped',
 });
 
 const KEY_CONSENT = 'cadence.v2.analytics';
