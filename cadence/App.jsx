@@ -25,7 +25,7 @@ import { Analytics, EV, bucket } from './analytics.js';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
   Clock, CalendarDays, CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer,
-  Mountain, Trophy, Zap, Sparkles, Pencil, TrendingUp, Route, Search, Lock, ShieldCheck, Medal, Target, Coffee, Eye,
+  Mountain, Trophy, Zap, Sparkles, Pencil, TrendingUp, Route, Search, Lock, ShieldCheck, Medal, Target, Coffee, Leaf, Eye,
   EyeOff, Waves, SlidersHorizontal, Map as MapIcon, List, Ticket, LogOut, ArrowLeftRight, RotateCcw,
   Volume2, Camera, Trash2, Mail, ArrowRight, HeartPulse, Sunrise, Loader2, Info, Navigation, Minus, Hourglass,
   CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, QrCode, Flag, Ban, AtSign, FileText, UserCheck, Euro,
@@ -1007,7 +1007,7 @@ const evFromRow = (r, me) => {
   return {
     id: r.id, cloud: true, host: r.host_id, hostName: (r.host && r.host.name) || '', hostPhoto: r.host && Array.isArray(r.host.photos) && safeUrl(r.host.photos[0]) ? r.host.photos[0] : null,
     sport: SPORTS[r.sport] ? r.sport : 'run', title: r.title, lat: r.lat, lng: r.lng, start: Date.parse(r.start_at), dur: r.dur_min || 60, pace: r.pace || '', level: r.level || 'Alle Level',
-    dist: r.dist || '', max: r.max_people || 12, going: 1 + others.filter((p) => p !== me).length, coffee: !!r.coffee, participants: r.participants || [],
+    dist: r.dist || '', max: r.max_people || 12, going: 1 + others.filter((p) => p !== me).length, coffee: !!r.coffee, drink: /matcha/i.test(String(r.description || '')) ? 'matcha' : 'coffee', participants: r.participants || [],
     people: [r.host_id, ...others].slice(0, 6), img: SPORT_IMG[r.sport] || SPORT_IMG.run, desc: r.description || '', place: r.place || '', createdAt: Date.parse(r.created_at) || Date.now(),
   };
 };
@@ -1852,7 +1852,7 @@ function sessionIdeas(me, p, taken = []) {
   const has = (s) => shared.includes(s) || (!shared.length && p.sports.includes(s));
   const ideas = [];
   if (has('run') || has('trail')) {
-    ideas.push({ sport: 'run', title: '6 km Locker + Kaffee', start: nextWeekday(6, 9).getTime(), dur: 75, km: 6 });
+    ideas.push({ sport: 'run', title: '6 km + Kaffee/Matcha', start: nextWeekday(6, 9).getTime(), dur: 75, km: 6 });
     ideas.push({ sport: 'run', title: '8 km Feierabendlauf', start: (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 30, 0, 0); return d.getTime(); })(), dur: 60, km: 8 });
   }
   if (has('hybrid') || has('strength')) ideas.push({ sport: has('hybrid') ? 'hybrid' : 'strength', title: has('hybrid') ? 'Hybrid-Session · 45 min' : 'Gym · Push Day', start: nextWeekday(0, 10).getTime(), dur: 60 });
@@ -1933,7 +1933,7 @@ const CSS = `
 @keyframes cadDraw{to{stroke-dashoffset:0}}
 .sign{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .sign-ink{clip-path:inset(0 100% 0 0);transition:clip-path .28s cubic-bezier(.22,1,.36,1)}
-.sign.holding .sign-ink{clip-path:inset(0 0 0 0);transition:clip-path .9s linear}
+.sign.holding .sign-ink{clip-path:inset(0 0 0 0);transition:clip-path 1s linear}
 .sign.signed .sign-ink{clip-path:inset(0 0 0 0);transition:none}
 .sign-path{stroke-dasharray:1;stroke-dashoffset:1}
 .sign.signed .sign-path{stroke-dashoffset:0;transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)}
@@ -2045,6 +2045,14 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 :where(.cad button:not(.pfx):not(:disabled):active){scale:.97;transition-duration:.06s}
 @media (max-width:767px){.cad-full{width:100%;max-width:100vw;min-height:100dvh}}
 @media (prefers-reduced-motion:reduce){.ping,.halo,.skel::after,.wm-shine::after,.dot1,.dot2,.dot3{animation:none}}
+.sign-ring{position:absolute;right:13px;top:50%;width:30px;height:30px;margin-top:-15px;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s}
+.sign-ring .r{stroke-dasharray:1;stroke-dashoffset:1}
+.sign.holding .sign-ring,.sign.signed .sign-ring{opacity:1}
+.sign.holding .sign-ring .r{stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
+.sign.signed .sign-ring .r{stroke-dashoffset:0}
+.sign.holding .sign-ring{animation:signpulse .5s ease-in-out infinite alternate}
+@keyframes signpulse{from{transform:scale(1)}to{transform:scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.sign.holding .sign-ring{animation:none}}
 `;
 const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap';
 /** Globale Styles; lädt Inter (Fallback außerhalb von Apple-Geräten) & Instrument Serif nur, wenn die Seite sie nicht schon einbindet. */
@@ -3460,9 +3468,10 @@ function PromptEditor({ value, onChange, idx, exclude, error }) {
   const options = PROMPTS.filter((p) => p.q !== exclude);
   return (
     <div className="card rounded-[24px] p-3.5">
-      <div className="relative">
+      <div className="relative rounded-[14px] bg-[#F3F1EC] focus-within:ring-2 focus-within:ring-[rgba(24,26,29,.18)]">
+        <p aria-hidden="true" className="min-h-[42px] py-[11px] pl-3.5 pr-9 text-[14px] font-semibold leading-[1.35]">{value.q}</p>
         <select value={value.q} onChange={(e) => onChange({ ...value, q: e.target.value })} aria-label={`Prompt ${idx + 1} auswählen`}
-          className="h-[42px] w-full rounded-[14px] bg-[#F3F1EC] pl-3.5 pr-9 text-[14px] font-semibold outline-none">
+          className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-[14px] opacity-0">
           {options.map((p) => <option key={p.q} value={p.q}>{p.q}{p.dating ? ' (nur Dating)' : ''}</option>)}
         </select>
         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8E9298]" />
@@ -5454,7 +5463,7 @@ function PreviewCard({ ev, onClose, onOpen }) {
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <span className="rounded-full bg-[#F1EEE7] px-2.5 py-1 text-[11.5px] font-semibold">{ev.pace}</span>
         <span className="rounded-full bg-[#F1EEE7] px-2.5 py-1 text-[11.5px] font-semibold">{ev.level}</span>
-        {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-[#F3EADB] px-2.5 py-1 text-[11.5px] font-semibold text-[#8A6A3D]"><Coffee size={12} /> Post-Run-Coffee</span>}
+        {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-[#F3EADB] px-2.5 py-1 text-[11.5px] font-semibold text-[#8A6A3D]">{ev.drink === 'matcha' ? <><Leaf size={12} /> Post-Run-Matcha</> : <><Coffee size={12} /> Post-Run-Coffee</>}</span>}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-[12px] text-[#686C72]">{ev.going}/{ev.max}</span></span>
@@ -5516,7 +5525,7 @@ function EventSheet({ ev, onClose }) {
         </div>
         <p className="mt-3 px-1 text-[14.5px] leading-relaxed text-[#3D4148]">{e.desc}</p>
         <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px] text-[#6C7178]"><Navigation size={13} /> {place}</p>
-        {e.coffee && <p className="mt-1.5 flex items-center gap-1.5 px-1 text-[13px] text-[#8A6A3D]"><Coffee size={13} /> Danach gemeinsam Kaffee</p>}
+        {e.coffee && <p className="mt-1.5 flex items-center gap-1.5 px-1 text-[13px] text-[#8A6A3D]">{e.drink === 'matcha' ? <Leaf size={13} /> : <Coffee size={13} />} Danach gemeinsam {e.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</p>}
         <div className="mt-4 flex items-center justify-between px-1">
           <PeopleStack ids={e.people} size={32} max={5} />
           <span className="tnum text-[13px] font-medium text-[#6C7178]">{going} von {e.max} dabei</span>
@@ -5614,9 +5623,10 @@ function CreateEventSheet({ at, onClose, onCreate }) {
           </span>
         </div>
         <div className="card flex items-center justify-between rounded-[20px] px-4 py-3">
-          <span className="flex items-center gap-2.5"><Coffee size={18} /><span><span className="block text-[15px] font-semibold">Post-Run-Coffee</span><span className="text-[12.5px] text-[#686C72]">Danach gemeinsam Kaffee</span></span></span>
-          <Switch on={f.coffee} onChange={(v) => set({ coffee: v })} label="Post-Run-Coffee" />
+          <span className="flex items-center gap-2.5">{f.drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}<span><span className="block text-[15px] font-semibold">Danach: Kaffee oder Matcha</span><span className="text-[12.5px] text-[#686C72]">Danach gemeinsam {f.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</span></span></span>
+          <Switch on={f.coffee} onChange={(v) => { set({ coffee: v }); if (v) Scenes.play({ type: 'drink', kind: f.drink === 'matcha' ? 'matcha' : 'coffee', text: 'Nach dem Event' }); }} label="Post-Run-Drink" />
         </div>
+        {f.coffee && <div className="-mt-1 flex justify-end px-1"><DrinkToggle value={f.drink === 'matcha' ? 'matcha' : 'coffee'} onChange={(k) => set({ drink: k })} text="Nach dem Event" /></div>}
       </div>
     </Sheet>
   );
@@ -5632,7 +5642,7 @@ function EventListRow({ ev, onOpen }) {
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-[11.5px] font-semibold text-[#686C72]"><S.icon size={12} /> {shortWhen(ev.start)}</span>
           <span className="block truncate text-[15.5px] font-semibold tracking-[-0.01em]">{ev.title}</span>
-          <span className="block truncate text-[12.5px] text-[#6C7178]">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? ' · Coffee' : ''}</span>
+          <span className="block truncate text-[12.5px] text-[#6C7178]">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? (ev.drink === 'matcha' ? ' · Matcha' : ' · Coffee') : ''}</span>
         </span>
       </button>
       <Press onClick={() => joinEvent(ev)} disabled={ev.joined} aria-label={ev.joined ? 'Zugesagt' : `Bei ${ev.title} dabei sein`}
@@ -5761,8 +5771,8 @@ function CommunityTab({ active }) {
     const at = createAt; setCreateAt(null); setDraft(false);
     const ev = {
       id: CLOUD ? uuid() : newId('e_'), host: uid, hostName: profile.name, hostPhoto: profile.photos[0] || null, sport: f.sport, title: f.title, lat: at.lat, lng: at.lng,
-      start: f.start, dur: f.sport === 'bike' ? 120 : 60, pace: f.paceLabel, level: 'Alle Level', dist: f.dist, max: f.max, going: 1, coffee: f.coffee,
-      people: [], img: SPORT_IMG[f.sport] || SPORT_IMG.run, desc: `${f.title} – erstellt von ${firstName(profile.name)}. ${f.coffee ? 'Danach gemeinsam Kaffee.' : ''}`.trim(), place: f.place ? `Treffpunkt: ${f.place}` : '', createdAt: Date.now(),
+      start: f.start, dur: f.sport === 'bike' ? 120 : 60, pace: f.paceLabel, level: 'Alle Level', dist: f.dist, max: f.max, going: 1, coffee: f.coffee, drink: f.drink === 'matcha' ? 'matcha' : 'coffee',
+      people: [], img: SPORT_IMG[f.sport] || SPORT_IMG.run, desc: `${f.title} – erstellt von ${firstName(profile.name)}. ${f.coffee ? `Danach gemeinsam ${f.drink === 'matcha' ? 'Matcha' : 'Kaffee'}.` : ''}`.trim(), place: f.place ? `Treffpunkt: ${f.place}` : '', createdAt: Date.now(),
     };
     const ok = await saveUserEvent(ev);
     if (!ok) return;
@@ -5957,7 +5967,7 @@ function ProposalCard({ m, partner, onAccept }) {
   );
 }
 
-function ChatView({ id, bodyRef }) {
+function ChatView({ id, bodyRef, pact = false }) {
   const { data, profile, acceptProposal, typing, openPass, sessions } = useApp();
   const p = byId(id);
   const msgs = data.chats[id] || [];
@@ -5979,7 +5989,7 @@ function ChatView({ id, bodyRef }) {
         <p className="mt-2 flex items-center gap-1.5 text-[16px] font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}{p.human && <HumanCheck size={15} />}</p>
         <p className="text-[12.5px] text-[#686C72]">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
       </div>
-      {!msgs.length && <ActionFirst id={id} p={p} />}
+      {!msgs.length && <ActionFirst id={id} p={p} autoPact={pact} />}
       {msgs.map((m, i) => {
         const dk = new Date(m.ts).toDateString();
         const sep = dk !== lastDay; lastDay = dk;
@@ -6024,31 +6034,176 @@ function ChatView({ id, bodyRef }) {
 }
 
 /* Action-First: leere Match-Chats starten mit einem Plan statt mit „Hey, wie geht's?" */
-function ActionFirst({ id, p }) {
+const DRINKS = { coffee: { label: 'Coffee', de: 'Kaffee' }, matcha: { label: 'Matcha', de: 'Matcha' } };
+const drinkOf = (t) => (/matcha/i.test(String(t || '')) ? 'matcha' : /kaffee|coffee/i.test(String(t || '')) ? 'coffee' : null);
+const sundayIdea = (drink) => ({ sport: 'run', title: `Sunday Run + ${(DRINKS[drink] || DRINKS.coffee).label}`, start: nextWeekday(0, 9, 30).getTime(), dur: 90, km: 6 });
+const duelText = (name) => `Revier-Duell, ${name || 'du'}: Wer holt diese Woche mehr Zonen in unserem Viertel? Wer verliert, gibt Kaffee oder Matcha aus.`;
+function DrinkToggle({ value, onChange, text = '', className = '' }) {
+  return (
+    <span role="radiogroup" aria-label="Danach: Kaffee oder Matcha" className={`flex shrink-0 rounded-full bg-[#F3F1EC] p-[3px] ${className}`}>
+      {['coffee', 'matcha'].map((k) => (
+        <button key={k} type="button" role="radio" aria-checked={value === k}
+          onClick={(e) => { e.stopPropagation(); if (value === k) return; onChange(k); Scenes.play({ type: 'drink', kind: k, text }); }}
+          className={`tap h-[28px] rounded-full px-2.5 text-[12px] font-semibold ${value === k ? 'bg-white text-[#181A1D] shadow-[0_1px_3px_rgba(24,26,29,.12)]' : 'text-[#686C72]'}`}>{DRINKS[k].label}</button>
+      ))}
+    </span>
+  );
+}
+function ActionFirst({ id, p, autoPact = false }) {
   const { sendText, proposeSession } = useApp();
   const [pact, setPact] = useState(false);
+  const [drink, setDrink] = useState('coffee');
+  useEffect(() => { if (autoPact) setPact(true); }, [autoPact]);
   const last = useRef(0);
-  const once = (kind, fn) => () => { if (Date.now() - last.current < 800) return; last.current = Date.now(); Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind }); fn(); };
+  const once = (kind, fn) => () => { if (Date.now() - last.current < 800) return; last.current = Date.now(); Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind, drink }); fn(); };
   const name = firstName(p.name) || 'du';
-  const acts = [
-    [Coffee, 'Sunday Run + Coffee vorschlagen', 'So · 9:30 · 6 km locker, danach Kaffee', once('sunday_run', () => proposeSession(id, { sport: 'run', title: 'Sunday Run + Coffee', start: nextWeekday(0, 9, 30).getTime(), dur: 90, km: 6 }))],
-    [Sparkles, '7-Tage-Duo-Pact starten', 'Gemeinsam unterschreiben, 7 Tage dranbleiben', once('duo_pact', () => setPact(true))],
-    [Swords, 'Revier-Duell herausfordern', 'Wer holt diese Woche mehr Zonen?', once('revier_duel', () => sendText(id, `Revier-Duell, ${name}: Wer holt diese Woche mehr Zonen in unserem Viertel? Wer verliert, gibt den Kaffee aus.`))],
-  ];
+  const D = DRINKS[drink];
+  const row = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#181A1D]';
   return (
     <div className="mb-4 px-1">
       <p className="text-center text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Weniger schreiben. Mehr erleben.</p>
       <div className="mt-3 flex flex-col gap-2">
-        {acts.map(([I, t, s, fn]) => (
+        <div className="card flex items-center gap-2 rounded-[22px] p-3.5">
+          <Press scale={0.97} onClick={once('sunday_run', () => { proposeSession(id, sundayIdea(drink)); Scenes.play({ type: 'drink', kind: drink, text: `Sunday Run + ${D.label} vorgeschlagen` }); })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+            <span className={row}>{drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold leading-snug">Sunday Run + {D.label}</span><span className="block truncate text-[12.5px] text-[#686C72]">So · 9:30 · 6 km, danach {D.de}</span></span>
+          </Press>
+          <DrinkToggle value={drink} onChange={setDrink} text="Für den Sunday Run" />
+        </div>
+        {[[Sparkles, '7-Tage-Duo-Pact starten', '7 Tage gemeinsam durchziehen', once('duo_pact', () => setPact(true))],
+          [Swords, 'Revier-Duell herausfordern', 'Wer holt diese Woche mehr Zonen?', once('revier_duel', () => sendText(id, duelText(name)))]].map(([I, t, sub, fn]) => (
           <Press key={t} scale={0.97} onClick={fn} className="card flex items-center gap-3 rounded-[22px] p-3.5 text-left">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#181A1D]"><I size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold leading-snug">{t}</span><span className="block truncate text-[12.5px] text-[#686C72]">{s}</span></span>
+            <span className={row}><I size={18} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold leading-snug">{t}</span><span className="block truncate text-[12.5px] text-[#686C72]">{sub}</span></span>
             <ArrowRight size={16} className="shrink-0 text-[#8E9298]" />
           </Press>
         ))}
       </div>
       <PactSheet open={pact} onClose={() => setPact(false)} vs={p} />
     </div>
+  );
+}
+
+/* ── Signature-Szenen: Pact besiegelt · Afterglow-Zündung · Kaffee/Matcha-Füllung (tap to dismiss, reduced motion) ── */
+const Scenes = (() => { const l = new Set(); return { play: (x) => l.forEach((f) => f(x)), on: (f) => { l.add(f); return () => { l.delete(f); }; } }; })();
+function DrinkFill({ kind = 'coffee', size = 44 }) {
+  const reduce = useReducedMotion(); const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const matcha = kind === 'matcha';
+  const glass = 'M14 18 H50 L46 72 Q45.5 75 42.5 75 H21.5 Q18.5 75 18 72 Z';
+  const cup = 'M11 32 H49 V58 Q49 72 35 72 H25 Q11 72 11 58 Z';
+  return (
+    <svg width={size} height={size * 1.25} viewBox="0 0 64 80" fill="none" aria-hidden="true" className="shrink-0">
+      <defs>
+        <clipPath id={`dc${uid}`}><path d={matcha ? glass : cup} /></clipPath>
+        <linearGradient id={`dg${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={matcha ? '#B9C8AE' : '#6B4632'} /><stop offset="1" stopColor={matcha ? '#8EA283' : '#4A2F22'} /></linearGradient>
+      </defs>
+      {!matcha && [26, 34].map((x, i) => (
+        <motion.path key={x} d={`M${x} 27 c-3 -4 3 -6 0 -10 s3 -6 0 -9`} stroke="#B9B2A8" strokeWidth="1.4" strokeLinecap="round"
+          initial={{ opacity: 0, y: 4 }} animate={reduce ? { opacity: 0.7, y: 0 } : { opacity: [0, 0.85, 0], y: [4, -5] }}
+          transition={reduce ? { duration: 0 } : { delay: 0.9 + i * 0.28, duration: 1.3, repeat: Infinity, repeatDelay: 0.15 }} />
+      ))}
+      <g clipPath={`url(#dc${uid})`}>
+        <motion.g initial={{ y: reduce ? 0 : 54 }} animate={{ y: 0 }} transition={reduce ? { duration: 0 } : { duration: 1.2, ease: EASE }}>
+          {matcha ? (
+            <>
+              <rect x="8" y="30" width="48" height="50" fill={`url(#dg${uid})`} />
+              <rect x="8" y="25" width="48" height="6.5" rx="3" fill="#EEF1E6" />
+              <rect x="22" y="38" width="10" height="10" rx="2.5" stroke="rgba(255,255,255,.75)" strokeWidth="1.2" transform="rotate(-12 27 43)" />
+              <rect x="33" y="47" width="9" height="9" rx="2.5" stroke="rgba(255,255,255,.6)" strokeWidth="1.2" transform="rotate(10 37 51)" />
+            </>
+          ) : (
+            <>
+              <rect x="8" y="38" width="48" height="40" fill={`url(#dg${uid})`} />
+              <motion.path d="M-8 38 q6 -3 12 0 t12 0 t12 0 t12 0 t12 0 t12 0 V42 H-8 Z" fill="#C9A27C"
+                animate={reduce ? undefined : { x: [0, -12] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'linear' }} />
+            </>
+          )}
+        </motion.g>
+        {matcha && !reduce && <motion.path d="M0 80 L7 80 L17 12 L10 12 Z" fill="rgba(255,255,255,.4)" initial={{ x: -18, opacity: 0 }} animate={{ x: 54, opacity: [0, 1, 0] }} transition={{ delay: 1.0, duration: 0.9, ease: EASE }} />}
+      </g>
+      {matcha ? (
+        <>
+          <path d={glass} stroke="#9AA39A" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M39 5 L34 44" stroke="#5E7158" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <path d={cup} stroke="#8E9298" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M49 40 h4 a7 7 0 0 1 0 14 h-4" stroke="#8E9298" strokeWidth="1.6" />
+          <path d="M5 76 H55" stroke="#C9C4BA" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+function SceneHost() {
+  const layer = useContext(LayerCtx); const reduce = useReducedMotion();
+  const { uid, data } = useApp();
+  const [sc, setSc] = useState(null);
+  useEffect(() => Scenes.on((x) => setSc({ ...x, k: Date.now() })), []);
+  const acts = data && data.activities;
+  useEffect(() => { // Afterglow-Zündung: einmal pro Training, sobald das 30-Min-Fenster läuft
+    const end = lastActivityEnd(acts); const since = Date.now() - end;
+    if (!end || since < -3600000 || since >= 30 * 60000) return;
+    const key = `cadence.v2.glow.${uid || 'local'}`;
+    try { if (localStorage.getItem(key) === String(end)) return; localStorage.setItem(key, String(end)); } catch { return; }
+    Scenes.play({ type: 'glow', clock: mmss(30 * 60000 - Math.max(0, since)) });
+  }, [acts, uid]);
+  useEffect(() => {
+    if (!sc) return undefined;
+    const hz = setTimeout(() => { if (sc.type === 'seal') Haptics.impact(); else if (sc.type === 'glow') Haptics.success(); else Haptics.tap(); }, reduce || sc.type === 'drink' ? 0 : sc.type === 'seal' ? 380 : 520);
+    const t = setTimeout(() => setSc(null), sc.type === 'drink' ? 1900 : sc.type === 'seal' ? 1950 : 1850);
+    return () => { clearTimeout(hz); clearTimeout(t); };
+  }, [sc, reduce]);
+  if (!layer) return null;
+  const close = () => setSc(null);
+  const d = (v) => (reduce ? 0 : v);
+  const glass = { background: 'rgba(247,246,242,.62)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' };
+  return createPortal(
+    <AnimatePresence>
+      {sc && sc.type === 'drink' && (
+        <motion.div key={sc.k} className="pointer-events-none absolute inset-x-0 z-[130] flex justify-center px-6" style={{ bottom: 'calc(var(--bot) + 96px)' }}
+          initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
+          <button type="button" onClick={close} aria-label="Schließen" className="chrome rim pointer-events-auto flex items-center gap-3.5 rounded-[26px] py-3 pl-3.5 pr-5 text-left">
+            <DrinkFill kind={sc.kind} size={42} />
+            <span className="min-w-0"><span className="block text-[15px] font-semibold">{sc.kind === 'matcha' ? 'Matcha' : 'Kaffee'}</span><span className="block max-w-[210px] truncate text-[12.5px] text-[#5E6168]">{sc.text || (sc.kind === 'matcha' ? 'Frisch aufgeschäumt' : 'Frisch gebrüht')}</span></span>
+          </button>
+        </motion.div>
+      )}
+      {sc && sc.type === 'seal' && (
+        <motion.div key={sc.k} role="status" aria-live="polite" onClick={close} className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center px-8 text-center" style={glass}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
+          <div className="relative h-[132px] w-[132px]">
+            <motion.span aria-hidden className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(169,188,159,.6), rgba(211,220,203,0) 70%)' }}
+              initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1.5, opacity: 0.75 }} transition={{ delay: d(0.35), duration: d(0.9), ease: EASE }} />
+            <motion.span className="absolute inset-[10px] flex items-center justify-center rounded-full bg-[#F7F6F2] shadow-[0_24px_44px_-20px_rgba(24,26,29,.45),inset_0_0_0_1px_rgba(255,255,255,.9)]"
+              initial={reduce ? false : { scale: 1.6, opacity: 0, rotate: -16 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 26, delay: 0.12 }}>
+              <svg width="112" height="112" viewBox="0 0 112 112" className="absolute inset-0" aria-hidden="true">
+                <motion.circle cx="56" cy="56" r="49" stroke="#A9BC9F" strokeWidth="2.2" fill="none" transform="rotate(-90 56 56)" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ delay: d(0.3), duration: d(0.7), ease: EASE }} />
+              </svg>
+              <Signature size={36} className="text-[#5E7158]" />
+            </motion.span>
+          </div>
+          <motion.p className="serif mt-7 text-[38px] leading-none" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.5), duration: 0.6, ease: EASE }}>Pact besiegelt</motion.p>
+          <motion.p className="mt-2.5 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.65) }}>{sc.sub}</motion.p>
+          {sc.who && <motion.p className="mt-1 text-[12.5px] text-[#686C72]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.75) }}>Startet, sobald {sc.who} gegenzeichnet</motion.p>}
+        </motion.div>
+      )}
+      {sc && sc.type === 'glow' && (
+        <motion.div key={sc.k} role="status" aria-live="polite" onClick={close} className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center overflow-hidden px-8 text-center" style={{ background: 'rgba(247,246,242,.72)' }}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
+          <motion.span aria-hidden className="absolute inset-x-0 -bottom-[20%] h-[140%]" style={{ background: 'linear-gradient(to top, rgba(211,220,203,.98) 0%, rgba(233,228,218,.9) 45%, rgba(247,246,242,0) 100%)' }}
+            initial={reduce ? false : { y: '70%' }} animate={{ y: '0%' }} transition={{ duration: 1.4, ease: EASE }} />
+          <motion.div className="relative" initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.7, ease: EASE }}>
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/60 text-[#5E7158]"><Zap size={24} /></span>
+            <p className="mt-5 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#5E7158]">Afterglow aktiv</p>
+            <p className="tnum serif mt-1 text-[64px] leading-none text-[#181A1D]">{sc.clock}</p>
+            <p className="mt-3 text-[15px] text-[#3D4148]">Du steigst im Sweat-Rank nach oben</p>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    layer,
   );
 }
 
@@ -6101,7 +6256,7 @@ function Composer({ id, initialTray = false, draft = '' }) {
   );
 }
 
-function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onChat }) {
+function MessagesSheet({ open, chatId, propose = false, pact = false, draft = '', onClose, onChat }) {
   const { data, profile, setTab, markRead, openFriends, openUserActions, friendReqs, pulse } = useApp();
   const body = useRef(null);
   const ids = useMemo(() => chatIds(data).sort((a, b) => {
@@ -6142,7 +6297,7 @@ function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onC
       <AnimatePresence mode="popLayout" initial={false}>
         {p ? (
           <motion.div key={`c-${id}`} initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
-            <ChatView id={id} bodyRef={body} />
+            <ChatView id={id} bodyRef={body} pact={pact} />
           </motion.div>
         ) : (
           <motion.div key="list" initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
@@ -6189,6 +6344,12 @@ function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onC
    22 · TAB 3 — MATCHES: 4 kuratierte Profile pro Tag, Filter, Rhythmus-Match, Match-Moment
    ──────────────────────────────────────────────────────────────────────────── */
 const DEFAULT_FILTERS = { radius: 10, sport: 'all', pace: [210, 480] };
+/** Ende der letzten eigenen Aktivität (ms) – Basis für Afterglow & 48-h-Hinweis */
+function lastActivityEnd(acts) {
+  return (acts || []).reduce((m, a) => { const st = +(a && a.start); if (!Number.isFinite(st)) return m; const e = st + Math.max(0, num0(a.min)) * 60000; return e > m ? e : m; }, 0);
+}
+const mmss = (ms) => { const v = Math.max(0, num0(ms)); return `${Math.floor(v / 60000)}:${String(Math.floor(v / 1000) % 60).padStart(2, '0')}`; };
+
 /** Sweat-Rank: echte Aktivität (48 h) + Athlete-Index + Pace-Match. Kein Pay-to-Win, kein Boost-Kauf. */
 function sweatOf(p, c, now = Date.now()) {
   const at = num0(p.activeAt); const age = at > 0 ? now - at : Infinity;
@@ -6379,9 +6540,10 @@ function FilterSheet({ open, onClose }) {
 
 /** Match-Moment: zwei geneigte Porträtkarten im weißen Glasrahmen, verbunden durch eine feine Rhythmus-Welle. */
 function MatchCard({ src, name, side }) {
+  const reduce = useReducedMotion();
   return (
     <motion.span className="relative block rounded-[28px] bg-white/80 p-[5px] shadow-[0_30px_50px_-24px_rgba(24,26,29,.55),0_2px_8px_rgba(24,26,29,.08)] ring-1 ring-white backdrop-blur-md"
-      initial={{ x: side * 90, opacity: 0, rotate: side * 14 }} animate={{ x: 0, opacity: 1, rotate: side * 6 }} transition={{ ...spring, delay: 0.08 }}>
+      initial={{ x: side * 130, opacity: 0, rotate: side * 12 }} animate={{ x: 0, opacity: 1, rotate: side * 6 }} transition={reduce ? { duration: 0 } : { duration: 0.95, ease: EASE, delay: 0.1 }}>
       <span className="relative block h-[172px] w-[126px] overflow-hidden rounded-[23px] bg-[#E6E2DA]">
         {src ? <Photo id={src} className="absolute inset-0" pos="50% 30%" eager /> : (
           <span className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(150deg,#EFE6D6,#D9DFD2)' }}><span className="serif text-[52px] text-[#5E6168]/70">{initials(name)}</span></span>
@@ -6390,47 +6552,52 @@ function MatchCard({ src, name, side }) {
     </motion.span>
   );
 }
-function MatchOverlay({ p, onMessage, onClose }) {
+function MatchOverlay({ p, onAction, onClose }) {
   const { profile } = useApp();
   const layer = useContext(LayerCtx);
-  const last = useRef(p); if (p) last.current = p; const q = p || last.current;
+  const reduce = useReducedMotion();
+  const [drink, setDrink] = useState('coffee');
+  useEffect(() => { if (!p) return undefined; setDrink('coffee'); const t = setTimeout(() => Haptics.success(), reduce ? 0 : 1500); return () => clearTimeout(t); }, [p, reduce]);
   if (!layer) return null;
-  const c = q ? compat(profile, q) : null;
+  const c = p ? compat(profile, p) : null;
+  const d = (v) => (reduce ? 0 : v);
+  const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#181A1D]';
   return createPortal(
     <AnimatePresence>
       {p && (
-        <motion.div key="mo" role="dialog" aria-modal="true" aria-label="Gleicher Rhythmus" className="ambient pointer-events-auto absolute inset-0 z-[90] flex flex-col items-center justify-center overflow-hidden px-8 text-center"
+        <motion.div key="mo" role="dialog" aria-modal="true" aria-label="Rhythmus-Match" className="ambient pointer-events-auto absolute inset-0 z-[90] flex flex-col items-center justify-center overflow-y-auto px-7 text-center"
+          style={{ paddingTop: 'var(--top)', paddingBottom: 'calc(var(--bot) + 8px)' }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
-          {[0, 1].map((i) => (
-            <motion.span key={i} aria-hidden className="pointer-events-none absolute left-1/2 top-[36%] -ml-[90px] -mt-[90px] h-[180px] w-[180px] rounded-full border border-[rgba(24,26,29,.18)]"
-              initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 3.6, opacity: [0, 0.9, 0] }} transition={{ duration: 1.6, ease: EASE, delay: i * 0.27 }} />
-          ))}
-          <div className="relative flex items-center justify-center gap-[38px]">
-            <svg aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -ml-[170px] -mt-[22px]" width="340" height="44" viewBox="0 0 340 44" fill="none">
+          <motion.span aria-hidden className="pointer-events-none absolute left-1/2 top-[30%] -ml-[170px] -mt-[170px] h-[340px] w-[340px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(169,188,159,.5), rgba(211,220,203,0) 66%)' }}
+            initial={{ opacity: 0, scale: reduce ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: d(1.0), duration: d(0.8), ease: EASE }} />
+          <div className="relative flex shrink-0 items-center justify-center gap-[38px]">
+            <svg aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-[1] -ml-[170px] -mt-[22px]" width="340" height="44" viewBox="0 0 340 44" fill="none">
               <motion.path d="M2 22 C 30 10, 50 34, 78 22 S 126 10, 146 22 L 156 22 L 162 9 L 170 37 L 177 4 L 184 33 L 190 22 L 196 22 C 216 10, 238 34, 262 22 S 310 10, 338 22"
-                stroke="#181A1D" strokeOpacity=".45" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
-                initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ delay: 0.35, duration: 1.2, ease: EASE }} />
+                stroke="#5E7158" strokeOpacity=".85" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"
+                initial={{ pathLength: reduce ? 1 : 0, opacity: reduce ? 1 : 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ delay: d(0.6), duration: d(0.95), ease: EASE }} />
             </svg>
             <MatchCard src={profile.photos[0]} name={profile.name} side={-1} />
-            <MatchCard src={q.photos[0]} name={q.name} side={1} />
-            <motion.span className="chrome rim absolute -bottom-[26px] left-1/2 -ml-[27px] flex h-[54px] w-[54px] items-center justify-center rounded-full" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ ...spring, delay: 0.5 }}>
-              <MetronomeA size={30} swing={1} />
-            </motion.span>
+            <MatchCard src={p.photos[0]} name={p.name} side={1} />
           </div>
-          <motion.h3 className="serif mt-9 text-[46px] leading-none" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.8, ease: EASE }}>Gleicher Rhythmus.</motion.h3>
-          <motion.p className="mt-3 text-[15.5px] leading-relaxed text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>
-            Du und {q.name} habt euch gegenseitig ausgewählt.
-          </motion.p>
-          <motion.div className="card mt-5 flex max-w-full items-center gap-3 rounded-[22px] py-2.5 pl-2.5 pr-4 text-left" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85 }}>
-            <span className="ink flex h-9 w-9 shrink-0 items-center justify-center rounded-full"><Activity size={16} /></span>
-            <span className="min-w-0">
-              <span className="tnum block text-[14px] font-semibold leading-tight">{c.score} % Rhythmus-Match</span>
-              <span className="block truncate text-[12.5px] text-[#5E6168]">{sharedLine(profile, q)}</span>
-            </span>
-          </motion.div>
-          <motion.div className="mt-9 flex w-full flex-col gap-2.5" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.95 }}>
-            <Press onClick={onMessage} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><CalendarPlus size={18} /> Erste Session vorschlagen</Press>
-            <Press onClick={onClose} className="card flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Weiter entdecken</Press>
+          <motion.p className="tnum mt-8 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#5E7158]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.15) }}>{c.score} % · {sharedLine(profile, p)}</motion.p>
+          <motion.h3 className="serif mt-2 text-[42px] leading-none" initial={{ opacity: 0, y: reduce ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(1.2), duration: 0.7, ease: EASE }}>Rhythmus-Match.</motion.h3>
+          <motion.p className="mt-2.5 text-[14.5px] leading-snug text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.35) }}>Du und {firstName(p.name) || p.name} habt euch gegenseitig ausgewählt.</motion.p>
+          <motion.div className="mt-6 flex w-full flex-col gap-2" initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(1.8), duration: 0.5, ease: EASE }}>
+            <div className="card flex items-center gap-2 rounded-[22px] p-3">
+              <Press scale={0.97} onClick={() => onAction('sunday_run', drink)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <span className={icon}>{drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}</span>
+                <span className="min-w-0 truncate text-[14.5px] font-semibold">Sunday Run + {DRINKS[drink].label}</span>
+              </Press>
+              <DrinkToggle value={drink} onChange={setDrink} text="Für den Sunday Run" />
+            </div>
+            {[[Sparkles, '7-Tage-Duo-Pact starten', 'duo_pact'], [Swords, 'Revier-Duell herausfordern', 'revier_duel']].map(([I, t, k]) => (
+              <Press key={k} scale={0.97} onClick={() => onAction(k)} className="card flex items-center gap-3 rounded-[22px] p-3 text-left">
+                <span className={icon}><I size={18} /></span>
+                <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{t}</span>
+                <ArrowRight size={16} className="shrink-0 text-[#8E9298]" />
+              </Press>
+            ))}
+            <button type="button" onClick={onClose} className="tap mt-1 h-[42px] w-full text-center text-[14px] font-semibold text-[#5E6168]">Weiter entdecken</button>
           </motion.div>
         </motion.div>
       )}
@@ -6475,7 +6642,7 @@ function MatchesTab({ active }) {
   const { profile, data, daily, like, pass, focusId, clearFocus, openUserActions, openFriends } = useApp();
   const [filters, setFilters] = useState(false);
   const actList = data && data.activities;
-  const lastEnd = useMemo(() => (actList || []).reduce((m, a) => { const s = +(a && a.start); if (!Number.isFinite(s)) return m; const e = s + Math.max(0, num0(a.min)) * 60000; return e > m ? e : m; }, 0), [actList]);
+  const lastEnd = useMemo(() => lastActivityEnd(actList), [actList]);
   const [now, setNow] = useState(() => Date.now());
   const since = now - lastEnd;
   const glow = lastEnd > 0 && since > -3600000 && since < 30 * 60000; // Afterglow: 30 Min nach dem Training
@@ -6510,7 +6677,7 @@ function MatchesTab({ active }) {
   return (
     <>
       <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 244px)' }}>
-        <UnlockCard className="mb-4" />
+        <UnlockCard className="mb-5" />
         {glow ? (
           <div role="status" className="mb-4 flex items-center gap-3 rounded-[24px] bg-[#D3DCCB] px-4 py-3 text-[#5E7158]">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/55"><Zap size={17} /></span>
@@ -6553,6 +6720,7 @@ function MatchesTab({ active }) {
           </motion.div>
         )}
       </AnimatePresence>
+      {!current && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 96px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.96) 28px, #F7F6F2)' }} />}
       {current && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 182px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.97) 30px, #F7F6F2 44px)' }} />}
       {current && (
         <div className="pointer-events-none absolute inset-x-0 z-[50] flex items-center justify-between px-6" style={{ bottom: 'calc(var(--bot) + 88px)' }}>
@@ -7886,7 +8054,7 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
     if (disabled || busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const el = ref.current; if (!el) return;
     Haptics.tap(); el.classList.add('holding'); clearTimeout(t.current);
-    t.current = setTimeout(() => { t.current = 0; fire(); }, 900);
+    t.current = setTimeout(() => { t.current = 0; fire(); }, 1000);
   };
   const up = () => { if (!t.current) return; clearTimeout(t.current); t.current = 0; if (ref.current) ref.current.classList.remove('holding'); };
   return (
@@ -7895,6 +8063,7 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
       onClick={(e) => { if (e.detail === 0 && !disabled && !busy) fire(); }}
       className={`sign relative flex h-[56px] w-full select-none items-center justify-center overflow-hidden rounded-full bg-[rgba(24,26,29,.07)] text-[15.5px] font-semibold text-[#181A1D] disabled:opacity-50 ${className}`}>
       <span className="flex items-center gap-2"><Signature size={18} /> {label}</span>
+      <svg className="sign-ring" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11.5" fill="none" stroke="rgba(169,188,159,.32)" strokeWidth="2.5" /><circle className="r" pathLength="1" cx="15" cy="15" r="11.5" fill="none" stroke="#A9BC9F" strokeWidth="2.5" strokeLinecap="round" transform="rotate(-90 15 15)" /></svg>
       <span className="sign-ink absolute inset-0 flex items-center justify-center gap-2 bg-[#181A1D] text-white" aria-hidden="true">
         {busy ? <Loader2 size={18} className="spin" /> : <Signature size={18} />} {label}
         <svg className="pointer-events-none absolute bottom-[9px] left-1/2 h-[10px] w-[120px] -translate-x-1/2" viewBox="0 0 120 10" fill="none"><path className="sign-path" pathLength="1" d="M2 7c10-8 16 4 24-1s10-5 16 0 12 2 18-2 10 4 18 1 14-4 22-1 10 2 18-1" stroke="rgba(255,255,255,.75)" strokeWidth="1.4" strokeLinecap="round" /></svg>
@@ -7906,7 +8075,7 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
 /* Pacts: verbindliche 1v1-Wetten unter Freund:innen (Supabase, RLS + Status-Trigger) */
 const PACT_TYPES = [{ value: 'sessions', label: 'Sessions' }, { value: 'km', label: 'Kilometer' }, { value: 'steps', label: 'Schritte' }];
 const PACT_PRESETS = { sessions: [2, 3, 4, 5], km: [10, 20, 30, 50], steps: [50000, 70000, 100000] };
-const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];
+const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Matcha', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];
 const DUEL_LINK = 'link';
 const pactVal = (type, v) => (type === 'km' ? `${de(num0(v))} km` : type === 'steps' ? `${Math.round(num0(v)).toLocaleString('de-DE')} Schritte` : `${Math.round(num0(v))} ${Math.round(num0(v)) === 1 ? 'Session' : 'Sessions'}`);
 const pactFromRow = (r) => {
@@ -7975,7 +8144,7 @@ function PactSheet({ open, onClose, vs = null }) {
       if (!code) { notify('Pact konnte nicht gesendet werden', Info); throw new Error('invite'); }
       Analytics.track(EV.DUEL_LINK_CREATED, { type, days });
       sendText(vsId, `Pact-Challenge: ${title} · Einsatz: ${st}. Nimmst du an? ${appUrl()}?duel=${code}`);
-      notify(`Pact an ${vsName} gesendet`, CircleCheck);
+      Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: vsName });
       onClose(); return;
     }
     if (opp === DUEL_LINK) {
@@ -7987,6 +8156,7 @@ function PactSheet({ open, onClose, vs = null }) {
       return;
     }
     await pacts.create({ opp, type, target, days, stake: st, title });
+    Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: firstName((byId(opp) || {}).name) });
     onClose();
   };
   const shareInvite = async () => {
@@ -8035,7 +8205,7 @@ function PactSheet({ open, onClose, vs = null }) {
             <div className="mt-2 flex flex-wrap gap-1.5">{PACT_PRESETS[type].map((v) => <Chip key={v} small active={target === v} onClick={() => setTarget(v)}>{pactVal(type, v)}</Chip>)}</div>
             <div className="mt-2 flex gap-1.5">{[3, 7, 14].map((d) => <Chip key={d} small active={days === d} onClick={() => setDays(d)}>{d} Tage</Chip>)}</div>
             <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Einsatz</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">{PACT_STAKES.map((s) => <Chip key={s} small active={!own.trim() && stake === s} onClick={() => { setStake(s); setOwn(''); }}>{s.replace('Verlierer ', '')}</Chip>)}</div>
+            <div className="mt-2 flex flex-wrap gap-1.5">{PACT_STAKES.map((s) => <Chip key={s} small active={!own.trim() && stake === s} onClick={() => { setStake(s); setOwn(''); const k = drinkOf(s); if (k) Scenes.play({ type: 'drink', kind: k, text: s }); }}>{s.replace('Verlierer ', '')}</Chip>)}</div>
             <Field className="mt-2" label="Eigener Einsatz (optional)" value={own} onChange={(e) => setOwn(e.target.value.slice(0, 80))} placeholder="z. B. Verlierer putzt die Laufschuhe" />
             <div className="mt-4 rounded-[20px] bg-[#F3F1EC] px-4 py-3 text-[13.5px] leading-snug text-[#3D4148]">
               <span className="font-semibold">{title}</span> gegen {opp === DUEL_LINK ? 'die Person, die deinen Link annimmt' : (vsId && opp === vsId ? vsName : firstName((byId(opp) || {}).name)) || 'deine:n Freund:in'} · {st}
@@ -8995,7 +9165,7 @@ function CadenceApp() {
     setTabState((cur) => { if (cur !== t) fx.tick(); return t; });
     setVisited((v) => (v.has(t) ? v : new Set([...v, t])));
   }, []);
-  const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose, draft: typeof opts.draft === 'string' ? opts.draft.slice(0, 300) : '' }), []);
+  const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose, pact: !!opts.pact, draft: typeof opts.draft === 'string' ? opts.draft.slice(0, 300) : '' }), []);
   const markRead = useCallback((id) => setData((d) => { const m = lastMsg(d.chats[id]); if (!m || ((d.reads || {})[id] || 0) >= m.ts) return d; return { ...d, reads: { ...d.reads, [id]: m.ts } }; }), [setData]);
 
   /* ── Sessions & Events ───────────────────────────────────────────────── */
@@ -9465,7 +9635,7 @@ function CadenceApp() {
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             {phase === 'app' && profile && data && (
               <>
-                <MessagesSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
+                <MessagesSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} pact={!!chat.pact} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
                 <EventSheet ev={eventSheet} onClose={() => setEventSheet(null)} />
                 <PlannedSheet open={planned} onClose={() => setPlanned(false)} />
                 <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
@@ -9476,7 +9646,13 @@ function CadenceApp() {
                     <ActivityLogger />
                   </div>
                 </Sheet>
-                <MatchOverlay p={match} onClose={() => setMatch(null)} onMessage={() => { const p = match; setMatch(null); setTimeout(() => openChat(p.id, { propose: true }), 280); }} />
+                <MatchOverlay p={match} onClose={() => setMatch(null)} onAction={(kind, drink) => {
+                  const p = match; setMatch(null); if (!p) return;
+                  Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind, where: 'match', drink: drink || 'none' });
+                  if (kind === 'sunday_run') { proposeSession(p.id, sundayIdea(drink)); Scenes.play({ type: 'drink', kind: drink, text: `Sunday Run + ${(DRINKS[drink] || DRINKS.coffee).label} vorgeschlagen` }); }
+                  if (kind === 'revier_duel') sendText(p.id, duelText(firstName(p.name)));
+                  setTimeout(() => openChat(p.id, kind === 'duo_pact' ? { pact: true } : {}), 280);
+                }} />
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
                 <DuelInviteSheet duel={duel} onClose={closeDuel} />
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
@@ -9484,6 +9660,7 @@ function CadenceApp() {
                 <CreateClubSheet />
                 <LiveSessionSheet open={liveOpen} onClose={() => setLiveOpen(false)} />
                 <WorkoutSheet act={workout} onClose={() => setWorkout(null)} />
+                <SceneHost />
               </>
             )}
             <Toast toast={toast} depth={depth} />
