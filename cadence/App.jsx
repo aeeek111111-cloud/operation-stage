@@ -21,6 +21,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, useMotionValue, useSpring, useTransform, animate, motionValue } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 import { BRAND } from './brand.js';
+import { Analytics, EV, bucket } from './analytics.js';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
   Clock, CalendarDays, CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer,
@@ -127,7 +128,7 @@ const A_BOX = { x: 340, y: 6, w: 372, h: 424 }; // Begrenzungsrahmen des „A“
 const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
 
 const C = {
-  bg: '#F7F6F2', bg2: '#EFEDE7', ink: '#181A1D', ink2: '#3D4148', mute: '#7E838A', faint: '#A7ABB1',
+  bg: '#F7F6F2', bg2: '#EFEDE7', ink: '#181A1D', ink2: '#3D4148', mute: '#686C72', faint: '#8E9298',
   hair: 'rgba(24,26,29,.08)', sand: '#E9DECB', sage: '#D3DCCB', sageInk: '#5E7158', green: '#34C759', blue: '#0A84FF',
 };
 const EASE = [0.22, 1, 0.36, 1]; // iOS-Sheet-Kurve
@@ -1379,6 +1380,35 @@ class CloudBackend extends DataService {
     return (Array.isArray(data) ? data : []).filter((x) => x && Number.isInteger(x.q) && Number.isInteger(x.r))
       .map((x) => ({ id: String(x.hex_id), q: x.q, r: x.r, mine: x.is_mine === true, friend: x.is_friend === true, owner: typeof x.owner_name === 'string' ? x.owner_name.slice(0, 60) : '', score: Number(x.score) || 0 }));
   }
+  /* Revier-Wache: gehaltene, bald verfallende und verlorene Reviere */
+  async territoryWatch() {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('territory_watch');
+    if (error) throw this._err(error);
+    return data && typeof data === 'object' ? data : null;
+  }
+  /* Duell-Link: Pact-Einladung für Menschen, die noch nicht befreundet sind */
+  async createDuelInvite(f) {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('create_duel_invite', {
+      p_title: String(f.title || 'Pact').slice(0, 80), p_target_type: ['sessions', 'km', 'steps'].includes(f.type) ? f.type : 'sessions',
+      p_target_value: clamp(num0(f.target) || 1, 1, 1000000), p_stake: String(f.stake || '').slice(0, 80) || PACT_STAKES[0], p_days: clamp(Math.round(num0(f.days)) || 7, 1, 31),
+    });
+    if (error) throw this._err(error);
+    return typeof data === 'string' && /^[a-f0-9]{12}$/.test(data) ? data : null;
+  }
+  async duelPreview(code) {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('duel_invite_preview', { p_code: code });
+    if (error) throw this._err(error);
+    return Array.isArray(data) && data[0] ? data[0] : null;
+  }
+  async redeemDuel(code) {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('redeem_duel_invite', { p_code: code });
+    if (error) { const x = this._err(error); x.reason = String(error.message || ''); throw x; }
+    return typeof data === 'string' ? data : null;
+  }
   async listPacts(uid) {
     const sb = await this.client();
     const { data, error } = await sb.from('pacts').select('*').or(`creator_id.eq.${uid},opponent_id.eq.${uid}`).neq('status', 'declined').order('created_at', { ascending: false }).limit(30);
@@ -1986,7 +2016,7 @@ const CSS = `
 .field:focus{border-color:rgba(24,26,29,.28);box-shadow:0 0 0 4px rgba(24,26,29,.06)}
 .field.err{border-color:rgba(255,59,48,.55);box-shadow:0 0 0 4px rgba(255,59,48,.08)}
 textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
-.cad input::placeholder,.cad textarea::placeholder{color:#A7ABB1}
+.cad input::placeholder,.cad textarea::placeholder{color:#686C72}
 .cad select{-webkit-appearance:none;appearance:none}
 .cad .leaflet-container{background:#EEEBE4;font:inherit;outline:0;-webkit-tap-highlight-color:transparent}
 .cad .leaflet-tile-pane{will-change:transform}
@@ -2179,7 +2209,7 @@ const SectionTitle = ({ children, action, onAction, sub }) => (
   <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
     <div className="min-w-0">
       <h2 className="text-[21px] font-semibold tracking-[-0.022em]">{children}</h2>
-      {sub && <p className="mt-0.5 text-[13px] text-[#7E838A]">{sub}</p>}
+      {sub && <p className="mt-0.5 text-[13px] text-[#686C72]">{sub}</p>}
     </div>
     {action && (
       <button type="button" onClick={onAction} className="tap flex shrink-0 items-center gap-0.5 pb-0.5 text-[14px] font-medium text-[#6C7178]">
@@ -2203,17 +2233,17 @@ function Field({ label, error, shake = 0, right, left, as = 'input', className =
   const ctl = useShake(shake);
   return (
     <motion.div className={className} animate={ctl}>
-      {label && <label htmlFor={id} className="mb-1.5 block px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]">{label}</label>}
+      {label && <label htmlFor={id} className="mb-1.5 block px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">{label}</label>}
       <div className="relative">
         <El id={id} aria-invalid={!!error} aria-describedby={error ? `${id}e` : undefined} className={`field ${error ? 'err' : ''} ${right ? 'pr-12' : ''}`} style={left ? { paddingLeft: 34 } : undefined} {...props} />
-        {left && <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[16px] font-semibold text-[#7E838A]">{left}</div>}
+        {left && <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[16px] font-semibold text-[#686C72]">{left}</div>}
         {right && <div className="absolute inset-y-0 right-1.5 flex items-center">{right}</div>}
       </div>
       <AnimatePresence initial={false}>
         {error ? (
           <motion.p key="e" id={`${id}e`} role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 px-1 text-[12.5px] font-medium text-[#D70015]">{error}</motion.p>
         ) : hint ? (
-          <motion.p key="h" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-1.5 px-1 text-[12.5px] text-[#7E838A]">{hint}</motion.p>
+          <motion.p key="h" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-1.5 px-1 text-[12.5px] text-[#686C72]">{hint}</motion.p>
         ) : null}
       </AnimatePresence>
     </motion.div>
@@ -2333,7 +2363,7 @@ function Sheet({ open, onClose, label, title, subtitle, left, right, header, foo
                   {left}
                   <div className="min-w-0 flex-1">
                     {title && <h2 className="truncate text-[19px] font-semibold tracking-[-0.02em]">{title}</h2>}
-                    {subtitle && <p className="truncate text-[12.5px] text-[#7E838A]">{subtitle}</p>}
+                    {subtitle && <p className="truncate text-[12.5px] text-[#686C72]">{subtitle}</p>}
                   </div>
                   {right !== undefined ? right : <IconBtn label={closeLabel} onClick={() => closeRef.current()} size={34} tone="soft"><X size={17} /></IconBtn>}
                 </div>
@@ -2638,7 +2668,7 @@ const ActDots = ({ act, total = 4 }) => (
 function PaceRingCard() {
   return (
     <div className="card frost rim flex h-full flex-col rounded-[26px] p-4">
-      <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#7E838A]">Dein Rhythmus</span>
+      <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#686C72]">Dein Rhythmus</span>
       <div className="relative mx-auto mt-2 h-[104px] w-[104px]">
         <svg viewBox="0 0 104 104" className="absolute inset-0 -rotate-90" aria-hidden="true">
           <circle cx="52" cy="52" r="44" fill="none" stroke={C.sage} strokeWidth="9" />
@@ -2646,7 +2676,7 @@ function PaceRingCard() {
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="tnum text-[26px] font-semibold leading-none tracking-[-0.03em]">5:24</span>
-          <span className="mt-0.5 text-[11px] text-[#7E838A]">/km Ø-Pace</span>
+          <span className="mt-0.5 text-[11px] text-[#686C72]">/km Ø-Pace</span>
         </div>
       </div>
       <span className="mt-auto flex items-center gap-1 text-[11.5px] font-medium text-[#5E7158]"><TrendingUp size={12} /> 14 s schneller</span>
@@ -2659,7 +2689,7 @@ function VerifiedCard() {
       <span className="chrome flex h-[28px] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold"><LiveDot size={6} /> Health aktiv</span>
       <span className="mt-4 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-[#F1EEE7]"><BadgeCheck size={30} className="text-[#181A1D]" /></span>
       <span className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">Verifiziertes Tempo</span>
-      <span className="mt-1 text-[11.5px] leading-snug text-[#7E838A]">Pace & Cadence direkt von deiner Uhr</span>
+      <span className="mt-1 text-[11.5px] leading-snug text-[#686C72]">Pace & Cadence direkt von deiner Uhr</span>
     </div>
   );
 }
@@ -2668,9 +2698,9 @@ function InviteCard() {
     <div className="card frost rim flex h-full flex-col items-end rounded-[26px] p-4 text-right">
       <div className="flex flex-row-reverse items-center gap-2">
         <Avatar src={P.lena} name="Lena" size={34} />
-        <span className="leading-tight"><span className="block text-[12.5px] font-semibold">Lena</span><span className="text-[10.5px] text-[#7E838A]">94 % Match</span></span>
+        <span className="leading-tight"><span className="block text-[12.5px] font-semibold">Lena</span><span className="text-[10.5px] text-[#686C72]">94 % Match</span></span>
       </div>
-      <span className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7E838A]">Einladung</span>
+      <span className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#686C72]">Einladung</span>
       <span className="serif mt-0.5 whitespace-nowrap text-[22px] leading-[1.02]">Sa · 09:00</span>
       <span className="mt-1 whitespace-nowrap text-[12px] text-[#3D4148]">6 km + Kaffee</span>
       <span className="ink mt-auto flex h-[32px] items-center justify-center gap-1 self-end rounded-full px-3.5 text-[12px] font-semibold"><Check size={13} className="bold" /> Zusagen</span>
@@ -2761,7 +2791,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <BrandTile id={w.id} size={featured ? 48 : 40} />
         <span className="min-w-0 flex-1">
           <span className={`block font-semibold tracking-[-0.01em] ${featured ? 'text-[16px]' : 'text-[15px]'}`}>{featured ? 'Apple Health & Apple Watch' : w.name}</span>
-          <span className="block truncate text-[12.5px] text-[#7E838A]">{featured ? 'Empfohlen · Pace, Cadence & Herzfrequenz' : w.sub}</span>
+          <span className="block truncate text-[12.5px] text-[#686C72]">{featured ? 'Empfohlen · Pace, Cadence & Herzfrequenz' : w.sub}</span>
         </span>
         <span className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border transition-colors ${on ? 'border-[#181A1D] bg-[#181A1D] text-white' : 'border-[rgba(24,26,29,.2)]'}`}>
           {on && <Check size={13} className="bold" />}
@@ -2810,7 +2840,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         {phase === 'done' && sel === value ? (
           <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={spring}
             className="card relative flex h-[54px] items-center justify-center gap-2.5 rounded-full text-[15.5px] font-semibold">
-            <LiveDot size={9} /> Health aktiv <span className="font-normal text-[#7E838A]">· {watchName(value)}</span>
+            <LiveDot size={9} /> Health aktiv <span className="font-normal text-[#686C72]">· {watchName(value)}</span>
           </motion.div>
         ) : (
           <Press onClick={connect} disabled={phase === 'connecting'} className="ink relative flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
@@ -2825,7 +2855,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
       {onDisconnect && value && phase === 'done' && (
         <button type="button" onClick={onDisconnect} className="tap mx-auto mt-3 block px-4 py-2 text-[14px] font-medium text-[#D70015]">Verbindung trennen</button>
       )}
-      <p className="mt-3 flex items-start gap-1.5 px-1 text-[11.5px] leading-snug text-[#A7ABB1]"><Lock size={12} className="mt-[1px] shrink-0" /> Nur Lesezugriff auf Trainings, Distanz, Kalorien & Herzfrequenz. Garmin, Whoop, Coros, Polar & Xiaomi kommen über Apple Health.</p>
+      <p className="mt-3 flex items-start gap-1.5 px-1 text-[11.5px] leading-snug text-[#686C72]"><Lock size={12} className="mt-[1px] shrink-0" /> Nur Lesezugriff auf Trainings, Distanz, Kalorien & Herzfrequenz. Garmin, Whoop, Coros, Polar & Xiaomi kommen über Apple Health.</p>
     </div>
   );
 }
@@ -2904,7 +2934,7 @@ function ActivityLogger() {
         </div>
         {(sport === 'strength' || sport === 'hybrid') && (
           <div className="mt-3 rounded-[18px] bg-[#F3F1EC] p-3">
-            <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#7E838A]"><Medal size={13} /> Gym-PR (optional)</p>
+            <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#686C72]"><Medal size={13} /> Gym-PR (optional)</p>
             <div className="noscroll -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">{PR_LIFTS.map((l) => <Chip key={l} small active={pr.label === l} onClick={() => { setPr((p) => ({ ...p, label: p.label === l ? '' : l })); setErr(''); }}>{l}</Chip>)}</div>
             <Field className="mt-2" label="Übung" value={pr.label} placeholder="z. B. Bankdrücken" onChange={(e) => { setPr((p) => ({ ...p, label: e.target.value.slice(0, 40) })); setErr(''); }} />
             <div className="mt-2 grid grid-cols-2 gap-2.5">
@@ -2931,10 +2961,10 @@ function ActivityLogger() {
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#F1EEE7]"><S.icon size={16} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}{x.rpe ? ` · ${de(x.rpe)}/10` : ''}</span>
-                  <span className="text-[12px] text-[#A7ABB1]">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
+                  <span className="text-[12px] text-[#686C72]">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
                 </span>
                 <span className="tnum text-[14.5px] font-semibold">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
-                <ChevronRight size={16} className="shrink-0 text-[#A7ABB1]" />
+                <ChevronRight size={16} className="shrink-0 text-[#8E9298]" />
               </button>
             );
           })}
@@ -2971,7 +3001,7 @@ function ModePicker({ value, onChange }) {
           );
         })}
       </div>
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-[13px] text-[#7E838A]"><ArrowLeftRight size={13} /> Jederzeit mit einem Tap änderbar</p>
+      <p className="mt-4 flex items-center justify-center gap-1.5 text-[13px] text-[#686C72]"><ArrowLeftRight size={13} /> Jederzeit mit einem Tap änderbar</p>
     </div>
   );
 }
@@ -3013,7 +3043,7 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
     <div className="ambient absolute inset-0 overflow-hidden" {...swipe.handlers}>
       <div className="absolute inset-x-0 z-[5] flex items-center justify-between px-5" style={{ top: 'calc(var(--top) + 6px)' }}>
         <span className="h-[34px]">{act >= 3 && <WatchPill watch={profile && profile.watch} onClick={() => setAct(3)} />}</span>
-        <button type="button" onClick={skip} className="tap h-[34px] px-2 text-[14px] font-medium text-[#7E838A]">{replay ? 'Schließen' : 'Überspringen'}</button>
+        <button type="button" onClick={skip} className="tap h-[34px] px-2 text-[14px] font-medium text-[#686C72]">{replay ? 'Schließen' : 'Überspringen'}</button>
       </div>
       <AnimatePresence mode="wait" initial={false}>
         {act === 1 && (
@@ -3033,7 +3063,7 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
                   </motion.span>
                 )}
                 {stage >= 5 && (
-                  <motion.span key="n" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-1 text-[13.5px] font-medium text-[#7E838A]">
+                  <motion.span key="n" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-1 text-[13.5px] font-medium text-[#686C72]">
                     Tippen oder wischen <ChevronRight size={15} />
                   </motion.span>
                 )}
@@ -3155,7 +3185,7 @@ function AppleSheet({ open, onClose, onDone }) {
                     autoComplete="given-name" placeholder="Dein Vorname" maxLength={24} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} />
                   <div className="card mt-3 flex items-center gap-3 rounded-[16px] px-4 py-3 text-left">
                     <EyeOff size={17} className="text-[#3D4148]" />
-                    <span className="flex-1"><span className="block text-[14px] font-medium">E-Mail-Adresse verbergen</span><span className="text-[12px] text-[#7E838A]">Weiterleitung über eine private Relay-Adresse</span></span>
+                    <span className="flex-1"><span className="block text-[14px] font-medium">E-Mail-Adresse verbergen</span><span className="text-[12px] text-[#686C72]">Weiterleitung über eine private Relay-Adresse</span></span>
                     <Check size={17} className="bold text-[#0A84FF]" />
                   </div>
                 </>
@@ -3173,7 +3203,7 @@ function AppleSheet({ open, onClose, onDone }) {
             </motion.div>
           )}
         </AnimatePresence>
-        <p className="mt-4 text-[11.5px] leading-snug text-[#A7ABB1]">Simulierter Ablauf im Prototyp – in der App-Store-Version übernimmt das „Mit Apple anmelden“ von iOS.</p>
+        <p className="mt-4 text-[11.5px] leading-snug text-[#686C72]">Simulierter Ablauf im Prototyp – in der App-Store-Version übernimmt das „Mit Apple anmelden“ von iOS.</p>
       </div>
     </Sheet>
   );
@@ -3212,6 +3242,8 @@ function AuthScreen({ onAuthed, restoring = false }) {
     setBusy(true);
     try {
       const b = view === 'register' ? await ds.register({ email: mail, password: pw }) : await ds.login({ email: mail, password: pw });
+      if (b && b.uid) Analytics.identify(b.uid);
+      Analytics.track(view === 'register' ? EV.SIGNUP_COMPLETED : EV.LOGIN_COMPLETED, { method: 'email' });
       onAuthed(b);
     } catch (x) {
       setBusy(false);
@@ -3245,7 +3277,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
               <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[16px] font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>
-              {!IS_NATIVE && <p id="apple-ios" className="mt-1.5 text-center text-[11.5px] font-medium text-[#A7ABB1]">In der iOS-App verfügbar</p>}
+              {!IS_NATIVE && <p id="apple-ios" className="mt-1.5 text-center text-[11.5px] font-medium text-[#686C72]">In der iOS-App verfügbar</p>}
               {err.apple && <p role="alert" className="mt-1.5 px-1 text-center text-[12.5px] font-medium text-[#D70015]">{err.apple}</p>}
               <Press onClick={() => go('register')} className="card mt-3 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
                 <Mail size={18} /> Mit E-Mail registrieren
@@ -3285,7 +3317,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
           )}
         </AnimatePresence>
       </motion.div>
-      <p className="mt-4 px-4 text-center text-[11.5px] leading-snug text-[#A7ABB1]">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
+      <p className="mt-4 px-4 text-center text-[11.5px] leading-snug text-[#686C72]">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
       <AppleSheet open={apple} onClose={() => setApple(false)} onDone={(b) => { setApple(false); onAuthed(b); }} />
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
     </div>
@@ -3335,13 +3367,13 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
       return (
         <div key={i} className={cls} role="status">
           <Skeleton className="absolute inset-0" />
-          <span className="absolute inset-0 flex items-center justify-center text-[12px] font-medium text-[#7E838A]">{big ? 'Wird optimiert …' : ''}</span>
+          <span className="absolute inset-0 flex items-center justify-center text-[12px] font-medium text-[#686C72]">{big ? 'Wird optimiert …' : ''}</span>
         </div>
       );
     }
     return (
       <button key={i} type="button" onClick={() => input.current && input.current.click()} disabled={busy || !first}
-        className={`${cls} tap flex flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-[rgba(24,26,29,.16)] bg-white/50 text-[#7E838A] ${first ? '' : 'opacity-60'}`}
+        className={`${cls} tap flex flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-[rgba(24,26,29,.16)] bg-white/50 text-[#686C72] ${first ? '' : 'opacity-60'}`}
         aria-label="Foto hinzufügen">
         {big ? <Camera size={26} /> : <Plus size={20} />}
         {big && <span className="text-[12.5px] font-medium">Foto hinzufügen</span>}
@@ -3352,7 +3384,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     <div>
       <div className="grid h-[236px] grid-cols-[1.45fr_1fr] grid-rows-2 gap-2.5">{[0, 1, 2].map((i) => slot(i, i === 0))}</div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <p className="mt-2 px-1 text-[12px] text-[#A7ABB1]">{photos.length === 1 ? 'Mindestens 1 Profilfoto erforderlich – zum Ersetzen erst ein neues hochladen. ' : !photos.length ? 'Mindestens 1 Foto ist Pflicht. ' : ''}Fotos werden auf deinem Gerät auf max. 900 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
+      <p className="mt-2 px-1 text-[12px] text-[#686C72]">{photos.length === 1 ? 'Mindestens 1 Profilfoto erforderlich – zum Ersetzen erst ein neues hochladen. ' : !photos.length ? 'Mindestens 1 Foto ist Pflicht. ' : ''}Fotos werden auf deinem Gerät auf max. 900 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
     </div>
   );
 }
@@ -3392,22 +3424,22 @@ function SportPace({ p, set }) {
   const g = p.goal;
   return (
     <div>
-      <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]">Sportarten</p>
+      <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">Sportarten</p>
       <div className="flex flex-wrap gap-2">
         {SPORT_KEYS.map((k) => <Chip key={k} active={p.sports.includes(k)} icon={SPORTS[k].icon} onClick={() => toggle(k)}>{SPORTS[k].label}</Chip>)}
       </div>
       <div className="card mt-5 rounded-[24px] p-4">
         <div className="flex items-baseline justify-between">
-          <span className="text-[13px] font-semibold text-[#7E838A]">Wohlfühl-Pace</span>
+          <span className="text-[13px] font-semibold text-[#686C72]">Wohlfühl-Pace</span>
           <span className="text-[12px] font-medium text-[#5E7158]">{paceLabel(p.pace)}</span>
         </div>
-        <p className="tnum mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em]">{paceStr(p.pace)}<span className="ml-1 text-[15px] font-medium text-[#7E838A]">/km</span></p>
+        <p className="tnum mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em]">{paceStr(p.pace)}<span className="ml-1 text-[15px] font-medium text-[#686C72]">/km</span></p>
         <div className="mt-3"><Slider value={p.pace} min={210} max={480} step={5} onChange={(v) => set({ pace: v })} label="Pace" valueText={`${paceStr(p.pace)} pro Kilometer`} /></div>
-        <div className="flex justify-between text-[11.5px] text-[#A7ABB1]"><span>3:30</span><span>8:00 /km</span></div>
+        <div className="flex justify-between text-[11.5px] text-[#686C72]"><span>3:30</span><span>8:00 /km</span></div>
       </div>
       <div className="card mt-3 rounded-[24px] p-4">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[13px] font-semibold text-[#7E838A]">Wochenziel</span>
+          <span className="text-[13px] font-semibold text-[#686C72]">Wochenziel</span>
           <Segmented small className="w-[160px]" label="Einheit des Wochenziels" value={g.type}
             onChange={(t) => set({ goal: t === 'km' ? { type: 'km', value: 42 } : { type: 'sessions', value: 4 } })}
             options={[{ value: 'km', label: 'Kilometer' }, { value: 'sessions', label: 'Sessions' }]} />
@@ -3432,11 +3464,11 @@ function PromptEditor({ value, onChange, idx, exclude, error }) {
           className="h-[42px] w-full rounded-[14px] bg-[#F3F1EC] pl-3.5 pr-9 text-[14px] font-semibold outline-none">
           {options.map((p) => <option key={p.q} value={p.q}>{p.q}{p.dating ? ' (nur Dating)' : ''}</option>)}
         </select>
-        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#7E838A]" />
+        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8E9298]" />
       </div>
       <textarea value={value.a} onChange={(e) => onChange({ ...value, a: e.target.value.slice(0, 140) })} rows={3} maxLength={140} aria-label={`Antwort auf: ${value.q}`}
         placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent px-1 text-[22px] leading-[1.15] outline-none ${error ? 'placeholder:text-[#D70015]/60' : ''}`} />
-      <div className="flex justify-between px-1 text-[11.5px] text-[#A7ABB1]"><span>{isDatingQ(value.q) ? 'Nur im Dating-Modus sichtbar' : 'Für alle sichtbar'}</span><span className="tnum">{value.a.length}/140</span></div>
+      <div className="flex justify-between px-1 text-[11.5px] text-[#686C72]"><span>{isDatingQ(value.q) ? 'Nur im Dating-Modus sichtbar' : 'Für alle sichtbar'}</span><span className="tnum">{value.a.length}/140</span></div>
     </div>
   );
 }
@@ -3468,8 +3500,8 @@ function UsernameField({ value, onChange, uid, onStatus, error, shake, current =
     <div>
       <Field label="Benutzername" value={value} left="@" placeholder="dein.name" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username"
         onChange={(e) => onChange(cleanUsername(e.target.value))} error={error} shake={shake}
-        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-[#7E838A]" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-[#6E8A66]" /> : st === 'taken' ? <X size={18} className="text-[#D70015]" /> : null}</span>} />
-      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-[12.5px] font-medium ${st === 'free' ? 'text-[#5E7A56]' : st === 'taken' ? 'text-[#D70015]' : 'text-[#7E838A]'}`}>{hint}</p>}
+        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-[#8E9298]" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-[#6E8A66]" /> : st === 'taken' ? <X size={18} className="text-[#D70015]" /> : null}</span>} />
+      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-[12.5px] font-medium ${st === 'free' ? 'text-[#5E7A56]' : st === 'taken' ? 'text-[#D70015]' : 'text-[#686C72]'}`}>{hint}</p>}
     </div>
   );
 }
@@ -3488,7 +3520,7 @@ function VerifyHuman({ verified, onVerified }) {
     return (
       <div className="card flex items-center gap-3 rounded-[22px] px-4 py-3">
         <HumanCheck size={28} />
-        <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">Als echter Mensch verifiziert</p><p className="text-[12.5px] text-[#7E838A]">Das Siegel erscheint neben deinem Namen.</p></div>
+        <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">Als echter Mensch verifiziert</p><p className="text-[12.5px] text-[#686C72]">Das Siegel erscheint neben deinem Namen.</p></div>
       </div>
     );
   }
@@ -3496,8 +3528,8 @@ function VerifyHuman({ verified, onVerified }) {
     <>
       <Press onClick={() => input.current && input.current.click()} disabled={busy} className="card flex w-full items-center gap-3 rounded-[22px] px-4 py-3 text-left">
         <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#E9EFE5] text-[#4E6248]">{busy ? <Loader2 size={18} className="spin" /> : <ScanFace size={20} />}</span>
-        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{busy ? 'Wird verifiziert …' : 'Als echten Menschen verifizieren'}</span><span className="block text-[12.5px] text-[#7E838A]">1 Selfie mit der Frontkamera · bleibt auf deinem Gerät</span></span>
-        {!busy && <ChevronRight size={17} className="text-[#A7ABB1]" />}
+        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{busy ? 'Wird verifiziert …' : 'Als echten Menschen verifizieren'}</span><span className="block text-[12.5px] text-[#686C72]">1 Selfie mit der Frontkamera · bleibt auf deinem Gerät</span></span>
+        {!busy && <ChevronRight size={17} className="text-[#8E9298]" />}
       </Press>
       <input ref={input} type="file" accept="image/*" capture="user" className="hidden" onChange={onFile} />
     </>
@@ -3553,7 +3585,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         <div className="flex h-[40px] items-center gap-2">
           {step > 1 ? <IconBtn label="Zurück" onClick={() => go(step - 1)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn>
             : <IconBtn label="Abmelden" onClick={onExit} size={36} tone="card"><X size={17} /></IconBtn>}
-          <span className="tnum flex-1 text-[13px] font-semibold text-[#7E838A]">Schritt {step} von 5</span>
+          <span className="tnum flex-1 text-[13px] font-semibold text-[#686C72]">Schritt {step} von 5</span>
           <WatchPill watch={profile.watch} onClick={() => go(4)} />
         </div>
         <div className="mt-3 flex gap-1.5" aria-hidden="true">
@@ -3584,7 +3616,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
               <div>
                 <SportPace p={profile} set={set} />
                 {err.sports && <p role="alert" className="mt-3 px-1 text-[13px] font-medium text-[#D70015]">{err.sports}</p>}
-                <p className="mb-2 mt-7 text-[16px] font-semibold">Körperdaten <span className="text-[13px] font-medium text-[#7E838A]">(Privat – nur für deine Berechnungen)</span></p>
+                <p className="mb-2 mt-7 text-[16px] font-semibold">Körperdaten <span className="text-[13px] font-medium text-[#686C72]">(Privat – nur für deine Berechnungen)</span></p>
                 <BodyDataForm p={profile} set={set} />
               </div>
             )}
@@ -3603,7 +3635,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
           {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? `${APP_NAME} starten` : step === 1 && !(profile.photos || []).length ? <><Camera size={18} /> Mindestens 1 Foto hinzufügen</> : <>Weiter <ArrowRight size={18} /></>}
         </Press>
-        {step === 4 && !profile.watch && <p className="mt-2 text-center text-[12px] text-[#A7ABB1]">Kann jederzeit später verbunden werden</p>}
+        {step === 4 && !profile.watch && <p className="mt-2 text-center text-[12px] text-[#686C72]">Kann jederzeit später verbunden werden</p>}
       </div>
     </div>
   );
@@ -3650,7 +3682,7 @@ function EventActions({ s, dark = false, onPass }) {
 function PassField({ k, v }) {
   return (
     <div className="min-w-0">
-      <span className="block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#A7ABB1]">{k}</span>
+      <span className="block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#686C72]">{k}</span>
       <span className="mt-0.5 block truncate text-[14.5px] font-semibold">{v}</span>
     </div>
   );
@@ -3689,7 +3721,7 @@ function EventPassSheet({ s, onClose }) {
             <div className="flex flex-col items-center px-5 pb-6 pt-2">
               <QR text={`${APP_NAME}:CHECKIN:${p.code}:${p.id}`} />
               <span className="tnum mt-3 font-mono text-[17px] font-semibold tracking-[0.22em]">{p.code}</span>
-              <span className="mt-1 text-[12px] text-[#7E838A]">Check-in-Code</span>
+              <span className="mt-1 text-[12px] text-[#686C72]">Check-in-Code</span>
             </div>
           </motion.div>
           </GlassTiltCard>
@@ -3713,8 +3745,8 @@ function SessionRow({ s, past }) {
         <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-[#F1EEE7]"><S.icon size={19} /></span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15.5px] font-semibold tracking-[-0.01em]">{s.title}</p>
-          <p className="mt-0.5 text-[12.5px] text-[#7E838A]">{longWhen(s.start)} · {countdown(s.start - Date.now())}</p>
-          <p className="mt-0.5 truncate text-[12.5px] text-[#7E838A]">{s.place}</p>
+          <p className="mt-0.5 text-[12.5px] text-[#686C72]">{longWhen(s.start)} · {countdown(s.start - Date.now())}</p>
+          <p className="mt-0.5 truncate text-[12.5px] text-[#686C72]">{s.place}</p>
         </div>
         <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={26} ring />)}</div>
       </div>
@@ -3734,13 +3766,13 @@ function PlannedSheet({ open, onClose }) {
         {up.map((s) => <SessionRow key={s.id} s={s} />)}
         {!up.length && (
           <div className="card flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
-            <CalendarDays size={30} className="text-[#7E838A]" />
+            <CalendarDays size={30} className="text-[#8E9298]" />
             <p className="serif mt-3 text-[28px] leading-[1.05]">Noch nichts geplant.</p>
             <p className="mt-2 text-[14px] leading-snug text-[#6C7178]">Sag bei einem Run in deiner Nähe zu oder schlag im Chat eine Session vor.</p>
             <Press onClick={() => { onClose(); setTab('community'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><MapIcon size={16} /> Runs entdecken</Press>
           </div>
         )}
-        {past.length > 0 && <p className="mt-3 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Vergangen</p>}
+        {past.length > 0 && <p className="mt-3 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Vergangen</p>}
         {past.map((s) => <SessionRow key={s.id} s={s} past />)}
       </div>
     </Sheet>
@@ -3851,7 +3883,7 @@ function TrendCurve({ metric, tr }) {
       )}
       {hover != null && w > 0 && (
         <div className="chrome pointer-events-none absolute -top-10 rounded-[12px] px-2.5 py-1 text-[11.5px] font-semibold" style={{ left: clamp(pts[hover][0] - 58, 0, w - 116), width: 116 }}>
-          <span className="block text-[10.5px] font-medium text-[#7E838A]">{dayOf(hover)}</span><span className="tnum">{fmt(hover)}</span>
+          <span className="block text-[10.5px] font-medium text-[#686C72]">{dayOf(hover)}</span><span className="tnum">{fmt(hover)}</span>
         </div>
       )}
     </div>
@@ -3876,8 +3908,8 @@ function SummaryCard() {
     <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.05 }} className="card rim mx-4 mt-4 rounded-[30px] p-[18px]">
       <div className="flex items-center justify-between">
         <span className="text-[15px] font-semibold">Tagesbilanz</span>
-        {connected ? <span className="flex items-center gap-1.5 text-[12px] text-[#7E838A]"><LiveDot size={6} /> Live · Apple Health{steps}</span>
-          : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[12px] font-medium text-[#7E838A]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Health verbinden</button>}
+        {connected ? <span className="flex items-center gap-1.5 text-[12px] text-[#686C72]"><LiveDot size={6} /> Live · Apple Health{steps}</span>
+          : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[12px] font-medium text-[#686C72]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Health verbinden</button>}
       </div>
       <div className="relative mt-3 flex items-center gap-4">
         <ActivityRings rings={rings} />
@@ -3886,8 +3918,8 @@ function SummaryCard() {
             <div key={r.key} className="flex items-center gap-2.5">
               <span className="h-[26px] w-[4px] rounded-full" style={{ background: `linear-gradient(${RING_COLORS[i][0]},${RING_COLORS[i][1]})` }} />
               <div className="leading-tight">
-                <span className="block text-[12px] text-[#7E838A]">{r.label}</span>
-                <span className="tnum text-[17px] font-semibold"><RollingNumber value={r.val} /><span className="text-[13px] font-medium text-[#7E838A]"> / {r.goal}</span></span>
+                <span className="block text-[12px] text-[#686C72]">{r.label}</span>
+                <span className="tnum text-[17px] font-semibold"><RollingNumber value={r.val} /><span className="text-[13px] font-medium text-[#686C72]"> / {r.goal}</span></span>
               </div>
             </div>
           ))}
@@ -3903,8 +3935,8 @@ function SummaryCard() {
           <div className="my-4 h-px bg-[rgba(24,26,29,.07)]" />
           <div className="flex items-center justify-between gap-3">
             <div className="leading-tight">
-              <span className="block text-[12px] text-[#7E838A]">{metric === 'pace' ? 'Ø-Pace · 14 Tage' : 'Ø-Cadence · 14 Tage'}</span>
-              <span className="tnum text-[24px] font-semibold tracking-[-0.02em]">{metric === 'pace' ? paceStr(tr.avgPace) : tr.avgCad}<span className="text-[13px] font-medium text-[#7E838A]">{metric === 'pace' ? ' /km' : ' spm'}</span></span>
+              <span className="block text-[12px] text-[#686C72]">{metric === 'pace' ? 'Ø-Pace · 14 Tage' : 'Ø-Cadence · 14 Tage'}</span>
+              <span className="tnum text-[24px] font-semibold tracking-[-0.02em]">{metric === 'pace' ? paceStr(tr.avgPace) : tr.avgCad}<span className="text-[13px] font-medium text-[#686C72]">{metric === 'pace' ? ' /km' : ' spm'}</span></span>
               <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[#E9EFE5] px-2 py-0.5 align-[3px] text-[11px] font-semibold text-[#4E6248]">
                 <TrendingUp size={11} /> {metric === 'pace' ? `${Math.max(0, tr.paceDelta)} s schneller` : `+${Math.max(0, tr.cadDelta)} spm`}
               </span>
@@ -3912,12 +3944,12 @@ function SummaryCard() {
             <Segmented small value={metric} onChange={setMetric} label="Kennzahl" options={[{ value: 'pace', label: 'Pace' }, { value: 'cad', label: 'Cadence' }]} className="w-[146px] shrink-0" />
           </div>
           <TrendCurve metric={metric} tr={tr} />
-          </>) : <p className="mt-3 px-1 text-[12.5px] leading-snug text-[#7E838A]">Die Pace-Kurve erscheint nach deinem ersten Lauf mit Distanz und Zeit.</p>}
+          </>) : <p className="mt-3 px-1 text-[12.5px] leading-snug text-[#686C72]">Die Pace-Kurve erscheint nach deinem ersten Lauf mit Distanz und Zeit.</p>}
         </>
       ) : (
         <div className="mt-4 rounded-[20px] bg-[#F3F1EC] p-4 text-center">
           <p className="text-[14px] font-semibold">{IS_NATIVE ? 'Ringe & Pace-Kurve kommen aus Apple Health.' : 'Noch keine Aktivität in dieser Woche.'}</p>
-          <p className="mt-1 text-[12.5px] leading-snug text-[#7E838A]">{IS_NATIVE ? 'Verbinde Apple Health – Apple Watch, Garmin, Whoop & Co. synchronisieren automatisch.' : 'Live-Smartwatch-Sync über Apple Health startet automatisch in der iOS-App. Hier trägst du Läufe ein oder importierst sie als .GPX.'}</p>
+          <p className="mt-1 text-[12.5px] leading-snug text-[#686C72]">{IS_NATIVE ? 'Verbinde Apple Health – Apple Watch, Garmin, Whoop & Co. synchronisieren automatisch.' : 'Live-Smartwatch-Sync über Apple Health startet automatisch in der iOS-App. Hier trägst du Läufe ein oder importierst sie als .GPX.'}</p>
           <Press onClick={openWatch} className="ink mx-auto mt-3 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
         </div>
       )}
@@ -4032,12 +4064,16 @@ function LiveSessionSheet({ open, onClose }) {
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
       setGps('search');
       try {
-        watchId.current = navigator.geolocation.watchPosition(onPos, (err) => setGps(err && err.code === 1 ? 'denied' : 'weak'), { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+        watchId.current = navigator.geolocation.watchPosition(onPos, (err) => {
+          const denied = !!(err && err.code === 1); setGps(denied ? 'denied' : 'weak');
+          if (denied) Analytics.track(EV.PERMISSION_RESULT, { kind: 'location', granted: false });
+        }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
       } catch { setGps('off'); }
     } else setGps('off');
     wakeLock.on(lock);
     starting.current = false;
     fx.sync(); setPaused(false); setConfirm(false); setPhase('live');
+    Analytics.track(EV.GPS_SESSION_STARTED, { sport, motion: motionOk });
   };
   const togglePause = () => {
     const s = S.current; if (!s) return;
@@ -4060,6 +4096,8 @@ function LiveSessionSheet({ open, onClose }) {
     const hx = chk && chk.ok ? hexesFromTrack(s.trk, s.sport, privZone.get(uid)) : [];
     setBusy(true);
     try { await addActivities([act], { label: `${sportOf(act.sport).label} gespeichert${km ? ` · ${de(km)} km` : ''}` }); } finally { setBusy(false); }
+    Analytics.track(EV.GPS_SESSION_FINISHED, { sport: s.sport, km: bucket(km, [1, 3, 5, 10, 21, 42]), min: bucket(secs / 60, [10, 20, 30, 60, 120]), hexes: hx.length, plausible: chk ? chk.ok : true });
+    if (chk && !chk.ok) Analytics.track(EV.TERRITORY_REJECTED, { sport: s.sport, share: chk.share, avg_over: chk.avg > (AVG_CAP[s.sport] || 45) });
     if (hx.length) claimHexes(hx, s.sport, uid, notify);
     else if (chk && !chk.ok) setTimeout(() => notify(chk.avg > (AVG_CAP[s.sport] || 45) ? `Keine Reviere: Ø ${de(Math.round(chk.avg * 10) / 10)} km/h ist für ${sportOf(s.sport).label} unrealistisch` : `Keine Reviere: ${Math.round(chk.share * 100)} % der Strecke schneller als ${SPEED_CAP[s.sport]} km/h`, Info), 1200);
     reset(); onClose();
@@ -4106,7 +4144,7 @@ function LiveSessionSheet({ open, onClose }) {
           <div className="card rim mt-3 rounded-[24px] p-4">
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0"><span className="block text-[14px] font-semibold">Gegen Freund laufen (Ghost)</span>
-                <span className="block truncate text-[12px] text-[#7E838A]">{ghost ? `${ghost.name} · ${paceStr(ghost.pace)} /km · ${ghost.src}` : 'Live-Vorsprung gegen echtes Tempo'}</span></span>
+                <span className="block truncate text-[12px] text-[#686C72]">{ghost ? `${ghost.name} · ${paceStr(ghost.pace)} /km · ${ghost.src}` : 'Live-Vorsprung gegen echtes Tempo'}</span></span>
               <Switch on={ghostOn} onChange={(v) => { Haptics.tap(); setGhostOn(v); }} label="Gegen Freund laufen (Ghost)" />
             </div>
             {ghostOn && <div className="noscroll -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1">{ghosts.map((g) => <Chip key={g.id} small active={!!ghost && ghost.id === g.id} onClick={() => setGhostId(g.id)}>{g.name} · {paceStr(g.pace)}</Chip>)}</div>}
@@ -4116,12 +4154,12 @@ function LiveSessionSheet({ open, onClose }) {
       ) : (
         <div className="relative px-5 pt-1">
           <p className="tnum text-[68px] font-semibold leading-none tracking-[-0.045em]" aria-live="off">{clockStr(secs)}</p>
-          <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#7E838A]">{paused ? <><Pause size={12} /> Pausiert</> : <><LiveDot size={6} /> Dauer</>}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#686C72]">{paused ? <><Pause size={12} /> Pausiert</> : <><LiveDot size={6} /> Dauer</>}</p>
           <div className="mt-5 grid grid-cols-2 gap-2.5">
             {tiles.map((x) => (
               <div key={x.k} className="card rim rounded-[22px] px-3.5 py-3">
-                <span className="block text-[12px] text-[#7E838A]">{x.k}</span>
-                <span className="tnum block text-[30px] font-semibold leading-tight tracking-[-0.03em]">{x.k === 'Kilometer' ? <RollingNumber value={x.v} /> : x.v}{x.u && <span className="ml-1 text-[13px] font-medium text-[#7E838A]">{x.u}</span>}</span>
+                <span className="block text-[12px] text-[#686C72]">{x.k}</span>
+                <span className="tnum block text-[30px] font-semibold leading-tight tracking-[-0.03em]">{x.k === 'Kilometer' ? <RollingNumber value={x.v} /> : x.v}{x.u && <span className="ml-1 text-[13px] font-medium text-[#686C72]">{x.u}</span>}</span>
               </div>
             ))}
           </div>
@@ -4133,7 +4171,7 @@ function LiveSessionSheet({ open, onClose }) {
               <div className="card rim mt-2.5 rounded-[22px] px-3.5 py-3">
                 <div className="flex items-center justify-between gap-2 text-[13px]">
                   <span className="tnum truncate font-semibold">{ahead ? `+${m} m vor` : `−${m} m hinter`} {ghost.name}</span>
-                  <span className="tnum shrink-0 text-[12px] text-[#7E838A]">Ghost {paceStr(pace)} /km</span>
+                  <span className="tnum shrink-0 text-[12px] text-[#686C72]">Ghost {paceStr(pace)} /km</span>
                 </div>
                 <div className="relative mt-2 h-[10px] overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]">
                   <span className="absolute inset-y-0 left-1/2 w-px bg-[rgba(24,26,29,.25)]" />
@@ -4144,19 +4182,19 @@ function LiveSessionSheet({ open, onClose }) {
               </div>
             );
           })()}
-          {!ghost && <button type="button" onClick={() => { Haptics.tap(); setGhostOn(true); }} className="tap mt-2.5 text-[12.5px] font-semibold text-[#7E838A]">+ Ghost-Pacer zuschalten</button>}
+          {!ghost && <button type="button" onClick={() => { Haptics.tap(); setGhostOn(true); }} className="tap mt-2.5 text-[12.5px] font-semibold text-[#686C72]">+ Ghost-Pacer zuschalten</button>}
           {gps === 'denied' && <p className="mt-3 rounded-[14px] bg-[#FDF3E7] px-3 py-2 text-[12.5px] text-[#8A5A1F]">Ohne Standortfreigabe zählen nur Zeit und Bewegungssensor-Schritte. Freigabe in den iOS-Einstellungen.</p>}
           <div className="mt-6 flex items-center justify-center gap-5">
             <Press scale={0.92} onClick={togglePause} aria-label={paused ? 'Weiter' : 'Pause'} className="soft flex h-[76px] w-[76px] items-center justify-center rounded-full">{paused ? <Play size={28} /> : <Pause size={28} />}</Press>
             <Press scale={0.92} onClick={() => setConfirm(true)} aria-label="Beenden" className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-[#D70015] text-white shadow-[0_12px_26px_-12px_rgba(215,0,21,.7)]"><Square size={24} fill="currentColor" /></Press>
           </div>
-          <p className="mt-2 text-center text-[12px] text-[#A7ABB1]">{paused ? 'Weiter' : 'Pause'} · Beenden</p>
+          <p className="mt-2 text-center text-[12px] text-[#686C72]">{paused ? 'Weiter' : 'Pause'} · Beenden</p>
           <AnimatePresence>
             {confirm && (
               <motion.div key="confirm" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.28, ease: EASE }}
                 className="card rim mt-5 rounded-[26px] p-4">
                 <p className="text-[16px] font-semibold">Training beenden?</p>
-                <p className="mt-0.5 text-[13px] text-[#7E838A]">{de(km, 2)} km · {clockStr(secs)} – wird gespeichert und analysiert.</p>
+                <p className="mt-0.5 text-[13px] text-[#686C72]">{de(km, 2)} km · {clockStr(secs)} – wird gespeichert und analysiert.</p>
                 <Press onClick={finish} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> Speichern & analysieren</>}</Press>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Press onClick={() => setConfirm(false)} className="soft flex h-[44px] items-center justify-center rounded-full text-[14px] font-semibold">Weiter trainieren</Press>
@@ -4220,8 +4258,8 @@ function WorkoutSheet({ act, onClose }) {
         <div className="card rim rounded-[26px] p-4">
           <div className="flex items-end justify-between gap-3">
             <div className="leading-tight">
-              <span className="block text-[12px] text-[#7E838A]">Anstrengung</span>
-              <span className="tnum text-[44px] font-semibold leading-none tracking-[-0.04em]">{de(r.effort)}<span className="text-[17px] font-medium text-[#7E838A]"> / 10</span></span>
+              <span className="block text-[12px] text-[#686C72]">Anstrengung</span>
+              <span className="tnum text-[44px] font-semibold leading-none tracking-[-0.04em]">{de(r.effort)}<span className="text-[17px] font-medium text-[#686C72]"> / 10</span></span>
             </div>
             <span className="mb-1 rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ background: `${r.zone.tone}1F`, color: r.zone.tone }}>{r.zone.name}</span>
           </div>
@@ -4231,13 +4269,13 @@ function WorkoutSheet({ act, onClose }) {
               return <span key={i} className="relative h-[8px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill * 100}%`, background: r.zone.tone }} /></span>;
             })}
           </div>
-          <div className="mt-1 flex justify-between text-[10.5px] text-[#A7ABB1]"><span>1 · locker</span><span>10 · maximal</span></div>
+          <div className="mt-1 flex justify-between text-[10.5px] text-[#686C72]"><span>1 · locker</span><span>10 · maximal</span></div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {tiles.map((x) => (
             <div key={x.k} className="card rim rounded-[20px] px-3 py-2.5">
-              <span className="block truncate text-[11.5px] text-[#7E838A]">{x.k}</span>
-              <span className="tnum block truncate text-[19px] font-semibold tracking-[-0.02em]">{x.v}{x.u && <span className="ml-0.5 text-[11px] font-medium text-[#7E838A]">{x.u}</span>}</span>
+              <span className="block truncate text-[11.5px] text-[#686C72]">{x.k}</span>
+              <span className="tnum block truncate text-[19px] font-semibold tracking-[-0.02em]">{x.v}{x.u && <span className="ml-0.5 text-[11px] font-medium text-[#686C72]">{x.u}</span>}</span>
             </div>
           ))}
         </div>
@@ -4246,12 +4284,12 @@ function WorkoutSheet({ act, onClose }) {
           <div className="card rim mt-3 flex items-center gap-3 rounded-[22px] p-4">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#181A1D] text-white"><Medal size={18} /></span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold">{a.prLabel} · {kgStr(a.prWeight)} × {Math.round(num0(a.prReps)) || 1}</span>
-              <span className="text-[12px] text-[#7E838A]">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{num0((profile.body || {}).weight_kg) > 30 ? ` · ${de(e1rm(a.prWeight, a.prReps) / num0(profile.body.weight_kg), 2)}× KG` : ''}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
+              <span className="text-[12px] text-[#686C72]">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{num0((profile.body || {}).weight_kg) > 30 ? ` · ${de(e1rm(a.prWeight, a.prReps) / num0(profile.body.weight_kg), 2)}× KG` : ''}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
             <span className="shrink-0 rounded-full bg-[rgba(24,26,29,.07)] px-2.5 py-1 text-[11.5px] font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
           </div>
         )}
         <div className="mt-3 rounded-[22px] bg-[#F3F1EC] p-4">
-          <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#7E838A]"><Sparkles size={13} /> Coach</p>
+          <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#686C72]"><Sparkles size={13} /> Coach</p>
           <p className="mt-1.5 text-[14.5px] leading-[1.45] text-[#2B2E33]">{r.note}</p>
         </div>
         {CLOUD && !done && (
@@ -4339,7 +4377,7 @@ function usePulse({ uid, active, notify, getFriends, onPeers }) {
     if (!CLOUD || !uid || !a || !r) return false;
     try {
       let url = '';
-      if (photo) { try { url = await ds.uploadProof(uid, photo); } catch { cb.current.notify('Foto-Upload fehlgeschlagen – bitte erneut versuchen', Info); return false; } }
+      if (photo) { try { url = await ds.uploadProof(uid, photo); Analytics.track(EV.PHOTO_UPLOADED, { kind: 'proof' }); } catch { cb.current.notify('Foto-Upload fehlgeschlagen – bitte erneut versuchen', Info); return false; } }
       const row = await ds.addPing(uid, { sport: a.sport, label: pulseLabel(a, r), kind: 'workout', effort: r.effort, ttl: PING_TTL.workout, photo: url });
       if (who.current !== uid) return false;
       if (row) setPings((ps) => [row, ...ps]);
@@ -4361,7 +4399,7 @@ function StreakBadge({ id }) {
   const s = app && app.pulse ? app.pulse.streaks[id] : null;
   if (!s) return null;
   return (
-    <span data-flame="" className={`tnum inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[11px] font-semibold ${s.lit ? 'bg-[#FFF0E3] text-[#A4501C]' : 'bg-[#F1EEE7] text-[#7E838A]'}`}
+    <span data-flame="" className={`tnum inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[11px] font-semibold ${s.lit ? 'bg-[#FFF0E3] text-[#A4501C]' : 'bg-[#F1EEE7] text-[#686C72]'}`}
       role="img" aria-label={`Gemeinsame Flamme: ${s.weeks} ${s.weeks === 1 ? 'Woche' : 'Wochen'}${s.lit ? '' : ', diese Woche noch offen'}`}>🔥 {s.weeks} Wo.</span>
   );
 }
@@ -4397,7 +4435,7 @@ function PulseCard() {
       {mine && (
         <div className="mt-3 flex items-center gap-2.5 rounded-[18px] bg-[#F3F1EC] px-3 py-2.5">
           {React.createElement(sportOf(mine.sport).icon, { size: 16, className: 'shrink-0' })}
-          <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{mine.label}</span><span className="text-[11.5px] text-[#7E838A]">Dein Status · noch {Math.max(1, Math.round((mine.exp - now) / 3600000))} Std. sichtbar</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{mine.label}</span><span className="text-[11.5px] text-[#686C72]">Dein Status · noch {Math.max(1, Math.round((mine.exp - now) / 3600000))} Std. sichtbar</span></span>
           <IconBtn label="Status entfernen" onClick={() => pulse.clearPlan()} size={30} tone="soft"><X size={14} /></IconBtn>
         </div>
       )}
@@ -4439,10 +4477,10 @@ function PulseCard() {
           <div key={x.id} data-pulse-row="" className="flex items-center gap-2.5 py-2">
             <Avatar src={me ? profile.photos[0] : p.photos[0]} name={me ? profile.name : p.name} size={36} />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold">{me ? 'Du' : firstName(p.name) || p.name}{!me && <StreakBadge id={x.uid} />}<I size={13} className="shrink-0 text-[#7E838A]" /><span className="text-[11.5px] font-normal text-[#A7ABB1]">{agoStr(x.at, now)}</span></span>
+              <span className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold">{me ? 'Du' : firstName(p.name) || p.name}{!me && <StreakBadge id={x.uid} />}<I size={13} className="shrink-0 text-[#8E9298]" /><span className="text-[11.5px] font-normal text-[#686C72]">{agoStr(x.at, now)}</span></span>
               <span className="tnum block truncate text-[12.5px] text-[#5E6168]">{x.label}</span>
             </span>
-            {me ? <span className="tnum shrink-0 text-[12px] text-[#7E838A]">{x.kudos.length ? `${x.kudos.length}× Respekt` : ''}</span>
+            {me ? <span className="tnum shrink-0 text-[12px] text-[#686C72]">{x.kudos.length ? `${x.kudos.length}× Respekt` : ''}</span>
               : <KudosButton on={on} count={x.kudos.length} onFire={(celebrate, el) => {
                 pulse.kudos(x.id);
                 if (celebrate && el) { const row = el.closest('[data-pulse-row]'); const f = row && row.querySelector('[data-flame]'); if (f) { f.classList.remove('flame-pop'); void f.offsetWidth; f.classList.add('flame-pop'); } }
@@ -4451,7 +4489,7 @@ function PulseCard() {
         );
       }) : (
         <div className="mt-1.5 flex items-center justify-between gap-3">
-          <p className="text-[12.5px] leading-snug text-[#7E838A]">{friendIds.length ? 'Abgeschlossene Trainings deiner Freund:innen erscheinen hier – gib Respekt mit einem Tap.' : 'Sobald Freund:innen trainieren, siehst du hier ihre Trainings und Pläne.'}</p>
+          <p className="text-[12.5px] leading-snug text-[#686C72]">{friendIds.length ? 'Abgeschlossene Trainings deiner Freund:innen erscheinen hier – gib Respekt mit einem Tap.' : 'Sobald Freund:innen trainieren, siehst du hier ihre Trainings und Pläne.'}</p>
           {!friendIds.length && <Press onClick={() => openFriends()} className="soft flex h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold"><UserPlus size={14} /> Finden</Press>}
         </div>
       )}
@@ -4507,7 +4545,7 @@ function RivalryCard({ className = '' }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2 text-[13px]">
           <span className="flex min-w-0 items-center gap-1 truncate font-semibold">{r.name}{lead && <Crown size={13} className="shrink-0 text-[#C98A2E]" aria-label="Führt" />}{r.id !== 'me' && <StreakBadge id={r.id} />}</span>
-          <span className="tnum shrink-0 font-semibold"><RollingNumber value={fmt(r)} />{sub(r) && <span className="ml-1 text-[11px] font-medium text-[#7E838A]">{sub(r)}</span>}</span>
+          <span className="tnum shrink-0 font-semibold"><RollingNumber value={fmt(r)} />{sub(r) && <span className="ml-1 text-[11px] font-medium text-[#686C72]">{sub(r)}</span>}</span>
         </div>
         <div className="mt-1 h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]">
           <motion.div className="h-full rounded-full" style={{ background: r.id === 'me' ? '#181A1D' : '#B9BCC1' }} initial={false} animate={{ width: `${clamp(val(r) / maxV, 0, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
@@ -4520,7 +4558,7 @@ function RivalryCard({ className = '' }) {
     <section className="card rim rounded-[30px] p-[18px]">
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-[15px] font-semibold"><Trophy size={15} /> Monats-Rivalität</span>
-        <span className="text-[12px] capitalize text-[#7E838A]">{monthName}</span>
+        <span className="text-[12px] capitalize text-[#686C72]">{monthName}</span>
       </div>
       <Segmented small value={cat} onChange={setCat} label="Kategorie" options={RIVAL_CATS} className="mt-3" />
       {opp ? (
@@ -4531,13 +4569,13 @@ function RivalryCard({ className = '' }) {
             <div className="mt-3">
               {sorted.slice(0, 6).map((r, i) => (
                 <div key={r.id} className={`flex items-center gap-2.5 py-1.5 text-[13px] ${r.id === 'me' ? 'font-semibold' : ''}`}>
-                  <span className="tnum w-5 text-center text-[12px] text-[#A7ABB1]">{i + 1}</span>
+                  <span className="tnum w-5 text-center text-[12px] text-[#686C72]">{i + 1}</span>
                   <Avatar src={r.photo} name={r.name} size={24} />
                   <span className="flex min-w-0 flex-1 items-center gap-1 truncate">{r.name}{r.id !== 'me' && <StreakBadge id={r.id} />}</span>
                   <span className="tnum shrink-0"><RollingNumber value={fmt(r)} /></span>
                 </div>
               ))}
-              {rank >= 6 && <p className="tnum mt-1 text-[12px] text-[#7E838A]">Du: Platz {rank + 1} · {fmt(me)}</p>}
+              {rank >= 6 && <p className="tnum mt-1 text-[12px] text-[#686C72]">Du: Platz {rank + 1} · {fmt(me)}</p>}
             </div>
           )}
           {open.length > 0 && <p className="mt-3 text-[12.5px] leading-snug text-[#8A5A1F]">🔥 Noch diese Woche aktiv werden, um eure Flamme mit {open.slice(0, 3).join(', ')} zu halten.</p>}
@@ -4546,7 +4584,7 @@ function RivalryCard({ className = '' }) {
         <>
           <div className="mt-4 grid grid-cols-3 gap-2">
             {[['Kilometer', `${de(me.m.km)}`], ['Schritte', Math.round(me.m.steps).toLocaleString('de-DE')], ['Bestpace', me.m.bestPace ? paceStr(me.m.bestPace) : '–']].map(([k, v]) => (
-              <div key={k} className="rounded-[18px] bg-[#F3F1EC] px-3 py-2.5"><span className="block text-[11.5px] text-[#7E838A]">{k}</span><span className="tnum text-[18px] font-semibold">{v}</span></div>
+              <div key={k} className="rounded-[18px] bg-[#F3F1EC] px-3 py-2.5"><span className="block text-[11.5px] text-[#686C72]">{k}</span><span className="tnum text-[18px] font-semibold">{v}</span></div>
             ))}
           </div>
           <Press onClick={() => openFriends()} className="ink mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><AtSign size={16} /> Freund:in per @Name herausfordern</Press>
@@ -4685,7 +4723,7 @@ function ClubHub() {
       <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
         <div className="min-w-0">
           <h2 className="text-[21px] font-semibold tracking-[-0.022em]">Communities & Events</h2>
-          <p className="mt-0.5 truncate text-[13px] text-[#7E838A]">Clubs, Races & Gyms nahe {profile.city || 'dir'}</p>
+          <p className="mt-0.5 truncate text-[13px] text-[#686C72]">Clubs, Races & Gyms nahe {profile.city || 'dir'}</p>
         </div>
         <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[13.5px] font-semibold"><Plus size={15} /> Club</Press>
       </div>
@@ -4699,7 +4737,7 @@ function ClubHub() {
         {!list.length && (
           <div className="card flex h-[196px] w-full shrink-0 flex-col items-center justify-center gap-1.5 rounded-[28px] px-6 text-center">
             <p className="text-[15px] font-semibold">{f === 'private' ? 'Noch keine privaten Clubs' : 'Hier ist noch nichts'}</p>
-            <p className="text-[12.5px] leading-snug text-[#7E838A]">Gründe deinen eigenen Club – offen, auf Anfrage oder privat per Einladungslink.</p>
+            <p className="text-[12.5px] leading-snug text-[#686C72]">Gründe deinen eigenen Club – offen, auf Anfrage oder privat per Einladungslink.</p>
             <Press onClick={() => hub.setCreating(true)} className="ink mt-2 flex h-[38px] items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold"><Plus size={15} /> Club gründen</Press>
           </div>
         )}
@@ -4719,9 +4757,9 @@ async function shareClub(c, notify) {
 
 const ClubFact = ({ icon: I, label, value, sub, href }) => (
   <div className="card flex min-h-[96px] min-w-0 flex-col rounded-[20px] p-3.5">
-    <span className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]"><I size={13} /> {label}</span>
+    <span className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]"><I size={13} /> {label}</span>
     <span className="mt-1 line-clamp-3 break-words text-[14.5px] font-semibold leading-snug">{value}</span>
-    {sub && <span className="mt-0.5 text-[11.5px] leading-snug text-[#7E838A]">{sub}</span>}
+    {sub && <span className="mt-0.5 text-[11.5px] leading-snug text-[#686C72]">{sub}</span>}
     {href && <a href={href} target="_blank" rel="noopener noreferrer" className="mt-auto pt-1.5 text-[12.5px] font-semibold" style={{ color: C.blue }}>In Karten öffnen</a>}
   </div>
 );
@@ -4834,7 +4872,7 @@ function ClubSheet() {
         </div>
         {owner && (
           <div className="mt-6">
-            <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]">Offene Anfragen ({pending.length})</p>
+            <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">Offene Anfragen ({pending.length})</p>
             {pending.length ? pending.map((x) => {
               const p = who(x.user);
               return (
@@ -4842,13 +4880,13 @@ function ClubSheet() {
                   <Avatar src={(p.photos || [])[0]} name={p.name || '?'} size={40} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-semibold">{p.name || `${APP_NAME}-Mitglied`}</p>
-                    {p.username && <p className="truncate text-[12.5px] text-[#7E838A]">@{p.username}</p>}
+                    {p.username && <p className="truncate text-[12.5px] text-[#686C72]">@{p.username}</p>}
                   </div>
                   <Press scale={0.94} onClick={act(async () => { await hub.reject(c, x.user); notify('Anfrage abgelehnt', X); })} className="soft flex h-[34px] shrink-0 items-center rounded-full px-3 text-[13px] font-semibold">Ablehnen</Press>
                   <Press scale={0.94} onClick={act(async () => { await hub.accept(c, x.user); fx.sync(); notify(`${p.name || 'Neues Mitglied'} ist jetzt dabei`, UserCheck); })} className="ink flex h-[34px] shrink-0 items-center rounded-full px-3 text-[13px] font-semibold">Annehmen</Press>
                 </div>
               );
-            }) : <p className="px-1 text-[13px] text-[#7E838A]">Keine offenen Anfragen.</p>}
+            }) : <p className="px-1 text-[13px] text-[#686C72]">Keine offenen Anfragen.</p>}
           </div>
         )}
       </div>
@@ -4859,7 +4897,7 @@ function ClubSheet() {
 const CLUB_KINDS = [{ id: 'run_club', label: 'Run Club' }, { id: 'race', label: 'Race / Event' }, { id: 'gym', label: 'Gym / Kurs' }, { id: 'community', label: 'Community' }];
 const ClubSwitch = ({ title, sub, on, onChange, disabled = false }) => (
   <div className="flex items-center justify-between gap-3 border-b border-[rgba(24,26,29,.06)] px-4 py-3 last:border-b-0">
-    <span className="min-w-0"><span className="block text-[15px] font-semibold">{title}</span><span className="block text-[12.5px] leading-snug text-[#7E838A]">{sub}</span></span>
+    <span className="min-w-0"><span className="block text-[15px] font-semibold">{title}</span><span className="block text-[12.5px] leading-snug text-[#686C72]">{sub}</span></span>
     <Switch on={on} onChange={onChange} label={title} disabled={disabled} />
   </div>
 );
@@ -4875,7 +4913,7 @@ function CreateClubSheet() {
   const fail = (k, t) => { setErr({ k, t }); setShake((n) => n + 1); };
   const e = (k) => (err && err.k === k ? err.t : null);
   const sh = (k) => (err && err.k === k ? shake : 0);
-  const label = 'mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]';
+  const label = 'mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]';
   const submit = async () => {
     if (busy) return;
     const name = f.name.trim().replace(/\s+/g, ' '); const ig = f.ig.trim().replace(/^@/, '');
@@ -4970,7 +5008,7 @@ function PeopleCard() {
       <div className="card rim mx-4 rounded-[28px] py-4">
         <div className="px-4">
           <p className="text-[15px] font-semibold">Neue Leute</p>
-          <p className="text-[12px] text-[#7E838A]">Echte {APP_NAME}-Mitglieder{profile.city ? ` · ${profile.city}` : ''}</p>
+          <p className="text-[12px] text-[#686C72]">Echte {APP_NAME}-Mitglieder{profile.city ? ` · ${profile.city}` : ''}</p>
         </div>
         <div className="noscroll mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4">
           {list.map((p) => {
@@ -4985,7 +5023,7 @@ function PeopleCard() {
                   </Press>
                 </div>
                 <p className="mt-2 max-w-full truncate text-[12.5px] font-semibold">{firstName(p.name) || p.name}{p.age ? `, ${p.age}` : ''}</p>
-                <p className="flex items-center gap-1 text-[11px] text-[#7E838A]"><S.icon size={10} /> {S.short}</p>
+                <p className="flex items-center gap-1 text-[11px] text-[#686C72]"><S.icon size={10} /> {S.short}</p>
               </div>
             );
           })}
@@ -5005,7 +5043,7 @@ function ChallengeCard({ onOpen }) {
     <Press scale={0.985} onClick={onOpen} className="card rim mx-4 mt-3 block w-[calc(100%-32px)] rounded-[28px] p-4 text-left">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-2 text-[15px] font-semibold"><Trophy size={17} /> Rhythm Week</span>
-        <span className="text-[12px] text-[#7E838A]">noch {daysLeft} {daysLeft === 1 ? 'Tag' : 'Tage'}</span>
+        <span className="text-[12px] text-[#686C72]">noch {daysLeft} {daysLeft === 1 ? 'Tag' : 'Tage'}</span>
       </div>
       <p className="mt-1 text-[13px] text-[#6C7178]">Schaffe dein Wochenziel – {goalStr(g)}.</p>
       <div className="mt-3 h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]">
@@ -5028,7 +5066,7 @@ function ChallengeSheet({ open, onClose }) {
       <div className="px-4">
         {rows.map((r, i) => (
           <div key={r.id} className={`flex items-center gap-3 rounded-[18px] px-3 py-2.5 ${r.me ? 'bg-white shadow-[0_6px_18px_-10px_rgba(24,26,29,.3)]' : ''}`}>
-            <span className="tnum w-5 text-[14px] font-semibold text-[#7E838A]">{i + 1}</span>
+            <span className="tnum w-5 text-[14px] font-semibold text-[#686C72]">{i + 1}</span>
             <Avatar src={r.src} name={r.name} size={38} />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">{r.name}{r.me && ' (du)'}{!r.me && <StreakBadge id={r.id} />}</p>
@@ -5039,7 +5077,7 @@ function ChallengeSheet({ open, onClose }) {
             <span className="tnum w-16 text-right text-[13.5px] font-semibold">{de(r.km)} km</span>
           </div>
         ))}
-        <p className="mt-4 px-2 text-[12.5px] leading-snug text-[#7E838A]">{rows.length > 1 ? `Echte Wochen-Kilometer deiner Freund:innen aus ${APP_NAME} – gemessen an deinem Wochenziel.` : 'Füge Freund:innen per @Name hinzu, um sie in deiner Rhythm Week zu sehen.'}</p>
+        <p className="mt-4 px-2 text-[12.5px] leading-snug text-[#686C72]">{rows.length > 1 ? `Echte Wochen-Kilometer deiner Freund:innen aus ${APP_NAME} – gemessen an deinem Wochenziel.` : 'Füge Freund:innen per @Name hinzu, um sie in deiner Rhythm Week zu sehen.'}</p>
       </div>
     </Sheet>
   );
@@ -5066,12 +5104,13 @@ function HomeTab() {
         </IconBtn>
       </div>
       <div className="mt-5 px-5">
-        <p className="text-[14px] font-medium text-[#7E838A]">{greeting()}, {firstName(profile.name) || 'du'} · {longDate()}</p>
+        <p className="text-[14px] font-medium text-[#686C72]">{greeting()}, {firstName(profile.name) || 'du'} · {longDate()}</p>
         <h1 className="text-[36px] font-bold leading-[1.05] tracking-[-0.035em]">Heute</h1>
       </div>
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
       <SummaryCard />
       <AthleteIndexCard className="mx-4 mt-4" watch />
+      <TerritoryWatchCard className="mx-4 mt-4" />
       <ProofStrip />
       <PulseCard />
       <RivalryCard className="mx-4 mt-4" />
@@ -5085,7 +5124,7 @@ function HomeTab() {
       )}
       <PeopleCard />
       <ChallengeCard onOpen={() => setChallenge(true)} />
-      <div className="mt-12 flex flex-col items-center gap-2 pb-2 text-[#A7ABB1]">
+      <div className="mt-12 flex flex-col items-center gap-2 pb-2 text-[#686C72]">
         <Wordmark height={11} color="#A7ABB1" />
         <p className="serif text-[17px]">{BRAND.TAGLINE}</p>
       </div>
@@ -5388,7 +5427,7 @@ function PeopleStack({ ids, size = 28, max = 4 }) {
   return (
     <span className="flex items-center">
       <span className="flex -space-x-2">{ids.slice(0, max).map((id) => { const p = PEERS.get(id); return <Avatar key={id} src={p ? p.photos[0] : faceSrc(id)} name={p ? p.name : FACES[id] || ''} size={size} ring />; })}</span>
-      {extra > 0 && <span className="tnum ml-1.5 text-[12px] font-semibold text-[#7E838A]">+{extra}</span>}
+      {extra > 0 && <span className="tnum ml-1.5 text-[12px] font-semibold text-[#686C72]">+{extra}</span>}
     </span>
   );
 }
@@ -5403,11 +5442,11 @@ function PreviewCard({ ev, onClose, onOpen }) {
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 text-left">
         <span className="relative h-[58px] w-[58px] shrink-0 overflow-hidden rounded-[16px] bg-[#E6E2DA]"><Photo id={ev.img} className="absolute inset-0" /></span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#7E838A]"><S.icon size={12} /> {S.label}{ev.mine && ' · Deine Session'}</span>
+          <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#686C72]"><S.icon size={12} /> {S.label}{ev.mine && ' · Deine Session'}</span>
           <span className="block truncate text-[16.5px] font-semibold tracking-[-0.015em]">{ev.title}</span>
           <span className="block truncate text-[12.5px] text-[#6C7178]">{shortWhen(ev.start)} · {fmtDist(ev.away)} entfernt</span>
         </span>
-        <ChevronRight size={18} className="shrink-0 text-[#A7ABB1]" />
+        <ChevronRight size={18} className="shrink-0 text-[#8E9298]" />
       </button>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <span className="rounded-full bg-[#F1EEE7] px-2.5 py-1 text-[11.5px] font-semibold">{ev.pace}</span>
@@ -5415,7 +5454,7 @@ function PreviewCard({ ev, onClose, onOpen }) {
         {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-[#F3EADB] px-2.5 py-1 text-[11.5px] font-semibold text-[#8A6A3D]"><Coffee size={12} /> Post-Run-Coffee</span>}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-[12px] text-[#7E838A]">{ev.going}/{ev.max}</span></span>
+        <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-[12px] text-[#686C72]">{ev.going}/{ev.max}</span></span>
         <Press onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-[14px] font-semibold ${ev.joined ? 'bg-[#E9EFE5] text-[#4E6248]' : 'ink'}`}>
           {ev.joined ? <><Check size={15} className="bold" /> Dabei</> : 'Dabei'}
         </Press>
@@ -5447,7 +5486,7 @@ function EventSheet({ ev, onClose }) {
   return (
     <Sheet open={!!ev} onClose={onClose} label={e.title} header={
       <div className="flex items-center justify-between px-4 pb-1 pt-0.5">
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#7E838A]"><S.icon size={14} /> {S.label}{mine ? ' · Deine Session' : ''}</span>
+        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#686C72]"><S.icon size={14} /> {S.label}{mine ? ' · Deine Session' : ''}</span>
         <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
       </div>
     }>
@@ -5464,12 +5503,12 @@ function EventSheet({ ev, onClose }) {
           {[[/km/.test(e.dist || '') ? 'Distanz' : 'Dauer', e.dist || `${e.dur || 60} min`],
             e.sport === 'run' || e.sport === 'trail' ? ['Pace-Gruppe', e.pace] : e.sport === 'bike' ? ['Tempo', e.pace] : ['Freie Plätze', String(Math.max(0, (e.max || 0) - going))],
             ['Level', e.level]].map(([k, v]) => (
-            <div key={k} className="card rounded-[18px] px-2 py-2.5"><span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">{k}</span><span className="mt-0.5 block truncate text-[13.5px] font-semibold">{v}</span></div>
+            <div key={k} className="card rounded-[18px] px-2 py-2.5"><span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">{k}</span><span className="mt-0.5 block truncate text-[13.5px] font-semibold">{v}</span></div>
           ))}
         </div>
         <div className="card mt-3 flex items-center gap-3 rounded-[20px] p-3">
           <Avatar src={host.src} name={host.name} size={40} />
-          <div className="min-w-0 flex-1"><p className="text-[12px] text-[#7E838A]">Host</p><p className="truncate text-[15px] font-semibold">{host.name}</p></div>
+          <div className="min-w-0 flex-1"><p className="text-[12px] text-[#686C72]">Host</p><p className="truncate text-[15px] font-semibold">{host.name}</p></div>
           {e.away != null && <span className="flex items-center gap-1 text-[12.5px] text-[#6C7178]"><MapPin size={13} /> {fmtDist(e.away)}</span>}
         </div>
         <p className="mt-3 px-1 text-[14.5px] leading-relaxed text-[#3D4148]">{e.desc}</p>
@@ -5492,7 +5531,7 @@ function EventSheet({ ev, onClose }) {
         <div className="mt-3"><EventActions s={asSession} onPass={joined ? undefined : () => joinEvent({ ...e, place }, { openPass: true })} /></div>
         {friendIds.length > 0 && e.start > Date.now() && (
           <div className="mt-5">
-            <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Freund:innen einladen</p>
+            <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Freund:innen einladen</p>
             <div className="noscroll -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
               {friendIds.map((fid) => {
                 const p = byId(fid); if (!p) return null; const sent = invited.includes(fid);
@@ -5545,17 +5584,17 @@ function CreateEventSheet({ at, onClose, onCreate }) {
       <div className="flex flex-col gap-4 px-4 pb-4">
         <Field label="Titel" value={f.title} onChange={(e) => set({ title: e.target.value.slice(0, 40) })} error={err && err.includes('Titel') ? err : null} shake={shake} placeholder="z. B. Sunrise Run" />
         <div>
-          <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]">Sport</p>
+          <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">Sport</p>
           <div className="flex flex-wrap gap-2">{SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k, dist: k === 'run' || k === 'trail' ? '8 km' : k === 'bike' ? '40 km' : '60 min' })}>{SPORTS[k].short}</Chip>)}</div>
         </div>
         {paceBased && (
           <div className="card rounded-[22px] p-4">
-            <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#7E838A]">Pace-Gruppe</span><span className="tnum text-[17px] font-semibold">{paceStr(f.pace - 10)}–{paceStr(f.pace + 10)} /km</span></div>
+            <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#686C72]">Pace-Gruppe</span><span className="tnum text-[17px] font-semibold">{paceStr(f.pace - 10)}–{paceStr(f.pace + 10)} /km</span></div>
             <Slider value={f.pace} min={220} max={470} step={5} onChange={(v) => set({ pace: v })} label="Pace-Gruppe" valueText={`${paceStr(f.pace)} pro Kilometer`} />
           </div>
         )}
         <div>
-          <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#7E838A]">Wann</p>
+          <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">Wann</p>
           <div className="noscroll -mx-4 flex gap-2 overflow-x-auto px-4">{days.map((d) => <Chip key={d.i} small active={f.day === d.i} onClick={() => set({ day: d.i })}>{d.label}</Chip>)}</div>
           <div className="mt-3 flex gap-3">
             <Field className="flex-1" label="Uhrzeit" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} error={err && !err.includes('Titel') ? err : null} shake={err && !err.includes('Titel') ? shake : 0} />
@@ -5564,7 +5603,7 @@ function CreateEventSheet({ at, onClose, onCreate }) {
         </div>
         <Field label="Treffpunkt (optional)" value={f.place} onChange={(e) => set({ place: e.target.value.slice(0, 48) })} placeholder="z. B. Am Brunnen, Haupteingang" />
         <div className="card flex items-center justify-between rounded-[20px] px-4 py-3">
-          <span><span className="block text-[15px] font-semibold">Teilnehmer</span><span className="text-[12.5px] text-[#7E838A]">inklusive dir</span></span>
+          <span><span className="block text-[15px] font-semibold">Teilnehmer</span><span className="text-[12.5px] text-[#686C72]">inklusive dir</span></span>
           <span className="flex items-center gap-3">
             <IconBtn label="Weniger" tone="soft" size={34} onClick={() => set({ max: Math.max(2, f.max - 1) })}><Minus size={16} /></IconBtn>
             <span className="tnum w-6 text-center text-[17px] font-semibold">{f.max}</span>
@@ -5572,7 +5611,7 @@ function CreateEventSheet({ at, onClose, onCreate }) {
           </span>
         </div>
         <div className="card flex items-center justify-between rounded-[20px] px-4 py-3">
-          <span className="flex items-center gap-2.5"><Coffee size={18} /><span><span className="block text-[15px] font-semibold">Post-Run-Coffee</span><span className="text-[12.5px] text-[#7E838A]">Danach gemeinsam Kaffee</span></span></span>
+          <span className="flex items-center gap-2.5"><Coffee size={18} /><span><span className="block text-[15px] font-semibold">Post-Run-Coffee</span><span className="text-[12.5px] text-[#686C72]">Danach gemeinsam Kaffee</span></span></span>
           <Switch on={f.coffee} onChange={(v) => set({ coffee: v })} label="Post-Run-Coffee" />
         </div>
       </div>
@@ -5588,7 +5627,7 @@ function EventListRow({ ev, onOpen }) {
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-[18px] bg-[#E6E2DA]"><Photo id={ev.img} className="absolute inset-0" /></span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1 text-[11.5px] font-semibold text-[#7E838A]"><S.icon size={12} /> {shortWhen(ev.start)}</span>
+          <span className="flex items-center gap-1 text-[11.5px] font-semibold text-[#686C72]"><S.icon size={12} /> {shortWhen(ev.start)}</span>
           <span className="block truncate text-[15.5px] font-semibold tracking-[-0.01em]">{ev.title}</span>
           <span className="block truncate text-[12.5px] text-[#6C7178]">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? ' · Coffee' : ''}</span>
         </span>
@@ -5601,10 +5640,17 @@ function EventListRow({ ev, onOpen }) {
   );
 }
 
+/** Von außen gesetzter Karten-Filter (z. B. Revier-Wache → Reviere-Ansicht) */
+const mapIntent = { filter: null };
 function CommunityTab({ active }) {
   const { profile, data, events: userEvents, saveUserEvent, joinEvent, openEvent, notify, origin, setOrigin, home, uid, setData, openFriends, friendReqs, refreshEvents, hub } = useApp();
   const [view, setView] = useState('map');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(() => { const f = mapIntent.filter; mapIntent.filter = null; return f || 'all'; });
+  useEffect(() => {
+    const on = () => { if (mapIntent.filter) { setFilter(mapIntent.filter); mapIntent.filter = null; } };
+    window.addEventListener('cad:map', on);
+    return () => window.removeEventListener('cad:map', on);
+  }, []);
   const [sel, setSel] = useState(null);
   const [status, setStatus] = useState('loading');
   const [areas, setAreas] = useState(() => [areaKey(origin.pos || home)]);
@@ -5738,9 +5784,9 @@ function CommunityTab({ active }) {
         </AnimatePresence>
         {status === 'error' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center px-10 text-center">
-            <MapIcon size={30} className="text-[#7E838A]" />
+            <MapIcon size={30} className="text-[#8E9298]" />
             <p className="mt-3 text-[15px] font-semibold">Karte nicht verfügbar</p>
-            <p className="mt-1 text-[13px] text-[#7E838A]">Ohne Internet kann die Karte nicht geladen werden. Alle Runs findest du in der Liste.</p>
+            <p className="mt-1 text-[13px] text-[#686C72]">Ohne Internet kann die Karte nicht geladen werden. Alle Runs findest du in der Liste.</p>
             <Press onClick={() => setView('list')} className="ink mt-4 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold"><List size={16} /> Zur Liste</Press>
           </div>
         )}
@@ -5760,11 +5806,11 @@ function CommunityTab({ active }) {
         <div className="noscroll absolute inset-0 overflow-y-auto px-4" style={{ paddingTop: 'calc(var(--top) + 118px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
           <div className="flex items-baseline justify-between px-1 pb-3">
             <h1 className="text-[28px] font-bold tracking-[-0.03em]">In deiner Nähe</h1>
-            <span className="tnum text-[13px] text-[#7E838A]">{list.length} Sessions · {NEARBY_KM} km</span>
+            <span className="tnum text-[13px] text-[#686C72]">{list.length} Sessions · {NEARBY_KM} km</span>
           </div>
           <div className="flex flex-col gap-2.5">
             {list.map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}
-            {!list.length && <p className="py-12 text-center text-[14px] text-[#7E838A]">Keine Sessions im Umkreis von {NEARBY_KM} km für diesen Filter. Erstelle die erste!</p>}
+            {!list.length && <p className="py-12 text-center text-[14px] text-[#686C72]">Keine Sessions im Umkreis von {NEARBY_KM} km für diesen Filter. Erstelle die erste!</p>}
           </div>
         </div>
       )}
@@ -5795,7 +5841,7 @@ function CommunityTab({ active }) {
               {(results || Geo.suggest(q)).map((r) => (
                 <button key={`${r.name}${r.lat}`} type="button" onClick={() => goTo(r)} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left">
                   <span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-[#F1EEE7]"><MapPin size={15} /></span>
-                  <span className="min-w-0"><span className="block truncate text-[15px] font-medium">{r.name}</span><span className="block truncate text-[12px] text-[#7E838A]">{r.detail}</span></span>
+                  <span className="min-w-0"><span className="block truncate text-[15px] font-medium">{r.name}</span><span className="block truncate text-[12px] text-[#686C72]">{r.detail}</span></span>
                 </button>
               ))}
               {q.trim().length >= 2 && !results && (
@@ -5803,7 +5849,7 @@ function CommunityTab({ active }) {
                   {searching ? <Loader2 size={16} className="spin" /> : <Search size={16} />} „{q.trim()}“ suchen
                 </button>
               )}
-              {results && !results.length && <p className="border-t hair px-4 py-3 text-[13.5px] text-[#7E838A]">Kein Ort gefunden{SANDBOXED ? ' – in der Vorschau ist nur die Offline-Ortsliste verfügbar' : ''}.</p>}
+              {results && !results.length && <p className="border-t hair px-4 py-3 text-[13.5px] text-[#686C72]">Kein Ort gefunden{SANDBOXED ? ' – in der Vorschau ist nur die Offline-Ortsliste verfügbar' : ''}.</p>}
             </motion.div>
           )}
         </AnimatePresence>
@@ -5890,10 +5936,10 @@ function ProposalCard({ m, partner, onAccept }) {
   return (
     <div className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-[#181A1D] text-white' : 'card'}`}>
       <div className="px-4 pb-3 pt-3.5">
-        <span className={`flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${mine ? 'text-white/55' : 'text-[#7E838A]'}`}><S.icon size={12} /> Session-Vorschlag</span>
+        <span className={`flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${mine ? 'text-white/55' : 'text-[#686C72]'}`}><S.icon size={12} /> Session-Vorschlag</span>
         <p className="serif mt-1 text-[25px] leading-[1.02]">{WDL[d.getDay()]} · {timeStr(d)}</p>
         <p className={`mt-1 text-[13.5px] font-medium ${mine ? 'text-white/85' : 'text-[#3D4148]'}`}>{s.title}</p>
-        <p className={`mt-0.5 flex items-center gap-1 truncate text-[12px] ${mine ? 'text-white/55' : 'text-[#7E838A]'}`}><MapPin size={11} /> {s.place}</p>
+        <p className={`mt-0.5 flex items-center gap-1 truncate text-[12px] ${mine ? 'text-white/55' : 'text-[#686C72]'}`}><MapPin size={11} /> {s.place}</p>
       </div>
       <div className={`border-t px-3 py-2.5 ${mine ? 'border-white/10' : 'hair'}`}>
         {ok ? (
@@ -5928,7 +5974,7 @@ function ChatView({ id, bodyRef }) {
       <div className="mb-4 flex flex-col items-center pt-2 text-center">
         <Avatar src={p.photos[0]} name={p.name} size={64} />
         <p className="mt-2 flex items-center gap-1.5 text-[16px] font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}{p.human && <HumanCheck size={15} />}</p>
-        <p className="text-[12.5px] text-[#7E838A]">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
+        <p className="text-[12.5px] text-[#686C72]">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
       </div>
       {msgs.map((m, i) => {
         const dk = new Date(m.ts).toDateString();
@@ -5938,9 +5984,9 @@ function ChatView({ id, bodyRef }) {
         const session = m.type === 'proposal' && m.status === 'accepted' ? sessions.find((s) => s.ref === `${id}:${m.id}`) : null;
         return (
           <React.Fragment key={m.id}>
-            {sep && <p className="my-3 text-center text-[11.5px] font-medium text-[#A7ABB1]">{dayDiff(m.ts) === 0 ? 'Heute' : dayDiff(m.ts) === -1 ? 'Gestern' : `${WDL[new Date(m.ts).getDay()]}, ${new Date(m.ts).getDate()}. ${MON[new Date(m.ts).getMonth()]}`} {timeStr(m.ts)}</p>}
+            {sep && <p className="my-3 text-center text-[11.5px] font-medium text-[#686C72]">{dayDiff(m.ts) === 0 ? 'Heute' : dayDiff(m.ts) === -1 ? 'Gestern' : `${WDL[new Date(m.ts).getDay()]}, ${new Date(m.ts).getDate()}. ${MON[new Date(m.ts).getMonth()]}`} {timeStr(m.ts)}</p>}
             {m.type === 'system' ? (
-              <p className="my-2 text-center text-[12px] text-[#7E838A]">{m.text}</p>
+              <p className="my-2 text-center text-[12px] text-[#686C72]">{m.text}</p>
             ) : (
               <motion.div className={`flex ${mine ? 'justify-end' : 'justify-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
                 {m.type === 'proposal' ? (
@@ -5951,7 +5997,7 @@ function ChatView({ id, bodyRef }) {
                 ) : (
                   <span className={`max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-[15.5px] leading-[1.3] ${mine ? 'bg-[#181A1D] text-white' : 'chrome text-[#181A1D]'}`}
                     style={{ borderRadius: 20, borderBottomRightRadius: mine && tail ? 6 : 20, borderBottomLeftRadius: !mine && tail ? 6 : 20 }}>
-                    {m.context && <span className={`mb-1 block border-l-2 pl-2 text-[12.5px] ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(24,26,29,.2)] text-[#7E838A]'}`}>{m.context}</span>}
+                    {m.context && <span className={`mb-1 block border-l-2 pl-2 text-[12.5px] ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(24,26,29,.2)] text-[#686C72]'}`}>{m.context}</span>}
                     {m.text}
                   </span>
                 )}
@@ -5989,12 +6035,12 @@ function Composer({ id, initialTray = false, draft = '' }) {
       <AnimatePresence initial={false}>
         {tray && (
           <motion.div key="tray" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.28, ease: EASE }} className="noscroll -mx-3 mb-2 flex gap-2.5 overflow-x-auto px-3 pb-1">
-            {!ideas.length && <p className="px-1 py-3 text-[13.5px] text-[#7E838A]">Alle Vorschläge sind schon in deinem Kalender.</p>}
+            {!ideas.length && <p className="px-1 py-3 text-[13.5px] text-[#686C72]">Alle Vorschläge sind schon in deinem Kalender.</p>}
             {ideas.map((s) => {
               const S = SPORTS[s.sport] || SPORTS.run; const d = new Date(s.start);
               return (
                 <Press key={s.title + s.start} scale={0.97} onClick={() => { proposeSession(id, s); setTray(false); }} className="card flex w-[210px] shrink-0 flex-col rounded-[20px] p-3 text-left">
-                  <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7E838A]"><S.icon size={12} /> Session vorschlagen</span>
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#686C72]"><S.icon size={12} /> Session vorschlagen</span>
                   <span className="mt-1 text-[15px] font-semibold tracking-[-0.01em]">{WDL[d.getDay()]} · {timeStr(d)}</span>
                   <span className="truncate text-[13px] text-[#5E6168]">{s.title}</span>
                 </Press>
@@ -6013,7 +6059,7 @@ function Composer({ id, initialTray = false, draft = '' }) {
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             className="max-h-[110px] flex-1 resize-none bg-transparent py-[11px] text-[16px] leading-[1.3] outline-none" />
           <Press scale={0.88} onClick={send} disabled={!text.trim()} aria-label="Senden"
-            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-[#181A1D] text-white' : 'bg-[rgba(24,26,29,.08)] text-[#A7ABB1]'}`}>
+            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-[#181A1D] text-white' : 'bg-[rgba(24,26,29,.08)] text-[#686C72]'}`}>
             <ArrowUp size={18} className="bold" />
           </Press>
         </div>
@@ -6044,7 +6090,7 @@ function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onC
             <p className="flex items-center gap-1.5 truncate text-[16px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}<StreakBadge id={p.id} /></p>
             {pulse.streaks[p.id] && !pulse.streaks[p.id].lit && isWeekend()
               ? <p className="truncate text-[12px] text-[#8A5A1F]">Noch diese Woche aktiv werden, um eure 🔥-Flamme zu halten</p>
-              : <p className="flex items-center gap-1 truncate text-[12px] text-[#7E838A]">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>}
+              : <p className="flex items-center gap-1 truncate text-[12px] text-[#686C72]">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>}
           </div>
           <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={34} tone="soft"><Ellipsis size={18} /></IconBtn>
           <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
@@ -6069,7 +6115,7 @@ function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onC
           <motion.div key="list" initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
             {ids.length ? (
               <>
-                <p className="px-4 pb-2 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">{dating ? 'Matches' : 'Trainingspartner'}{hasFriends ? ' & Freund:innen' : ''}</p>
+                <p className="px-4 pb-2 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">{dating ? 'Matches' : 'Trainingspartner'}{hasFriends ? ' & Freund:innen' : ''}</p>
                 <MatchBar ids={ids} onOpen={onChat} />
                 <div className="mt-3 px-2">
                   {ids.map((cid) => {
@@ -6080,9 +6126,9 @@ function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onC
                         <div className="min-w-0 flex-1 border-b hair pb-2.5">
                           <div className="flex items-baseline justify-between gap-2">
                             <span className={`truncate text-[16px] ${un ? 'font-bold' : 'font-semibold'}`}>{q.name}</span>
-                            <span className="shrink-0 text-[12px] text-[#A7ABB1]">{chatTime(m ? m.ts : chatSince(data, cid))}</span>
+                            <span className="shrink-0 text-[12px] text-[#686C72]">{chatTime(m ? m.ts : chatSince(data, cid))}</span>
                           </div>
-                          <p className={`mt-0.5 line-clamp-2 text-[13.5px] leading-snug ${un ? 'font-medium text-[#181A1D]' : 'text-[#7E838A]'}`}>{msgPreview(m, q.name)}</p>
+                          <p className={`mt-0.5 line-clamp-2 text-[13.5px] leading-snug ${un ? 'font-medium text-[#181A1D]' : 'text-[#686C72]'}`}>{msgPreview(m, q.name)}</p>
                         </div>
                         {un && <span className="h-[10px] w-[10px] shrink-0 rounded-full bg-[#0A84FF]" aria-label="Ungelesen" />}
                       </button>
@@ -6092,7 +6138,7 @@ function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onC
               </>
             ) : (
               <div className="mx-4 mt-6 flex flex-col items-center rounded-[28px] px-6 py-10 text-center card">
-                <ChatGlyph size={34} className="text-[#7E838A]" />
+                <ChatGlyph size={34} className="text-[#8E9298]" />
                 <p className="serif mt-3 text-[28px] leading-[1.05]">Noch keine Matches.</p>
                 <p className="mt-2 text-[14px] text-[#6C7178]">Sobald jemand deinen Rhythmus teilt, könnt ihr hier schreiben und Sessions planen.</p>
                 <Press onClick={() => { onClose(); setTab('matches'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><MetroIcon size={17} /> Profile entdecken</Press>
@@ -6140,7 +6186,7 @@ function LikeButton({ onClick, label }) {
 function PromptCard({ p, onLike }) {
   return (
     <div className="card rim relative rounded-[28px] px-5 pb-6 pt-5">
-      <p className="pr-12 text-[13.5px] font-medium text-[#7E838A]">{p.q}</p>
+      <p className="pr-12 text-[13.5px] font-medium text-[#686C72]">{p.q}</p>
       <p className="serif mt-2 pr-10 text-[29px] leading-[1.08]">{p.a}</p>
       {onLike && <LikeButton onClick={onLike} label="Diesen Prompt liken" />}
     </div>
@@ -6186,11 +6232,11 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
     <div key="st" className="card rim rounded-[26px] px-4 py-3.5">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#5E6168]"><ShieldCheck size={14} /> {p.watch === null ? 'Selbst angegeben' : 'Verifiziert über Apple Health'}</span>
-        <span className="text-[11.5px] text-[#A7ABB1]">letzte 4 Wochen</span>
+        <span className="text-[11.5px] text-[#686C72]">letzte 4 Wochen</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {[['Woche', p.weekly], ['Ø-Pace', `${paceStr(p.pace)} /km`], ['Ziel', p.goal]].map(([k, v]) => (
-          <div key={k} className="min-w-0"><span className="block text-[11px] text-[#7E838A]">{k}</span><span className="tnum block text-[14px] font-semibold leading-tight [overflow-wrap:anywhere]">{v}</span></div>
+          <div key={k} className="min-w-0"><span className="block text-[11px] text-[#686C72]">{k}</span><span className="tnum block text-[14px] font-semibold leading-tight [overflow-wrap:anywhere]">{v}</span></div>
         ))}
       </div>
     </div>,
@@ -6224,7 +6270,7 @@ function CommentSheet({ ctx, onClose, onSend, dating }) {
       {c && (
         <form className="px-4" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
           {c.kind === 'prompt' ? (
-            <div className="card rounded-[22px] px-4 py-3.5"><p className="text-[12px] text-[#7E838A]">{c.p.q}</p><p className="serif mt-1 text-[22px] leading-[1.1]">{c.p.a}</p></div>
+            <div className="card rounded-[22px] px-4 py-3.5"><p className="text-[12px] text-[#686C72]">{c.p.q}</p><p className="serif mt-1 text-[22px] leading-[1.1]">{c.p.a}</p></div>
           ) : (
             <div className="relative h-[150px] overflow-hidden rounded-[22px] bg-[#E6E2DA]"><Photo id={c.id} className="absolute inset-0" pos="50% 30%" /></div>
           )}
@@ -6251,20 +6297,20 @@ function FilterSheet({ open, onClose }) {
       right={<button type="button" onClick={() => setData((d) => ({ ...d, filters: null }))} className="tap px-2 text-[14px] font-semibold text-[#0A84FF]">Zurücksetzen</button>}>
       <div className="flex flex-col gap-3 px-4">
         <div className="card rounded-[22px] p-4">
-          <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#7E838A]">Umkreis</span><span className="tnum text-[17px] font-semibold">{f.radius} km</span></div>
+          <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#686C72]">Umkreis</span><span className="tnum text-[17px] font-semibold">{f.radius} km</span></div>
           <Slider value={f.radius} min={1} max={25} step={1} onChange={(v) => set({ radius: v })} label="Umkreis" valueText={`${f.radius} Kilometer`} />
         </div>
         <div className="card rounded-[22px] p-4">
-          <p className="mb-2.5 text-[13px] font-semibold text-[#7E838A]">Sportart</p>
+          <p className="mb-2.5 text-[13px] font-semibold text-[#686C72]">Sportart</p>
           <div className="flex flex-wrap gap-2">
             <Chip small active={f.sport === 'all'} onClick={() => set({ sport: 'all' })}>Alle</Chip>
             {SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k })}>{SPORTS[k].short}</Chip>)}
           </div>
         </div>
         <div className="card rounded-[22px] p-4">
-          <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#7E838A]">Pace</span><span className="tnum text-[17px] font-semibold">{paceStr(f.pace[0])} – {paceStr(f.pace[1])} /km</span></div>
+          <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#686C72]">Pace</span><span className="tnum text-[17px] font-semibold">{paceStr(f.pace[0])} – {paceStr(f.pace[1])} /km</span></div>
           <RangeSlider lo={f.pace[0]} hi={f.pace[1]} min={210} max={480} step={5} label="Pace" fmt={(v) => `${paceStr(v)} pro Kilometer`} onChange={(v) => set({ pace: v })} />
-          <div className="flex justify-between text-[11.5px] text-[#A7ABB1]"><span>3:30</span><span>8:00</span></div>
+          <div className="flex justify-between text-[11.5px] text-[#686C72]"><span>3:30</span><span>8:00</span></div>
         </div>
         <Press onClick={onClose} className="ink mt-1 flex h-[52px] w-full items-center justify-center rounded-full text-[16px] font-semibold">{total ? `${Math.min(4, total)} Profile für heute zeigen` : 'Fertig'}</Press>
       </div>
@@ -6348,8 +6394,8 @@ function EmptyDay({ total, onFilters, onFriends }) {
           <div className="mt-6 flex items-end gap-1.5" aria-label={`Noch ${h} Stunden, ${m} Minuten`}>
             {[[h, 'Std.'], [m, 'Min.'], [s, 'Sek.']].map(([v, l], i) => (
               <React.Fragment key={l}>
-                {i > 0 && <span className="pb-6 text-[26px] font-light text-[#A7ABB1]">:</span>}
-                <span className="flex flex-col items-center"><span className="tnum flex h-[58px] w-[62px] items-center justify-center rounded-[18px] bg-[#F3F1EC] text-[30px] font-semibold tracking-[-0.02em]">{pad2(v)}</span><span className="mt-1.5 text-[11px] font-medium text-[#A7ABB1]">{l}</span></span>
+                {i > 0 && <span className="pb-6 text-[26px] font-light text-[#686C72]">:</span>}
+                <span className="flex flex-col items-center"><span className="tnum flex h-[58px] w-[62px] items-center justify-center rounded-[18px] bg-[#F3F1EC] text-[30px] font-semibold tracking-[-0.02em]">{pad2(v)}</span><span className="mt-1.5 text-[11px] font-medium text-[#686C72]">{l}</span></span>
               </React.Fragment>
             ))}
           </div>
@@ -6393,7 +6439,7 @@ function MatchesTab({ active }) {
         <PhotoNudge className="mb-4" />
         <div className="flex items-end justify-between gap-3 px-1">
           <div className="min-w-0">
-            <p className="truncate text-[14px] font-medium text-[#7E838A]">
+            <p className="truncate text-[14px] font-medium text-[#686C72]">
               {dating ? 'Sport & Dating' : 'Nur Sport & Community'}
               {todays.length > 0 && <span className="tnum"> · {Math.min(idx + 1, todays.length)} von {todays.length}</span>}
             </p>
@@ -6448,9 +6494,11 @@ async function shareProfile(profile, notify) {
   const url = profileLink(profile.username);
   const text = `Fordere mich auf ${APP_NAME} heraus: @${profile.username}`;
   if (navigator.share) {
-    try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ title: APP_NAME, text, url }); Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'share' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
-  notify((await copyText(`${text} ${url}`)) ? 'Profil-Link kopiert' : 'Teilen ist hier nicht möglich', Share);
+  const copied = await copyText(`${text} ${url}`);
+  if (copied) Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'copy' });
+  notify(copied ? 'Profil-Link kopiert' : 'Teilen ist hier nicht möglich', Share);
 }
 
 /** Freundes-Pass: QR-Code zum schnellen Adden (öffnet die App mit ?add=@username). */
@@ -6473,7 +6521,7 @@ function AddPass({ profile }) {
       </div>
       <div className="flex flex-col items-center px-5 pb-5 pt-4">
         <QR text={profileLink(profile.username)} size={160} label={`QR-Code, um @${profile.username} auf ${APP_NAME} zu adden`} />
-        <span className="mt-2.5 text-center text-[12px] text-[#7E838A]">Mit der iPhone-Kamera scannen, um dich zu adden</span>
+        <span className="mt-2.5 text-center text-[12px] text-[#686C72]">Mit der iPhone-Kamera scannen, um dich zu adden</span>
       </div>
     </div>
   );
@@ -6486,7 +6534,7 @@ function PersonRow({ p, children, onOpen }) {
         <Avatar src={p.photos[0]} name={p.name} size={46} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 truncate text-[15.5px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}<StreakBadge id={p.id} /></span>
-          <span className="block truncate text-[12.5px] text-[#7E838A]">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
+          <span className="block truncate text-[12.5px] text-[#686C72]">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
         </span>
       </button>
       {children}
@@ -6523,7 +6571,7 @@ function FriendsSheet({ open, query = '', onClose }) {
     const f = friends[p.id];
     if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Send size={14} /> Chat</Press>;
     if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold">Annehmen</Press>;
-    if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(24,26,29,.06)] px-3.5 text-[13px] font-semibold text-[#7E838A]"><Clock size={13} /> Angefragt</span>;
+    if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(24,26,29,.06)] px-3.5 text-[13px] font-semibold text-[#686C72]"><Clock size={13} /> Angefragt</span>;
     return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><UserPlus size={14} /> Adden</Press>;
   };
   const more = (p) => <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={32} tone="soft"><Ellipsis size={17} /></IconBtn>;
@@ -6535,27 +6583,27 @@ function FriendsSheet({ open, query = '', onClose }) {
           <Search size={17} className="shrink-0 text-[#6C7178]" />
           <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="@benutzername oder Name" aria-label="Personen suchen" enterKeyHint="search"
             autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
-          {busy ? <Loader2 size={16} className="spin mr-2.5 shrink-0 text-[#7E838A]" /> : q && <button type="button" onClick={() => setQ('')} aria-label="Suche leeren" className="tap flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-[#7E838A]"><X size={16} /></button>}
+          {busy ? <Loader2 size={16} className="spin mr-2.5 shrink-0 text-[#8E9298]" /> : q && <button type="button" onClick={() => setQ('')} aria-label="Suche leeren" className="tap flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-[#686C72]"><X size={16} /></button>}
         </div>
       </div>
       {res !== null ? (
         <div className="card mx-4 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
           {list.map((p) => <PersonRow key={p.id} p={p}>{action(p)}{more(p)}</PersonRow>)}
-          {!list.length && !busy && <p className="px-4 py-6 text-center text-[14px] text-[#7E838A]">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
+          {!list.length && !busy && <p className="px-4 py-6 text-center text-[14px] text-[#686C72]">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
           {!list.length && busy && <div className="flex items-center gap-3 px-4 py-3"><Skeleton className="h-[46px] w-[46px] rounded-full" /><Skeleton className="h-[14px] w-[50%] rounded-full" /></div>}
         </div>
       ) : (
         <>
           {incoming.length > 0 && (
             <section className="mt-5">
-              <p className="mb-2 flex items-center gap-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Anfragen <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0A84FF] px-1 text-[10.5px] font-bold text-white">{incoming.length}</span></p>
+              <p className="mb-2 flex items-center gap-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Anfragen <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0A84FF] px-1 text-[10.5px] font-bold text-white">{incoming.length}</span></p>
               <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
                 {incoming.map((id) => {
                   const p = byId(id);
                   return (
                     <PersonRow key={id} p={p}>
                       <Press onClick={() => respondFriend(id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold">Annehmen</Press>
-                      <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-[13px] font-semibold text-[#7E838A]">Ablehnen</Press>
+                      <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-[13px] font-semibold text-[#686C72]">Ablehnen</Press>
                     </PersonRow>
                   );
                 })}
@@ -6563,10 +6611,10 @@ function FriendsSheet({ open, query = '', onClose }) {
             </section>
           )}
           <section className="mt-5">
-            <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Deine Freund:innen{accepted.length ? ` · ${accepted.length}` : ''}</p>
+            <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Deine Freund:innen{accepted.length ? ` · ${accepted.length}` : ''}</p>
             <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
               {accepted.map((id) => { const p = byId(id); return <PersonRow key={id} p={p} onOpen={() => chatWith(id)}>{action(p)}{more(p)}</PersonRow>; })}
-              {!accepted.length && <p className="px-4 py-5 text-[14px] leading-snug text-[#7E838A]">Noch keine Freund:innen. Suche nach einem @Namen oder teile deinen Pass – angenommene Freund:innen erscheinen sofort in deinen Chats.</p>}
+              {!accepted.length && <p className="px-4 py-5 text-[14px] leading-snug text-[#686C72]">Noch keine Freund:innen. Suche nach einem @Namen oder teile deinen Pass – angenommene Freund:innen erscheinen sofort in deinen Chats.</p>}
             </div>
           </section>
           <section className="mt-5 px-4">
@@ -6580,7 +6628,7 @@ function FriendsSheet({ open, query = '', onClose }) {
                   {pass && <motion.div key="pass" className="mt-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35, ease: EASE }}><AddPass profile={profile} /></motion.div>}
                 </AnimatePresence>
               </>
-            ) : <p className="px-1 text-[13px] text-[#7E838A]">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
+            ) : <p className="px-1 text-[13px] text-[#686C72]">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
           </section>
         </>
       )}
@@ -6686,7 +6734,7 @@ function LegalSheet({ doc, onClose }) {
         <div className="px-5 pb-2">
           {d.sections.map(([h, t], i) => (
             <section key={h} className={i ? 'mt-5' : 'mt-1'}>
-              <h3 className="text-[15px] font-semibold tracking-[-0.01em]"><span className="tnum text-[#A7ABB1]">{i + 1}.</span> {h}</h3>
+              <h3 className="text-[15px] font-semibold tracking-[-0.01em]"><span className="tnum text-[#686C72]">{i + 1}.</span> {h}</h3>
               <p className="mt-1.5 text-[14px] leading-relaxed text-[#3D4148]">{t}</p>
             </section>
           ))}
@@ -6717,10 +6765,10 @@ function PerformanceChart({ tr }) {
   return (
     <section className="card rim mt-3 rounded-[28px] p-4">
       <div className="flex items-start justify-between gap-3">
-        <div><p className="text-[15px] font-semibold">Leistung</p><p className="text-[12px] text-[#7E838A]">Distanz pro Tag · {range === 'week' ? 'letzte 7 Tage' : 'letzte 30 Tage'}</p></div>
+        <div><p className="text-[15px] font-semibold">Leistung</p><p className="text-[12px] text-[#686C72]">Distanz pro Tag · {range === 'week' ? 'letzte 7 Tage' : 'letzte 30 Tage'}</p></div>
         <Segmented small value={range} onChange={setRange} label="Zeitraum" options={[{ value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }]} className="w-[138px] shrink-0" />
       </div>
-      <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-[28px] font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-[14px] text-[#7E838A]">km · {active} Einheiten · <span className="inline-flex items-center gap-1"><svg width="14" height="2" aria-hidden="true"><line x1="0" x2="14" y1="1" y2="1" stroke="#181A1D" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></span></div>
+      <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-[28px] font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-[14px] text-[#686C72]">km · {active} Einheiten · <span className="inline-flex items-center gap-1"><svg width="14" height="2" aria-hidden="true"><line x1="0" x2="14" y1="1" y2="1" stroke="#181A1D" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></span></div>
       <div ref={ref} className="relative mt-1 w-full" style={{ height: h }}>
         {w > 0 && (
           <svg width={w} height={h} className="absolute inset-0 touch-none" onPointerDown={pick} onPointerMove={(e) => e.buttons && pick(e)} role="img" aria-label={`Distanz pro Tag, insgesamt ${de(total)} Kilometer`}>
@@ -6733,7 +6781,7 @@ function PerformanceChart({ tr }) {
                 <g key={`${range}-${i}`}>
                   <motion.rect x={x} width={bw} rx={Math.min(4, bw / 2)} fill={fill} fillOpacity={sel != null && !on ? 0.5 : 1} initial={{ y: base, height: 0 }} animate={{ y, height: bh }} transition={{ duration: 0.8, ease: EASE, delay: i * (range === 'week' ? 0.05 : 0.012) }} />
                   {v > 0 && <rect x={x} y={base - Math.min(4, bh)} width={bw} height={Math.min(4, bh)} fill={fill} fillOpacity={sel != null && !on ? 0.5 : 1} />}
-                  {(range === 'week' || (n - 1 - i) % 7 === 0) && <text x={x + bw / 2} y={h - 5} textAnchor="middle" fontSize="10.5" fill={today ? '#181A1D' : '#A7ABB1'} fontWeight={today ? 600 : 400}>{label(i)}</text>}
+                  {(range === 'week' || (n - 1 - i) % 7 === 0) && <text x={x + bw / 2} y={h - 5} textAnchor="middle" fontSize="10.5" fill={today ? '#181A1D' : '#686C72'} fontWeight={today ? 600 : 400}>{label(i)}</text>}
                 </g>
               );
             })}
@@ -6755,14 +6803,14 @@ function HRZones({ tr }) {
   return (
     <section className="card rim mt-3 rounded-[28px] p-4">
       <p className="text-[15px] font-semibold">Herzfrequenz-Zonen</p>
-      <p className="text-[12px] text-[#7E838A]">Letzte 7 Tage · {hm(total)} Training</p>
+      <p className="text-[12px] text-[#686C72]">Letzte 7 Tage · {hm(total)} Training</p>
       <div className="mt-3 flex flex-col gap-1">
         {tr.zones.map((z, i) => {
           const pct = Math.round((z.min / total) * 100); const on = sel === i;
           return (
             <button key={z.z} type="button" onClick={() => setSel(i)} aria-pressed={on} className={`rounded-[16px] px-2.5 py-2 text-left transition-colors ${on ? 'bg-[#F3F1EC]' : ''}`}>
               <span className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                <span><span className="tnum mr-2 font-semibold">{z.z}</span>{z.name}<span className="ml-1.5 text-[#A7ABB1]">{z.bpm} bpm</span></span>
+                <span><span className="tnum mr-2 font-semibold">{z.z}</span>{z.name}<span className="ml-1.5 text-[#686C72]">{z.bpm} bpm</span></span>
                 <span className="tnum shrink-0 text-[#5E6168]">{hm(z.min)} · {pct} %</span>
               </span>
               <span className="mt-1.5 block h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.06)]">
@@ -6782,7 +6830,7 @@ function Badge3D({ b }) {
     <button type="button" onClick={() => b.on && setFlip((f) => !f)} className="flex flex-col items-center gap-2" style={{ perspective: 700 }} aria-label={b.on ? `${b.title}: ${b.back}` : `${b.title}: noch gesperrt – ${b.hint}`}>
       <motion.div className="relative h-[84px] w-[84px]" style={{ transformStyle: 'preserve-3d' }} animate={{ rotateY: flip ? 180 : 0 }} whileTap={{ scale: 0.94 }} transition={{ type: 'spring', stiffness: 180, damping: 18 }}>
         <div className="absolute inset-0 rounded-full" style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', background: b.on ? 'conic-gradient(from 210deg,#D9D3C7,#FFFFFF 18%,#CFC8BA 34%,#F4F1EA 52%,#BDB5A6 68%,#FFFFFF 84%,#D9D3C7)' : '#ECE9E2', boxShadow: b.on ? '0 14px 24px -12px rgba(24,26,29,.45), inset 0 0 0 1px rgba(255,255,255,.8)' : 'inset 0 0 0 1px rgba(24,26,29,.06)' }}>
-          <div className={`absolute inset-[7px] flex items-center justify-center rounded-full ${b.on ? 'bg-[#181A1D] text-white' : 'bg-[#E4E1DA] text-[#A7ABB1]'}`} style={b.on ? { boxShadow: 'inset 0 2px 6px rgba(255,255,255,.18), inset 0 -6px 12px rgba(0,0,0,.5)' } : undefined}>
+          <div className={`absolute inset-[7px] flex items-center justify-center rounded-full ${b.on ? 'bg-[#181A1D] text-white' : 'bg-[#E4E1DA] text-[#686C72]'}`} style={b.on ? { boxShadow: 'inset 0 2px 6px rgba(255,255,255,.18), inset 0 -6px 12px rgba(0,0,0,.5)' } : undefined}>
             {b.on ? <b.icon size={28} /> : <Lock size={20} />}
           </div>
         </div>
@@ -6791,7 +6839,7 @@ function Badge3D({ b }) {
         </div>
       </motion.div>
       <span className="text-center text-[12px] font-semibold leading-tight">{b.title}</span>
-      {!b.on && <span className="-mt-1.5 text-center text-[10.5px] leading-tight text-[#A7ABB1]">{b.hint}</span>}
+      {!b.on && <span className="-mt-1.5 text-center text-[10.5px] leading-tight text-[#686C72]">{b.hint}</span>}
     </button>
   );
 }
@@ -6914,7 +6962,7 @@ function RhythmCard({ tr, className = '' }) {
     <section className={`card rim rounded-[28px] px-4 pb-3 pt-3.5 ${className}`}>
       <div className="flex items-center justify-between">
         <p className="text-[15px] font-semibold">Rhythmus-Signatur</p>
-        <span className="text-[12px] text-[#7E838A]">{has ? '30 Tage · aus deinen Trainings' : 'Atmet ruhig – bis zum ersten Training'}</span>
+        <span className="text-[12px] text-[#686C72]">{has ? '30 Tage · aus deinen Trainings' : 'Atmet ruhig – bis zum ersten Training'}</span>
       </div>
       <svg viewBox="0 0 340 64" className="mt-1 block h-[64px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden="true">
         <g className="rsig">{paths.map((d, i) => <path key={i} d={d} fill="none" stroke="#181A1D" strokeOpacity={[1, 0.35, 0.12][i]} strokeWidth={[1.6, 1.2, 1][i]} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}</g>
@@ -6930,7 +6978,7 @@ function PassStamps() {
   const mon = (t) => (Number.isFinite(t) ? new Date(t).toLocaleDateString('de-DE', { month: 'short', year: 'numeric' }) : '');
   return (
     <section className="mt-5">
-      <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Dein {APP_NAME}-Pass{list.length ? ` · ${list.length}` : ''}</p>
+      <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Dein {APP_NAME}-Pass{list.length ? ` · ${list.length}` : ''}</p>
       <div className="noscroll flex gap-3 overflow-x-auto px-4 pb-2">
         {list.map(({ c, at }) => {
           const race = c.cat === 'race'; const rot = (hashStr(c.id) % 11) - 5; const m = mon(race ? c.date : at);
@@ -6946,8 +6994,8 @@ function PassStamps() {
         })}
         {!list.length && (
           <div className="flex items-center gap-3 px-1">
-            <span className="stamp stamp-empty flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full text-center text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#A7ABB1]">Erster<br />Stempel</span>
-            <span className="text-[12.5px] leading-snug text-[#7E838A]">Tritt einem Club bei oder melde dich zu einem Race an – jeder bestätigte Beitritt prägt hier einen Stempel.</span>
+            <span className="stamp stamp-empty flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full text-center text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#686C72]">Erster<br />Stempel</span>
+            <span className="text-[12.5px] leading-snug text-[#686C72]">Tritt einem Club bei oder melde dich zu einem Race an – jeder bestätigte Beitritt prägt hier einen Stempel.</span>
           </div>
         )}
       </div>
@@ -7038,6 +7086,7 @@ async function claimHexes(hexes, sport, uid, notify) {
   };
   await Promise.all([worker(), worker(), worker()]);
   if (held) notify(`${held} ${held === 1 ? 'Revier' : 'Reviere'} gesichert${taken ? ` · ${taken} erobert` : ''}`, Hexagon);
+  Analytics.track(EV.TERRITORY_CLAIMED, { sport, tried: hexes.length, held, taken });
   try { window.dispatchEvent(new CustomEvent('cad:terr')); } catch { /* alte Browser */ }
 }
 /** Scrub-Kurve aus der GPS-Spur: ~96 geglättete Tempo-Punkte [km, km/h] */
@@ -7091,12 +7140,12 @@ function GymPRCard({ acts }) {
   return (
     <div className="card rim mt-3 rounded-[26px] p-4">
       <p className="flex items-center gap-1.5 text-[15px] font-semibold"><Medal size={15} /> Gym-PRs</p>
-      <p className="text-[12px] text-[#7E838A]">Bester Satz je Übung · geschätztes 1RM (Epley)</p>
+      <p className="text-[12px] text-[#686C72]">Bester Satz je Übung · geschätztes 1RM (Epley)</p>
       <div className="mt-2">
         {list.map((p, i) => (
           <div key={p.label} className={`flex items-center gap-3 py-2 ${i ? 'border-t hair' : ''}`}>
             <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{p.label}</span>
-              <span className="text-[12px] text-[#7E838A]">{kgStr(p.w)} × {p.reps} · {new Date(p.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</span></span>
+              <span className="text-[12px] text-[#686C72]">{kgStr(p.w)} × {p.reps} · {new Date(p.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</span></span>
             <span className="tnum text-[17px] font-semibold tracking-[-0.02em]">{kgStr(p.v)}</span>
           </div>
         ))}
@@ -7236,12 +7285,12 @@ function BodyDataForm({ p, set }) {
       <Segmented value={['male', 'female', 'diverse'].includes(b.sex) ? b.sex : 'male'} onChange={(v) => put({ sex: v })} label="Geschlecht" options={[{ value: 'male', label: 'Männlich' }, { value: 'female', label: 'Weiblich' }, { value: 'diverse', label: 'Divers' }]} />
       <Field label="Ruhepuls (optional, bpm)" inputMode="numeric" value={b.resting_hr || ''} placeholder="58" onChange={(e) => put({ resting_hr: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
       <div>
-        <p className="mb-1.5 px-1 text-[12px] font-semibold text-[#7E838A]">Trainingsfokus</p>
+        <p className="mb-1.5 px-1 text-[12px] font-semibold text-[#686C72]">Trainingsfokus</p>
         <div className="flex flex-wrap gap-1.5">{BODY_FOCI.map(([v, l]) => <Chip key={v} small active={(b.goal_focus || 'hybrid') === v} onClick={() => put({ goal_focus: v })}>{l}</Chip>)}</div>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         {[['Grundumsatz', ph.bmr ? ph.bmr.toLocaleString('de-DE') : '–', 'kcal'], ['Tagesbedarf', ph.tdee ? ph.tdee.toLocaleString('de-DE') : '–', 'kcal'], ['Max-Puls', String(ph.hrMax), 'bpm']].map(([k, v, u]) => (
-          <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-2 py-2.5"><span className="tnum block text-[17px] font-semibold">{v}<span className="ml-0.5 text-[10.5px] font-medium text-[#7E838A]">{u}</span></span><span className="text-[11px] text-[#7E838A]">{k}</span></div>
+          <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-2 py-2.5"><span className="tnum block text-[17px] font-semibold">{v}<span className="ml-0.5 text-[10.5px] font-medium text-[#686C72]">{u}</span></span><span className="text-[11px] text-[#686C72]">{k}</span></div>
         ))}
       </div>
     </div>
@@ -7294,8 +7343,9 @@ function AthleteIndexCard({ className = '', watch = false }) {
     if (!watch || !uid || !idx.n90) return;
     let stored = 'bronze'; try { stored = localStorage.getItem(`cadence.v2.tier.${uid}`) || 'bronze'; } catch { /* privater Modus */ }
     const best = tierRank(profile.tier) > tierRank(stored) ? profile.tier : stored;
-    if (tierRank(tier.id) > tierRank(best)) setUnlock(tier.id);
+    if (tierRank(tier.id) > tierRank(best)) { setUnlock(tier.id); Analytics.track(EV.TIER_UNLOCKED, { tier: tier.id, score: idx.score }); }
   }, [watch, uid, tier.id, idx.n90]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) Analytics.track(EV.INDEX_VIEWED, { tier: tier.id, score: idx.score }); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeUnlock = () => {
     const id = unlock; setUnlock(null);
     if (!id) return;
@@ -7374,7 +7424,7 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
         </AnimatePresence>
         <GlassTiltCard className="rounded-[28px]"><PrestigeCard idx={idx} tier={tier} big /></GlassTiltCard>
         <div className="mt-3 px-1">
-          <div className="flex justify-between text-[12.5px] font-semibold"><span>{next ? `Noch ${toNext} bis ${next.name}` : 'Höchste Stufe'}</span><span className="tnum text-[#7E838A]">{idx.score}/100</span></div>
+          <div className="flex justify-between text-[12.5px] font-semibold"><span>{next ? `Noch ${toNext} bis ${next.name}` : 'Höchste Stufe'}</span><span className="tnum text-[#686C72]">{idx.score}/100</span></div>
           <div className="mt-1.5 h-[4px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${prog})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
@@ -7386,33 +7436,33 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
             <div key={k} className="card rim rounded-[20px] px-3.5 py-3">
               <div className="flex items-baseline justify-between gap-2"><span className="text-[12.5px] font-semibold text-[#5E6168]">{k}</span><span className="tnum text-[21px] font-semibold leading-none tracking-[-0.02em]">{clamp(Math.round(num0(v)), 0, 100)}</span></div>
               <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(num0(v) / 100, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
-              <p className="mt-1.5 truncate text-[11.5px] text-[#7E838A]">{f}</p>
+              <p className="mt-1.5 truncate text-[11.5px] text-[#686C72]">{f}</p>
             </div>
           ))}
         </div>
         <div className="card rim mt-3 rounded-[24px] p-4">
           <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-[14.5px] font-semibold"><HeartPulse size={15} /> Körper & Physiologie</span>
-            <button type="button" onClick={() => setEditBody((v) => !v)} className="tap text-[12.5px] font-semibold text-[#7E838A]">{editBody || !ph.ready ? 'Schließen' : 'Bearbeiten'}</button></div>
+            <button type="button" onClick={() => setEditBody((v) => !v)} className="tap text-[12.5px] font-semibold text-[#686C72]">{editBody || !ph.ready ? 'Schließen' : 'Bearbeiten'}</button></div>
           {(editBody || !ph.ready) && <div className="mt-3"><BodyDataForm p={profile} set={setProfile} /></div>}
           {ph.ready && !editBody && (
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               {[['Grundumsatz', ph.bmr.toLocaleString('de-DE'), 'kcal'], ['Tagesbedarf', ph.tdee.toLocaleString('de-DE'), 'kcal'], ['Aktiv · 7 T.', Math.round(num0(kcal7)).toLocaleString('de-DE'), 'kcal'],
                 ['Erholung', recLeft > 0.5 ? String(Math.round(recLeft)) : 'erholt', recLeft > 0.5 ? 'Std.' : ''], ['VO2max', vo2 ? de(vo2) : '—', vo2 ? 'ml/kg' : ''], ['Relativkraft', relBest ? `${de(relBest, 2)}×` : '—', relBest ? 'KG' : '']].map(([k, v, u]) => (
-                <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-1.5 py-2.5"><span className="tnum block truncate text-[16px] font-semibold">{v}{u && <span className="ml-0.5 text-[10px] font-medium text-[#7E838A]">{u}</span>}</span><span className="text-[11px] text-[#7E838A]">{k}</span></div>
+                <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-1.5 py-2.5"><span className="tnum block truncate text-[16px] font-semibold">{v}{u && <span className="ml-0.5 text-[10px] font-medium text-[#686C72]">{u}</span>}</span><span className="text-[11px] text-[#686C72]">{k}</span></div>
               ))}
             </div>
           )}
-          <p className="mt-3 text-[12.5px] font-semibold">Puls-Zonen <span className="font-medium text-[#7E838A]">· Max {ph.hrMax} · Ruhe {ph.rhr}</span></p>
+          <p className="mt-3 text-[12.5px] font-semibold">Puls-Zonen <span className="font-medium text-[#686C72]">· Max {ph.hrMax} · Ruhe {ph.rhr}</span></p>
           {ph.zones.map((z, i) => (
             <div key={z.z} className="mt-1.5 flex items-center gap-2.5 text-[12.5px]">
               <span className="w-7 font-semibold">{z.z}</span>
               <span className="h-[6px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${0.2 + i * 0.2})`, opacity: 0.35 + i * 0.16 }} /></span>
-              <span className="w-[86px] text-[#7E838A]">{z.label}</span>
+              <span className="w-[86px] text-[#686C72]">{z.label}</span>
               <span className="tnum w-[70px] text-right font-semibold">{z.min}–{z.max}</span>
             </div>
           ))}
         </div>
-        <p className="mb-2 mt-5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Stufen</p>
+        <p className="mb-2 mt-5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Stufen</p>
         <div className="noscroll -mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1" data-nodrag>
           {INDEX_TIERS.map((t) => {
             const got = tierRank(t.id) <= unlocked; const cur = t.id === tier.id;
@@ -7513,7 +7563,7 @@ function TierUnlockOverlay({ tierId, idx, onClose }) {
   const onUp = () => { const el = tilt.current; drag.current = null; if (!el) return; el.classList.remove('drag'); setVars(el, 0, 0, 0, 0, 0); };
   const score = tierOf(idx.score).id === t.id ? idx.score : t.min;
   const share = () => exportStoryCard({
-    dark: t.dark, file: `${BRAND.SLUG}-${t.id}`, kicker: 'Athleten-Index · Neue Stufe', title: t.name, subtitle: `${score} / 100 · ${t.badge}`,
+    dark: t.dark, file: `index-${t.id}`, kicker: 'Athleten-Index · Neue Stufe', title: t.name, subtitle: `${score} / 100 · ${t.badge}`,
     stats: [['Volumen', `${idx.pillars.vol}/100`], ['Konstanz', `${idx.pillars.consistency}/100`], ['Leistung', `${idx.pillars.performance}/100`]], tr, username: profile.username,
   }, notify);
   const shown = phase === 0 ? prev : t;
@@ -7556,7 +7606,9 @@ async function uploadProfilePhoto(file, uid) {
   if (!/^image\/(jpeg|png|webp|heic|heif|gif|avif)$/i.test(file.type || '') && !/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(file.name || '')) throw new Error('type');
   if (file.size > 10 * 1024 * 1024) throw new Error('size');
   const small = await compressImage(file, 900, 0.82, true);
-  return ds.cloud ? ds.uploadPhoto(uid, small) : small;
+  const url = ds.cloud ? await ds.uploadPhoto(uid, small) : small;
+  Analytics.track(EV.PHOTO_UPLOADED, { kind: 'profile' });
+  return url;
 }
 const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && x.code ? 'Upload fehlgeschlagen – bitte erneut versuchen' : 'Dieses Bild konnte nicht gelesen werden');
 function PhotoNudge({ className = '' }) {
@@ -7610,7 +7662,7 @@ function ProofStrip() {
       <SectionTitle sub="Echte Fotos aus dem Freunde-Puls · 48 Std.">Proof</SectionTitle>
       <div className="noscroll flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1">
         {latest && (
-          <button type="button" onClick={() => openWorkout(latest)} className="stamp-empty tap flex h-[132px] w-[100px] shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-[22px] border-[1.5px] px-2 text-center text-[#7E838A]">
+          <button type="button" onClick={() => openWorkout(latest)} className="stamp-empty tap flex h-[132px] w-[100px] shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-[22px] border-[1.5px] px-2 text-center text-[#686C72]">
             <Camera size={19} /><span className="text-[11.5px] font-semibold leading-tight">Proof zum letzten Training</span>
           </button>
         )}
@@ -7674,7 +7726,7 @@ function ScrubCurve({ curve, bike }) {
     <div className="card rim mt-3 rounded-[24px] p-4">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[14px] font-semibold">{bike ? 'Tempo-Verlauf' : 'Pace-Verlauf'}</p>
-        <p ref={lab} className="tnum truncate text-[12px] text-[#7E838A]" aria-live="polite">{idle}</p>
+        <p ref={lab} className="tnum truncate text-[12px] text-[#686C72]" aria-live="polite">{idle}</p>
       </div>
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-[96px] w-full select-none" style={{ touchAction: 'pan-y' }} role="img" aria-label={`${bike ? 'Tempo' : 'Pace'}-Verlauf über die Strecke`}
         onPointerDown={(e) => at(e.clientX)} onPointerMove={(e) => at(e.clientX)} onPointerLeave={leave} onPointerCancel={leave}>
@@ -7683,7 +7735,7 @@ function ScrubCurve({ curve, bike }) {
         <line ref={line} x1="0" x2="0" y1="4" y2={H} stroke="rgba(24,26,29,.35)" strokeWidth="1" style={{ opacity: 0 }} />
         <circle ref={dot} cx="0" cy="0" r="4.5" fill="#181A1D" stroke="#F7F6F2" strokeWidth="2" style={{ opacity: 0 }} />
       </svg>
-      <div className="mt-1 flex justify-between text-[10.5px] text-[#A7ABB1]"><span>Start</span><span>{de(geo.pts[geo.pts.length - 1][0], 1)} km</span></div>
+      <div className="mt-1 flex justify-between text-[10.5px] text-[#686C72]"><span>Start</span><span>{de(geo.pts[geo.pts.length - 1][0], 1)} km</span></div>
     </div>
   );
 }
@@ -7722,6 +7774,7 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
 const PACT_TYPES = [{ value: 'sessions', label: 'Sessions' }, { value: 'km', label: 'Kilometer' }, { value: 'steps', label: 'Schritte' }];
 const PACT_PRESETS = { sessions: [2, 3, 4, 5], km: [10, 20, 30, 50], steps: [50000, 70000, 100000] };
 const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];
+const DUEL_LINK = 'link';
 const pactVal = (type, v) => (type === 'km' ? `${de(num0(v))} km` : type === 'steps' ? `${Math.round(num0(v)).toLocaleString('de-DE')} Schritte` : `${Math.round(num0(v))} ${Math.round(num0(v)) === 1 ? 'Session' : 'Sessions'}`);
 const pactFromRow = (r) => {
   if (!r || typeof r.id !== 'string' || typeof r.creator_id !== 'string' || typeof r.opponent_id !== 'string') return null;
@@ -7761,9 +7814,10 @@ function usePacts({ uid, active, notify }) {
   const act = useCallback(async (fn, ok) => {
     try { await fn(); if (ok) cb.current(ok, CircleCheck); } catch (e) { cb.current(e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Das hat gerade nicht geklappt', Info); throw e; } finally { refresh(); }
   }, [refresh]);
-  const create = useCallback((f) => act(() => ds.createPact(uid, f), 'Pact unterschrieben · wartet auf Gegenzeichnung'), [act, uid]);
-  const accept = useCallback((id) => act(() => ds.setPactStatus(id, 'active'), 'Pact gilt – ab jetzt zählt jede Einheit'), [act]);
-  const decline = useCallback((id) => act(() => ds.setPactStatus(id, 'declined'), 'Pact abgelehnt'), [act]);
+  const create = useCallback((f) => act(() => ds.createPact(uid, f), 'Pact unterschrieben · wartet auf Gegenzeichnung')
+    .then(() => Analytics.track(EV.PACT_CREATED, { type: String(f.type || 'sessions'), days: num0(f.days), via: 'friend' })), [act, uid]);
+  const accept = useCallback((id) => act(() => ds.setPactStatus(id, 'active'), 'Pact gilt – ab jetzt zählt jede Einheit').then(() => Analytics.track(EV.PACT_ACCEPTED)), [act]);
+  const decline = useCallback((id) => act(() => ds.setPactStatus(id, 'declined'), 'Pact abgelehnt').then(() => Analytics.track(EV.PACT_DECLINED)), [act]);
   const remove = useCallback((id) => act(() => ds.deletePact(id), 'Pact zurückgezogen'), [act]);
   return useMemo(() => ({ list, prog, refresh, create, accept, decline, remove }), [list, prog, refresh, create, accept, decline, remove]);
 }
@@ -7771,21 +7825,53 @@ function PactSheet({ open, onClose }) {
   const { pacts, friendIds, peersVer } = useApp();
   const [opp, setOpp] = useState(null); const [type, setType] = useState('sessions'); const [target, setTarget] = useState(3);
   const [days, setDays] = useState(7); const [stake, setStake] = useState(PACT_STAKES[0]); const [own, setOwn] = useState('');
+  const { notify } = useApp();
+  const [invite, setInvite] = useState(null);
   const friends = useMemo(() => friendIds.map((id) => byId(id)).filter(Boolean), [friendIds, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (open) { setOpp((o) => o || (friends[0] && friends[0].id) || null); } }, [open, friends]);
+  useEffect(() => { if (open) { setInvite(null); setOpp((o) => o || (friends[0] && friends[0].id) || DUEL_LINK); } }, [open, friends]);
   const st = (own.trim() || stake).slice(0, 80);
+  const title = `${pactVal(type, target)} in ${days} Tagen`;
   const sign = async () => {
     if (!opp || !(target > 0)) throw new Error('form');
-    await pacts.create({ opp, type, target, days, stake: st, title: `${pactVal(type, target)} in ${days} Tagen` });
+    if (opp === DUEL_LINK) {
+      let code = null;
+      try { code = await ds.createDuelInvite({ type, target, days, stake: st, title }); } catch (e) { notify(e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Duell-Link konnte nicht erstellt werden', Info); throw e; }
+      if (!code) { notify('Duell-Link konnte nicht erstellt werden', Info); throw new Error('invite'); }
+      Analytics.track(EV.DUEL_LINK_CREATED, { type, days });
+      setInvite({ url: `${appUrl()}?duel=${code}`, text: `Ich fordere dich heraus: ${title} · Einsatz: ${st}. Nimmst du an?` });
+      return;
+    }
+    await pacts.create({ opp, type, target, days, stake: st, title });
     onClose();
+  };
+  const shareInvite = async () => {
+    if (!invite) return;
+    if (navigator.share) {
+      try { await navigator.share({ title: APP_NAME, text: invite.text, url: invite.url }); Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'duel' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    notify((await copyText(`${invite.text} ${invite.url}`)) ? 'Duell-Link kopiert' : invite.url, Copy);
   };
   return (
     <Sheet open={open} onClose={onClose} size="auto" title="Neuer Pact" subtitle="Verbindlich · 1 gegen 1 · nur echte Trainings zählen">
       <div className="px-5">
-        {!friends.length ? <p className="rounded-[18px] bg-[#F3F1EC] p-4 text-[13.5px] text-[#5E6168]">Füge zuerst Freund:innen per @Name hinzu – Pacts gibt es nur zwischen bestätigten Freund:innen.</p> : (
+        {invite ? (
+          <div className="pb-2" data-duel-ready="1">
+            <div className="rounded-[22px] bg-[#F3F1EC] p-4">
+              <p className="flex items-center gap-2 text-[15px] font-semibold"><Swords size={16} /> Duell-Link bereit</p>
+              <p className="mt-1 text-[13.5px] leading-snug text-[#3D4148]">{title} · {st}</p>
+              <p className="mt-2 break-all rounded-[14px] bg-white px-3 py-2 text-[12.5px] text-[#5E6168]">{invite.url}</p>
+            </div>
+            <p className="mt-3 text-[12.5px] leading-snug text-[#5E6168]">Gilt 7 Tage und nur für eine Person. Wer annimmt, wird automatisch deine Freund:in – der Pact startet sofort.</p>
+            <Press onClick={shareInvite} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Share size={17} /> Link teilen</Press>
+            <button type="button" onClick={onClose} className="tap mt-2 h-[40px] w-full text-center text-[13.5px] font-semibold text-[#5E6168]">Fertig</button>
+          </div>
+        ) : (
           <>
-            <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Gegen</p>
+            <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#6E7278]">Gegen</p>
+            {!friends.length && <p className="mt-1 text-[13px] leading-snug text-[#5E6168]">Noch keine Freund:innen hier? Fordere per Link heraus – wer annimmt, wird automatisch deine Freund:in.</p>}
             <div className="noscroll -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+              <Press scale={0.95} onClick={() => setOpp(DUEL_LINK)} aria-pressed={opp === DUEL_LINK}
+                className={`flex h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold ${opp === DUEL_LINK ? 'ink' : 'card'}`}><Swords size={15} /> Per Link</Press>
               {friends.map((p) => (
                 <Press key={p.id} scale={0.95} onClick={() => setOpp(p.id)} aria-pressed={opp === p.id}
                   className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13.5px] font-semibold ${opp === p.id ? 'ink' : 'card'}`}>
@@ -7793,21 +7879,54 @@ function PactSheet({ open, onClose }) {
                 </Press>
               ))}
             </div>
-            <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Ziel</p>
+            <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Ziel</p>
             <Segmented className="mt-2" value={type} onChange={(v) => { setType(v); setTarget(PACT_PRESETS[v][1]); }} label="Pact-Art" options={PACT_TYPES} />
             <div className="mt-2 flex flex-wrap gap-1.5">{PACT_PRESETS[type].map((v) => <Chip key={v} small active={target === v} onClick={() => setTarget(v)}>{pactVal(type, v)}</Chip>)}</div>
             <div className="mt-2 flex gap-1.5">{[3, 7, 14].map((d) => <Chip key={d} small active={days === d} onClick={() => setDays(d)}>{d} Tage</Chip>)}</div>
-            <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">Einsatz</p>
+            <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Einsatz</p>
             <div className="mt-2 flex flex-wrap gap-1.5">{PACT_STAKES.map((s) => <Chip key={s} small active={!own.trim() && stake === s} onClick={() => { setStake(s); setOwn(''); }}>{s.replace('Verlierer ', '')}</Chip>)}</div>
             <Field className="mt-2" label="Eigener Einsatz (optional)" value={own} onChange={(e) => setOwn(e.target.value.slice(0, 80))} placeholder="z. B. Verlierer putzt die Laufschuhe" />
             <div className="mt-4 rounded-[20px] bg-[#F3F1EC] px-4 py-3 text-[13.5px] leading-snug text-[#3D4148]">
-              <span className="font-semibold">{pactVal(type, target)} in {days} Tagen</span> gegen {firstName((byId(opp) || {}).name) || 'deine:n Freund:in'} · {st}
+              <span className="font-semibold">{title}</span> gegen {opp === DUEL_LINK ? 'die Person, die deinen Link annimmt' : firstName((byId(opp) || {}).name) || 'deine:n Freund:in'} · {st}
             </div>
-            <HoldToSign className="mt-4" label="Halten zum Unterschreiben" disabled={!opp} onSign={sign} />
-            <p className="mt-2 text-center text-[11.5px] text-[#A7ABB1]">Zählt ab der Gegenzeichnung · sichtbar sind nur Summen, keine einzelnen Trainings</p>
+            <HoldToSign className="mt-4" label={opp === DUEL_LINK ? 'Halten · Duell-Link erstellen' : 'Halten zum Unterschreiben'} disabled={!opp} onSign={sign} />
+            <p className="mt-2 text-center text-[11.5px] text-[#6E7278]">Zählt ab der Annahme · sichtbar sind nur Summen, keine einzelnen Trainings</p>
           </>
         )}
       </div>
+    </Sheet>
+  );
+}
+const DUEL_KEY = 'cadence.v2.duel';
+/** Eingeladene Person: Herausforderung aus einem Duell-Link ansehen und annehmen */
+function DuelInviteSheet({ duel, onClose }) {
+  const { pacts, notify } = useApp();
+  const accept = async () => {
+    if (!duel) return;
+    try { await ds.redeemDuel(duel.code); } catch (e) {
+      const m = String((e && e.reason) || '');
+      notify(/already used/.test(m) ? 'Dieser Duell-Link wurde schon angenommen' : /expired/.test(m) ? 'Dieser Duell-Link ist abgelaufen' : e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Annehmen hat nicht geklappt', Info);
+      if (/already used|expired|not found/.test(m)) onClose(false);
+      throw e;
+    }
+    Analytics.track(EV.DUEL_LINK_REDEEMED, { type: String(duel.target_type || 'sessions'), days: num0(duel.days) });
+    notify(`Pact gilt – du gegen ${firstName(duel.inviter_name) || duel.inviter_name}`, Swords);
+    if (pacts) pacts.refresh();
+    onClose(true);
+  };
+  return (
+    <Sheet open={!!duel} onClose={() => onClose(false)} size="auto" title="Herausforderung" subtitle={duel ? `${duel.inviter_name} fordert dich heraus` : ''}>
+      {duel && (
+        <div className="px-5 pb-2" data-duel-invite="1">
+          <div className="rounded-[22px] bg-[#F3F1EC] p-4">
+            <p className="text-[17px] font-semibold tracking-[-0.01em]">{pactVal(duel.target_type, duel.target_value)} in {num0(duel.days)} Tagen</p>
+            <p className="mt-1 text-[13.5px] text-[#3D4148]">Einsatz: {duel.stake}</p>
+          </div>
+          <p className="mt-3 text-[12.5px] leading-snug text-[#5E6168]">Mit dem Annehmen werdet ihr Freund:innen und der Pact startet sofort. Es zählen nur echte Trainings; sichtbar sind nur Summen.</p>
+          <HoldToSign className="mt-4" label="Halten zum Annehmen" onSign={accept} />
+          <button type="button" onClick={() => onClose(false)} className="tap mt-2 h-[40px] w-full text-center text-[13.5px] font-semibold text-[#5E6168]">Nicht jetzt</button>
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -7817,27 +7936,26 @@ function PactsCard({ className = '' }) {
   if (!CLOUD || !pacts) return null;
   const now = Date.now();
   const list = pacts.list.filter((p) => p.status === 'pending' || p.status === 'active' || (p.status === 'completed' && now - p.ends < 7 * 86400000)).slice(0, 4);
-  if (!list.length && !friendIds.length) return null;
   const name = (id) => (id === uid ? 'Du' : firstName((byId(id) || {}).name) || 'Freund:in');
   const valOf = (p, id) => { const v = (pacts.prog[p.id] || {})[id]; return v ? num0(v[p.type]) : 0; };
   return (
     <section className={`card rim rounded-[30px] p-[18px] ${className}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-[15px] font-semibold"><Signature size={16} /> Pacts</span>
-        {friendIds.length > 0 && <Press onClick={() => setSheet(true)} className="soft flex h-[32px] items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold"><Plus size={14} /> Neuer Pact</Press>}
+        <Press onClick={() => setSheet(true)} className="soft flex h-[32px] items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold"><Plus size={14} /> {friendIds.length ? 'Neuer Pact' : 'Herausfordern'}</Press>
       </div>
-      {!list.length && <p className="mt-2 text-[13px] leading-snug text-[#7E838A]">Wette verbindlich gegen eine:n Freund:in – Sessions, Kilometer oder Schritte. Per Halten unterschrieben, gewertet aus echten Trainings.</p>}
+      {!list.length && <p className="mt-2 text-[13px] leading-snug text-[#5E6168]">{friendIds.length ? 'Wette verbindlich gegen eine:n Freund:in – Sessions, Kilometer oder Schritte. Per Halten unterschrieben, gewertet aus echten Trainings.' : 'Fordere jemanden per Link heraus – Sessions, Kilometer oder Schritte. Gewertet wird nur echtes Training.'}</p>}
       {list.map((p) => {
         const mine = p.creator === uid; const other = mine ? p.opponent : p.creator;
         if (p.status === 'pending') {
           return (
             <div key={p.id} className="mt-3 rounded-[22px] bg-[#F3F1EC] p-3.5">
               <p className="text-[14px] font-semibold">{p.title}</p>
-              <p className="text-[12.5px] text-[#7E838A]">{mine ? `Wartet auf ${name(other)}` : `${name(other)} fordert dich heraus`} · {p.stake}</p>
-              {mine ? <button type="button" onClick={() => pacts.remove(p.id).catch(() => {})} className="tap mt-2 text-[12.5px] font-semibold text-[#7E838A]">Zurückziehen</button> : (
+              <p className="text-[12.5px] text-[#686C72]">{mine ? `Wartet auf ${name(other)}` : `${name(other)} fordert dich heraus`} · {p.stake}</p>
+              {mine ? <button type="button" onClick={() => pacts.remove(p.id).catch(() => {})} className="tap mt-2 text-[12.5px] font-semibold text-[#686C72]">Zurückziehen</button> : (
                 <div className="mt-2.5">
                   <HoldToSign label="Halten zum Gegenzeichnen" onSign={() => pacts.accept(p.id)} />
-                  <button type="button" onClick={() => pacts.decline(p.id).catch(() => {})} className="tap mt-2 w-full text-center text-[12.5px] font-semibold text-[#7E838A]">Ablehnen</button>
+                  <button type="button" onClick={() => pacts.decline(p.id).catch(() => {})} className="tap mt-2 w-full text-center text-[12.5px] font-semibold text-[#686C72]">Ablehnen</button>
                 </div>
               )}
             </div>
@@ -7850,7 +7968,7 @@ function PactsCard({ className = '' }) {
           <div key={p.id} className="mt-3 rounded-[22px] bg-[#F3F1EC] p-3.5">
             <div className="flex items-baseline justify-between gap-2">
               <p className="truncate text-[14px] font-semibold">{p.title}</p>
-              <span className="tnum shrink-0 text-[12px] text-[#7E838A]">{result ? 'beendet' : dLeft <= 1 ? 'letzter Tag' : `noch ${dLeft} Tage`}</span>
+              <span className="tnum shrink-0 text-[12px] text-[#686C72]">{result ? 'beendet' : dLeft <= 1 ? 'letzter Tag' : `noch ${dLeft} Tage`}</span>
             </div>
             {[[uid, a], [other, b]].map(([id, v]) => (
               <div key={id} className="mt-2">
@@ -7858,7 +7976,7 @@ function PactsCard({ className = '' }) {
                 <div className="mt-1 h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full" style={{ background: id === uid ? '#181A1D' : '#9DA2A8', transform: `scaleX(${clamp(v / T, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
               </div>
             ))}
-            <p className="mt-2 text-[12px] text-[#7E838A]">{result || p.stake}</p>
+            <p className="mt-2 text-[12px] text-[#686C72]">{result || p.stake}</p>
           </div>
         );
       })}
@@ -7880,12 +7998,12 @@ function LocalRewards() {
         return (
           <button key={c.id} type="button" onClick={() => hub.open(c.id)} className="tap flex w-full items-center gap-3 py-2 text-left">
             <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">{c.perk}</span>
-              <span className="block truncate text-[11.5px] text-[#7E838A]">{c.name} · {m ? 'für dich freigeschaltet' : c.away != null ? `bei Beitritt · ${fmtDist(c.away)}` : 'bei Beitritt'}</span></span>
-            <ChevronRight size={15} className="shrink-0 text-[#A7ABB1]" />
+              <span className="block truncate text-[11.5px] text-[#686C72]">{c.name} · {m ? 'für dich freigeschaltet' : c.away != null ? `bei Beitritt · ${fmtDist(c.away)}` : 'bei Beitritt'}</span></span>
+            <ChevronRight size={15} className="shrink-0 text-[#8E9298]" />
           </button>
         );
       }) : (
-        <p className="mt-1 text-[12px] leading-snug text-[#7E838A]">Noch keine Vorteile in deiner Nähe. Clubs, Gyms & Races können beim Anlegen einen Vorteil für Pass-Inhaber:innen hinterlegen – er erscheint dann hier.</p>
+        <p className="mt-1 text-[12px] leading-snug text-[#686C72]">Noch keine Vorteile in deiner Nähe. Clubs, Gyms & Races können beim Anlegen einen Vorteil für Pass-Inhaber:innen hinterlegen – er erscheint dann hier.</p>
       )}
     </div>
   );
@@ -7966,6 +8084,57 @@ const MetronomePull = () => (
 );
 
 /* Territorium-Legende (Karte, Filter „Reviere“) */
+/** Revier-Wache: gehaltene Reviere, bald angreifbare Felder (14-Tage-Regel) und Verluste der letzten 7 Tage */
+function TerritoryWatchCard({ className = '' }) {
+  const { uid, openLive, setTab } = useApp();
+  const [w, setW] = useState(null);
+  const seen = useRef(false);
+  useEffect(() => {
+    if (!CLOUD || !uid) return undefined;
+    let off = false; let t = null;
+    const load = () => ds.territoryWatch().then((x) => { if (!off && x) setW(x); }).catch(() => {});
+    load();
+    const on = () => { clearTimeout(t); t = setTimeout(load, 800); };
+    const onVis = () => { if (document.visibilityState === 'visible') on(); };
+    window.addEventListener('cad:terr', on); document.addEventListener('visibilitychange', onVis);
+    return () => { off = true; clearTimeout(t); window.removeEventListener('cad:terr', on); document.removeEventListener('visibilitychange', onVis); };
+  }, [uid]);
+  const held = num0(w && w.held), fading = num0(w && w.fading), lost = num0(w && w.lost_7d);
+  const state = !w ? null : lost ? 'lost' : fading ? 'fading' : held ? 'safe' : 'empty';
+  useEffect(() => { if (state && !seen.current) { seen.current = true; Analytics.track(EV.TERRITORY_WATCH_VIEWED, { state, held, fading, lost }); } }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!CLOUD || !state) return null;
+  const by = w.last_loss && typeof w.last_loss.by === 'string' ? w.last_loss.by.slice(0, 40) : '';
+  const fadeMs = w.next_fade ? new Date(w.next_fade).getTime() : NaN;
+  const days = Number.isFinite(fadeMs) ? Math.max(0, Math.ceil((fadeMs - Date.now()) / 86400000)) : null;
+  const inDays = days == null ? '' : days === 0 ? 'heute' : days === 1 ? 'morgen' : `in ${days} Tagen`;
+  const go = (kind) => {
+    Analytics.track(EV.TERRITORY_WATCH_CTA, { kind, state });
+    if (kind === 'map') { mapIntent.filter = 'terr'; setTab('community'); try { window.dispatchEvent(new CustomEvent('cad:map')); } catch { /* alte Browser */ } } else openLive();
+  };
+  const copy = {
+    empty: ['Noch kein Revier', 'Jeder Live-Lauf ab 1 km sichert die 350-m-Felder auf deiner Strecke. Start & Ziel bleiben privat.', 'Erstes Revier sichern'],
+    lost: [`${lost} ${lost === 1 ? 'Revier' : 'Reviere'} verloren`, `${by ? `Zuletzt an ${by}` : 'In den letzten 7 Tagen'} – ein Lauf durch dein altes Revier holt es zurück.`, 'Zurückerobern'],
+    fading: [`${fading} ${fading === 1 ? 'Revier wird' : 'Reviere werden'} angreifbar`, `Das erste ${inDays}. Ein Lauf durch dein Revier setzt die 14 Tage zurück.`, 'Reviere verteidigen'],
+    safe: ['Alle Reviere gehalten', `Nächstes Feld wird ${inDays} angreifbar. Jede Runde stärkt deine Felder.`, null],
+  }[state];
+  return (
+    <section className={`card rim rounded-[30px] p-[18px] ${className}`} aria-label="Revier-Wache" data-watch={state}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[15px] font-semibold"><Hexagon size={16} /> Revier-Wache</span>
+        {held > 0 && <span className="tnum text-[13px] font-semibold text-[#5E6168]">{held} {held === 1 ? 'Revier' : 'Reviere'}</span>}
+      </div>
+      <p className="mt-2 flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
+        {(state === 'lost' || state === 'fading') && <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${state === 'lost' ? 'bg-[#D70015]' : 'bg-[#B25E09]'}`} />}
+        {copy[0]}
+      </p>
+      <p className="mt-1 text-[13px] leading-snug text-[#5E6168]">{copy[1]}</p>
+      <div className="mt-3 flex gap-2">
+        {copy[2] && <Press onClick={() => go('run')} className="ink flex h-[42px] flex-1 items-center justify-center gap-2 rounded-full text-[14px] font-semibold"><Play size={15} /> {copy[2]}</Press>}
+        {state !== 'empty' && <Press onClick={() => go('map')} className={`soft flex h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-[14px] font-semibold ${copy[2] ? '' : 'flex-1'}`}><MapIcon size={15} /> Karte</Press>}
+      </div>
+    </section>
+  );
+}
 function TerritoryLegend({ hexes }) {
   const { openLive } = useApp();
   const mine = hexes.filter((h) => h.mine).length; const fr = hexes.filter((h) => h.friend).length;
@@ -7975,10 +8144,10 @@ function TerritoryLegend({ hexes }) {
         <p className="flex items-center gap-1.5 text-[14.5px] font-semibold"><Hexagon size={15} /> Reviere in deiner Nähe</p>
         <div className="mt-2 grid grid-cols-3 gap-2 text-center">
           {[['Deine', mine], ['Freund:innen', fr], ['Gesamt', hexes.length]].map(([k, v]) => (
-            <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] py-2"><span className="tnum block text-[19px] font-semibold">{v}</span><span className="text-[11px] text-[#7E838A]">{k}</span></div>
+            <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] py-2"><span className="tnum block text-[19px] font-semibold">{v}</span><span className="text-[11px] text-[#686C72]">{k}</span></div>
           ))}
         </div>
-        <p className="mt-2 text-[12px] leading-snug text-[#7E838A]">Jede Live-GPS-Strecke sichert 350-m-Felder. Start & Ziel (je 400 m) bleiben privat, Fremde sehen keine Namen.</p>
+        <p className="mt-2 text-[12px] leading-snug text-[#686C72]">Jede Live-GPS-Strecke sichert 350-m-Felder. Start & Ziel (je 400 m) bleiben privat, Fremde sehen keine Namen.</p>
         <Press onClick={openLive} className="ink mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Play size={16} /> Revier-Lauf starten</Press>
       </div>
     </motion.div>
@@ -8039,11 +8208,12 @@ async function exportStoryCard(spec, notify) {
     const name = `${BRAND.SLUG}-${spec.file || 'story'}.png`;
     let file = null; try { file = new File([blob], name, { type: 'image/png' }); } catch { file = null; }
     if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: APP_NAME }); return true; } catch (e) { if (e && e.name === 'AbortError') return false; }
+      try { await navigator.share({ files: [file], title: APP_NAME }); Analytics.track(EV.STORY_SHARED, { kind: String(spec.file || 'story'), via: 'share' }); return true; } catch (e) { if (e && e.name === 'AbortError') return false; }
     }
     const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     if (notify) notify('Story-Card als PNG gespeichert', Check);
+    Analytics.track(EV.STORY_SHARED, { kind: String(spec.file || 'story'), via: 'download' });
     return true;
   } catch { if (notify) notify('Story-Card konnte nicht erstellt werden', Info); return false; }
 }
@@ -8107,9 +8277,9 @@ function GoalCompare({ tr, profile }) {
   const up = () => { drag.current = null; };
   const side = (dark, label, val, unit, sub, sub2) => (
     <div className={`absolute inset-0 flex flex-col justify-between p-4 ${dark ? 'ink' : 'bg-[#F3F1EC] text-[#181A1D]'} ${dark ? '' : 'items-end text-right'}`}>
-      <span className={`text-[11.5px] font-semibold uppercase tracking-[0.08em] ${dark ? 'text-white/70' : 'text-[#7E838A]'}`}>{label}</span>
+      <span className={`text-[11.5px] font-semibold uppercase tracking-[0.08em] ${dark ? 'text-white/70' : 'text-[#686C72]'}`}>{label}</span>
       <div>
-        <span className="tnum block text-[38px] font-semibold leading-none tracking-[-0.04em]">{val}<span className={`ml-1 text-[14px] font-medium ${dark ? 'text-white/70' : 'text-[#7E838A]'}`}>{unit}</span></span>
+        <span className="tnum block text-[38px] font-semibold leading-none tracking-[-0.04em]">{val}<span className={`ml-1 text-[14px] font-medium ${dark ? 'text-white/70' : 'text-[#686C72]'}`}>{unit}</span></span>
         <span className={`mt-1 block text-[12.5px] ${dark ? 'text-white/75' : 'text-[#5E6168]'}`}>{sub}</span>
         <span className={`tnum block text-[12.5px] ${dark ? 'text-white/75' : 'text-[#5E6168]'}`}>{sub2}</span>
       </div>
@@ -8119,7 +8289,7 @@ function GoalCompare({ tr, profile }) {
     <section className="card rim mt-3 rounded-[28px] p-3">
       <div className="flex items-center justify-between px-1 pb-2">
         <p className="text-[15px] font-semibold">Wochenziel vs. Aktuell</p>
-        <span className="tnum text-[12px] text-[#7E838A]">{pct} % erreicht</span>
+        <span className="tnum text-[12px] text-[#686C72]">{pct} % erreicht</span>
       </div>
       <div ref={card} className="cmp relative h-[164px] select-none overflow-hidden rounded-[22px]" style={{ '--split': '50%', touchAction: 'pan-y' }} data-anim="0">
         {side(false, 'Ziel', isKm ? de(goal, 0) : String(goal), isKm ? 'km' : 'Sessions', 'pro Woche', `Ziel-Pace ${paceStr(tPace)} /km`)}
@@ -8151,7 +8321,7 @@ function StatsView() {
     return (
       <>
       <div className="card rim mx-4 mt-4 flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
-        <Watch size={30} className="text-[#7E838A]" />
+        <Watch size={30} className="text-[#8E9298]" />
         <p className="serif mt-3 text-[28px] leading-[1.05]">{IS_NATIVE ? 'Deine Statistik wartet auf deine Uhr.' : 'Deine Statistik startet mit der ersten Aktivität.'}</p>
         <p className="mt-2 text-[14px] text-[#6C7178]">{IS_NATIVE ? 'Verbinde Apple Health, um Kilometer, Pace und Trainingszeit zu sehen.' : 'Trage einen Lauf ein oder importiere eine .GPX-Datei. Live-Sync über Apple Health startet automatisch in der iOS-App.'}</p>
         <Press onClick={openWatch} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
@@ -8186,8 +8356,8 @@ function StatsView() {
       <div className="mt-3 grid grid-cols-2 gap-3">
         {kpis.map((k) => (
           <div key={k.label} className="card rim rounded-[24px] p-3.5">
-            <span className="flex items-center gap-1.5 text-[12px] text-[#7E838A]"><k.icon size={13} /> {k.label}</span>
-            <span className="tnum mt-1 block text-[27px] font-semibold leading-tight tracking-[-0.02em]">{k.val}<span className="ml-1 text-[13px] font-medium text-[#7E838A]">{k.unit}</span></span>
+            <span className="flex items-center gap-1.5 text-[12px] text-[#686C72]"><k.icon size={13} /> {k.label}</span>
+            <span className="tnum mt-1 block text-[27px] font-semibold leading-tight tracking-[-0.02em]">{k.val}<span className="ml-1 text-[13px] font-medium text-[#686C72]">{k.unit}</span></span>
             <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-[#5E7158]"><TrendingUp size={11} /> {k.delta}</span>
           </div>
         ))}
@@ -8203,7 +8373,7 @@ function StatsView() {
           {tr.records.map((r, i) => (
             <div key={r.name} className={`flex items-center gap-3 py-2.5 ${i ? 'border-t hair' : ''}`}>
               <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#F1EEE7]"><r.icon size={16} /></span>
-              <span className="flex-1"><span className="block text-[14.5px] font-medium">{r.name}</span><span className="text-[12px] text-[#A7ABB1]">{r.when}</span></span>
+              <span className="flex-1"><span className="block text-[14.5px] font-medium">{r.name}</span><span className="text-[12px] text-[#686C72]">{r.when}</span></span>
               {r.fresh && <span className="rounded-full bg-[#181A1D] px-2 py-0.5 text-[10.5px] font-bold text-white">NEU</span>}
               <span className="tnum text-[17px] font-semibold">{r.val}</span>
             </div>
@@ -8212,13 +8382,21 @@ function StatsView() {
       </section>
       <section className="card rim mt-3 rounded-[28px] p-4 pb-5">
         <p className="text-[15px] font-semibold">Abzeichen</p>
-        <p className="text-[12px] text-[#7E838A]">Tippe auf ein Abzeichen für Details.</p>
+        <p className="text-[12px] text-[#686C72]">Tippe auf ein Abzeichen für Details.</p>
         <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-5">{badges.map((b) => <Badge3D key={b.id} b={b} />)}</div>
       </section>
     </motion.div>
   );
 }
 
+/** Opt-in für anonyme Nutzungsstatistik (PostHog EU) – standardmäßig aus */
+function AnalyticsConsentRow() {
+  const [on, setOn] = useState(() => Analytics.consent === 'granted');
+  return (
+    <SettingRow icon={Activity} title="Anonyme Nutzungsstatistik" sub={`Hilft, ${APP_NAME} zu verbessern · ohne Namen, Orte oder Inhalte`}
+      right={<Switch on={on} label="Anonyme Nutzungsstatistik" onChange={(v) => { Analytics.setConsent(v); setOn(v); }} />} />
+  );
+}
 /** Privatzone: Reviere rund um einen Ort (z. B. Zuhause) werden nie beansprucht – gespeichert nur auf diesem Gerät */
 function PrivacyZoneRow({ uid, notify }) {
   const [z, setZ] = useState(() => privZone.get(uid));
@@ -8235,7 +8413,7 @@ function PrivacyZoneRow({ uid, notify }) {
   };
   return (
     <div>
-      <SettingRow icon={ShieldCheck} title="Privatzone" sub={z ? `${z.r >= 1000 ? '1 km' : `${z.r} m`} um deinen gespeicherten Ort · nur auf diesem Gerät` : 'Aus · Reviere um dein Zuhause nie beanspruchen'}
+      <SettingRow icon={ShieldCheck} title="Privatzone" sub={z ? `${z.r >= 1000 ? '1 km' : `${z.r} m`} · nur auf diesem Gerät` : 'Aus · Reviere um dein Zuhause schützen'}
         right={busy ? <Loader2 size={17} className="spin text-[#6E7278]" /> : <Switch on={!!z} label="Privatzone" onChange={toggle} />} />
       {z ? (
         <div className="flex gap-2 px-4 pb-3" role="group" aria-label="Radius der Privatzone">
@@ -8252,8 +8430,8 @@ const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
   const inner = (
     <>
       <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${danger ? 'bg-[#FDE8E7] text-[#D70015]' : 'bg-[#F1EEE7]'}`}><I size={17} /></span>
-      <span className="min-w-0 flex-1 text-left"><span className={`block text-[15px] font-medium ${danger ? 'text-[#D70015]' : ''}`}>{title}</span>{sub && <span className="block truncate text-[12.5px] text-[#7E838A]">{sub}</span>}</span>
-      {right !== undefined ? right : onClick ? <ChevronRight size={17} className="text-[#A7ABB1]" /> : null}
+      <span className="min-w-0 flex-1 text-left"><span className={`block text-[15px] font-medium ${danger ? 'text-[#D70015]' : ''}`}>{title}</span>{sub && <span className="block truncate text-[12.5px] text-[#686C72]">{sub}</span>}</span>
+      {right !== undefined ? right : onClick ? <ChevronRight size={17} className="text-[#8E9298]" /> : null}
     </>
   );
   return onClick
@@ -8262,7 +8440,7 @@ const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
 };
 const Group = ({ title, children }) => (
   <section className="mt-6">
-    {title && <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#A7ABB1]">{title}</p>}
+    {title && <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">{title}</p>}
     <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">{children}</div>
   </section>
 );
@@ -8293,8 +8471,8 @@ function AccountsSheet({ open, onClose }) {
             <div key={a.id} className={i ? 'border-t hair' : ''}>
               <button type="button" onClick={() => pick(a)} className="tap flex w-full items-center gap-3 px-4 py-3 text-left">
                 <Avatar src={a.photo} name={a.name || a.email || '?'} size={42} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15.5px] font-semibold">{a.name || 'Ohne Namen'}</span><span className="flex items-center gap-1 truncate text-[12.5px] text-[#7E838A]">{a.provider === 'apple' ? <><AppleLogo size={11} /> Apple-ID</> : a.email}</span></span>
-                {a.id === uid ? <span className="flex items-center gap-1 text-[12.5px] font-semibold text-[#34C759]"><Check size={14} className="bold" /> Aktiv</span> : <ChevronRight size={17} className="text-[#A7ABB1]" />}
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15.5px] font-semibold">{a.name || 'Ohne Namen'}</span><span className="flex items-center gap-1 truncate text-[12.5px] text-[#686C72]">{a.provider === 'apple' ? <><AppleLogo size={11} /> Apple-ID</> : a.email}</span></span>
+                {a.id === uid ? <span className="flex items-center gap-1 text-[12.5px] font-semibold text-[#34C759]"><Check size={14} className="bold" /> Aktiv</span> : <ChevronRight size={17} className="text-[#8E9298]" />}
               </button>
               {pwFor === a.id && (
                 <form className="flex items-start gap-2 px-4 pb-3" onSubmit={(e) => { e.preventDefault(); pick(a); }}>
@@ -8344,7 +8522,7 @@ function MyProfileView({ onPreview, onAccounts }) {
       </Group>
       <Group title="Watch & Sichtbarkeit">
         <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Health verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
-          right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-[#A7ABB1]" /></span> : undefined} />
+          right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-[#8E9298]" /></span> : undefined} />
         <PrivacyZoneRow uid={uid} notify={notify} />
         <div className="p-4">
           <ModePicker value={profile.mode} onChange={(m) => { setProfile({ mode: m }); notify(m === 'dating' ? 'Sport & Dating aktiv' : 'Nur Sport & Community aktiv', m === 'dating' ? Heart : Users); }} />
@@ -8352,6 +8530,7 @@ function MyProfileView({ onPreview, onAccounts }) {
       </Group>
       <Group title="Einstellungen">
         <SettingRow icon={Volume2} title="Subtile App-Sounds" sub="Vier leise Signature-Sounds" right={<Switch on={profile.sounds !== false} label="Subtile App-Sounds" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
+        {Analytics.enabled ? <AnalyticsConsentRow /> : null}
         <SettingRow icon={RotateCcw} title="Intro erneut abspielen" onClick={() => { SoundEngine.unlock(); replayIntro(); }} />
         <SettingRow icon={ArrowLeftRight} title="Account wechseln" onClick={onAccounts} />
         <SettingRow icon={LogOut} title="Abmelden" danger onClick={() => setEditing('logout')} right={null} />
@@ -8363,7 +8542,7 @@ function MyProfileView({ onPreview, onAccounts }) {
       <div className="mt-6 px-4">
         <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(215,0,21,.16)] bg-[#FDEDED] text-[15px] font-semibold text-[#D70015]"><Trash2 size={17} /> Account & alle Daten löschen</Press>
       </div>
-      <p className="mt-4 px-6 text-center text-[11.5px] leading-snug text-[#A7ABB1]">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
+      <p className="mt-4 px-6 text-center text-[11.5px] leading-snug text-[#686C72]">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
       <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Chats, Matches, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
         <div className="flex flex-col gap-2.5 px-4">
@@ -8403,7 +8582,7 @@ function ProfileTab() {
             <IconBtn label="Freundes-Pass mit QR-Code" onClick={() => setPass(true)} size={30} tone="soft"><QrCode size={14} /></IconBtn>
           </div>
         )}
-        <p className="mt-0.5 flex items-center gap-1.5 text-[14px] text-[#7E838A]"><MapPin size={14} /> {profile.city || 'Ort fehlt'} · {paceStr(profile.pace)} /km · {profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport'}</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-[14px] text-[#686C72]"><MapPin size={14} /> {profile.city || 'Ort fehlt'} · {paceStr(profile.pace)} /km · {profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport'}</p>
       </div>
       <PassStamps />
       <LocalRewards />
@@ -8482,7 +8661,7 @@ class ErrorBoundary extends React.Component {
       <div role="alert" style={{ position: 'fixed', inset: 0, background: C.bg, color: C.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 28px', textAlign: 'center', fontFamily: '-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif' }}>
         <p style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>Kurz aus dem Takt.</p>
         <p style={{ fontSize: 14.5, color: '#6C7178', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
-        <p style={{ fontSize: 12, color: '#A7ABB1', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
+        <p style={{ fontSize: 12, color: '#686C72', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
         <div style={{ marginTop: 22, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button type="button" onClick={() => location.reload()} style={{ ...btn, background: C.ink, color: '#fff' }}>Neu laden</button>
           <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(24,26,29,.06)', color: C.ink }}>Lokalen Cache zurücksetzen</button>
@@ -8518,6 +8697,12 @@ function CadenceApp() {
   const [planned, setPlanned] = useState(false);
   const [watchSheet, setWatchSheet] = useState(false);
   const [match, setMatch] = useState(null);
+  useEffect(() => {
+    let standalone = false; try { standalone = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch { /* alte Browser */ }
+    Analytics.register({ native: IS_NATIVE, standalone, brand: BRAND.KEY });
+    Analytics.track(EV.APP_OPENED, { logged_in: !!boot.uid, phase: initialPhase });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (uid) Analytics.identify(uid); }, [uid]);
   const [typing, setTyping] = useState({});
   const [focusId, setFocusId] = useState(null);
   const [friendsSheet, setFriendsSheet] = useState({ open: false, q: '' });
@@ -8648,6 +8833,7 @@ function CadenceApp() {
   }, [flush, enter, notify]);
   const finishOnboarding = () => {
     const p = profileRef.current;
+    Analytics.track(EV.ONBOARDING_COMPLETED, { sports: Array.isArray(p.sports) ? p.sports.length : 0, mode: p.mode === 'dating' ? 'dating' : 'sport', photo: Array.isArray(p.photos) && p.photos.length > 0 });
     setProfile({ onboarded: true, step: 5 });
     if (!dataRef.current.seeded && !CLOUD) setData(() => seedData(p)); // Cloud: echte Community statt Demo-Daten
     setTabState('home'); setPhase('app');
@@ -8809,7 +8995,7 @@ function CadenceApp() {
     const id = uidRef.current; if (!id) return;
     setData((d) => { const f = { ...(d.friends || {}) }; if (accept) f[pid] = { ...(f[pid] || {}), status: 'accepted', dir: 'in', at: Date.now() }; else delete f[pid]; return { ...d, friends: f }; });
     const p = byId(pid);
-    if (accept) { fx.sync(); notify(`Du und ${p ? p.name : 'deine Freund:in'} seid jetzt befreundet`, UserCheck); }
+    if (accept) { fx.sync(); notify(`Du und ${p ? p.name : 'deine Freund:in'} seid jetzt befreundet`, UserCheck); Analytics.track(EV.FRIEND_REQUEST_ACCEPTED); }
     if (CLOUD) { try { await ds.respondFriend(id, pid, accept); } catch { notify('Keine Verbindung – bitte erneut versuchen', Info); socialLoad.current(false); } }
   }, [notify, setData]);
   const requestFriend = useCallback(async (p) => {
@@ -8819,6 +9005,7 @@ function CadenceApp() {
     if (prev && (prev.status === 'accepted' || prev.dir === 'out')) return; // bereits befreundet oder angefragt
     setData((d) => ({ ...d, friends: { ...d.friends, [p.id]: { status: 'pending', dir: 'out', at: Date.now() } } }));
     fx.tick(); notify(`Anfrage an ${p.username ? `@${p.username}` : p.name} gesendet`, UserPlus);
+    Analytics.track(EV.FRIEND_REQUEST_SENT);
     if (CLOUD) {
       try {
         const st = await ds.requestFriend(id, p.id);
@@ -8922,6 +9109,35 @@ function CadenceApp() {
     sp.delete('add'); history.replaceState(null, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`);
     setFriendsSheet({ open: true, q: `@${cleanUsername(add)}` });
   }, [phase]);
+  // Deep Link ?duel=CODE → bis nach Registrierung/Login merken, dann Vorschau; Annehmen macht euch zu Freund:innen und startet den Pact
+  const [duel, setDuel] = useState(null);
+  useEffect(() => {
+    if (typeof location === 'undefined') return;
+    const sp = new URLSearchParams(location.search); const raw = (sp.get('duel') || '').toLowerCase(); if (!raw) return;
+    sp.delete('duel'); history.replaceState(null, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`);
+    if (/^[a-f0-9]{12}$/.test(raw)) { try { localStorage.setItem(DUEL_KEY, raw); } catch { /* privater Modus */ } }
+  }, []);
+  useEffect(() => {
+    if (phase !== 'app' || !CLOUD || !uid) return undefined;
+    let code = null; try { code = localStorage.getItem(DUEL_KEY); } catch { /* privater Modus */ }
+    if (!code || !/^[a-f0-9]{12}$/.test(code)) return undefined;
+    let off = false;
+    const drop = () => { try { localStorage.removeItem(DUEL_KEY); } catch { /* privater Modus */ } };
+    ds.duelPreview(code).then((p) => {
+      if (off) return;
+      if (!p) { drop(); notify('Duell-Link nicht gefunden', Info); return; }
+      if (p.own) { drop(); notify('Das ist dein eigener Duell-Link – teile ihn mit deinem Gegenüber', Swords); return; }
+      if (p.used || p.expired) { drop(); notify(p.used ? 'Dieser Duell-Link wurde schon angenommen' : 'Dieser Duell-Link ist abgelaufen', Info); return; }
+      Analytics.track(EV.DUEL_LINK_OPENED, { type: String(p.target_type || 'sessions'), days: num0(p.days) });
+      setDuel({ ...p, code });
+    }).catch(() => {});
+    return () => { off = true; };
+  }, [phase, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeDuel = useCallback((accepted) => {
+    try { localStorage.removeItem(DUEL_KEY); } catch { /* privater Modus */ }
+    setDuel(null);
+    if (accepted) { socialLoad.current(false); }
+  }, []);
   // Deep Link ?club=CODE (Einladungs-/Teilen-Link) → nach dem Login direkt das ClubSheet öffnen
   useEffect(() => {
     if (phase !== 'app' || typeof location === 'undefined') return;
@@ -8943,6 +9159,7 @@ function CadenceApp() {
       return { ...d, activities: [...m.values()].filter((x) => x.start >= cut).sort((a, b) => b.start - a.start).slice(0, 500) };
     });
     if (!opts.silent) { fx.sync(); notify(opts.label || (fresh.length === 1 ? 'Aktivität gespeichert' : `${fresh.length} Aktivitäten gespeichert`), Activity); }
+    Analytics.track(EV.ACTIVITY_SAVED, { count: fresh.length, source: String(fresh[0].source || 'manual'), sport: String(fresh[0].sport || 'run') });
     if (CLOUD) {
       try {
         await ds.saveActivities(id, fresh);
@@ -9110,6 +9327,7 @@ function CadenceApp() {
                 </Sheet>
                 <MatchOverlay p={match} onClose={() => setMatch(null)} onMessage={() => { const p = match; setMatch(null); setTimeout(() => openChat(p.id, { propose: true }), 280); }} />
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
+                <DuelInviteSheet duel={duel} onClose={closeDuel} />
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
                 <ClubSheet />
                 <CreateClubSheet />
