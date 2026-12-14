@@ -1,578 +1,710 @@
-/* „Athletic Corpus“ – dein 2. sportliches Ich als 3D-Partikel-Skulptur + 5D-Pact-Orbit.
+/* Obsidian-Vektor-System – 100 % SVG: keine Canvas, kein WebGL, keine Pixel, keine Bibliothek.
  *
- * Eine gemeinsame Canvas-Engine (./ParticleEngine3D.js), keine 3D-Bibliothek, kein Framer Motion.
- * Zwilling: ~2.650 Körperpartikel (parametrische Flächen mit Jitter), ~120 Faserlinien, Matcha-Herz,
- * 2 Gold-Orbit-Ringe (~450). Datenbindung: je höher die Säule, desto dichter & heller die Zone.
- * Semantic Zoom: 0,8–1,25× Skulptur · 1,25–1,85× Mono-Labels an projizierten 3D-Punkten · ab 1,85× Deep-Dive-Card.
- * Alle Werte kommen als Props – keine Marke, keine Fantasiewerte in dieser Datei.
+ * Ein gemeinsamer requestAnimationFrame-Ticker treibt alle Module; jedes Modul schläft, sobald nichts mehr
+ * schwingt, und läuft nur, solange es sichtbar ist. Positionen werden direkt als SVG-Attribute geschrieben –
+ * kein React-Render pro Frame. Linien nutzen vector-effect: non-scaling-stroke bzw. werden im Bildschirmraum
+ * gezeichnet: bei jedem Zoom (bis 4×) bleiben Linien, Knoten und Texte gestochen scharf.
+ *
+ *   AthleticTwin5D    – „Dein 2. sportliches Ich“ als Obsidian-Graph (30–40 Knoten, Feder-Physik, Fokus, Zoom 0,6–4×)
+ *   PactOrbit5D       – zwei elliptische Orbits (Du = Salbei, Gegner:in = Gold) mit federnden Session-Knoten
+ *   HomeOrbitRings    – Präzisions-Ringe für die helle Home-Hero-Card
+ *   MiniConstellation – Mini-Konstellation für die Index-Kachel
+ *   MiniPactRings     – zwei Mini-Orbits für die Pact-Kachel
+ * Alle Werte kommen als Props aus echten Daten – keine Marke, keine Fantasiewerte in dieser Datei.
  */
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
-import { createEngine, makeCloud, addPoint, makeLines, addLine, seeded, GA, BODY, SAGE, GOLD, SAGE_HI, GOLD_HI } from './ParticleEngine3D.js';
 
-const ZMIN = 0.8, ZMAX = 2.8, Z2 = 1.25, Z3 = 1.85;
-const YAW0 = -0.95, PITCH0 = 0.1, L0 = [-14, -6, 0];
+const SAGE = '#8FB399', GOLD = '#D6BE8A', ALAB = '#F4F2EC', VOID = '#0D0E10';
+const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+const EASE = 'cubic-bezier(0.22,1,0.36,1)';
+const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const n0 = (v) => (Number.isFinite(+v) ? +v : 0);
 const de = (v, d = 1) => n0(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
-const pace = (s) => (n0(s) > 0 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '–');
+const pace = (s) => { const t = Math.round(n0(s)); return t > 0 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '–'; };
 const pad2 = (v) => String(Math.round(n0(v))).padStart(2, '0');
-const prefersReduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
-const EASE = 'cubic-bezier(0.22,1,0.36,1)';
+const up = (s) => String(s == null ? '' : s).toLocaleUpperCase('de-DE');
+const fx2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '0');
 
-/* Zonen → Datenbindung */
-const Z_HEAD = 0, Z_CHEST = 1, Z_LEGS = 2, Z_ARMS = 3, Z_RING = 4, Z_AMB = 5, Z_HEART = 6;
-const LINE_STYLE = ['rgba(244,242,236,0.14)', 'rgba(143,179,153,0.26)', 'rgba(214,190,138,0.16)'];
-
-/* ── Geometrie-Helfer ── */
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const plus = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const rotXY = (c, x, y, z, a) => [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a), c[2] + z];
-
-/* Ring-Punkt: Kreis in der x-z-Ebene, gekippt um x (tx) und z (tz) */
-function ringPos(o, ctr, R, h, th, tx, tz) {
-  const px = R * Math.cos(th), py = h, pz = R * Math.sin(th);
-  const y1 = py * Math.cos(tx) - pz * Math.sin(tx), z1 = py * Math.sin(tx) + pz * Math.cos(tx);
-  o[0] = ctr[0] + px * Math.cos(tz) - y1 * Math.sin(tz); o[1] = ctr[1] + px * Math.sin(tz) + y1 * Math.cos(tz); o[2] = ctr[2] + z1;
-  return o;
+/* ── Gemeinsamer Ticker: ein rAF für alle Module ── */
+const TICK = new Set(); let tickRaf = 0; let tickLast = 0;
+function tickFrame(now) {
+  tickRaf = 0;
+  const dt = tickLast ? clamp((now - tickLast) / 1000, 0.001, 0.05) : 1 / 60; tickLast = now;
+  TICK.forEach((f) => { try { f(now, dt); } catch (err) { TICK.delete(f); setTimeout(() => { throw err; }); } });
+  if (TICK.size) tickRaf = requestAnimationFrame(tickFrame); else tickLast = 0;
 }
+function onTick(f) { TICK.add(f); if (!tickRaf) tickRaf = requestAnimationFrame(tickFrame); return () => { TICK.delete(f); }; }
 
-/* Laufpose: x = vorn, y = unten, z = seitlich (−z = links). Einheiten ≈ px bei 1×. */
-const LEAN = 0.12;
-const J = {
-  head: [15, -127, 0], neck0: [8, -97, 0], neck1: [12, -111, 0],
-  chest: [6, -66, 0], abd: [2, -28, 0], pelvis: [0, -3, 0],
-  shL: [7, -89, -29], shR: [7, -89, 29],
-  elL: [-18, -52, -28], haL: [14, -29, -24], elR: [37, -54, 28], haR: [64, -77, 22],
-  hipL: [1, 5, -13], hipR: [1, 5, 13],
-  knL: [60, 47, -13], anL: [37, 112, -12], toL: [60, 119, -12],
-  knR: [-25, 74, 13], anR: [-85, 108, 12], toR: [-97, 128, 12],
+/* fn(now, dt) → true = weiterlaufen, false = schlafen; wake() weckt wieder auf */
+function useAnimator(fn, enabled) {
+  const fnRef = useRef(fn); fnRef.current = fn;
+  const enRef = useRef(enabled); enRef.current = enabled;
+  const offRef = useRef(null);
+  const wake = useCallback(() => {
+    if (offRef.current || !enRef.current) return;
+    offRef.current = onTick((now, dt) => {
+      if (fnRef.current(now, dt) === false && offRef.current) { offRef.current(); offRef.current = null; }
+    });
+  }, []);
+  useEffect(() => {
+    if (enabled) wake();
+    return () => { if (offRef.current) { offRef.current(); offRef.current = null; } };
+  }, [enabled, wake]);
+  return wake;
+}
+function useReduced() {
+  const [r, setR] = useState(() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } });
+  useEffect(() => {
+    let mq = null; try { mq = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch { return undefined; }
+    const on = () => setR(mq.matches);
+    if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on);
+    return () => { if (mq.removeEventListener) mq.removeEventListener('change', on); else if (mq.removeListener) mq.removeListener(on); };
+  }, []);
+  return r;
+}
+function useInView(ref) {
+  const [v, setV] = useState(true);
+  useEffect(() => {
+    const el = ref.current; if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((es) => setV(es.some((e) => e.isIntersecting)), { rootMargin: '60px' });
+    io.observe(el); return () => io.disconnect();
+  }, [ref]);
+  return v;
+}
+/* Punkt auf gedrehter Ellipse + Pfad eines Ellipsenbogens */
+const ellPt = (cx, cy, rx, ry, rot, th, o) => {
+  const c = Math.cos(rot), s = Math.sin(rot), x = rx * Math.cos(th), y = ry * Math.sin(th);
+  o.x = cx + x * c - y * s; o.y = cy + x * s + y * c; return o;
 };
-const HC = [17, -67, -6];
+const ellArc = (cx, cy, rx, ry, rot, a0, a1, n) => {
+  const o = { x: 0, y: 0 }; let d = '';
+  for (let i = 0; i <= n; i += 1) { ellPt(cx, cy, rx, ry, rot, a0 + ((a1 - a0) * i) / n, o); d += `${i ? 'L' : 'M'}${fx2(o.x)} ${fx2(o.y)}`; }
+  return d;
+};
 
-function buildAthlete(litA, litB) {
-  const r = seeded(20261214);
-  const c = makeCloud(3700); const L = makeLines(360);
-  const pt = (p, col, size, alpha, zone) => addPoint(c, p[0], p[1], p[2], col, size, alpha, zone, r);
-  const line = (a, b, g = 0) => addLine(L, a, b, g);
-  const chain = (pts, g = 0) => { for (let i = 1; i < pts.length; i += 1) line(pts[i - 1], pts[i], g); };
+/* ══════════════════════ 1 · HOME: Präzisions-Ringe ══════════════════════ */
+const HR_R = [54, 42, 30], HR_SW = 10, HR_C = 73, HR_ORB = [63.5, 69];
+const HR_NODES = [{ orb: 0, ph: 0.55, sp: TAU / 38, c: '#8FB399' }, { orb: 0, ph: 0.55 + Math.PI, sp: TAU / 38, c: '#181A1D' }, { orb: 1, ph: 2.3, sp: -TAU / 54, c: '#C9A66B' }];
+const DEF_RING_COLORS = [['#4A4E55', '#181A1D'], ['#9DB094', '#5E7158'], ['#DCC39C', '#B08D5B']];
 
-  /* Ellipsoid (Fibonacci-Kugel, gestaucht) + etwas Volumen im Inneren */
-  const ell = (ctr, rad, n, zone, rot = 0, size = 1.85, alpha = 0.9) => {
-    const ca = Math.cos(rot), sa = Math.sin(rot);
-    for (let i = 0; i < n; i += 1) {
-      const yy = 1 - (2 * (i + 0.5)) / n; const rr = Math.sqrt(Math.max(0, 1 - yy * yy)); const th = i * GA;
-      const inner = r() < 0.07; const j = inner ? 0.35 + r() * 0.5 : 1 + (r() - 0.5) * 0.07;
-      const x = Math.cos(th) * rr * rad[0] * j, y = yy * rad[1] * j, z = Math.sin(th) * rr * rad[2] * j;
-      pt([ctr[0] + x * ca - y * sa, ctr[1] + x * sa + y * ca, ctr[2] + z], BODY, size * (inner ? 0.8 : 0.82 + r() * 0.4), alpha * (inner ? 0.45 : 0.72 + r() * 0.28), zone);
+export function HomeOrbitRings({ rings = [], colors = DEF_RING_COLORS, size = 126, ghost = false }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const reduce = useReduced();
+  const ref = useRef(null); const vis = useInView(ref);
+  const arcRefs = useRef([]); const mainRef = useRef(null); const orbRefs = useRef([]); const nodeRefs = useRef([]);
+  const key = rings.map((r) => clamp(n0(r.p), 0, 1).toFixed(3)).join('|');
+  const st = useRef(null);
+  if (!st.current) st.current = { from: [], to: [], cur: [], t0: 0, k: 0, kv: 0, lastK: NaN, a: HR_NODES.map((n) => n.ph) };
+  const wake = useAnimator((now, dt) => {
+    const s = st.current; let busy = false;
+    for (let i = 0; i < s.to.length; i += 1) {
+      const q = reduce ? 1 : clamp(((now - s.t0) / 1000 - 0.15 - i * 0.14) / 1.4, 0, 1);
+      const f0 = s.from[i] || 0; const v = f0 + (s.to[i] - f0) * (1 - Math.pow(1 - q, 3)); s.cur[i] = v; if (q < 1) busy = true;
+      const el = arcRefs.current[i];
+      if (el) { const c = TAU * HR_R[i]; el.setAttribute('stroke-dasharray', `${fx2(v * c)} ${fx2(c)}`); el.style.opacity = v > 0.003 ? '1' : '0'; }
     }
-  };
-  /* Glied als Muskel-Kapsel: Radius verjüngt sich, Bauch bei „peak“ */
-  const limb = (a, b, r0, r1, n, zone, bulge = 0.14, peak = 0.4) => {
-    const d = sub(b, a); const len = Math.hypot(d[0], d[1], d[2]) || 1; const dn = [d[0] / len, d[1] / len, d[2] / len];
-    const u = unit(cross(dn, Math.abs(dn[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); const v = cross(dn, u);
-    const e = Math.log(0.5) / Math.log(peak);
-    for (let i = 0; i < n; i += 1) {
-      const t = (i + 0.5) / n; const th = i * GA; const inner = r() < 0.07;
-      const rr = (r0 + (r1 - r0) * t) * (1 + bulge * Math.sin(Math.PI * Math.pow(t, e))) * (inner ? 0.35 + r() * 0.4 : 1 + (r() - 0.5) * 0.09);
-      const cx = Math.cos(th) * rr, cz = Math.sin(th) * rr;
-      pt([a[0] + dn[0] * len * t + u[0] * cx + v[0] * cz, a[1] + dn[1] * len * t + u[1] * cx + v[1] * cz, a[2] + dn[2] * len * t + u[2] * cx + v[2] * cz],
-        BODY, 1.8 * (inner ? 0.8 : 0.82 + r() * 0.4), 0.9 * (inner ? 0.45 : 0.72 + r() * 0.28), zone);
+    if (!reduce) { /* Feder: Impuls beim Berühren der Card, sanft gedämpft */
+      s.kv += (-170 * s.k - 12 * s.kv) * dt; s.k += s.kv * dt;
+      if (Math.abs(s.k) < 1e-4 && Math.abs(s.kv) < 1e-3) { s.k = 0; s.kv = 0; }
     }
-  };
+    const k = s.k;
+    if (k !== s.lastK) {
+      s.lastK = k;
+      if (mainRef.current) mainRef.current.setAttribute('transform', `translate(${HR_C} ${HR_C}) scale(${(1 + 0.04 * k).toFixed(4)}) translate(${-HR_C} ${-HR_C})`);
+      orbRefs.current.forEach((el, j) => { if (el) el.setAttribute('r', fx2(HR_ORB[j] + k * (j ? 3.2 : 2.4))); });
+    }
+    HR_NODES.forEach((n, i) => {
+      if (!reduce) s.a[i] += n.sp * dt * (1 + Math.min(2.5, Math.abs(s.kv) * 0.25));
+      const r = HR_ORB[n.orb] + k * (n.orb ? 3.2 : 2.4); const el = nodeRefs.current[i];
+      if (el) el.setAttribute('transform', `translate(${fx2(HR_C + Math.cos(s.a[i]) * r)} ${fx2(HR_C + Math.sin(s.a[i]) * r)})`);
+    });
+    return !reduce || busy;
+  }, vis);
+  useEffect(() => { const s = st.current; s.from = s.cur.slice(); s.to = key ? key.split('|').map(Number) : []; s.t0 = performance.now(); wake(); }, [key, wake]);
+  /* Berührung der Card → kurzer, elastischer Impuls */
+  useEffect(() => {
+    const el = ref.current; if (!el || reduce) return undefined;
+    const card = el.closest('[data-orbit-card]') || el.parentElement; if (!card) return undefined;
+    const kick = () => { const s = st.current; s.kv = Math.min(s.kv + 11, 22); wake(); };
+    card.addEventListener('pointerdown', kick, { passive: true });
+    return () => card.removeEventListener('pointerdown', kick);
+  }, [reduce, wake]);
+  const label = rings.map((r) => `${r.label} ${Math.round(clamp(n0(r.p), 0, 1) * 100)} %`).join(', ');
+  return (
+    <svg ref={ref} width={size} height={size} viewBox="0 0 146 146" role="img" aria-label={label} style={{ overflow: 'visible', flex: 'none' }}>
+      <defs>
+        {colors.map((c, i) => <linearGradient key={i} id={`hr${uid}${i}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c[0]} /><stop offset="1" stopColor={c[1]} /></linearGradient>)}
+        {HR_NODES.map((n, i) => <radialGradient key={i} id={`hn${uid}${i}`}><stop offset="0" stopColor={n.c} stopOpacity=".5" /><stop offset="1" stopColor={n.c} stopOpacity="0" /></radialGradient>)}
+      </defs>
+      {HR_ORB.map((r, j) => (
+        <circle key={j} ref={(el) => { orbRefs.current[j] = el; }} cx={HR_C} cy={HR_C} r={r} fill="none" stroke="#181A1D" strokeOpacity={j ? 0.22 : 0.32}
+          strokeWidth="0.75" strokeDasharray={j ? '0.8 4.2' : '1.4 3.2'} vectorEffect="non-scaling-stroke" />
+      ))}
+      <g ref={mainRef}>
+        {rings.map((r, i) => (
+          <g key={r.key || i} transform={`rotate(-90 ${HR_C} ${HR_C})`}>
+            <circle cx={HR_C} cy={HR_C} r={HR_R[i]} fill="none" stroke={(colors[i] || colors[0])[1]} strokeOpacity=".12" strokeWidth={HR_SW} />
+            {!ghost && <circle ref={(el) => { arcRefs.current[i] = el; }} cx={HR_C} cy={HR_C} r={HR_R[i]} fill="none" stroke={`url(#hr${uid}${i})`} strokeWidth={HR_SW} strokeLinecap="round" strokeDasharray={`0 ${fx2(TAU * HR_R[i])}`} style={{ opacity: 0 }} />}
+          </g>
+        ))}
+      </g>
+      {HR_NODES.map((n, i) => (
+        <g key={i} ref={(el) => { nodeRefs.current[i] = el; }} transform={`translate(${fx2(HR_C + Math.cos(n.ph) * HR_ORB[n.orb])} ${fx2(HR_C + Math.sin(n.ph) * HR_ORB[n.orb])})`}>
+          <circle r="5" fill={`url(#hn${uid}${i})`} /><circle r="1.8" fill={n.c} />
+        </g>
+      ))}
+    </svg>
+  );
+}
 
-  /* Körper (~2.550) */
-  ell(J.head, [15, 18.5, 13.5], 260, Z_HEAD, 0.1);
-  limb(J.neck0, J.neck1, 7.4, 6.2, 50, Z_HEAD, 0);
-  limb(J.shL, J.shR, 7.6, 7.6, 56, Z_HEAD, 0.25, 0.5);
-  ell(J.shL, [10, 10.5, 10], 50, Z_HEAD); ell(J.shR, [10, 10.5, 10], 50, Z_HEAD);
-  ell(J.chest, [18, 31, 28], 440, Z_CHEST, LEAN);
-  ell(J.abd, [14.5, 20, 21], 190, Z_CHEST, LEAN * 0.6);
-  ell(J.pelvis, [16, 15, 23], 180, Z_LEGS);
-  [[J.shL, J.elL, J.haL], [J.shR, J.elR, J.haR]].forEach(([s, e, h]) => {
-    limb(s, e, 7.8, 5.9, 95, Z_ARMS, 0.18, 0.35); limb(e, h, 5.8, 4, 72, Z_ARMS, 0.16, 0.25); ell(h, [4.5, 5.5, 3.6], 22, Z_ARMS);
-  });
-  [[J.hipL, J.knL, J.anL, J.toL], [J.hipR, J.knR, J.anR, J.toR]].forEach(([h, k, a, t]) => {
-    limb(h, k, 12.5, 7.4, 210, Z_LEGS, 0.12, 0.3); limb(k, a, 7.2, 4, 150, Z_LEGS, 0.22, 0.28); limb(a, t, 4.4, 3.4, 40, Z_LEGS, 0.1, 0.5);
-  });
+/* ══════════════════════ 1b · Bento-Kacheln: Mini-Vektoren ══════════════════════ */
+const MC_N = [[7, 23], [16, 11], [27, 19], [37, 7], [48, 14], [41, 27], [20, 29]];
+const MC_E = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 2], [2, 6], [6, 0]];
+const MC_ORDER = [2, 1, 3, 0, 4, 5, 6]; // Reihenfolge, in der Knoten mit dem Index aufleuchten (Kern zuerst)
 
-  /* Faserlinien (~120): Rippen, Wirbelsäule, Brustbein, Schlüsselbeine, Trapez, Glieder, Becken, Muskeln */
-  for (let k = 0; k < 6; k += 1) {
-    const yk = -21 + k * 8; const wy = Math.sqrt(Math.max(0.05, 1 - (yk / 31) ** 2)); const ax = 18.3 * wy, az = 28.4 * wy;
-    [-1, 1].forEach((sg) => {
-      const rib = [];
-      for (let s = 0; s < 5; s += 1) {
-        const ph = 0.32 + (s / 4) * (Math.PI - 0.64);
-        const p = rotXY(J.chest, Math.cos(ph) * ax, yk + (1 - ph / Math.PI) * 5, sg * Math.sin(ph) * az, LEAN);
-        pt(p, BODY, 1.35, 0.8, Z_CHEST); rib.push(p);
-      }
-      chain(rib);
+export function MiniConstellation({ score = 0, className = '' }) {
+  const reduce = useReduced(); const ref = useRef(null); const vis = useInView(ref);
+  const lit = 2 + Math.round((clamp(n0(score), 0, 100) / 100) * 5);
+  const on = new Set(MC_ORDER.slice(0, lit));
+  const nRefs = useRef([]); const eRefs = useRef([]); const t = useRef(0);
+  useAnimator((now, dt) => {
+    if (!reduce) t.current += dt;
+    const T = t.current;
+    const P = MC_N.map(([x, y], i) => [x + Math.sin(T * 0.9 + i * 1.7) * 0.55, y + Math.cos(T * 0.8 + i * 2.3) * 0.55]);
+    P.forEach(([x, y], i) => { const el = nRefs.current[i]; if (el) el.setAttribute('transform', `translate(${fx2(x)} ${fx2(y)}) scale(${(1 + 0.08 * Math.sin(T * 1.3 + i)).toFixed(3)})`); });
+    MC_E.forEach(([a, b], i) => { const el = eRefs.current[i]; if (el) { el.setAttribute('x1', fx2(P[a][0])); el.setAttribute('y1', fx2(P[a][1])); el.setAttribute('x2', fx2(P[b][0])); el.setAttribute('y2', fx2(P[b][1])); } });
+    return !reduce;
+  }, vis);
+  return (
+    <svg ref={ref} className={className} width="50" height="26" viewBox="3 4.5 50 26" aria-hidden="true" focusable="false" style={{ overflow: 'visible' }}>
+      {MC_E.map(([a, b], i) => (
+        <line key={i} ref={(el) => { eRefs.current[i] = el; }} x1={MC_N[a][0]} y1={MC_N[a][1]} x2={MC_N[b][0]} y2={MC_N[b][1]}
+          stroke={on.has(a) && on.has(b) ? '#7FA48A' : '#181A1D'} strokeOpacity={on.has(a) && on.has(b) ? 0.8 : 0.26} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      ))}
+      {MC_N.map(([x, y], i) => (
+        <g key={i} ref={(el) => { nRefs.current[i] = el; }} transform={`translate(${x} ${y})`}>
+          {i === 2 && <circle r="4.8" fill="none" stroke={SAGE} strokeOpacity=".6" strokeWidth=".75" vectorEffect="non-scaling-stroke" />}
+          <circle r={i === 2 ? 2.6 : 1.75} fill={on.has(i) ? (i === 2 ? '#6F9A7C' : SAGE) : '#181A1D'} fillOpacity={on.has(i) ? 1 : 0.5} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+const MP_E = [{ cx: 24, cy: 17, rx: 17, ry: 7.2, rot: -0.38, c: '#7FA48A', dot: '#5F8A6C', sp: TAU / 7, ph: -1.2 }, { cx: 32, cy: 17, rx: 17, ry: 7.2, rot: 0.38, c: '#C9AD78', dot: '#A8884F', sp: -TAU / 9, ph: 2 }];
+export function MiniPactRings({ active = false, className = '' }) {
+  const reduce = useReduced(); const ref = useRef(null); const vis = useInView(ref);
+  const dRefs = useRef([]); const t = useRef(0);
+  useAnimator((now, dt) => {
+    if (!reduce) t.current += dt;
+    const o = { x: 0, y: 0 };
+    MP_E.forEach((e, i) => { ellPt(e.cx, e.cy, e.rx, e.ry, e.rot, e.ph + e.sp * t.current, o); const el = dRefs.current[i]; if (el) el.setAttribute('transform', `translate(${fx2(o.x)} ${fx2(o.y)})`); });
+    return !reduce;
+  }, vis);
+  const p0 = MP_E.map((e) => ellPt(e.cx, e.cy, e.rx, e.ry, e.rot, e.ph, { x: 0, y: 0 }));
+  return (
+    <svg ref={ref} className={className} width="50" height="26" viewBox="3 4.5 50 26" aria-hidden="true" focusable="false" style={{ overflow: 'visible' }}>
+      {MP_E.map((e, i) => (
+        <ellipse key={i} cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} transform={`rotate(${((e.rot * 180) / Math.PI).toFixed(2)} ${e.cx} ${e.cy})`} fill="none"
+          stroke={e.c} strokeOpacity={active ? 0.95 : 0.6} strokeWidth="1" strokeDasharray={active ? undefined : '2 2.4'} vectorEffect="non-scaling-stroke" />
+      ))}
+      {MP_E.map((e, i) => (
+        <g key={i} ref={(el) => { dRefs.current[i] = el; }} transform={`translate(${fx2(p0[i].x)} ${fx2(p0[i].y)})`}>
+          <circle r="3.6" fill={e.c} fillOpacity=".24" /><circle r="1.7" fill={e.dot} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/* ══════════════════════ 2 · OBSIDIAN-GRAPH ══════════════════════ */
+const ZMIN = 0.6, ZMAX = 4;
+const REP = 560, CUT2 = 240 * 240, GRAVX = 0.0029, GRAVY = 0.0021; // etwas stärker in x: Hochformat wird besser gefüllt
+const KIND_W = { day: 0, run: 1, pact: 1, goal: 1, sub: 1, prim: 2, core: 3 };
+const LBL_Z = { core: -1, prim: 0.95, day: 1.8 }; // Label-Stufen: Kern immer, Säulen ab 1×, Unterknoten ab 1,35×, Tage ab 1,8×
+const NODE_R = { core: 12, prim: 7, day: 2.8, run: 4, pact: 4.4, goal: 4.4, sub: 4.2 };
+const fmtUnit = (type, v) => (type === 'km' ? `${de(v)} km` : type === 'steps' ? `${Math.round(n0(v) / 1000)}K Schritte` : `${Math.round(n0(v))} ${Math.round(n0(v)) === 1 ? 'Session' : 'Sessions'}`);
+const fmtShort = (type, v) => (type === 'km' ? de(v) : type === 'steps' ? `${Math.round(n0(v) / 1000)}K` : String(Math.round(n0(v))));
+
+function buildGraph(d) {
+  const P = d.pillars || {}; const G = d.graph || {}; const ms = G.ms || {};
+  const nodes = []; const edges = []; const at = {};
+  const add = (id, kind, label, done, extra) => { at[id] = nodes.length; nodes.push({ id, kind, label: up(label), done: !!done, ...(extra || {}) }); };
+  const K = { main: 0.05, base: 0.06, chain: 0.08, bridge: 0.012, frame: 0.022 };
+  const link = (a, b, L, kind = 'base') => { if (at[a] == null || at[b] == null) return; edges.push({ a: at[a], b: at[b], L, k: K[kind], kind, hidden: kind === 'frame' }); };
+  const streak = n0(d.streak), weeks = n0(d.activeWeeks12), rest = n0(d.restDays7);
+  const runs = (Array.isArray(G.runs) ? G.runs : []).slice(0, 5);
+
+  add('core', 'core', `Dein Index · ${pad2(d.score)}`, true);
+  add('kon', 'prim', `Konstanz · ${Math.round(n0(P.consistency))}`, n0(P.consistency) > 0);
+  add('perf', 'prim', `Leistung · ${Math.round(n0(P.performance))}`, n0(P.performance) > 0);
+  add('vol', 'prim', `Volumen · ${Math.round(n0(P.vol))}`, n0(P.vol) > 0);
+  add('rank', 'prim', `Rang & Pacts · ${d.tierName || '–'}`, n0(d.score) > 0);
+  ['kon', 'perf', 'vol', 'rank'].forEach((p) => link('core', p, 128, 'main'));
+  [['kon', 'perf'], ['perf', 'rank'], ['rank', 'vol'], ['vol', 'kon']].forEach(([a, b]) => link(a, b, 181, 'frame')); // unsichtbare Raute: Säulen bleiben verteilt
+  /* Konstanz */
+  add('streak', 'sub', `Serie · ${streak} T`, streak > 0);
+  add('weeks', 'sub', `Aktive Wochen · ${weeks}/12`, weeks > 0);
+  add('rest', 'sub', `Ruhetage · ${rest}`, rest > 0);
+  add('g7', 'goal', `7-Tage-Rhythmus${streak >= 7 ? ' ✓' : ''}`, streak >= 7);
+  link('kon', 'streak', 54); link('kon', 'weeks', 54); link('kon', 'rest', 54); link('streak', 'g7', 46);
+  const days = (Array.isArray(G.days) ? G.days : []).slice(-7);
+  days.forEach((dy, i) => { add(`d${i}`, 'day', dy.label, dy.on || dy.rest, { day: dy }); if (i) link(`d${i - 1}`, `d${i}`, 26, 'chain'); });
+  if (days.length) { link(`d${days.length - 1}`, 'streak', 34, 'chain'); link('d0', 'weeks', 44, 'chain'); }
+  /* Leistung */
+  add('pace', 'sub', `Ø-Pace · ${pace(d.avgPace)}`, n0(d.avgPace) > 0);
+  add('best', 'sub', `Bestpace · ${pace(d.bestPace)}`, n0(d.bestPace) > 0);
+  add('gpsq', 'sub', `GPS-Quote · ${Math.round(n0(d.verifiedRatio) * 100)} %`, n0(d.verifiedRatio) > 0);
+  add('int', 'sub', `Intensität · ${Math.round(n0(P.intensity))}`, n0(P.intensity) > 0);
+  const k5 = ms.km5 || {};
+  add('g5', 'goal', `5-km-Pace${k5.done && k5.pace ? ` · ${pace(k5.pace)}` : ''}`, !!k5.done);
+  link('perf', 'pace', 54); link('perf', 'best', 54); link('perf', 'gpsq', 54); link('perf', 'int', 54); link('best', 'g5', 46);
+  /* Volumen */
+  add('week', 'sub', `Woche · ${de(d.weekKm)} km`, n0(d.weekKm) > 0);
+  add('km30', 'sub', `30 Tage · ${de(d.km30)} km`, n0(d.km30) > 0);
+  add('g1', 'goal', 'Erster 1-km-Lauf', !!ms.first1k);
+  add('g10', 'goal', '10-km-Marke', !!ms.km10);
+  add('g21', 'goal', 'Halbmarathon', !!ms.half);
+  link('vol', 'week', 54); link('vol', 'km30', 54); link('vol', 'g1', 54); link('g1', 'g5', 70, 'bridge'); link('g5', 'g10', 46); link('g10', 'g21', 40);
+  runs.forEach((r, i) => { add(`r${i}`, 'run', `${r.date} · ${de(r.km)} km`, true, { run: r }); link(i ? `r${i - 1}` : 'vol', `r${i}`, i ? 30 : 52, 'chain'); });
+  if (runs.length && n0(d.avgPace) > 0) link('r0', 'pace', 80, 'bridge');
+  /* Rang & Pacts */
+  add('tier', 'sub', `Rang ${d.tierName || ''}`, n0(d.score) > 0);
+  link('rank', 'tier', 54);
+  if (d.nextTierName) { add('next', 'goal', `Rang ${d.nextTierName}${d.nextKm ? ` · ${de(d.nextKm)} km` : ''}`, false); link('tier', 'next', 46); link('next', d.nextKm ? 'vol' : 'weeks', 130, 'bridge'); }
+  const rv = G.reviere == null ? (runs.length ? null : 0) : n0(G.reviere);
+  add('rev', rv > 0 ? 'sub' : 'goal', rv > 0 ? `Reviere · ${rv}` : rv === 0 ? 'Erstes Revier' : 'Reviere · –', rv > 0);
+  const fp = ms.firstPact || {};
+  add('gp', 'goal', fp.done ? 'Erster Pact ✓' : 'Erster Matcha-Pact', !!fp.done);
+  link('rank', 'rev', 54); link('rank', 'gp', 54); link('rev', runs.length ? 'r0' : 'g1', 96, 'bridge');
+  const pacts = (Array.isArray(G.pacts) ? G.pacts : []).slice(0, 2);
+  pacts.forEach((p, i) => { add(`p${i}`, 'pact', `vs. ${p.vs} · ${fmtShort(p.type, p.mine)}/${fmtShort(p.type, p.target)}`, true, { pact: p }); link(i ? `p${i - 1}` : 'gp', `p${i}`, 38, 'chain'); });
+
+  /* Startlage: Säulen auf den Diagonalen, Kinder fächern nach außen */
+  const init = nodes.map(() => null); init[0] = [0, 0];
+  const PA = { kon: -2.45, perf: -0.7, vol: 2.45, rank: 0.7 };
+  Object.keys(PA).forEach((id) => { init[at[id]] = [Math.cos(PA[id]) * 128, Math.sin(PA[id]) * 128]; });
+  const kids = {};
+  for (let pass = 0; pass < 5; pass += 1) {
+    edges.forEach((e) => {
+      [[e.a, e.b], [e.b, e.a]].forEach(([p, c]) => {
+        if (!init[p] || init[c]) return;
+        kids[p] = (kids[p] || 0) + 1;
+        const ang = Math.atan2(init[p][1], init[p][0]) + (kids[p] % 2 ? 1 : -1) * Math.ceil(kids[p] / 2) * 0.5;
+        init[c] = [init[p][0] + Math.cos(ang) * e.L, init[p][1] + Math.sin(ang) * e.L];
+      });
     });
   }
-  const spineCtl = [[J.neck1[0] - 6, J.neck1[1] + 2, 0], rotXY(J.chest, -15.5, -26, 0, LEAN), rotXY(J.chest, -17, 0, 0, LEAN), rotXY(J.chest, -14.5, 24, 0, LEAN), [J.abd[0] - 12, J.abd[1] + 4, 0], [J.pelvis[0] - 13, J.pelvis[1] + 2, 0]];
-  const seg = []; let tot = 0; for (let i = 1; i < spineCtl.length; i += 1) { const l = Math.hypot(...sub(spineCtl[i], spineCtl[i - 1])); seg.push(l); tot += l; }
-  const spine = [];
-  for (let v = 0; v < 18; v += 1) {
-    let dist = (v / 17) * tot; let i = 0; while (i < seg.length - 1 && dist > seg[i]) { dist -= seg[i]; i += 1; }
-    const p = lerp3(spineCtl[i], spineCtl[i + 1], clamp(dist / seg[i], 0, 1)); pt(p, BODY, 1.9, 0.95, Z_CHEST); spine.push(p);
+  init.forEach((p, i) => { if (!p) init[i] = [Math.cos(i * 2.4) * 160, Math.sin(i * 2.4) * 160]; });
+  const adj = nodes.map(() => new Set()); edges.forEach((e) => { if (!e.hidden) { adj[e.a].add(e.b); adj[e.b].add(e.a); } });
+  return { nodes, edges, init, adj, at };
+}
+
+/* Feder-Physik: Hooke-Federn + Abstoßung + Gravitation zur Mitte + Dämpfung (semi-implizites Euler) */
+function stepSim(S, G, h, damp) {
+  const { n, x, y, vx, vy, fx, fy, m } = S;
+  for (let i = 0; i < n; i += 1) { fx[i] = -GRAVX * x[i] * m[i]; fy[i] = -GRAVY * y[i] * m[i]; }
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      const dx = x[j] - x[i], dy = y[j] - y[i]; let d2 = dx * dx + dy * dy; if (d2 > CUT2) continue; if (d2 < 16) d2 = 16;
+      const dd = Math.sqrt(d2); const f = REP / d2; const ux = (dx / dd) * f, uy = (dy / dd) * f;
+      fx[i] -= ux; fy[i] -= uy; fx[j] += ux; fy[j] += uy;
+    }
   }
-  chain(spine);
-  const st0 = rotXY(J.chest, 16.6, -24, 0, LEAN), st1 = rotXY(J.chest, 17.2, 12, 0, LEAN);
-  const sternum = [0, 1, 2, 3, 4].map((i) => lerp3(st0, st1, i / 4)); sternum.forEach((p) => pt(p, BODY, 1.6, 0.9, Z_CHEST)); chain(sternum);
-  [J.shL, J.shR].forEach((s) => {
-    const tip = [s[0] + 3, s[1] - 3, s[2] * 0.9];
-    chain([st0, plus(lerp3(st0, tip, 0.35), [1, 2, 0]), plus(lerp3(st0, tip, 0.7), [0, 1, 0]), tip]);
-    chain([J.neck1, plus(lerp3(J.neck1, tip, 0.5), [-3, -2, 0]), tip]);
-  });
-  /* Oberflächen-Fasern der Glieder (vorn & hinten) – keine Mittellinien, keine Gliederpuppe */
-  const fib = (a, b, r0, r1, ang, g, n = 4, wob = 0) => {
-    const d = sub(b, a); const dn = unit(d); const u = unit(cross(dn, Math.abs(dn[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); const v = cross(dn, u);
-    const pts = [];
-    for (let i = 0; i < n; i += 1) {
-      const t = 0.08 + (i / (n - 1)) * 0.84; const rr = (r0 + (r1 - r0) * t) * 1.02; const aa = ang + (wob ? (r() - 0.5) * wob : 0);
-      const cx = Math.cos(aa) * rr, cz = Math.sin(aa) * rr;
-      pts.push([a[0] + d[0] * t + u[0] * cx + v[0] * cz, a[1] + d[1] * t + u[1] * cx + v[1] * cz, a[2] + d[2] * t + u[2] * cx + v[2] * cz]);
-    }
-    chain(pts, g); return pts;
-  };
-  const LIMBS = [[J.shL, J.elL, 7.8, 5.9, -1], [J.elL, J.haL, 5.8, 4, -1], [J.shR, J.elR, 7.8, 5.9, 1], [J.elR, J.haR, 5.8, 4, 1],
-    [J.hipL, J.knL, 12.5, 7.4, -1], [J.knL, J.anL, 7.2, 4, -1], [J.hipR, J.knR, 12.5, 7.4, 1], [J.knR, J.anR, 7.2, 4, 1]];
-  LIMBS.forEach(([a, b, r0, r1]) => { fib(a, b, r0, r1, 0.25, 0); fib(a, b, r0, r1, Math.PI - 0.25, 0); });
-  chain([[-6, -12, -20], [8, -10, -14], [12, -8, 0], [8, -10, 14], [-6, -12, 20]]);
-
-  /* Gefäße (Matcha) vom Herz in Hals, Arme und Beine – an der Innenseite, organisch versetzt */
-  const vessel = (pts) => {
-    for (let i = 1; i < pts.length; i += 1) {
-      const m = plus(lerp3(pts[i - 1], pts[i], 0.5), [(r() - 0.5) * 3, (r() - 0.5) * 3, (r() - 0.5) * 3]);
-      line(pts[i - 1], m, 1); line(m, pts[i], 1);
-    }
-  };
-  const arch = [13, -86, -3]; const bif = [-3, 2, 0];
-  vessel([HC, arch, [-5, -82, 0], [-7, -50, 0], [-6, -20, 0], bif]);
-  vessel([arch, [11, -100, 4], [15, -118, 5]]);
-  vessel([arch, [9, -88, -16], J.shL]); vessel([arch, [9, -88, 16], J.shR]);
-  vessel([bif, [2, 8, -10], J.hipL]); vessel([bif, [2, 8, 10], J.hipR]);
-  LIMBS.forEach(([a, b, r0, r1, sg]) => fib(a, b, r0 * 0.9, r1 * 0.9, -sg * Math.PI / 2, 1, 5, 0.5));
-
-  /* Volumen-Dunst: wenige große, sehr weiche Partikel auf dem Körper → wirkt plastisch statt drahtig */
-  const nb = c.n;
-  for (let i = 0; i < 240; i += 1) { const j = Math.floor(r() * nb); pt([c.bx[j], c.by[j], c.bz[j]], BODY, 6 + r() * 3, 0.05 + r() * 0.03, c.zone[j]); }
-
-  /* Herz-Kern (Matcha) + Leuchtkern */
-  const h0 = c.n;
-  for (let i = 0; i < 170; i += 1) {
-    const tt = r() * Math.PI * 2; const sh = Math.sqrt(0.2 + 0.8 * r());
-    const hx = 16 * Math.sin(tt) ** 3, hy = -(13 * Math.cos(tt) - 5 * Math.cos(2 * tt) - 2 * Math.cos(3 * tt) - Math.cos(4 * tt));
-    const sc = 0.62 * sh; const X = hx * sc, Y = hy * sc, Zd = (r() - 0.5) * 2 * 6.5 * sh; const a = 0.35;
-    const z = -X * Math.cos(a) - Y * Math.sin(a), y = -X * Math.sin(a) + Y * Math.cos(a);
-    pt([HC[0] + Zd, HC[1] + y, HC[2] + z], r() < 0.35 ? SAGE_HI : SAGE, 1.6, 0.95, Z_HEART);
+  for (let q = 0; q < G.edges.length; q += 1) {
+    const e = G.edges[q]; const dx = x[e.b] - x[e.a], dy = y[e.b] - y[e.a]; const dd = Math.sqrt(dx * dx + dy * dy) || 0.01;
+    const f = (e.k * (dd - e.L)) / dd; fx[e.a] += dx * f; fy[e.a] += dy * f; fx[e.b] -= dx * f; fy[e.b] -= dy * f;
   }
-  const h1 = c.n; const g1 = pt(HC, SAGE, 22, 0.3, Z_HEART); const g2 = pt(HC, SAGE_HI, 9, 0.46, Z_HEART);
-
-  /* Gold-Orbit-Ringe: A = Rang (Index), B = Kontinuität (aktive Wochen) */
-  const RINGS = [
-    { c: [-6, -50, 0], R: 98, tx: 0.3, tz: -0.3, w: 0.15, n: 230, lit: litA },
-    { c: [-6, -4, 0], R: 86, tx: -0.22, tz: 0.26, w: -0.1, n: 220, lit: litB },
-  ];
-  const tmp = [0, 0, 0];
-  RINGS.forEach((g) => {
-    g.s = c.n; g.th = new Float32Array(g.n); g.dr = new Float32Array(g.n); g.dh = new Float32Array(g.n);
-    for (let i = 0; i < g.n; i += 1) {
-      const th = (i / g.n) * Math.PI * 2 + (r() - 0.5) * 0.02; const on = th / (Math.PI * 2) < g.lit;
-      g.th[i] = th; g.dr[i] = (r() + r() + r() - 1.5) * 2.6; g.dh[i] = (r() + r() + r() - 1.5) * 1.4;
-      ringPos(tmp, g.c, g.R + g.dr[i], g.dh[i], th, g.tx, g.tz);
-      pt(tmp, on ? GOLD_HI : GOLD, on ? 1.55 : 1.2, on ? 0.95 : 0.36, Z_RING);
-    }
-    let prev = ringPos([0, 0, 0], g.c, g.R, 0, 0, g.tx, g.tz);
-    for (let i = 1; i <= 64; i += 1) { const p = ringPos([0, 0, 0], g.c, g.R, 0, (i / 64) * Math.PI * 2, g.tx, g.tz); line(prev, p, 2); prev = p; }
-  });
-  const RA = RINGS[0]; const nodeTh = clamp(litA, 0, 1) * Math.PI * 2;
-  ringPos(tmp, RA.c, RA.R, 0, nodeTh, RA.tx, RA.tz);
-  const nGlow = pt(tmp, GOLD, 9, 0.45, Z_RING); const nCore = pt(tmp, GOLD_HI, 2.7, 1, Z_RING);
-
-  /* Sternenstaub für Tiefe */
-  for (let i = 0; i < 80; i += 1) {
-    const yy = r() * 2 - 1; const th = r() * Math.PI * 2; const rr = Math.sqrt(1 - yy * yy); const R = 140 + r() * 130;
-    pt([L0[0] + Math.cos(th) * rr * R, L0[1] + yy * R * 1.15, Math.sin(th) * rr * R], r() < 0.3 ? GOLD : BODY, 0.8 + r() * 1.6, 0.18 + r() * 0.3, Z_AMB);
+  const dp = Math.pow(damp, h); let vmax = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (i === S.drag) { vx[i] = 0; vy[i] = 0; continue; }
+    vx[i] = (vx[i] + (fx[i] / m[i]) * h) * dp; vy[i] = (vy[i] + (fy[i] / m[i]) * h) * dp;
+    const sp = Math.abs(vx[i]) + Math.abs(vy[i]); if (sp > 7) { vx[i] *= 7 / sp; vy[i] *= 7 / sp; }
+    x[i] += vx[i] * h; y[i] += vy[i] * h; if (sp > vmax) vmax = sp;
   }
+  return vmax;
+}
+function makeSim(G) {
+  const n = G.nodes.length; const F = () => new Float64Array(n);
+  const S = { n, x: F(), y: F(), vx: F(), vy: F(), fx: F(), fy: F(), m: F(), drag: -1, off: { x: 0, y: 0 }, awake: false, calm: 0 };
+  G.nodes.forEach((nd, i) => { S.x[i] = G.init[i][0]; S.y[i] = G.init[i][1]; S.m[i] = nd.kind === 'core' ? 5 : nd.kind === 'prim' ? 2.5 : 1; });
+  for (let k = 0; k < 720; k += 1) stepSim(S, G, 1, 0.8); // vorab einschwingen → erster Frame ist ruhig
+  S.vx.fill(0); S.vy.fill(0);
+  return S;
+}
+const bbox = (S) => {
+  let a = Infinity, b = -Infinity, c = Infinity, e = -Infinity;
+  for (let i = 0; i < S.n; i += 1) { a = Math.min(a, S.x[i]); b = Math.max(b, S.x[i]); c = Math.min(c, S.y[i]); e = Math.max(e, S.y[i]); }
+  return { x0: a, x1: b, y0: c, y1: e };
+};
 
-  const rank = [0, 0, 0];
-  const update = (t) => {
-    /* Herzschlag: Doppel-Puls ~63/min */
-    const ph = (t * 1.05) % 1; const beat = Math.exp(-((ph - 0.08) ** 2) / 0.002) + 0.6 * Math.exp(-((ph - 0.27) ** 2) / 0.003);
-    const k = 1 + 0.08 * beat;
-    for (let i = h0; i < h1; i += 1) { c.x[i] = HC[0] + (c.bx[i] - HC[0]) * k; c.y[i] = HC[1] + (c.by[i] - HC[1]) * k; c.z[i] = HC[2] + (c.bz[i] - HC[2]) * k; }
-    if (g1 >= 0) c.size[g1] = 22 * (1 + 0.2 * beat);
-    if (g2 >= 0) c.size[g2] = 9 * (1 + 0.3 * beat);
-    RINGS.forEach((g) => {
-      const off = g.w * t;
-      for (let i = 0; i < g.n; i += 1) { const j = g.s + i; ringPos(tmp, g.c, g.R + g.dr[i], g.dh[i], g.th[i] + off, g.tx, g.tz); c.x[j] = tmp[0]; c.y[j] = tmp[1]; c.z[j] = tmp[2]; }
-    });
-    ringPos(rank, RA.c, RA.R, 0, nodeTh + RA.w * t, RA.tx, RA.tz);
-    [nGlow, nCore].forEach((j) => { if (j >= 0) { c.x[j] = rank[0]; c.y[j] = rank[1]; c.z[j] = rank[2]; } });
-  };
-  update(0);
-  const fixed = { kon: [11, -98, 12], perf: HC, int: rotXY(J.chest, 17.5, -4, 7, LEAN), vol: plus(lerp3(J.hipL, J.knL, 0.5), [-4, -8, -4]) };
-  /* RANG-Anker: Punkt des Rang-Rings, der gerade zur Kamera zeigt (leicht seitlich) → immer sichtbar */
-  const e1 = sub(ringPos([0, 0, 0], RA.c, 1, 0, 0, RA.tx, RA.tz), RA.c), e2 = sub(ringPos([0, 0, 0], RA.c, 1, 0, Math.PI / 2, RA.tx, RA.tz), RA.c);
-  const anchor = (id, o, yaw = 0, pitch = 0) => {
-    if (id === 'rank') {
-      const w = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
-      const th = Math.atan2(w[0] * e2[0] + w[1] * e2[1] + w[2] * e2[2], w[0] * e1[0] + w[1] * e1[1] + w[2] * e1[2]) + 0.6;
-      return ringPos(o, RA.c, RA.R, 0, th, RA.tx, RA.tz);
-    }
-    const p = fixed[id] || HC; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; return o;
-  };
-  return { cloud: c, lines: L, update, anchor };
+/* Dark-Glass-Card: echte Werte + nächster Schritt */
+function cardOf(nd, d) {
+  const P = d.pillars || {}; const G = d.graph || {}; const ms = G.ms || {};
+  const streak = n0(d.streak), weeks = n0(d.activeWeeks12), rest = n0(d.restDays7), pct = Math.round(n0(d.verifiedRatio) * 100);
+  const nP = (G.pacts || []).length;
+  const next = d.nextLine || 'Höchster Rang erreicht.';
+  const konNext = streak > 0 ? `Serie läuft seit ${streak} ${streak === 1 ? 'Tag' : 'Tagen'} – heute Training oder Ruhetag sichern.` : 'Ein Training oder ein eingetragener Ruhetag heute startet deine Serie.';
+  const volNext = 'Reviere sicherst du nur mit Live-GPS – jede 350-m-Wabe auf deiner Route zählt.';
+  const fresh = !(G.runs || []).length && n0(d.km30) === 0;
+  const perfNext = fresh ? 'Dein erster GPS-Lauf setzt deine Pace – ab 1 km zählt er voll.' : n0(d.verifiedRatio) < 0.5 ? 'Zeichne Läufe mit Live-GPS auf – ab 50 % verifiziert ist Platin erreichbar.' : 'Ein zügiger Lauf ab 5 km hebt deine Leistung am stärksten.';
+  const id = nd.id; const k = (t) => `Dein 2. sportliches Ich · ${t}`;
+  if (id === 'core') return { k: k('Index'), m: `Index ${pad2(d.score)} · Rang ${d.tierName || ''}`, s: `Konstanz ${Math.round(n0(P.consistency))} · Leistung ${Math.round(n0(P.performance))} · Volumen ${Math.round(n0(P.vol))}`, n: next, cta: !!d.nextKm };
+  if (id === 'kon') return { k: k('Konstanz'), m: `Konstanz ${Math.round(n0(P.consistency))}`, s: `Serie ${streak} T · ${weeks}/12 Wochen · ${rest} Ruhetage`, n: konNext, cta: streak === 0 };
+  if (id === 'perf') return { k: k('Leistung'), m: `Leistung ${Math.round(n0(P.performance))}`, s: `Ø ${pace(d.avgPace)} · Best ${pace(d.bestPace)} /km · ${pct} % GPS`, n: perfNext, cta: true };
+  if (id === 'vol') return { k: k('Volumen'), m: `Volumen ${Math.round(n0(P.vol))}`, s: `${de(d.weekKm)} km Woche · ${de(d.km30)} km 30 T · ${n0(d.gps30)} GPS`, n: volNext, cta: true };
+  if (id === 'rank') return { k: k('Rang & Pacts'), m: `Rang ${d.tierName || ''} · Index ${pad2(d.score)}`, s: `${d.nextTierName ? `Nächster Rang ${d.nextTierName}` : 'Höchster Rang'} · ${nP ? `${nP} aktive${nP === 1 ? 'r' : ''} Pact${nP === 1 ? '' : 's'}` : 'kein aktiver Pact'}`, n: next, cta: !!d.nextKm };
+  if (id === 'streak') return { k: k('Konstanz'), m: `Serie · ${streak} ${streak === 1 ? 'Tag' : 'Tage'}`, s: `${weeks}/12 aktive Wochen`, n: konNext, cta: streak === 0 };
+  if (id === 'weeks') return { k: k('Konstanz'), m: `${weeks} von 12 Wochen aktiv`, s: `Serie ${streak} T · ${rest} Ruhetage (7 T.)`, n: 'Jede Woche mit Training zählt – Regelmäßigkeit schlägt Umfang.', cta: false };
+  if (id === 'rest') return { k: k('Konstanz'), m: `${rest} ${rest === 1 ? 'Ruhetag' : 'Ruhetage'} in 7 Tagen`, s: `Serie ${streak} T`, n: 'Eingetragene Ruhetage halten deine Serie am Leben.', cta: false };
+  if (id === 'g7') return { k: k('Meilenstein'), m: streak >= 7 ? '7-Tage-Rhythmus erreicht' : '7-Tage-Rhythmus', s: `Serie ${Math.min(streak, 7)}/7 Tage`, n: streak >= 7 ? 'Halte den Rhythmus – jeder weitere Tag zählt.' : `Noch ${7 - streak} ${7 - streak === 1 ? 'Tag' : 'Tage'} in Folge mit Training oder Ruhetag.`, cta: false };
+  if (nd.kind === 'day') { const dy = nd.day || {}; return { k: k('Rhythmus'), m: `${dy.label || ''} ${dy.date || ''} · ${dy.on ? 'Training' : dy.rest ? 'Ruhetag' : 'kein Eintrag'}`, s: '', n: dy.on ? 'Aktiver Tag – zählt für Serie & Konstanz.' : dy.rest ? 'Bewusster Ruhetag – hält die Serie.' : 'Kein Eintrag an diesem Tag.', cta: false }; }
+  if (id === 'pace') return { k: k('Leistung'), m: `Ø-Pace ${pace(d.avgPace)} /km`, s: `Bestpace ${pace(d.bestPace)} /km`, n: 'Aus deinen echten Läufen berechnet.', cta: true };
+  if (id === 'best') return { k: k('Leistung'), m: `Bestpace ${pace(d.bestPace)} /km`, s: `Ø ${pace(d.avgPace)} /km`, n: perfNext, cta: true };
+  if (id === 'gpsq') return { k: k('Leistung'), m: `${pct} % GPS-verifiziert`, s: `${n0(d.gps30)} GPS-Einheiten in 30 Tagen`, n: pct < 50 ? 'Ab 50 % verifiziert ist Platin erreichbar – Läufe mit Live-GPS aufzeichnen.' : 'Verifizierte Läufe zählen voll für deinen Rang.', cta: pct < 50 };
+  if (id === 'int') return { k: k('Leistung'), m: `Intensität ${Math.round(n0(P.intensity))}`, s: `Leistung ${Math.round(n0(P.performance))}`, n: 'Ein zügiger Lauf oder Intervalle heben die Intensität.', cta: true };
+  if (id === 'g5') { const p5 = ms.km5 || {}; return { k: k('Meilenstein'), m: p5.done ? `5-km-Pace · ${pace(p5.pace)} /km` : '5-km-Pace', s: '', n: p5.done ? 'Deine beste Pace auf Läufen ab 5 km.' : 'Ein GPS-Lauf ab 5 km setzt deine 5-km-Pace.', cta: !p5.done }; }
+  if (id === 'week') return { k: k('Volumen'), m: `${de(d.weekKm)} km diese Woche`, s: `${de(d.km30)} km in 30 Tagen`, n: volNext, cta: true };
+  if (id === 'km30') return { k: k('Volumen'), m: `${de(d.km30)} km in 30 Tagen`, s: `${n0(d.gps30)} GPS-Einheiten`, n: volNext, cta: true };
+  if (id === 'g1') return { k: k('Meilenstein'), m: ms.first1k ? 'Erster 1-km-Lauf geschafft' : 'Erster 1-km-Lauf', s: '', n: ms.first1k ? 'Basis steht – Reviere zählen ab 1 km Strecke.' : 'Ein Lauf ab 1 km mit Live-GPS – damit zählen auch deine ersten Reviere.', cta: !ms.first1k };
+  if (id === 'g10') return { k: k('Meilenstein'), m: ms.km10 ? '10-km-Marke erreicht' : '10-km-Marke', s: '', n: ms.km10 ? 'Zweistellig – stark.' : 'Ein verifizierter Lauf ab 10 km.', cta: !ms.km10 };
+  if (id === 'g21') return { k: k('Meilenstein'), m: ms.half ? 'Halbmarathon geschafft' : 'Halbmarathon', s: '21,1 km', n: ms.half ? 'Großes Kino.' : 'Ein verifizierter Lauf ab 21,1 km.', cta: false };
+  if (nd.kind === 'run') { const r = nd.run || {}; return { k: k('GPS-Lauf'), m: `${r.date || ''} · ${de(r.km)} km`, s: `${pace(r.pace)} /km · ${r.src || 'verifiziert'}`, n: 'Echter, verifizierter Lauf – zählt für Volumen, Leistung & Reviere.', cta: false }; }
+  if (id === 'tier') return { k: k('Rang'), m: `Rang ${d.tierName || ''}${n0(d.score) > 0 ? ' · erreicht' : ''}`, s: `Index ${pad2(d.score)}`, n: next, cta: !!d.nextKm };
+  if (id === 'next') return { k: k('Nächster Rang'), m: `Rang ${d.nextTierName || ''}`, s: d.nextKm ? `Noch ${de(d.nextKm)} km mit GPS` : 'Regelmäßigkeit zählt', n: next, cta: !!d.nextKm };
+  if (id === 'rev') { const rv = G.reviere; return { k: k('Reviere'), m: rv > 0 ? `${rv} ${rv === 1 ? 'Revier' : 'Reviere'} gehalten` : 'Erstes Revier', s: rv > 0 && n0(G.fading) > 0 ? `${n0(G.fading)} verblassen bald` : '', n: rv > 0 ? 'Halte deine Waben mit regelmäßigen GPS-Läufen.' : 'Ein GPS-Lauf ab 1 km sichert deine ersten Waben.', cta: true }; }
+  if (id === 'gp') { const fp = ms.firstPact || {}; return { k: k('Meilenstein'), m: fp.done ? 'Erster Pact geschafft' : 'Erster Matcha-Pact', s: '', n: fp.done ? 'Fordere die nächste Person heraus.' : 'Fordere eine:n Freund:in heraus – nur echte Trainings zählen.', cta: false }; }
+  if (nd.kind === 'pact') { const p = nd.pact || {}; const left = Math.max(0, n0(p.target) - n0(p.mine)); return { k: k('Aktiver Pact'), m: `Du vs. ${p.vs || ''}${p.stake ? ` · ${p.stake}` : ''}`, s: `${fmtShort(p.type, p.mine)}/${fmtShort(p.type, p.target)} · ${n0(p.sesMine)} ${n0(p.sesMine) === 1 ? 'Session' : 'Sessions'}`, n: left > 0 ? `Noch ${fmtUnit(p.type, left)} bis zum Ziel.` : 'Ziel erreicht – der Pact läuft bis zum Ende.', cta: left > 0 }; }
+  return { k: k(nd.label), m: nd.label, s: '', n: next, cta: false };
 }
 
-/* Datenbindung: Dichte (Anteil sichtbarer Punkte) und Leuchtkraft je Zone */
-function zoneParams(kon, perf, int, vol, score) {
-  const p = (v) => clamp(n0(v), 0, 100) / 100;
-  const dens = new Float32Array(7).fill(1), bright = new Float32Array(7).fill(1);
-  const set = (z, v) => { dens[z] = 0.72 + 0.28 * v; bright[z] = 0.62 + 0.55 * v; };
-  set(Z_HEAD, p(kon)); set(Z_CHEST, (p(perf) + p(int)) / 2); set(Z_LEGS, p(vol)); set(Z_ARMS, p(score));
-  bright[Z_RING] = 0.75 + 0.35 * p(score); bright[Z_HEART] = 0.7 + 0.45 * Math.max(p(perf), p(int));
-  return { dens, bright };
-}
-
-const TAGS = [
-  { id: 'kon', name: 'Konstanz', side: -1, dy: -22 },
-  { id: 'perf', name: 'Leistung', side: -1, dy: 10 },
-  { id: 'int', name: 'Intensität', side: 1, dy: -14 },
-  { id: 'vol', name: 'Volumen', side: -1, dy: 14 },
-  { id: 'rank', name: 'Rang', side: 1, dy: 20 },
-];
-function tagValue(id, d) {
-  const P = d.pillars || {};
-  if (id === 'kon') return String(Math.round(n0(P.consistency)));
-  if (id === 'perf') return String(Math.round(n0(P.performance)));
-  if (id === 'int') return String(Math.round(n0(P.intensity)));
-  if (id === 'vol') return `${de(d.km30)} km`;
-  return d.tierName || '–';
-}
-function cardStats(id, d) {
-  const P = d.pillars || {};
-  if (id === 'kon') return `Serie ${n0(d.streak)} T · ${n0(d.activeWeeks12)}/12 Wochen aktiv · ${n0(d.restDays7)} Ruhetage`;
-  if (id === 'perf') return `Leistung ${Math.round(n0(P.performance))} · Ø ${pace(d.avgPace)} · Best ${pace(d.bestPace)} /km`;
-  if (id === 'int') return `Intensität ${Math.round(n0(P.intensity))} · ${Math.round(n0(d.verifiedRatio) * 100)} % GPS-verifiziert`;
-  if (id === 'vol') return `${de(d.weekKm)} km Woche · ${de(d.km30)} km 30 T · ${n0(d.gps30)} GPS`;
-  return `${d.tierName || ''} · Index ${pad2(d.score)} · ${d.pact ? `Pact vs. ${d.pact.vs}` : 'kein Pact'}`;
-}
-
-const CSS = `
-.ac{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:#0B0C0D;border-radius:inherit;color:#F4F2EC;font-family:inherit;-webkit-tap-highlight-color:transparent}
-.ac *{box-sizing:border-box}
-.ac canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.ac-tags{position:absolute;inset:0;z-index:3;pointer-events:none;transition:opacity .35s ease}
-.ac-tag{position:absolute;left:0;top:0;height:26px;display:flex;align-items:center;gap:5px;padding:0 9px;border-radius:8px;border:1px solid rgba(244,242,236,.18);background:rgba(16,17,18,.7);color:rgba(244,242,236,.78);font:500 10.5px/1 ${MONO};letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);will-change:transform;transition:opacity .3s,background .2s,color .2s}
-.ac-tag b{font-weight:600;color:#F4F2EC}
-.ac-tag[data-k="rank"]{border-color:rgba(214,190,138,.5);color:rgba(232,214,172,.8)}.ac-tag[data-k="rank"] b{color:#EBD9B0}
-.ac-tag[data-on="1"]{background:rgba(244,242,236,.94);color:rgba(11,12,13,.6);border-color:transparent}.ac-tag[data-on="1"] b{color:#0B0C0D}
-.ac-ctl{position:absolute;right:10px;bottom:10px;z-index:5;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;border:1px solid rgba(244,242,236,.13);background:rgba(30,32,34,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .45s ${EASE}}
-.ac-ctl[data-up="1"]{transform:translate3d(0,calc(-1 * var(--ch,0px)),0)}
-.ac-ctl button{width:38px;height:36px;border:0;padding:0;background:transparent;color:#F4F2EC;font:500 15px/1 ${MONO};cursor:pointer;-webkit-tap-highlight-color:transparent}
-.ac-ctl button+button{border-top:1px solid rgba(244,242,236,.1)}
-.ac-ctl .z{font-size:11px;letter-spacing:.02em}
-.ac-ctl button:active{background:rgba(244,242,236,.1)}
-.ac-pill{height:30px;padding:0 11px;border:1px solid rgba(244,242,236,.14);border-radius:10px;background:rgba(30,32,34,.55);color:#F4F2EC;font:500 10.5px/1 ${MONO};letter-spacing:.08em;text-transform:uppercase;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.ac-pill[aria-pressed="true"]{background:rgba(143,179,153,.9);color:#0B0C0D;border-color:transparent}
-.ac-top{position:absolute;left:10px;right:10px;top:10px;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
-.ac-top>*{pointer-events:auto}
-.ac-card{position:absolute;left:10px;right:10px;bottom:10px;z-index:6;display:flex;gap:10px;align-items:center;padding:12px 10px 12px 14px;border-radius:18px;border:1px solid rgba(244,242,236,.13);background:rgba(20,22,23,.64);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:acin .5s ${EASE}}
-.ac-card .tx{flex:1;min-width:0}
-.ac-card .k{margin:0;font:500 10px/1.25 ${MONO};letter-spacing:.1em;text-transform:uppercase;color:rgba(244,242,236,.56)}
-.ac-card .m{margin:4px 0 0;font-size:14px;font-weight:600;line-height:1.3;color:#F4F2EC;letter-spacing:-.005em}
-.ac-card .s{margin:5px 0 0;font:500 10px/1.4 ${MONO};letter-spacing:.04em;text-transform:uppercase;color:rgba(214,190,138,.92)}
-.ac-go{margin-top:8px;height:28px;padding:0 12px;border:0;border-radius:999px;background:#8FB399;color:#0B0C0D;font:600 12px/1 inherit;cursor:pointer}
-.ac-chev{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(244,242,236,.14);background:rgba(244,242,236,.06);color:#F4F2EC;font:400 20px/1 inherit;cursor:pointer;padding:0 0 2px 2px}
-.ac-full{position:absolute;inset:0;z-index:1500;border-radius:0;pointer-events:auto}
-.ac-full .ac-top{top:calc(env(safe-area-inset-top,0px) + 10px)}
-.ac-full .ac-ctl,.ac-full .ac-card{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
-.ac-brand{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 52px);z-index:4;display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
-.ac-brand p{margin:0;font:500 9.5px/1 ${MONO};letter-spacing:.18em;text-transform:uppercase;color:rgba(244,242,236,.5)}
-@keyframes acin{from{opacity:0;transform:translate3d(0,12px,0)}to{opacity:1;transform:none}}
-.ac-rm *{animation:none!important;transition:none!important}
-.po{position:relative;width:100%;height:100%;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;background:#0B0C0D;border-radius:inherit;cursor:grab;-webkit-tap-highlight-color:transparent}
-.po canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.po-pill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);height:30px;padding:0 14px;border-radius:10px;border:1px solid rgba(244,242,236,.14);background:rgba(22,24,25,.62);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:500 10.5px/30px ${MONO};letter-spacing:.08em;text-transform:uppercase;color:#F4F2EC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+const GRAPH_CSS = `
+.og{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:${VOID};border-radius:inherit;color:${ALAB};-webkit-tap-highlight-color:transparent}
+.og *{box-sizing:border-box}
+.og-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.og-n{cursor:grab;transition:opacity .28s ease}
+.og-e{transition:opacity .28s ease,stroke .28s ease}
+.og-t{font-family:${MONO};font-size:9.5px;letter-spacing:.06em;fill:rgba(244,242,236,.74);paint-order:stroke;stroke:${VOID};stroke-width:3px;stroke-linejoin:round;pointer-events:none;transition:opacity .22s ease}
+.og-t.p{font-size:10px;font-weight:500;fill:rgba(244,242,236,.92)}
+.og-t.c{font-size:10.5px;font-weight:600;fill:${ALAB}}
+.og-t.d{fill:rgba(244,242,236,.5)}
+.og-breath{animation:ogb 4.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ogb{0%,100%{opacity:.32;transform:scale(.94)}50%{opacity:.78;transform:scale(1.07)}}
+.og-ctl{position:absolute;right:10px;bottom:10px;z-index:5;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;border:1px solid rgba(244,242,236,.13);background:rgba(30,32,34,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .45s ${EASE}}
+.og-ctl[data-up="1"]{transform:translate3d(0,calc(-1 * var(--ch,0px)),0)}
+.og-ctl button{display:block;width:38px;height:36px;border:0;padding:0;background:transparent;color:${ALAB};font:500 15px/1 ${MONO};cursor:pointer;-webkit-tap-highlight-color:transparent}
+.og-ctl button+button{border-top:1px solid rgba(244,242,236,.1)}
+.og-ctl .z{font-size:11px;letter-spacing:.02em}
+.og-ctl button:active{background:rgba(244,242,236,.1)}
+.og-done{position:absolute;right:16px;top:max(16px,env(safe-area-inset-top));z-index:7;height:34px;padding:0 14px;border:1px solid rgba(244,242,236,.16);border-radius:11px;background:rgba(30,32,34,.62);color:${ALAB};font:500 11px/1 ${MONO};letter-spacing:.1em;text-transform:uppercase;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.og-brand{position:absolute;left:0;right:0;top:calc(max(16px,env(safe-area-inset-top)) + 46px);z-index:4;display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
+.og-brand p{margin:0;font:500 9.5px/1 ${MONO};letter-spacing:.18em;text-transform:uppercase;color:rgba(244,242,236,.5)}
+.og-card{position:absolute;left:10px;right:10px;bottom:10px;z-index:6;display:flex;gap:10px;align-items:flex-start;padding:12px 10px 12px 14px;border-radius:18px;border:1px solid rgba(244,242,236,.13);background:rgba(20,22,24,.72);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);animation:ogin .45s ${EASE};touch-action:auto}
+.og-card .tx{flex:1;min-width:0}
+.og-card .k{margin:0;font:500 10px/1.25 ${MONO};letter-spacing:.1em;text-transform:uppercase;color:rgba(244,242,236,.55)}
+.og-card .m{margin:4px 0 0;font-size:14.5px;font-weight:600;line-height:1.3;color:${ALAB};letter-spacing:-.005em}
+.og-card .s{margin:4px 0 0;font:500 10px/1.4 ${MONO};letter-spacing:.04em;text-transform:uppercase;color:rgba(214,190,138,.95)}
+.og-card .n{margin:5px 0 0;font-size:12.5px;line-height:1.38;color:rgba(244,242,236,.72)}
+.og-go{margin-top:8px;height:28px;padding:0 12px;border:0;border-radius:999px;background:${SAGE};color:${VOID};font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer}
+.og-x{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid rgba(244,242,236,.14);background:rgba(244,242,236,.06);color:${ALAB};font-family:inherit;font-size:15px;line-height:1;cursor:pointer;padding:0}
+.og-full{position:absolute;inset:0;z-index:1500;border-radius:0;pointer-events:auto}
+.og-full .og-ctl{bottom:max(12px,env(safe-area-inset-bottom))}
+.og-full .og-card{bottom:max(12px,env(safe-area-inset-bottom))}
+@keyframes ogin{from{opacity:0;transform:translate3d(0,12px,0)}to{opacity:1;transform:none}}
+.og-rm *{animation:none!important;transition:none!important}
 `;
 
-export default function AthleticTwin5D({ data, portal = null, mark = null, claim = '', onStartRun, onOpenNode }) {
+function NodeDot({ nd, sel }) {
+  const ns = { vectorEffect: 'non-scaling-stroke' };
+  let dot;
+  if (nd.kind === 'core') dot = (<><circle className="og-breath" r="19" fill="none" stroke={SAGE} strokeOpacity=".55" strokeWidth=".8" {...ns} /><circle r="12" fill={SAGE} /><circle r="12" fill="none" stroke="#CFE3D5" strokeOpacity=".7" strokeWidth=".8" {...ns} /><circle r="3.2" fill="#E6F1E8" fillOpacity=".9" /></>);
+  else if (nd.kind === 'prim') dot = nd.done ? (<><circle r="10.5" fill="none" stroke={GOLD} strokeOpacity=".42" strokeWidth=".8" {...ns} /><circle r="7" fill={GOLD} /></>) : <circle r="7" fill={VOID} stroke={GOLD} strokeOpacity=".6" strokeWidth="1" {...ns} />;
+  else if (nd.kind === 'day') dot = nd.done ? <circle r="2.8" fill={nd.day && !nd.day.on ? GOLD : SAGE} /> : <circle r="2.6" fill={VOID} stroke={ALAB} strokeOpacity=".35" strokeWidth=".8" {...ns} />;
+  else if (nd.kind === 'run') dot = (<><circle r="6.5" fill={SAGE} fillOpacity=".14" /><circle r="4" fill="#B9D3C0" /></>);
+  else if (nd.kind === 'pact') dot = (<><circle r="7.2" fill="none" stroke={GOLD} strokeOpacity=".42" strokeWidth=".8" {...ns} /><circle r="4.4" fill="#E8D6AC" /></>);
+  else if (nd.kind === 'goal') dot = nd.done ? (<><circle r="7.2" fill="none" stroke={SAGE} strokeOpacity=".5" strokeWidth=".8" {...ns} /><circle r="4.4" fill={SAGE} /></>) : <circle r="4.4" fill={VOID} stroke={ALAB} strokeOpacity=".42" strokeWidth=".9" strokeDasharray="1.6 2" {...ns} />;
+  else dot = nd.done ? <circle r="4.2" fill={ALAB} fillOpacity=".9" /> : <circle r="4" fill={VOID} stroke={ALAB} strokeOpacity=".36" strokeWidth=".8" {...ns} />;
+  return (<>{dot}{sel ? <circle r={(NODE_R[nd.kind] || 4) + 7} fill="none" stroke={ALAB} strokeOpacity=".72" strokeWidth=".9" {...ns} /> : null}</>);
+}
+
+export function AthleticTwin5D({ data, portal = null, mark = null, claim = '', onStartRun, onOpenNode }) {
   const d = data || {};
-  const P = d.pillars || {};
-  const reduce = useMemo(prefersReduced, []);
-  const litA = clamp(n0(d.score) / 100, 0, 1); const litB = clamp(n0(d.activeWeeks12) / 12, 0, 1);
-  const model = useMemo(() => buildAthlete(litA, litB), [litA, litB]);
-  const zp = useMemo(() => zoneParams(P.consistency, P.performance, P.intensity, P.vol, d.score), [P.consistency, P.performance, P.intensity, P.vol, d.score]);
-  const zpRef = useRef(zp); zpRef.current = zp;
-  const rootRef = useRef(null); const cvRef = useRef(null); const tagRefs = useRef({}); const cardRef = useRef(null);
-  const st = useRef(null);
-  if (!st.current) {
-    st.current = { yaw: YAW0, pitch: PITCH0, zoom: 1, lx: L0[0], ly: L0[1], lz: L0[2], oyK: 0.5, fit: 1, cardH: 0,
-      g: { yaw: YAW0, pitch: PITCH0, zoom: 1, lx: L0[0], ly: L0[1], lz: L0[2], oyK: 0.5 },
-      vyaw: 0, ptr: new Map(), drag: null, pinch: null, lastInput: -1e9, lastTap: 0, tapAt: null, gyro: null, dirty: true, wDirty: true, lay: [] };
-  }
-  const [stage, setStage] = useState(1);
-  const [zoomTxt, setZoomTxt] = useState('1');
+  const reduce = useReduced();
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const sig = JSON.stringify(d); // Graph nur neu bauen, wenn sich echte Werte ändern
+  const G = useMemo(() => buildGraph(JSON.parse(sig)), [sig]);
+  const sim = useMemo(() => makeSim(G), [G]);
   const [sel, setSel] = useState(null);
-  const selRef = useRef(null); selRef.current = sel;
-  const stageRef = useRef(1);
   const [full, setFull] = useState(false);
-  const [gyroOn, setGyroOn] = useState(false);
-  const gyroAvail = typeof window !== 'undefined' && 'DeviceOrientationEvent' in window && 'ontouchstart' in window && !reduce;
+  const [zTxt, setZTxt] = useState('1');
+  const rootRef = useRef(null); const gridRef = useRef(null); const ctlRef = useRef(null); const cardRef = useRef(null); const doneRef = useRef(null); const brandRef = useRef(null);
+  const gRefs = useRef([]); const dotRefs = useRef([]); const tRefs = useRef([]); const eRefs = useRef([]);
+  const V = useRef({ W: 360, H: 420, f: 1, hx: 180, hy: 210, z: 1, tx: 180, ty: 210, gz: 1, gtx: 180, gty: 210, lastRz: NaN, tw: [], res: [], tOp: [], tPos: [], dirty: true, pinch: false, ptr: 0, sx: null, sy: null });
+  const selIdx = sel == null || G.at[sel] == null ? -1 : G.at[sel];
+  const focus = useMemo(() => (selIdx < 0 ? null : new Set([selIdx, ...G.adj[selIdx]])), [selIdx, G]);
+  const focusRef = useRef(null); focusRef.current = focus;
+  const order = useMemo(() => {
+    const pr = (i) => (i === selIdx ? -2 : focus && focus.has(i) ? -1 : 0) * 10 - KIND_W[G.nodes[i].kind];
+    return G.nodes.map((_, i) => i).sort((a, b) => pr(a) - pr(b) || a - b);
+  }, [G, selIdx, focus]);
+  const orderRef = useRef(order); orderRef.current = order;
+  const domOrder = useMemo(() => G.nodes.map((_, i) => i).sort((a, b) => KIND_W[G.nodes[a].kind] - KIND_W[G.nodes[b].kind] || a - b), [G]);
 
-  const focus = useCallback((id) => {
-    const s = st.current; selRef.current = id; setSel(id);
-    s.g.zoom = clamp(Math.max(s.g.zoom, 2.2), ZMIN, ZMAX); s.vyaw = 0; s.lastInput = performance.now(); s.dirty = true;
-    if (onOpenNode) onOpenNode(id);
-  }, [onOpenNode]);
-  const reset = useCallback(() => {
-    const g = st.current.g; g.zoom = 1; g.lx = L0[0]; g.ly = L0[1]; g.lz = L0[2]; g.pitch = PITCH0;
-    selRef.current = null; setSel(null); st.current.dirty = true;
-  }, []);
-  const zoomBy = useCallback((f) => { const s = st.current; s.g.zoom = clamp(s.g.zoom * f, ZMIN, ZMAX); s.lastInput = performance.now(); s.dirty = true; }, []);
+  /* Zeichnen: Welt → Bildschirm. Linien bleiben haarfein, Punkte wachsen nur √zoom, Texte bleiben scharf. */
+  const paint = useCallback(() => {
+    const v = V.current; const S = sim; const f = v.f * v.z; const rz = clamp(Math.sqrt(v.z), 0.8, 1.7);
+    if (!v.sx || v.sx.length !== S.n) { v.sx = new Float64Array(S.n); v.sy = new Float64Array(S.n); }
+    const SX = v.sx, SY = v.sy; const zChanged = rz !== v.lastRz; v.lastRz = rz;
+    for (let i = 0; i < S.n; i += 1) {
+      const sx = v.tx + S.x[i] * f, sy = v.ty + S.y[i] * f; SX[i] = sx; SY[i] = sy;
+      const g = gRefs.current[i]; if (g) g.setAttribute('transform', `translate(${fx2(sx)} ${fx2(sy)})`);
+      if (zChanged) { const dt = dotRefs.current[i]; if (dt) dt.setAttribute('transform', `scale(${rz.toFixed(3)})`); }
+    }
+    G.edges.forEach((e, q) => {
+      const el = eRefs.current[q]; if (!el) return;
+      el.setAttribute('x1', fx2(SX[e.a])); el.setAttribute('y1', fx2(SY[e.a])); el.setAttribute('x2', fx2(SX[e.b])); el.setAttribute('y2', fx2(SY[e.b]));
+    });
+    const gr = gridRef.current;
+    if (gr) { const s = clamp(22 * f, 11, 64); gr.setAttribute('width', fx2(s)); gr.setAttribute('height', fx2(s)); gr.setAttribute('x', fx2(((v.tx % s) + s) % s)); gr.setAttribute('y', fx2(((v.ty % s) + s) % s)); }
+    /* Labels: stufenweise nach Zoom; je Knoten 8 Plätze (unter, über, seitlich, diagonal) – nie über anderen Knoten,
+       nie überlappend, nie unter Bedienelementen. Der zuletzt genutzte Platz wird bevorzugt (kein Springen). */
+    const placed = []; const fc = focusRef.current; const W = v.W, H = v.H;
+    const hit = (p, q, m) => p.x < q.x + q.w + m && q.x < p.x + p.w + m && p.y < q.y + q.h && q.y < p.y + p.h;
+    const dots = [];
+    for (let i = 0; i < S.n; i += 1) { if (fc && !fc.has(i)) continue; const kd = G.nodes[i].kind; const R = (NODE_R[kd] || 4) * rz + 1.5; dots.push({ i, big: kd === 'core' || kd === 'prim', x: SX[i] - R, y: SY[i] - R, w: 2 * R, h: 2 * R }); }
+    orderRef.current.forEach((i) => {
+      const nd = G.nodes[i]; const t = tRefs.current[i]; if (!t) return;
+      const th = LBL_Z[nd.kind] != null ? LBL_Z[nd.kind] : 1.35;
+      let cand = null;
+      if (fc ? fc.has(i) : v.z >= th) {
+        const w = (v.tw[i] || nd.label.length * 6.2) + 4; const R = (nd.kind === 'core' ? 19 : NODE_R[nd.kind] || 4) * rz;
+        const q7 = R * 0.7 + 3;
+        const C = [[0, R + 13, 'middle'], [0, -(R + 6), 'middle'], [R + 6, 3.5, 'start'], [-(R + 6), 3.5, 'end'], [q7, q7 + 10, 'start'], [-q7, q7 + 10, 'end'], [q7, -q7, 'start'], [-q7, -q7, 'end']];
+        const prev = v.tPos[i] ? v.tPos[i].k : 0;
+        /* 2. Durchgang nur für Kern, Säulen & Fokus: kleine Knoten dürfen unter dem Label liegen (Halo hält es lesbar) */
+        const passes = nd.kind === 'core' || nd.kind === 'prim' || fc ? [true, false] : [true];
+        for (let p = 0; p < passes.length && !cand; p += 1) {
+          for (const k of [prev, 0, 1, 2, 3, 4, 5, 6, 7]) {
+            const [dx, dy, an] = C[k]; const x0 = an === 'middle' ? SX[i] - w / 2 : an === 'start' ? SX[i] + dx - 2 : SX[i] + dx - w + 2;
+            const r = { x: x0, y: SY[i] + dy - 10, w, h: 14 };
+            if (r.x < 4 || r.x + r.w > W - 4 || r.y < 4 || r.y + r.h > H - 4) continue;
+            if (v.res.some((q) => hit(r, q, 0)) || placed.some((q) => hit(r, q, 4)) || dots.some((q) => q.i !== i && (passes[p] || q.big) && hit(r, q, 0))) continue;
+            placed.push(r); cand = [k, dx, dy, an]; break;
+          }
+        }
+      }
+      if (cand) {
+        const xs = cand[1].toFixed(1), ys = cand[2].toFixed(1); const c = v.tPos[i];
+        if (!c || c.x !== xs || c.y !== ys || c.an !== cand[3]) { t.setAttribute('x', xs); t.setAttribute('y', ys); t.setAttribute('text-anchor', cand[3]); v.tPos[i] = { k: cand[0], x: xs, y: ys, an: cand[3] }; }
+      }
+      const op = cand ? 1 : 0;
+      if (v.tOp[i] !== op) { v.tOp[i] = op; t.style.opacity = String(op); }
+    });
+  }, [G, sim]);
 
-  /* Engine + Render-Loop + Gesten */
+  /* Animation: Physik + Kamera; schläft, sobald alles ruht */
+  const wake = useAnimator((now, dt) => {
+    const v = V.current; const S = sim; let active = false;
+    if (S.awake || S.drag >= 0) {
+      const h = Math.min(2, dt * 60); const sub = h > 1.2 ? 2 : 1; let vm = 0;
+      for (let k = 0; k < sub; k += 1) vm = stepSim(S, G, h / sub, reduce ? 0.6 : 0.86);
+      if (vm < 0.02 && S.drag < 0) { S.calm += 1; if (S.calm > 20) { S.awake = false; S.calm = 0; } } else S.calm = 0;
+      active = true;
+    }
+    if (!v.pinch) {
+      const k = reduce ? 1 : 1 - Math.pow(0.78, dt * 60);
+      const dz = v.gz - v.z, dx = v.gtx - v.tx, dy = v.gty - v.ty;
+      if (Math.abs(dz) > 1e-4 || Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) { v.z += dz * k; v.tx += dx * k; v.ty += dy * k; active = true; }
+      else if (v.z !== v.gz || v.tx !== v.gtx || v.ty !== v.gty) { v.z = v.gz; v.tx = v.gtx; v.ty = v.gty; v.dirty = true; }
+    }
+    const zt = (Math.round(v.gz * 10) / 10).toLocaleString('de-DE');
+    if (zt !== v.zt) { v.zt = zt; setZTxt(zt); }
+    if (active || v.dirty) { v.dirty = false; paint(); }
+    return active || S.drag >= 0 || v.pinch || v.ptr > 0;
+  }, true);
+
+  /* Maße, Startkamera, reservierte Flächen (Bedienung, Card, Vollbild-Kopf) */
+  const measure = useCallback((resetCam) => {
+    const root = rootRef.current; if (!root) return;
+    const v = V.current; v.W = root.clientWidth || 360; v.H = root.clientHeight || 420;
+    const top = full ? 104 : 0; const b = bbox(sim);
+    const bw = b.x1 - b.x0 + 56, bh = b.y1 - b.y0 + 56;
+    v.f = clamp(Math.min((v.W - 24) / bw, (v.H - top - 24) / bh), 0.45, 1.6);
+    v.hx = v.W / 2 - ((b.x0 + b.x1) / 2) * v.f; v.hy = top + (v.H - top) / 2 - ((b.y0 + b.y1) / 2) * v.f;
+    if (resetCam) { v.z = v.gz = 1; v.tx = v.gtx = v.hx; v.ty = v.gty = v.hy; }
+    const rb = root.getBoundingClientRect(); v.res = [];
+    [ctlRef.current, cardRef.current, doneRef.current, brandRef.current].forEach((el) => {
+      if (!el) return; const r = el.getBoundingClientRect(); if (!r.width) return;
+      v.res.push({ x: r.left - rb.left - 4, y: r.top - rb.top - 4, w: r.width + 8, h: r.height + 8 });
+    });
+    tRefs.current.forEach((t, i) => { if (!t) return; try { const w = t.getBBox().width; if (w > 0) v.tw[i] = w; } catch { /* noch nicht gerendert */ } });
+    v.dirty = true; wake();
+  }, [full, sim, wake]);
+  useLayoutEffect(() => { const v = V.current; v.tOp = []; v.tw = []; v.tPos = []; v.lastRz = NaN; measure(true); }, [G, full, measure]);
   useEffect(() => {
-    const root = rootRef.current; const cv = cvRef.current; if (!root || !cv) return undefined;
-    const s = st.current; const M = model;
-    const eng = createEngine(cv, { cloud: M.cloud, lines: M.lines, lineStyle: LINE_STYLE });
-    const cam = { yaw: 0, pitch: 0, zoom: 1, fit: 1, ox: 0, oy: 0, lx: 0, ly: 0, lz: 0 };
-    const A = { x: 0, y: 0, z: 0, s: 1 }; const aw = [0, 0, 0];
-    const lay = TAGS.map((tg) => ({ id: tg.id, side: tg.side, dy: tg.dy, x: 0, y: 0, ax: 0, ay: 0, az: 0, w: 96, vis: false }));
-    const sides = [lay.filter((l) => l.side < 0), lay.filter((l) => l.side > 0)]; const byY = lay.slice();
-    s.lay = lay;
-    const fitNow = () => {
-      const w = root.clientWidth, h = root.clientHeight; eng.resize(w, h);
-      s.fit = clamp(Math.min((h * 0.9) / 290, (w * 0.86) / 250), 0.55, 1.7); s.dirty = true; s.wDirty = true;
-    };
-    fitNow();
-    let ro = null; try { ro = new ResizeObserver(fitNow); ro.observe(root); } catch { window.addEventListener('resize', fitNow); }
-    const clampL = () => { const g = s.g; g.lx = clamp(g.lx, -100, 80); g.ly = clamp(g.ly, -140, 125); g.lz = clamp(g.lz, -60, 60); };
-    const pan = (dx, dy) => { const g = s.g; const k = g.zoom * s.fit; g.lx -= (dx / k) * Math.cos(s.yaw); g.lz -= (dx / k) * Math.sin(s.yaw); g.ly -= dy / k; clampL(); };
-    const zoomAt = (z, px, py) => {
-      const g = s.g;
-      if (!selRef.current) {
-        const ko = g.zoom * s.fit, kn = z * s.fit; const fx = px - root.clientWidth / 2, fy = py - root.clientHeight * s.oyK; const m = 1 / ko - 1 / kn;
-        g.lx += fx * m * Math.cos(s.yaw); g.lz += fx * m * Math.sin(s.yaw); g.ly += fy * m; clampL();
-      }
-      g.zoom = z; s.dirty = true;
-    };
+    const root = rootRef.current; if (!root) return undefined;
+    let ro = null; let w0 = root.clientWidth, h0 = root.clientHeight;
+    const on = () => { const w = root.clientWidth, h = root.clientHeight; if (w !== w0 || h !== h0) { w0 = w; h0 = h; measure(true); } };
+    try { ro = new ResizeObserver(on); ro.observe(root); } catch { window.addEventListener('resize', on); }
+    return () => { if (ro) ro.disconnect(); else window.removeEventListener('resize', on); };
+  }, [measure]);
 
-    let raf = 0; let last = performance.now(); let t = 0; let alive = true;
-    const tick = (now) => {
-      if (!alive) return;
-      raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-      if (document.hidden) return;
-      const g = s.g; const busy = !!(s.drag || s.pinch);
-      if (!reduce) {
-        t += dt;
-        if (!busy) {
-          if (Math.abs(s.vyaw) > 0.00005) { g.yaw += s.vyaw * dt * 60; s.vyaw *= Math.pow(0.93, dt * 60); }
-          else if (now - s.lastInput > 2600 && !s.gyro) g.yaw += (selRef.current ? 0.05 : 0.16) * dt;
-        }
-      }
-      if (selRef.current) { M.anchor(selRef.current, aw, s.yaw, s.pitch); g.lx = aw[0]; g.ly = aw[1]; g.lz = aw[2]; }
-      else if (!busy && g.zoom <= 1.02) { g.lx += (L0[0] - g.lx) * 0.06; g.ly += (L0[1] - g.ly) * 0.06; g.lz += (L0[2] - g.lz) * 0.06; }
-      g.oyK = selRef.current ? 0.4 : 0.5;
-      const k = reduce ? 1 : 1 - Math.pow(0.84, dt * 60); const kb = busy ? Math.min(1, k * 2.6) : k;
-      const moving = Math.abs(g.yaw - s.yaw) > 1e-4 || Math.abs(g.pitch - s.pitch) > 1e-4 || Math.abs(g.zoom - s.zoom) > 1e-4
-        || Math.abs(g.lx - s.lx) > 0.02 || Math.abs(g.ly - s.ly) > 0.02 || Math.abs(g.lz - s.lz) > 0.02 || Math.abs(g.oyK - s.oyK) > 1e-4;
-      s.yaw += (g.yaw - s.yaw) * kb; s.pitch += (g.pitch - s.pitch) * kb; s.zoom += (g.zoom - s.zoom) * kb;
-      s.lx += (g.lx - s.lx) * k; s.ly += (g.ly - s.ly) * k; s.lz += (g.lz - s.lz) * k; s.oyK += (g.oyK - s.oyK) * k;
-      if (!reduce) M.update(t);
-      const stg = s.zoom < Z2 ? 1 : s.zoom < Z3 ? 2 : 3;
-      if (stg !== stageRef.current) {
-        stageRef.current = stg; setStage(stg); s.wDirty = true; s.dirty = true;
-        if (stg < 3 && selRef.current) { selRef.current = null; setSel(null); }
-      }
-      const zt = (Math.round(g.zoom * 10) / 10).toLocaleString('de-DE');
-      if (zt !== s.zt) { s.zt = zt; setZoomTxt(zt); }
-      if (reduce && !moving && !s.dirty) return;
-      s.dirty = false;
-      const gy = s.gyro;
-      cam.yaw = s.yaw + (gy ? gy.yaw : 0); cam.pitch = s.pitch + (gy ? gy.pitch : 0); cam.zoom = s.zoom; cam.fit = s.fit;
-      cam.ox = eng.W / 2; cam.oy = eng.H * s.oyK; cam.lx = s.lx; cam.ly = s.ly; cam.lz = s.lz;
-      const z = zpRef.current;
-      eng.render(cam, { dens: z.dens, bright: z.bright, t, twinkle: !reduce, focusZ: 0 });
+  const select = useCallback((i) => {
+    const nd = i >= 0 ? G.nodes[i] : null;
+    setSel((cur) => (nd && cur !== nd.id ? nd.id : null));
+    if (nd && onOpenNode) onOpenNode(nd.id);
+  }, [G, onOpenNode]);
+  const frame = useCallback((i) => {
+    const v = V.current; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    [i, ...G.adj[i]].forEach((j) => { x0 = Math.min(x0, sim.x[j]); x1 = Math.max(x1, sim.x[j]); y0 = Math.min(y0, sim.y[j]); y1 = Math.max(y1, sim.y[j]); });
+    const cardH = cardRef.current ? cardRef.current.offsetHeight + 20 : 0;
+    const L = 8, R = v.W - 60, T = full ? 112 : 10, B = v.H - cardH - 8;
+    const zf = Math.min((R - L - 130) / Math.max(1, (x1 - x0) * v.f), (B - T - 46) / Math.max(1, (y1 - y0) * v.f));
+    const z = clamp(Math.min(zf, Math.max(v.gz, 1.6)), ZMIN, ZMAX); // Fokus füllt den freien Bereich, zoomt aber höchstens sanft hinein
+    v.gz = z; v.gtx = (L + R) / 2 - ((x0 + x1) / 2) * v.f * z; v.gty = (T + B) / 2 - 6 - ((y0 + y1) / 2) * v.f * z;
+    wake();
+  }, [G, sim, full, wake]);
+  const selectRef = useRef(select); selectRef.current = select;
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (root) root.style.setProperty('--ch', `${cardRef.current ? cardRef.current.offsetHeight + 10 : 0}px`);
+    measure(false);
+    if (selIdx >= 0) frame(selIdx);
+    const t = setTimeout(() => measure(false), 480); // nach der Card-/Bedien-Animation erneut vermessen
+    return () => clearTimeout(t);
+  }, [selIdx, measure, frame]);
 
-      /* Semantic Zoom: Labels an projizierten 3D-Punkten, im Viewport geklemmt, Haarlinien im selben Frame */
-      if (stageRef.current < 2) return;
-      const W = eng.W, H = eng.H; const ctx = eng.ctx; const dpr = eng.dpr;
-      if (s.wDirty) { lay.forEach((l) => { const el = tagRefs.current[l.id]; l.w = el ? el.offsetWidth || 96 : 96; }); s.wDirty = false; }
-      const top = (full ? 112 : 46); const bot = H - (stageRef.current >= 3 && selRef.current ? s.cardH + 22 : 14) - 28;
-      lay.forEach((l) => {
-        M.anchor(l.id, aw, cam.yaw, cam.pitch); eng.project(aw[0], aw[1], aw[2], A);
-        l.ax = A.x; l.ay = A.y; l.az = A.z; l.vis = A.x > 2 && A.x < W - 2 && A.y > 2 && A.y < H - 2;
-        l.x = clamp(l.side < 0 ? A.x - 30 - l.w : A.x + 30, 8, W - l.w - 54); l.y = A.y + l.dy - 13;
-      });
-      sides.forEach((arr) => {
-        arr.sort((a, b) => a.y - b.y);
-        for (let i = 0; i < arr.length; i += 1) arr[i].y = Math.max(arr[i].y, top, i ? arr[i - 1].y + 31 : -1e9);
-        for (let i = arr.length - 1; i >= 0; i -= 1) arr[i].y = Math.min(arr[i].y, i < arr.length - 1 ? arr[i + 1].y - 31 : bot);
-      });
-      byY.sort((a, b) => a.y - b.y); /* Labels beider Seiten dürfen sich nie berühren */
-      for (let i = 1; i < byY.length; i += 1) {
-        for (let j = 0; j < i; j += 1) {
-          const a = byY[j], b = byY[i];
-          if (a.vis && b.vis && a.x < b.x + b.w + 6 && b.x < a.x + a.w + 6 && b.y < a.y + 31) b.y = a.y + 31;
-        }
-      }
-      const sl = selRef.current;
-      ctx.lineWidth = 0.8 * dpr;
-      lay.forEach((l) => {
-        const el = tagRefs.current[l.id]; if (!el) return;
-        const op = !l.vis ? 0 : sl && sl !== l.id ? 0.42 : l.az < -70 ? 0.62 : 1;
-        el.style.opacity = String(op); el.style.pointerEvents = op > 0 ? 'auto' : 'none';
-        el.style.transform = `translate3d(${Math.round(l.x)}px,${Math.round(l.y)}px,0)`;
-        if (!op) return;
-        const ex = l.side < 0 ? l.x + l.w : l.x; const ey = Math.round(l.y) + 13; const elbow = ex + (l.side < 0 ? 9 : -9);
-        ctx.globalAlpha = 0.7 * op; ctx.strokeStyle = l.id === 'rank' ? '#D6BE8A' : '#F4F2EC';
-        ctx.beginPath(); ctx.moveTo(ex * dpr, ey * dpr); ctx.lineTo(elbow * dpr, ey * dpr); ctx.lineTo(l.ax * dpr, l.ay * dpr); ctx.stroke();
-        ctx.fillStyle = l.id === 'rank' ? '#F4E6C2' : '#F4F2EC'; ctx.globalAlpha = op;
-        ctx.beginPath(); ctx.arc(l.ax * dpr, l.ay * dpr, 2.3 * dpr, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 0.45 * op; ctx.beginPath(); ctx.arc(l.ax * dpr, l.ay * dpr, 5.5 * dpr, 0, Math.PI * 2); ctx.stroke();
-      });
-      ctx.globalAlpha = 1;
-    };
-    raf = requestAnimationFrame(tick);
+  const zoomTo = useCallback((z, px, py, now) => {
+    const v = V.current; const nz = clamp(z, ZMIN, ZMAX);
+    const cx = px == null ? v.W / 2 : px, cy = py == null ? v.H / 2 : py;
+    const bz = now ? v.z : v.gz, btx = now ? v.tx : v.gtx, bty = now ? v.ty : v.gty;
+    const wx = (cx - btx) / (v.f * bz), wy = (cy - bty) / (v.f * bz);
+    v.gz = nz; v.gtx = cx - wx * v.f * nz; v.gty = cy - wy * v.f * nz;
+    if (now) { v.z = v.gz; v.tx = v.gtx; v.ty = v.gty; v.dirty = true; }
+    wake();
+  }, [wake]);
+  const reset = useCallback(() => { const v = V.current; v.gz = 1; v.gtx = v.hx; v.gty = v.hy; wake(); }, [wake]);
 
+  /* Gesten: Knoten ziehen, Hintergrund schieben, Pinch, Mausrad */
+  useEffect(() => {
+    const root = rootRef.current; if (!root) return undefined;
+    const v = V.current; const S = sim; const ptrs = new Map(); let mode = null; let down = null; let pinch = null;
     const rel = (e) => { const b = root.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-    const touch = () => { s.lastInput = performance.now(); s.dirty = true; };
+    const world = (p) => ({ x: (p.x - v.tx) / (v.f * v.z), y: (p.y - v.ty) / (v.f * v.z) });
     const onDown = (e) => {
-      if (e.target.closest && e.target.closest('button')) return;
-      touch(); try { root.setPointerCapture(e.pointerId); } catch { /* ältere Browser */ }
-      const p = rel(e); s.ptr.set(e.pointerId, p);
-      if (s.ptr.size === 2) {
-        const [a, b] = [...s.ptr.values()];
-        s.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: s.g.zoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; s.drag = null;
-      } else if (s.ptr.size === 1) {
-        const now = performance.now();
-        if (now - s.lastTap < 300 && s.tapAt && Math.hypot(p.x - s.tapAt.x, p.y - s.tapAt.y) < 30) { s.lastTap = 0; if (s.g.zoom > 1.3) reset(); else zoomAt(1.6, p.x, p.y); return; }
-        s.lastTap = now; s.tapAt = p; s.vyaw = 0; s.drag = { x: p.x, y: p.y, t: now };
+      if (e.target.closest && e.target.closest('button,.og-card,.og-ctl')) return;
+      try { root.setPointerCapture(e.pointerId); } catch { /* ältere Browser */ }
+      const p = rel(e); ptrs.set(e.pointerId, p); v.ptr = ptrs.size;
+      if (ptrs.size === 2) {
+        if (S.drag >= 0) { S.drag = -1; S.awake = true; }
+        const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: v.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+        mode = 'pinch'; v.pinch = true; down = null; wake(); return;
       }
+      if (ptrs.size > 2) return;
+      const ne = e.target.closest && e.target.closest('[data-n]');
+      down = { x: p.x, y: p.y, lx: p.x, ly: p.y, moved: false };
+      if (ne) { const i = +ne.getAttribute('data-n'); const w = world(p); mode = 'node'; S.drag = i; S.off = { x: S.x[i] - w.x, y: S.y[i] - w.y }; S.awake = true; }
+      else mode = 'pan';
+      wake();
     };
     const onMove = (e) => {
-      if (!s.ptr.has(e.pointerId)) return;
-      const p = rel(e); s.ptr.set(e.pointerId, p); touch();
-      if (s.pinch && s.ptr.size >= 2) {
-        const [a, b] = [...s.ptr.values()];
-        const raw = s.pinch.z * ((Math.hypot(a.x - b.x, a.y - b.y) || 1) / s.pinch.d);
-        const nz = raw < ZMIN ? ZMIN - (ZMIN - raw) * 0.3 : raw > ZMAX ? ZMAX + (raw - ZMAX) * 0.3 : raw; // Gummiband
+      if (!ptrs.has(e.pointerId)) return;
+      const p = rel(e); ptrs.set(e.pointerId, p);
+      if (mode === 'pinch' && ptrs.size >= 2 && pinch) {
+        const [a, b] = [...ptrs.values()]; const raw = pinch.z * ((Math.hypot(a.x - b.x, a.y - b.y) || 1) / pinch.d);
+        const nz = raw < ZMIN ? ZMIN - (ZMIN - raw) * 0.3 : raw > ZMAX ? ZMAX + (raw - ZMAX) * 0.3 : raw;
         const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        zoomAt(nz, mx, my); if (!selRef.current) pan(mx - s.pinch.mx, my - s.pinch.my);
-        s.pinch.mx = mx; s.pinch.my = my;
-      } else if (s.drag) {
-        const dx = p.x - s.drag.x, dy = p.y - s.drag.y; s.drag.x = p.x; s.drag.y = p.y; s.drag.t = performance.now();
-        s.g.yaw += dx * 0.0095; s.vyaw = dx * 0.0095 * 0.85;
-        if (s.g.zoom > 1.2 && !selRef.current) pan(0, dy); else s.g.pitch = clamp(s.g.pitch + dy * 0.006, -0.55, 0.55);
+        const wx = (pinch.mx - v.tx) / (v.f * v.z), wy = (pinch.my - v.ty) / (v.f * v.z);
+        v.z = v.gz = nz; v.tx = v.gtx = mx - wx * v.f * nz; v.ty = v.gty = my - wy * v.f * nz; pinch.mx = mx; pinch.my = my; v.dirty = true; wake(); return;
       }
+      if (!down) return;
+      if (!down.moved && Math.hypot(p.x - down.x, p.y - down.y) > 5) down.moved = true;
+      if (mode === 'node' && down.moved && S.drag >= 0) { const w = world(p); S.x[S.drag] = w.x + S.off.x; S.y[S.drag] = w.y + S.off.y; S.awake = true; v.dirty = true; wake(); }
+      else if (mode === 'pan' && down.moved) { v.tx += p.x - down.lx; v.ty += p.y - down.ly; v.gtx = v.tx; v.gty = v.ty; v.dirty = true; wake(); }
+      down.lx = p.x; down.ly = p.y;
     };
     const onUp = (e) => {
-      s.ptr.delete(e.pointerId);
-      if (s.ptr.size < 2 && s.pinch) { s.pinch = null; s.g.zoom = clamp(s.g.zoom, ZMIN, ZMAX); }
-      if (s.ptr.size === 1) { const [p] = [...s.ptr.values()]; s.drag = { x: p.x, y: p.y, t: performance.now() }; }
-      if (!s.ptr.size) { if (s.drag && performance.now() - s.drag.t > 90) s.vyaw = 0; s.drag = null; }
-      touch();
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId); v.ptr = ptrs.size;
+      if (mode === 'pinch') {
+        if (ptrs.size < 2) { v.pinch = false; pinch = null; const cz = clamp(v.z, ZMIN, ZMAX); if (cz !== v.z) zoomTo(cz, v.W / 2, v.H / 2, false); }
+        if (!ptrs.size) mode = null; wake(); return;
+      }
+      if (mode === 'node') { const i = S.drag; S.drag = -1; S.awake = true; if (down && !down.moved) selectRef.current(i); }
+      else if (mode === 'pan' && down && !down.moved) selectRef.current(-1);
+      mode = null; down = null; wake();
     };
-    const onWheel = (e) => { e.preventDefault(); touch(); const p = rel(e); zoomAt(clamp(s.g.zoom * Math.exp(-e.deltaY * 0.0016), ZMIN, ZMAX), p.x, p.y); };
-    const stopTouch = (e) => { if (e.cancelable) e.preventDefault(); };
-    const noScroll = () => { if (root.scrollTop || root.scrollLeft) { root.scrollTop = 0; root.scrollLeft = 0; } };
-    const onVis = () => { s.dirty = true; last = performance.now(); };
+    const onWheel = (e) => { e.preventDefault(); const p = rel(e); zoomTo(v.gz * Math.exp(-e.deltaY * 0.0016), p.x, p.y, true); };
+    const stopTouch = (e) => { if (e.cancelable && !(e.target.closest && e.target.closest('.og-card'))) e.preventDefault(); };
     root.addEventListener('pointerdown', onDown); root.addEventListener('pointermove', onMove);
     root.addEventListener('pointerup', onUp); root.addEventListener('pointercancel', onUp);
     root.addEventListener('wheel', onWheel, { passive: false }); root.addEventListener('touchmove', stopTouch, { passive: false });
-    root.addEventListener('scroll', noScroll); document.addEventListener('visibilitychange', onVis);
     return () => {
-      alive = false; cancelAnimationFrame(raf);
-      if (ro) ro.disconnect(); else window.removeEventListener('resize', fitNow);
       root.removeEventListener('pointerdown', onDown); root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp); root.removeEventListener('pointercancel', onUp);
       root.removeEventListener('wheel', onWheel); root.removeEventListener('touchmove', stopTouch);
-      root.removeEventListener('scroll', noScroll); document.removeEventListener('visibilitychange', onVis);
-      s.ptr.clear(); s.pinch = null; s.drag = null;
+      S.drag = -1; v.pinch = false; v.ptr = 0;
     };
-  }, [model, full, reduce, reset]);
-
-  /* Deep-Dive per Zoom ohne Auswahl → Zone nahe der Bildmitte */
-  useEffect(() => {
-    if (stage !== 3 || sel) return;
-    const root = rootRef.current; const s = st.current; if (!root || s.g.zoom < Z3) return;
-    const cx = root.clientWidth / 2, cy = root.clientHeight / 2; let best = null; let bd = Infinity;
-    s.lay.forEach((l) => { if (!l.vis) return; const dd = (l.ax - cx) ** 2 + (l.ay - cy) ** 2; if (dd < bd) { bd = dd; best = l.id; } });
-    focus(best || 'perf');
-  }, [stage, sel, focus]);
-  useEffect(() => {
-    const s = st.current; s.cardH = cardRef.current ? cardRef.current.offsetHeight : 0; s.dirty = true; s.wDirty = true;
-    if (rootRef.current) rootRef.current.style.setProperty('--ch', `${s.cardH + 10}px`);
-  }, [sel, full, d.nextLine]);
-
-  /* Gyroskop (iOS: Freigabe nur per Tap) */
-  useEffect(() => {
-    if (!gyroOn) return undefined;
-    const s = st.current; let base = null;
-    const on = (e) => {
-      if (e.beta == null || e.gamma == null) return;
-      if (!base) base = { b: e.beta, g: e.gamma };
-      s.gyro = { yaw: clamp((e.gamma - base.g) * 0.03, -0.9, 0.9), pitch: clamp((e.beta - base.b) * 0.012, -0.35, 0.35) }; s.dirty = true;
-    };
-    window.addEventListener('deviceorientation', on);
-    return () => { window.removeEventListener('deviceorientation', on); s.gyro = null; s.dirty = true; };
-  }, [gyroOn]);
-  const toggleGyro = async () => {
-    if (gyroOn) { setGyroOn(false); return; }
-    try { const D = window.DeviceOrientationEvent; if (D && typeof D.requestPermission === 'function') { const res = await D.requestPermission(); if (res !== 'granted') return; } setGyroOn(true); } catch { /* abgelehnt */ }
-  };
+  }, [sim, full, wake, zoomTo]);
   useEffect(() => { if (!full) return undefined; const k = (e) => { if (e.key === 'Escape') setFull(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [full]);
-  useEffect(() => { st.current.wDirty = true; st.current.dirty = true; }, [d.km30, d.tierName, P.consistency, P.performance, P.intensity]);
 
-  const next = () => { const i = TAGS.findIndex((x) => x.id === sel); focus(TAGS[(i + 1) % TAGS.length].id); };
-  const showGo = !!onStartRun && !!sel && (sel === 'vol' || sel === 'perf' || (sel === 'rank' && !!d.nextKm) || (sel === 'kon' && n0(d.streak) === 0));
-  const tagName = sel ? (TAGS.find((x) => x.id === sel) || {}).name : '';
-
+  const selNode = selIdx >= 0 ? G.nodes[selIdx] : null;
+  const card = selNode ? cardOf(selNode, d) : null;
+  const edgeStyle = (e) => {
+    const inc = selIdx >= 0 && (e.a === selIdx || e.b === selIdx);
+    const open = !G.nodes[e.a].done || !G.nodes[e.b].done;
+    const op = selIdx < 0 || inc ? 1 : 0.15;
+    if (e.kind === 'main') return { stroke: inc ? '#E9D7AE' : open ? 'rgba(214,190,138,.38)' : 'rgba(214,190,138,.55)', w: inc ? 1.3 : 1.1, dash: open ? '3 3' : undefined, op };
+    return { stroke: inc ? 'rgba(244,242,236,.78)' : open ? 'rgba(244,242,236,.2)' : 'rgba(244,242,236,.3)', w: inc ? 1 : 0.8, dash: open ? '2 3' : undefined, op };
+  };
   const view = (
-    <div ref={rootRef} className={`ac ${reduce ? 'ac-rm' : ''} ${full ? 'ac-full' : ''}`} data-nodrag="" role="application"
-      aria-label={`Athleten-Zwilling: Index ${pad2(d.score)}, Rang ${d.tierName || ''}. Ziehen zum Drehen, mit zwei Fingern zoomen.`}>
-      <style>{CSS}</style>
-      <canvas ref={cvRef} aria-hidden="true" />
-      {full && (mark || claim) && <div className="ac-brand" aria-hidden="true">{mark}{claim ? <p>{claim}</p> : null}</div>}
-
-      <div className="ac-tags" style={{ opacity: stage >= 2 ? 1 : 0 }} aria-hidden={stage < 2}>
-        {TAGS.map((tg) => (
-          <button key={tg.id} ref={(el) => { tagRefs.current[tg.id] = el; }} type="button" className="ac-tag" data-k={tg.id} data-on={sel === tg.id ? '1' : '0'}
-            tabIndex={stage >= 2 ? 0 : -1} onClick={() => focus(tg.id)} aria-label={`${tg.name} ${tagValue(tg.id, d)} – Details`}>
-            {tg.name} · <b>{tagValue(tg.id, d)}</b>
-          </button>
-        ))}
-      </div>
-
-      <div className="ac-top">
-        {gyroAvail ? <button type="button" className="ac-pill" aria-pressed={gyroOn} onClick={toggleGyro} aria-label="Neigen mit Bewegungssensor">Neigen</button> : <span />}
-        {full && <button type="button" className="ac-pill" onClick={() => setFull(false)} aria-label="Vollbild beenden">Fertig</button>}
-      </div>
-
-      <div className="ac-ctl" data-up={sel ? '1' : '0'}>
+    <div ref={rootRef} className={`og ${reduce ? 'og-rm' : ''} ${full ? 'og-full' : ''}`} data-nodrag="" role="group"
+      aria-label={`Athleten-Graph: Index ${pad2(d.score)}, Rang ${d.tierName || ''}. Knoten antippen für Details, ziehen zum Bewegen, mit zwei Fingern zoomen.`}>
+      <style>{GRAPH_CSS}</style>
+      <svg className="og-svg" aria-hidden="true">
+        <defs>
+          <pattern ref={gridRef} id={`gr${uid}`} patternUnits="userSpaceOnUse" width="22" height="22"><circle cx="1" cy="1" r=".55" fill="rgba(244,242,236,.16)" /></pattern>
+          <radialGradient id={`gl${uid}`} cx="50%" cy="46%" r="62%"><stop offset="0" stopColor="#18201C" stopOpacity=".95" /><stop offset="1" stopColor={VOID} stopOpacity="0" /></radialGradient>
+        </defs>
+        <rect width="100%" height="100%" fill={VOID} />
+        <rect width="100%" height="100%" fill={`url(#gl${uid})`} />
+        <rect width="100%" height="100%" fill={`url(#gr${uid})`} />
+        <g>
+          {G.edges.map((e, q) => { if (e.hidden) return null; const s = edgeStyle(e); return <line key={q} ref={(el) => { eRefs.current[q] = el; }} className="og-e" stroke={s.stroke} strokeWidth={s.w} strokeDasharray={s.dash} vectorEffect="non-scaling-stroke" style={{ opacity: s.op }} />; })}
+        </g>
+        <g>
+          {domOrder.map((i) => {
+            const nd = G.nodes[i]; const op = !focus || focus.has(i) ? 1 : 0.15;
+            return (
+              <g key={nd.id} ref={(el) => { gRefs.current[i] = el; }} className="og-n" data-n={i} style={{ opacity: op }}>
+                <circle r={nd.kind === 'core' ? 24 : nd.kind === 'prim' ? 20 : 16} fill="transparent" />
+                <g ref={(el) => { dotRefs.current[i] = el; }}><NodeDot nd={nd} sel={selIdx === i} /></g>
+                <text ref={(el) => { tRefs.current[i] = el; }} className={`og-t ${nd.kind === 'core' ? 'c' : nd.kind === 'prim' ? 'p' : nd.done ? '' : 'd'}`} textAnchor="middle" y="18" style={{ opacity: 0 }}>{nd.label}</text>
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+      {full && (mark || claim) && <div ref={brandRef} className="og-brand" aria-hidden="true">{mark}{claim ? <p>{claim}</p> : null}</div>}
+      {full && <button ref={doneRef} type="button" className="og-done" onClick={() => setFull(false)} aria-label="Vollbild beenden">Fertig</button>}
+      <div ref={ctlRef} className="og-ctl" data-up={card ? '1' : '0'}>
         {portal && !full && <button type="button" onClick={() => setFull(true)} aria-label="Vollbild">⤢</button>}
-        <button type="button" onClick={() => zoomBy(1.3)} aria-label="Hineinzoomen">+</button>
-        <button type="button" className="z" onClick={reset} aria-label="Zoom zurücksetzen">{zoomTxt}×</button>
-        <button type="button" onClick={() => zoomBy(1 / 1.3)} aria-label="Herauszoomen">−</button>
+        <button type="button" onClick={() => zoomTo(V.current.gz * 1.35)} aria-label="Hineinzoomen">+</button>
+        <button type="button" className="z" onClick={reset} aria-label="Zoom zurücksetzen">{zTxt}×</button>
+        <button type="button" onClick={() => zoomTo(V.current.gz / 1.35)} aria-label="Herauszoomen">−</button>
       </div>
-
-      {sel && (
-        <div ref={cardRef} className="ac-card" role="status">
+      {card && (
+        <div ref={cardRef} className="og-card" role="status">
           <div className="tx">
-            <p className="k">Dein 2. sportliches Ich · {tagName}</p>
-            <p className="m">{d.nextLine || 'Höchster Rang erreicht.'}</p>
-            <p className="s">{cardStats(sel, d)}</p>
-            {showGo && <button type="button" className="ac-go" onClick={() => { setFull(false); onStartRun(); }}>▶ GPS-Lauf starten</button>}
+            <p className="k">{card.k}</p>
+            <p className="m">{card.m}</p>
+            {card.s ? <p className="s">{card.s}</p> : null}
+            <p className="n">{card.n}</p>
+            {card.cta && onStartRun ? <button type="button" className="og-go" onClick={() => { setFull(false); onStartRun(); }}>▶ GPS-Lauf starten</button> : null}
           </div>
-          <button type="button" className="ac-chev" onClick={next} aria-label="Nächste Zone">›</button>
+          <button type="button" className="og-x" onClick={() => setSel(null)} aria-label="Details schließen">✕</button>
         </div>
       )}
     </div>
@@ -580,130 +712,159 @@ export default function AthleticTwin5D({ data, portal = null, mark = null, claim
   return full && portal ? createPortal(view, portal) : view;
 }
 
-/* ── 5D-Pact-Orbit: zwei ineinandergreifende Partikel-Ringe (Du = Salbei, Gegner:in = Gold) ── */
-function buildPact(d) {
-  const r = seeded(4242);
-  const c = makeCloud(900); const L = makeLines(140);
-  const pt = (p, col, size, alpha, zone) => addPoint(c, p[0], p[1], p[2], col, size, alpha, zone, r);
-  const T = d ? Math.max(1e-6, n0(d.target)) : 1;
-  const RINGS = [
-    { c: [-14, -5, 0], R: 82, tx: 0.42, tz: 0.6, w: 0.3, lit: d ? clamp(n0(d.mine) / T, 0, 1) : 0, nodes: d ? Math.min(12, Math.round(n0(d.sesMine))) : 0, col: SAGE, hi: SAGE_HI, g: 0 },
-    { c: [14, 5, 0], R: 82, tx: 0.42, tz: -0.6, w: -0.24, lit: d ? clamp(n0(d.theirs) / T, 0, 1) : 0, nodes: d ? Math.min(12, Math.round(n0(d.sesTheirs))) : 0, col: GOLD, hi: GOLD_HI, g: 1 },
-  ];
-  const tmp = [0, 0, 0]; const dim = d && !d.pending ? 0.9 : 1.15;
-  RINGS.forEach((g) => {
-    g.s = c.n; g.n = 300; g.th = new Float32Array(g.n); g.dr = new Float32Array(g.n); g.dh = new Float32Array(g.n);
-    for (let i = 0; i < g.n; i += 1) {
-      const th = (i / g.n) * Math.PI * 2 + (r() - 0.5) * 0.02; const on = th / (Math.PI * 2) < g.lit;
-      g.th[i] = th; g.dr[i] = (r() + r() + r() - 1.5) * 3; g.dh[i] = (r() + r() + r() - 1.5) * 2;
-      ringPos(tmp, g.c, g.R + g.dr[i], g.dh[i], th, g.tx, g.tz);
-      pt(tmp, on ? g.hi : g.col, on ? 1.6 : 1.25, on ? 0.95 : 0.5 * dim, 0);
-    }
-    let prev = ringPos([0, 0, 0], g.c, g.R, 0, 0, g.tx, g.tz);
-    for (let i = 1; i <= 64; i += 1) { const p = ringPos([0, 0, 0], g.c, g.R, 0, (i / 64) * Math.PI * 2, g.tx, g.tz); addLine(L, prev, p, g.g); prev = p; }
-    /* jede absolvierte Session = leuchtender Orbit-Knoten */
-    g.k0 = c.n; g.kth = [];
-    const span = g.lit > 0.04 ? g.lit : 0.3;
-    for (let k = 0; k < g.nodes; k += 1) {
-      const th = ((k + 0.5) / g.nodes) * span * Math.PI * 2; g.kth.push(th);
-      ringPos(tmp, g.c, g.R, 0, th, g.tx, g.tz);
-      pt(tmp, g.col, k === g.nodes - 1 ? 11 : 7, k === g.nodes - 1 ? 0.5 : 0.34, 0); pt(tmp, g.hi, k === g.nodes - 1 ? 3 : 2.3, 1, 0);
-    }
+/* ══════════════════════ 3 · PACT-ORBIT ══════════════════════ */
+function pactModel(has, pend, type, T, mine, theirs, sm, sth) {
+  const sides = [0, 1].map((s) => {
+    const done = has && !pend ? Math.max(0, Math.round(s ? sth : sm)) : 0;
+    let slots; if (!has) slots = 3; else if (type === 'sessions') slots = clamp(Math.round(T), 1, 12); else slots = clamp(done + 1, 2, 12);
+    const frac = has && !pend && T > 0 ? clamp((s ? theirs : mine) / T, 0, 1) : 0;
+    return { done: Math.min(done, slots), slots, frac };
   });
-  for (let i = 0; i < 70; i += 1) {
-    const yy = r() * 2 - 1; const th = r() * Math.PI * 2; const rr = Math.sqrt(1 - yy * yy); const R = 105 + r() * 90;
-    pt([Math.cos(th) * rr * R, yy * R * 0.8, Math.sin(th) * rr * R], r() < 0.5 ? GOLD : BODY, 0.8 + r() * 1.3, 0.15 + r() * 0.25, 0);
-  }
-  const lead = [[0, 0, 0], [0, 0, 0]];
-  const update = (t) => {
-    RINGS.forEach((g, gi) => {
-      const off = g.w * t;
-      for (let i = 0; i < g.n; i += 1) { const j = g.s + i; ringPos(tmp, g.c, g.R + g.dr[i], g.dh[i], g.th[i] + off, g.tx, g.tz); c.x[j] = tmp[0]; c.y[j] = tmp[1]; c.z[j] = tmp[2]; }
-      g.kth.forEach((th, k) => {
-        ringPos(tmp, g.c, g.R, 0, th + off, g.tx, g.tz);
-        for (let q = 0; q < 2; q += 1) { const j = g.k0 + k * 2 + q; c.x[j] = tmp[0]; c.y[j] = tmp[1]; c.z[j] = tmp[2]; }
-        if (k === g.kth.length - 1) { lead[gi][0] = tmp[0]; lead[gi][1] = tmp[1]; lead[gi][2] = tmp[2]; }
-      });
-    });
-  };
-  update(0);
-  return { cloud: c, lines: L, update, lead, has: RINGS.map((g) => g.nodes > 0) };
+  const nodes = []; const base = [];
+  sides.forEach((sd, s) => { base[s] = nodes.length; for (let k = 0; k < sd.slots; k += 1) nodes.push({ side: s, k, done: k < sd.done, slots: sd.slots }); });
+  const chain = []; const cross = [];
+  sides.forEach((sd, s) => { for (let k = 1; k < sd.done; k += 1) chain.push([base[s] + k - 1, base[s] + k]); });
+  for (let k = 0; k < Math.min(sides[0].done, sides[1].done); k += 1) cross.push([base[0] + k, base[1] + k]);
+  const lead = sides.map((sd, s) => (sd.done ? base[s] + sd.done - 1 : -1));
+  return { has, pend, type, sides, nodes, chain, cross, lead };
 }
-const PACT_LINES = ['rgba(143,179,153,0.2)', 'rgba(214,190,138,0.2)'];
-const fmtPact = (type, v) => (type === 'km' ? de(v) : type === 'steps' ? `${Math.round(n0(v) / 1000)}K` : String(Math.round(n0(v))));
+const PO_CSS = `
+.po{position:relative;width:100%;height:100%;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;background:${VOID};border-radius:inherit;-webkit-tap-highlight-color:transparent}
+.po>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.po-hit{cursor:grab;touch-action:none}
+.po-pill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 24px);height:30px;padding:0 14px;border-radius:10px;border:1px solid rgba(244,242,236,.14);background:rgba(22,24,26,.66);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:500 10.5px/30px ${MONO};letter-spacing:.08em;text-transform:uppercase;color:${ALAB};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:color .25s}
+.po-pill[data-tip="1"]{color:#E9D7AE}
+`;
 
 export function PactOrbit5D({ data = null }) {
-  const d = data;
-  const reduce = useMemo(prefersReduced, []);
-  const has = !!d; const pend = !!(d && d.pending); const mine = d ? n0(d.mine) : 0; const theirs = d ? n0(d.theirs) : 0;
-  const target = d ? n0(d.target) : 0; const sesMine = d ? n0(d.sesMine) : 0; const sesTheirs = d ? n0(d.sesTheirs) : 0;
-  const model = useMemo(() => buildPact(has ? { pending: pend, mine, theirs, target, sesMine, sesTheirs } : null), [has, pend, mine, theirs, target, sesMine, sesTheirs]);
-  const rootRef = useRef(null); const cvRef = useRef(null);
-  useEffect(() => {
-    const root = rootRef.current; const cv = cvRef.current; if (!root || !cv) return undefined;
-    const M = model; const eng = createEngine(cv, { cloud: M.cloud, lines: M.lines, lineStyle: PACT_LINES, glow: 'rgba(34,40,37,.8)', depthR: 160, dof: 130 });
-    const s = { yaw: 0, gyaw: 0, pitch: 0.1, gpitch: 0.1, vyaw: 0, drag: null, last: -1e9, fit: 1, dirty: true };
-    const cam = { yaw: 0, pitch: 0, zoom: 1, fit: 1, ox: 0, oy: 0, lx: 0, ly: 0, lz: 0 };
-    const dens = new Float32Array([1]); const bright = new Float32Array([1]); const A = { x: 0, y: 0, z: 0, s: 1 };
-    const fitNow = () => { const w = root.clientWidth, h = root.clientHeight; eng.resize(w, h); s.fit = clamp(Math.min(w / 250, (h - 44) / 205), 0.5, 1.5); s.dirty = true; };
-    fitNow();
-    let ro = null; try { ro = new ResizeObserver(fitNow); ro.observe(root); } catch { window.addEventListener('resize', fitNow); }
-    let raf = 0; let last = performance.now(); let t = 0; let alive = true;
-    const tick = (now) => {
-      if (!alive) return;
-      raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-      if (document.hidden) return;
-      if (!reduce) {
-        t += dt;
-        if (!s.drag) {
-          if (Math.abs(s.vyaw) > 0.00005) { s.gyaw += s.vyaw * dt * 60; s.vyaw *= Math.pow(0.93, dt * 60); }
-          else if (now - s.last > 2000) { const aim = 0.5 * Math.sin(t * 0.22); const tgt = aim + Math.PI * 2 * Math.round((s.gyaw - aim) / (Math.PI * 2)); s.gyaw += (tgt - s.gyaw) * Math.min(1, dt * 0.8); }
-        }
+  const d = data; const reduce = useReduced(); const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const rootRef = useRef(null); const vis = useInView(rootRef);
+  const has = !!d; const pend = !!(d && d.pending); const type = d ? d.type : 'sessions';
+  const tgt = d ? n0(d.target) : 0; const mine = d ? n0(d.mine) : 0; const theirs = d ? n0(d.theirs) : 0;
+  const sm = d ? n0(d.sesMine) : 0; const sth = d ? n0(d.sesTheirs) : 0;
+  const M = useMemo(() => pactModel(has, pend, type, tgt, mine, theirs, sm, sth), [has, pend, type, tgt, mine, theirs, sm, sth]);
+  const [tip, setTip] = useState(null);
+  const st = useRef(null);
+  if (!st.current || st.current.M !== M) st.current = { M, x: [], y: [], vx: [], vy: [], ax: [], ay: [], drag: -1, t: st.current ? st.current.t : 0 };
+  const ellRefs = useRef([]); const arcRefs = useRef([]); const nRefs = useRef([]); const chRefs = useRef([]); const crRefs = useRef([]); const pulseRef = useRef(null);
+  const wake = useAnimator((now, dt) => {
+    const s = st.current; const el = rootRef.current; if (!el) return false;
+    const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return true;
+    if (!reduce) s.t += dt;
+    const t = s.t; const cx = W / 2, cy = (H - 46) / 2 + 5; const rx = clamp(W * 0.34, 70, 136), ry = rx * 0.42;
+    const osc = reduce ? 0 : 0.07 * Math.sin(t * 0.23);
+    const O = [
+      { cx: cx - rx * 0.13, cy: cy - 5, rot: 0.42 + osc, th0: -Math.PI / 2 + (reduce ? 0 : (t * TAU) / 80), dir: 1 },
+      { cx: cx + rx * 0.13, cy: cy + 5, rot: -0.42 - osc, th0: -Math.PI / 2 - (reduce ? 0 : (t * TAU) / 96), dir: -1 },
+    ];
+    O.forEach((o, si) => {
+      const e = ellRefs.current[si];
+      if (e) { e.setAttribute('cx', fx2(o.cx)); e.setAttribute('cy', fx2(o.cy)); e.setAttribute('rx', fx2(rx)); e.setAttribute('ry', fx2(ry)); e.setAttribute('transform', `rotate(${((o.rot * 180) / Math.PI).toFixed(3)} ${fx2(o.cx)} ${fx2(o.cy)})`); }
+      const a = arcRefs.current[si]; const fr = M.sides[si].frac;
+      if (a) a.setAttribute('d', fr > 0.002 ? ellArc(o.cx, o.cy, rx, ry, o.rot, o.th0, o.th0 + o.dir * fr * TAU, Math.max(6, Math.round(fr * 72))) : '');
+    });
+    const K = 85, C = reduce ? 18.5 : 8.5; const pt = { x: 0, y: 0 }; let moving = false;
+    M.nodes.forEach((nd, i) => {
+      const o = O[nd.side]; ellPt(o.cx, o.cy, rx, ry, o.rot, o.th0 + o.dir * ((nd.k + 0.5) / nd.slots) * TAU, pt);
+      s.ax[i] = pt.x; s.ay[i] = pt.y;
+      if (s.x[i] == null) { s.x[i] = pt.x; s.y[i] = pt.y; s.vx[i] = 0; s.vy[i] = 0; }
+      if (i !== s.drag) {
+        s.vx[i] += (K * (pt.x - s.x[i]) - C * s.vx[i]) * dt; s.vy[i] += (K * (pt.y - s.y[i]) - C * s.vy[i]) * dt;
+        s.x[i] += s.vx[i] * dt; s.y[i] += s.vy[i] * dt;
+        if (Math.abs(s.vx[i]) + Math.abs(s.vy[i]) > 0.4 || Math.abs(pt.x - s.x[i]) + Math.abs(pt.y - s.y[i]) > 0.25) moving = true;
+        else if (reduce) { s.x[i] = pt.x; s.y[i] = pt.y; s.vx[i] = 0; s.vy[i] = 0; }
       }
-      const k = reduce ? 1 : 1 - Math.pow(0.82, dt * 60);
-      const moving = Math.abs(s.gyaw - s.yaw) > 1e-4 || Math.abs(s.gpitch - s.pitch) > 1e-4;
-      s.yaw += (s.gyaw - s.yaw) * k; s.pitch += (s.gpitch - s.pitch) * k;
-      if (reduce && !moving && !s.dirty) return;
-      s.dirty = false;
-      if (!reduce) M.update(t);
-      cam.yaw = s.yaw; cam.pitch = s.pitch; cam.fit = s.fit; cam.ox = eng.W / 2; cam.oy = (eng.H - 40) / 2 + 4;
-      eng.render(cam, { dens, bright, t, twinkle: !reduce, focusZ: 0, lineAlpha: 1 });
-      /* Halo um den jüngsten Session-Knoten je Ring */
-      const ctx = eng.ctx; const dpr = eng.dpr; ctx.lineWidth = 0.9 * dpr;
-      M.lead.forEach((p, i) => {
-        if (!M.has[i]) return;
-        eng.project(p[0], p[1], p[2], A);
-        ctx.strokeStyle = i === 0 ? '#8FB399' : '#D6BE8A'; ctx.globalAlpha = 0.55 + 0.25 * (reduce ? 0 : Math.sin(t * 2.4));
-        ctx.beginPath(); ctx.arc(A.x * dpr, A.y * dpr, 9 * A.s * dpr, 0, Math.PI * 2); ctx.stroke();
-      });
-      ctx.globalAlpha = 1;
+      const g = nRefs.current[i]; if (g) g.setAttribute('transform', `translate(${fx2(s.x[i])} ${fx2(s.y[i])})`);
+    });
+    const line = (ln, a, b) => { if (!ln) return; ln.setAttribute('x1', fx2(s.x[a])); ln.setAttribute('y1', fx2(s.y[a])); ln.setAttribute('x2', fx2(s.x[b])); ln.setAttribute('y2', fx2(s.y[b])); };
+    M.chain.forEach(([a, b], q) => line(chRefs.current[q], a, b));
+    M.cross.forEach(([a, b], q) => line(crRefs.current[q], a, b));
+    const pr = pulseRef.current; const li = M.lead[0] >= 0 ? M.lead[0] : M.lead[1];
+    if (pr && li >= 0) { const ph = reduce ? 0.35 : (t * 0.6) % 1; pr.setAttribute('cx', fx2(s.x[li])); pr.setAttribute('cy', fx2(s.y[li])); pr.setAttribute('r', fx2(7 + ph * 9)); pr.style.opacity = String(reduce ? 0.5 : 0.75 * (1 - ph)); }
+    return !reduce || moving || s.drag >= 0;
+  }, vis);
+  useEffect(() => {
+    const el = rootRef.current; if (!el) return undefined;
+    let ro = null; try { ro = new ResizeObserver(() => wake()); ro.observe(el); } catch { /* ältere Browser */ }
+    wake(); return () => { if (ro) ro.disconnect(); };
+  }, [M, wake]);
+  const tipTimer = useRef(0);
+  const statusOf = useCallback((nd) => {
+    if (!has) return 'Starte einen Pact · jede Session wird ein Knoten';
+    const who = nd.side ? up(d.vs || 'Gegner:in') : 'Du';
+    if (pend) return `${who} · wartet auf Zusage`;
+    const num = type === 'sessions' ? `${nd.k + 1}/${nd.slots}` : `${nd.k + 1}`;
+    return `Session ${num} · ${who} · ${nd.done ? 'erledigt ✓' : 'offen'}`;
+  }, [has, pend, type, d]);
+  const statusRef = useRef(statusOf); statusRef.current = statusOf;
+  useEffect(() => {
+    const root = rootRef.current; if (!root) return undefined;
+    const s = st.current; let down = null;
+    const rel = (e) => { const b = root.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    const onDown = (e) => {
+      const h = e.target.closest && e.target.closest('[data-pn]'); if (!h) return;
+      const i = +h.getAttribute('data-pn'); const p = rel(e);
+      try { root.setPointerCapture(e.pointerId); } catch { /* ältere Browser */ }
+      down = { id: e.pointerId, i, x: p.x, y: p.y, ox: s.x[i] - p.x, oy: s.y[i] - p.y, moved: false }; s.drag = i; wake();
     };
-    raf = requestAnimationFrame(tick);
-    const onDown = (e) => { s.drag = { x: e.clientX, y: e.clientY, t: performance.now() }; s.vyaw = 0; s.last = performance.now(); try { root.setPointerCapture(e.pointerId); } catch { /* ältere Browser */ } };
     const onMove = (e) => {
-      if (!s.drag) return;
-      const dx = e.clientX - s.drag.x, dy = e.clientY - s.drag.y; s.drag.x = e.clientX; s.drag.y = e.clientY; s.drag.t = performance.now();
-      s.gyaw += dx * 0.011; s.vyaw = dx * 0.011 * 0.85; s.gpitch = clamp(s.gpitch + dy * 0.005, -0.2, 0.9); s.last = performance.now(); s.dirty = true;
+      if (!down || e.pointerId !== down.id) return;
+      const p = rel(e); if (!down.moved && Math.hypot(p.x - down.x, p.y - down.y) > 4) down.moved = true;
+      if (!down.moved) return;
+      const i = down.i; let tx = p.x + down.ox - s.ax[i], ty = p.y + down.oy - s.ay[i]; const dd = Math.hypot(tx, ty);
+      if (dd > 34) { const k = (34 + (dd - 34) * 0.22) / dd; tx *= k; ty *= k; } // nur „leicht“ ziehen: Gummiband
+      s.x[i] = s.ax[i] + tx; s.y[i] = s.ay[i] + ty; s.vx[i] = 0; s.vy[i] = 0; wake();
     };
-    const onUp = () => { if (s.drag && performance.now() - s.drag.t > 90) s.vyaw = 0; s.drag = null; s.last = performance.now(); };
+    const onUp = (e) => {
+      if (!down || e.pointerId !== down.id) return;
+      const { i, moved } = down; down = null; s.drag = -1; wake();
+      if (!moved) {
+        setTip(statusRef.current(s.M.nodes[i]));
+        clearTimeout(tipTimer.current); tipTimer.current = setTimeout(() => setTip(null), 2600);
+      }
+    };
+    const stopTouch = (e) => { if (down && e.cancelable) e.preventDefault(); };
     root.addEventListener('pointerdown', onDown); root.addEventListener('pointermove', onMove);
     root.addEventListener('pointerup', onUp); root.addEventListener('pointercancel', onUp);
+    root.addEventListener('touchmove', stopTouch, { passive: false });
     return () => {
-      alive = false; cancelAnimationFrame(raf);
-      if (ro) ro.disconnect(); else window.removeEventListener('resize', fitNow);
       root.removeEventListener('pointerdown', onDown); root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp); root.removeEventListener('pointercancel', onUp);
+      root.removeEventListener('touchmove', stopTouch); s.drag = -1;
     };
-  }, [model, reduce]);
+  }, [M, wake]);
+  useEffect(() => () => clearTimeout(tipTimer.current), []);
   const pill = !d ? 'Bereit für deinen ersten Pact'
-    : d.pending ? `Du vs. ${d.vs} · wartet auf Zusage`
-      : `Du vs. ${d.vs}${d.stake ? ` · ${d.stake}` : ''} · ${fmtPact(d.type, d.mine)}/${fmtPact(d.type, d.target)}${d.type === 'km' ? ' km' : ''}`;
+    : pend ? `Du vs. ${d.vs} · wartet auf Zusage`
+      : `Du vs. ${d.vs}${d.stake ? ` · ${d.stake}` : ''} · ${fmtShort(type, mine)}/${fmtShort(type, tgt)}${type === 'km' ? ' km' : ''}`;
+  const col = [SAGE, GOLD]; const hi = ['#CFE3D5', '#F1E2BE'];
   return (
-    <div ref={rootRef} className={`po ${reduce ? 'ac-rm' : ''}`} data-nodrag="" role="img" aria-label={`Pact-Orbit: ${pill}`}>
-      <style>{CSS}</style>
-      <canvas ref={cvRef} aria-hidden="true" />
-      <span className="po-pill">{pill}</span>
+    <div ref={rootRef} className={`po ${reduce ? 'og-rm' : ''}`} data-nodrag="" role="group" aria-label={`Pact-Orbit: ${pill}`}>
+      <style>{PO_CSS}</style>
+      <svg aria-hidden="true">
+        <defs>
+          <pattern id={`pg${uid}`} patternUnits="userSpaceOnUse" width="18" height="18"><circle cx="1" cy="1" r=".55" fill="rgba(244,242,236,.13)" /></pattern>
+          <radialGradient id={`pl${uid}`} cx="50%" cy="44%" r="58%"><stop offset="0" stopColor="#1A221E" stopOpacity=".95" /><stop offset="1" stopColor={VOID} stopOpacity="0" /></radialGradient>
+        </defs>
+        <rect width="100%" height="100%" fill={VOID} />
+        <rect width="100%" height="100%" fill={`url(#pl${uid})`} />
+        <rect width="100%" height="100%" fill={`url(#pg${uid})`} />
+        {[0, 1].map((si) => <ellipse key={si} ref={(el) => { ellRefs.current[si] = el; }} fill="none" stroke={col[si]} strokeOpacity={M.has && !M.pend ? 0.42 : 0.3} strokeWidth=".9" strokeDasharray={M.has ? undefined : '2 3'} vectorEffect="non-scaling-stroke" />)}
+        {[0, 1].map((si) => <path key={si} ref={(el) => { arcRefs.current[si] = el; }} fill="none" stroke={col[si]} strokeWidth="1.8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
+        {M.cross.map((_, q) => <line key={`c${q}`} ref={(el) => { crRefs.current[q] = el; }} stroke="rgba(244,242,236,.26)" strokeWidth=".75" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
+        {M.chain.map(([a], q) => <line key={`h${q}`} ref={(el) => { chRefs.current[q] = el; }} stroke={col[M.nodes[a].side]} strokeOpacity=".6" strokeWidth=".9" vectorEffect="non-scaling-stroke" />)}
+        {(M.lead[0] >= 0 || M.lead[1] >= 0) && <circle ref={pulseRef} fill="none" stroke={M.lead[0] >= 0 ? SAGE : GOLD} strokeWidth=".9" vectorEffect="non-scaling-stroke" r="8" style={{ opacity: 0 }} />}
+        {M.nodes.map((nd, i) => (
+          <g key={i} ref={(el) => { nRefs.current[i] = el; }} className="po-hit" data-pn={i}>
+            <circle r="15" fill="transparent" />
+            {nd.done ? (<><circle r="9" fill={col[nd.side]} fillOpacity=".16" /><circle r="4.3" fill={col[nd.side]} /><circle r="1.6" fill={hi[nd.side]} /></>)
+              : <circle r="3.6" fill={VOID} stroke={col[nd.side]} strokeOpacity={M.has ? 0.6 : 0.4} strokeWidth=".9" vectorEffect="non-scaling-stroke" />}
+          </g>
+        ))}
+      </svg>
+      <span className="po-pill" data-tip={tip ? '1' : '0'}>{tip || pill}</span>
     </div>
   );
 }
+
+export default AthleticTwin5D;

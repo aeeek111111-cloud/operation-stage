@@ -16,12 +16,13 @@
  *
  * Einbinden: <App /> in ein Projekt mit Tailwind (content muss diese Datei enthalten).
  */
-import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, memo, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, useMotionValue, useSpring, useTransform, animate, motionValue } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 import { BRAND } from './brand.js';
 import { Analytics, EV, bucket } from './analytics.js';
+import { AthleticTwin5D, PactOrbit5D, HomeOrbitRings, MiniConstellation, MiniPactRings } from './src/components/AthleticTwin5D.jsx';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
   Clock, CalendarDays, CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer,
@@ -3877,26 +3878,6 @@ function LiveActivity({ s }) {
    19 · TAB 1 — HOME („Heute“): Ringe, Pace-Kurve, Communities, Rhythmus-Match
    ──────────────────────────────────────────────────────────────────────────── */
 const RING_COLORS = [['#4A4E55', '#181A1D'], ['#9DB094', '#5E7158'], ['#DCC39C', '#B08D5B']];
-function ActivityRings({ rings, size = 124, ghost = false }) {
-  const uid = useId().replace(/:/g, '');
-  const sw = 11, radii = [56, 43, 30];
-  return (
-    <svg width={size} height={size} viewBox="0 0 132 132" role="img" aria-label={rings.map((r) => `${r.label} ${Math.round(r.p * 100)} %`).join(', ')}>
-      <defs>
-        {RING_COLORS.map((c, i) => <linearGradient key={i} id={`g${uid}${i}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c[0]} /><stop offset="1" stopColor={c[1]} /></linearGradient>)}
-      </defs>
-      {rings.map((r, i) => (
-        <g key={r.key} transform="rotate(-90 66 66)">
-          <circle cx="66" cy="66" r={radii[i]} fill="none" stroke={RING_COLORS[i][1]} strokeOpacity=".12" strokeWidth={sw} />
-          {!ghost && (
-            <motion.circle cx="66" cy="66" r={radii[i]} fill="none" stroke={`url(#g${uid}${i})`} strokeWidth={sw} strokeLinecap="round"
-              initial={{ pathLength: 0 }} animate={{ pathLength: Math.max(0.001, Math.min(1, r.p)) }} transition={{ duration: 1.6, ease: EASE, delay: 0.3 + i * 0.14 }} />
-          )}
-        </g>
-      ))}
-    </svg>
-  );
-}
 
 
 /* ── Live-Training: echtes GPS ohne Smartwatch (Distanz, Pace, km/h, Top-Speed, Schritte) ─────────────── */
@@ -5095,7 +5076,7 @@ function HomeHero({ fresh }) {
   ].map((r) => ({ ...r, p: clamp(Number.isFinite(r.p) ? r.p : 0, 0, 1) }));
   return (
     <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}
-      className="mx-4 mt-4 rounded-[32px] border border-white/80 bg-white p-[18px] shadow-[0_1px_0_rgba(255,255,255,.9)_inset,0_18px_40px_-26px_rgba(60,52,38,.35)]">
+      data-orbit-card="" className="mx-4 mt-4 rounded-[32px] border border-white/80 bg-white p-[18px] shadow-[0_1px_0_rgba(255,255,255,.9)_inset,0_18px_40px_-26px_rgba(60,52,38,.35)]">
       {IS_NATIVE && (
         <div className="-mt-0.5 mb-2 flex justify-end">
           {connected ? <span className="flex items-center gap-1.5 text-[11.5px] text-[#686C72]"><LiveDot size={6} /> Apple Health{steps ? ` · ${steps} Schritte` : ''}</span>
@@ -5103,7 +5084,7 @@ function HomeHero({ fresh }) {
         </div>
       )}
       <div className="flex items-center gap-4">
-        <ActivityRings rings={rows} size={118} ghost={fresh} />
+        <HomeOrbitRings rings={rows} colors={RING_COLORS} size={126} ghost={fresh} />
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           {rows.map((r, i) => (
             <div key={r.key} className="flex items-center gap-2.5">
@@ -5122,8 +5103,6 @@ function HomeHero({ fresh }) {
   );
 }
 /* ── „Dein 2. sportliches Ich“: räumlicher Zwilling im Index-Sheet (lazy – Home lädt ihn nicht) ── */
-const AthleticTwin5D = React.lazy(() => import('./src/components/AthleticTwin5D.jsx'));
-const PactOrbit5D = React.lazy(() => import('./src/components/AthleticTwin5D.jsx').then((m) => ({ default: m.PactOrbit5D })));
 const pactStakeShort = (stake) => (FILL[drinkOf(stake)] || {}).title || String(stake || '').replace(/^Verlierer(:in)?\s*(zahlt|wählt)?\s*/i, '');
 /* 5D-Pact-Orbit: Salbei = du, Gold = Gegner:in; jede Session ein Knoten (nur echte Pact-Daten) */
 function PactOrbitBox({ className = '' }) {
@@ -5138,8 +5117,8 @@ function PactOrbitBox({ className = '' }) {
       mine: num0(a[p.type]), theirs: num0(b[p.type]), sesMine: num0(a.sessions), sesTheirs: num0(b.sessions) };
   }, [p, prog, uid]);
   return (
-    <div className={`relative h-[240px] overflow-hidden rounded-[26px] bg-[#0B0C0D] ${className}`}>
-      <Suspense fallback={null}><PactOrbit5D data={data} /></Suspense>
+    <div className={`relative h-[230px] overflow-hidden rounded-[26px] bg-[#0D0E10] ${className}`}>
+      <PactOrbit5D data={data} />
     </div>
   );
 }
@@ -5148,6 +5127,13 @@ function IndexTwin({ onStart }) {
   const { uid, data, profile, training: tr, pacts } = useApp();
   const layer = useContext(LayerCtx);
   const acts = data && data.activities;
+  const [terr, setTerr] = useState(null); // Reviere nur aus der Cloud (territory_watch) – lokal ehrlich „–“
+  useEffect(() => {
+    if (!CLOUD || !uid) return undefined;
+    let off = false;
+    ds.territoryWatch().then((x) => { if (!off && x) setTerr(x); }).catch(() => {});
+    return () => { off = true; };
+  }, [uid]);
   const idx = useMemo(() => calcAthleteIndex(acts, profile), [acts, profile]);
   const T = tierOf(idx.score); const ti = TIER_IDS.indexOf(T.id); const NT = INDEX_TIERS[ti + 1] || null;
   const avg = tr && tr.hasPace ? num0(tr.avgPace) : 0;
@@ -5165,21 +5151,33 @@ function IndexTwin({ onStart }) {
     const rest = new Set(readRest(uid)); const any = (i) => days.has(ymdBack(i)) || rest.has(ymdBack(i));
     let streak = 0; for (let i = any(0) ? 0 : 1; i < 400 && any(i); i += 1) streak += 1;
     let restDays7 = 0; for (let i = 0; i < 7; i += 1) if (rest.has(ymdBack(i)) && !days.has(ymdBack(i))) restDays7 += 1;
-    const list = (pacts && pacts.list) || []; const pa = list.find((x) => x.status === 'active') || null;
-    const other = pa ? (pa.creator === uid ? pa.opponent : pa.creator) : null;
+    const list = (pacts && pacts.list) || []; const prog = (pacts && pacts.prog) || {};
+    const ver = (acts || []).filter((a) => a && (a.sport === 'run' || a.sport === 'trail') && VERIFIED_SRC.has(a.source) && num0(a.km) > 0 && Number.isFinite(+a.start)).sort((a, b) => +b.start - +a.start);
+    const bestOver = (km) => ver.reduce((m, a) => { if (num0(a.km) < km || num0(a.min) <= 0) return m; const s = (num0(a.min) * 60) / num0(a.km); return m && m <= s ? m : s; }, 0);
+    const back = (i) => { const x = new Date(); x.setDate(x.getDate() - i); return x; };
+    const wd = (x) => x.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '').toUpperCase(); const dm = (x) => `${x.getDate()}.${x.getMonth() + 1}.`;
+    const SRC = { gps: 'Live-GPS', gpx: 'GPX', health: 'Apple Health', healthkit: 'Apple Health', watch: 'Watch' };
+    const graph = {
+      runs: ver.slice(0, 5).map((a) => { const x = new Date(+a.start); return { date: `${wd(x)} ${dm(x)}`, km: num0(a.km), pace: num0(a.min) > 0 ? (num0(a.min) * 60) / num0(a.km) : 0, src: SRC[a.source] || 'verifiziert' }; }),
+      pacts: list.filter((x) => x.status === 'active').slice(0, 2).map((x) => {
+        const o = x.creator === uid ? x.opponent : x.creator; const me = (prog[x.id] || {})[uid] || {};
+        return { vs: firstName((byId(o) || {}).name) || 'Freund:in', stake: pactStakeShort(x.stake), type: x.type, mine: num0(me[x.type]), target: num0(x.target), sesMine: num0(me.sessions) };
+      }),
+      reviere: terr ? num0(terr.held) : null, fading: terr ? num0(terr.fading) : 0,
+      ms: { first1k: ver.some((a) => num0(a.km) >= 1), km5: { done: ver.some((a) => num0(a.km) >= 5), pace: bestOver(5) }, km10: ver.some((a) => num0(a.km) >= 10), half: ver.some((a) => num0(a.km) >= 21.1),
+        firstPact: { done: list.some((x) => x.status === 'active' || x.status === 'completed') } },
+      days: [6, 5, 4, 3, 2, 1, 0].map((i) => { const x = back(i); const k = ymdOf(x); return { label: wd(x), date: dm(x), on: days.has(k), rest: rest.has(k) && !days.has(k) }; }),
+    };
     const nextLine = !NT ? 'Höchster Rang erreicht.' : nextKm && nextKm <= 15 ? `Noch ${de(nextKm)} km mit GPS bis Rang ${capName(NT.name)}` : nextKm ? `Für ${capName(NT.name)} zählt jetzt Regelmäßigkeit – mehr aktive Tage & Wochen` : idx.gateHint ? `${capName(NT.name)}: ${idx.gateHint.replace(/^[A-Z]+:\s*/, '')}` : `Für ${capName(NT.name)} zählen jetzt aktive Tage & Wochen`;
     return {
       score: idx.score, tierId: T.id, tierName: capName(T.name), tierAccent: T.dark ? '#121314' : T.accent, nextTierName: NT ? capName(NT.name) : '', nextKm: nextKm && nextKm <= 15 ? nextKm : null, gateHint: idx.gateHint, nextLine,
       pillars: idx.pillars, verifiedRatio: idx.verifiedRatio, gps30: idx.verified30, km30: idx.km30, activeWeeks12: idx.activeWeeks12, bestPace: idx.bestPace,
-      weekKm: tr ? tr.weekKm : 0, avgPace: avg, streak, restDays7, week7: [6, 5, 4, 3, 2, 1, 0].map((i) => days.has(ymdBack(i))),
-      pact: pa ? { vs: firstName((byId(other) || {}).name) || 'Freund:in' } : null,
+      weekKm: tr ? tr.weekKm : 0, avgPace: avg, streak, restDays7, graph,
     };
-  }, [acts, uid, pacts, idx, T, NT, nextKm, tr, avg]);
+  }, [acts, uid, pacts, idx, T, NT, nextKm, tr, avg, terr]);
   return (
-    <div className="relative mb-3 h-[min(420px,56vh)] overflow-hidden rounded-[28px] bg-[#0B0C0D]">
-      <Suspense fallback={<div className="h-full w-full bg-[#0B0C0D]" />}>
-        <AthleticTwin5D data={twin} portal={layer} mark={<Wordmark height={14} color="#F4F2EC" />} claim={BRAND.TAGLINE} onStartRun={onStart} />
-      </Suspense>
+    <div className="relative mb-3 h-[min(420px,56vh)] overflow-hidden rounded-[28px] bg-[#0D0E10]">
+      <AthleticTwin5D data={twin} portal={layer} mark={<Wordmark height={14} color="#F4F2EC" />} claim={BRAND.TAGLINE} onStartRun={onStart} />
     </div>
   );
 }
@@ -5194,12 +5192,13 @@ function HomeBento() {
   const other = act ? (act.creator === uid ? act.opponent : act.creator) : null;
   const oname = other ? firstName((byId(other) || {}).name) || 'Freund:in' : '';
   const stake = act ? ((FILL[drinkOf(act.stake)] || {}).title || String(act.stake || '').replace(/^Verlierer(:in)?\s*/i, '')) : '';
-  const tile = 'card rim tap flex min-h-[128px] flex-col rounded-[26px] p-4 text-left';
+  const tile = 'card rim tap relative flex min-h-[128px] flex-col rounded-[26px] p-4 text-left';
   return (
     <>
       <div className="mx-4 mt-3 grid grid-cols-2 gap-3">
         <button type="button" onClick={() => setSheet('index')} className={tile} aria-label={`Athleten-Index ${idx.score}, Rang ${T.name}`}>
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Athleten-Index</span>
+          <MiniConstellation score={idx.score} className="pointer-events-none absolute right-[14px] top-[34px]" />
           <span className="tnum mt-auto text-[26px] font-bold leading-none tracking-[-0.03em]">{pad2(idx.score)}<span className="ml-1.5 text-[14px] font-semibold tracking-normal text-[#5E6168]">· {T.name.charAt(0)}{T.name.slice(1).toLowerCase()}</span></span>
           <span className="mt-3 block h-[6px] overflow-hidden rounded-full bg-[#ECE9E2]">
             <motion.span className="block h-full origin-left rounded-full bg-[#8FA486]" initial={{ scaleX: 0 }} animate={{ scaleX: clamp(idx.score / 100, 0.02, 1) }} transition={{ duration: reduce ? 0 : 0.9, ease: EASE, delay: reduce ? 0 : 0.35 }} />
@@ -5207,6 +5206,7 @@ function HomeBento() {
         </button>
         <button type="button" onClick={() => setSheet(act ? 'pacts' : 'new')} className={tile} aria-label={act ? `Aktiver Pact gegen ${oname}` : 'Pact starten'}>
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">{act ? (act.status === 'pending' ? 'Pact wartet' : 'Aktiver Pact') : 'Pact'}</span>
+          <MiniPactRings active={!!act && act.status === 'active'} className="pointer-events-none absolute right-[14px] top-[34px]" />
           {act ? (
             <span className="mt-auto"><span className="block truncate text-[17px] font-bold tracking-[-0.02em]">Du vs. {oname}</span><span className="mt-1 block truncate text-[12.5px] text-[#5E6168]">{stake || act.title}</span></span>
           ) : (
