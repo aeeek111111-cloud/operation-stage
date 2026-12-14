@@ -4376,7 +4376,7 @@ function WorkoutSheet({ act, onClose }) {
         )}
         {CLOUD && (
           <Press onClick={share} disabled={busy || done} className={`mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold ${done ? 'soft text-[#5E7158]' : 'ink'}`}>
-            {busy ? <Loader2 size={18} className="spin" /> : done ? <><CircleCheck size={18} /> Im Freunde-Puls geteilt</> : <><Users size={17} /> Im Freunde-Puls teilen</>}
+            {busy ? <Loader2 size={18} className="spin" /> : done ? <><CircleCheck size={18} /> Unter „Heute aktiv“ geteilt</> : <><Users size={17} /> Im Freunde-Puls teilen</>}
           </Press>
         )}
         <Press onClick={() => exportStoryCard({
@@ -4450,7 +4450,7 @@ function usePulse({ uid, active, notify, getFriends, onPeers }) {
       if (who.current !== uid) return false;
       if (row) setPings((ps) => [row, ...ps]);
       setShared((s) => { const n = new Set(s); n.add(a.id); try { localStorage.setItem(`cadence.v2.shared.${uid}`, JSON.stringify([...n].slice(-200))); } catch { /* privater Modus */ } return n; });
-      fx.sync(); cb.current.notify('Im Freunde-Puls geteilt', CircleCheck); refresh(true); return true;
+      fx.sync(); cb.current.notify('Unter „Heute aktiv“ geteilt', CircleCheck); refresh(true); return true;
     } catch { cb.current.notify('Teilen fehlgeschlagen – bitte erneut versuchen', Info); return false; }
   }, [uid, refresh]);
   const kudos = useCallback(async (pid) => {
@@ -4538,7 +4538,7 @@ function PulseCard() {
         </div>
       )}
       <div className="my-3.5 h-px bg-[rgba(24,26,29,.07)]" />
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold"><HeartPulse size={14} /> Freunde-Puls</p>
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold"><HeartPulse size={14} /> Heute aktiv</p>
       {feed.length ? feed.map((x) => {
         const me = x.uid === uid; const p = me ? null : byId(x.uid); const on = x.kudos.includes(uid); const I = sportOf(x.sport).icon;
         return (
@@ -4783,11 +4783,12 @@ const CLUB_FILTERS = [
   { id: 'gym', label: 'HYROX & Gym', test: (c) => c.cat === 'gym' || c.sport === 'hybrid' },
   { id: 'private', label: 'Privat', test: (c) => c.priv || c.mode === 'request' },
 ];
-function ClubHub() {
+const clubSport = (c, f) => !f || f === 'all' || f === 'terr' || (f === 'hyrox' ? c.sport === 'hybrid' || c.sport === 'strength' || c.cat === 'gym' : c.sport === f);
+function ClubHub({ sport = 'all' }) {
   const { hub, profile } = useApp();
   const [f, setF] = useState('all');
   const flt = CLUB_FILTERS.find((x) => x.id === f) || CLUB_FILTERS[0];
-  const list = useMemo(() => hub.all.filter(flt.test).slice(0, 30), [hub.all, flt]);
+  const list = useMemo(() => hub.all.filter((c) => flt.test(c) && clubSport(c, sport)).slice(0, 30), [hub.all, flt, sport]);
   return (
     <>
       <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
@@ -5154,7 +5155,7 @@ function ChallengeSheet({ open, onClose }) {
 }
 
 function HomeTab() {
-  const { profile, data, sessions, openPlanned, setTab, upcoming, pulse, pacts, friendIds } = useApp();
+  const { profile, data, sessions, openPlanned, setTab, upcoming, pulse, pacts, friendIds, openLive } = useApp();
   const [challenge, setChallenge] = useState(false);
   const scroller = useRef(null);
   usePullRefresh(scroller, () => Promise.all([pulse.refresh(true), pacts ? pacts.refresh() : null]));
@@ -5167,7 +5168,6 @@ function HomeTab() {
       <div className="flex items-center gap-2 px-4">
         <Press scale={0.92} onClick={() => setTab('profile')} aria-label="Zum Profil" className="rounded-full"><Avatar src={profile.photos[0]} name={profile.name} size={40} ring /></Press>
         <div className="flex-1" />
-        <XpChip />
         <IconBtn label={planned ? `Geplant: ${planned} Sessions` : 'Geplant'} onClick={openPlanned} className="relative">
           <CalendarDays size={19} />
           {planned > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#181A1D] px-1 text-[10px] font-bold text-white">{planned}</span>}
@@ -5178,7 +5178,15 @@ function HomeTab() {
         <h1 className="text-[36px] font-bold leading-[1.05] tracking-[-0.035em]">Heute</h1>
       </div>
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
-      <SummaryCard />
+      {fresh && (
+        <section className="card rim mx-4 mt-4 rounded-[30px] p-5" aria-label="Erster Schritt">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#5E7158]">Schritt 1</p>
+          <h2 className="mt-1.5 text-[24px] font-bold leading-[1.1] tracking-[-0.03em]">Starte deinen ersten 1-km-Lauf mit GPS.</h2>
+          <p className="mt-1.5 text-[13.5px] leading-snug text-[#5E6168]">Danach schalten sich dein Rang, Pacts und die Club-Türsteher frei.</p>
+          <Press onClick={openLive} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Play size={16} /> Ersten Lauf starten</Press>
+        </section>
+      )}
+      {!fresh && <SummaryCard />}
       {!fresh && (
         <>
           <AthleteIndexCard className="mx-4 mt-4" watch />
@@ -5716,6 +5724,7 @@ function CommunityTab({ active }) {
     window.addEventListener('cad:map', on);
     return () => window.removeEventListener('cad:map', on);
   }, []);
+  useEffect(() => { if (view !== 'map' && filter === 'terr') setFilter('all'); }, [view, filter]); // Reviere gibt es nur auf der Karte
   const [sel, setSel] = useState(null);
   const [status, setStatus] = useState('loading');
   const [areas, setAreas] = useState(() => [areaKey(origin.pos || home)]);
@@ -5869,7 +5878,7 @@ function CommunityTab({ active }) {
       </div>
       {view === 'list' && (
         <div className="noscroll absolute inset-0 overflow-y-auto px-4" style={{ paddingTop: 'calc(var(--top) + 118px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
-          <div className="-mx-4 mb-8"><ClubHub /><PactTipFeed className="mt-6" /></div>
+          <div className="-mx-4 mb-8"><ClubHub sport={filter} /><PactTipFeed className="mt-6" /></div>
           <div className="flex items-baseline justify-between px-1 pb-3">
             <h1 className="text-[28px] font-bold tracking-[-0.03em]">In deiner Nähe</h1>
             <span className="tnum text-[13px] text-[#686C72]">{list.length} Sessions · {NEARBY_KM} km</span>
@@ -5922,7 +5931,7 @@ function CommunityTab({ active }) {
         </AnimatePresence>
         {!searchOpen && (
           <div className="noscroll pointer-events-auto -mx-3 mt-2 flex gap-2 overflow-x-auto px-3 pb-2">
-            {MAP_FILTERS.map((f) => <Chip key={f.id} small active={filter === f.id} icon={f.icon} onClick={() => setFilter(f.id)} className={filter === f.id ? '' : 'chrome'}>{f.label}</Chip>)}
+            {MAP_FILTERS.filter((f) => view === 'map' || f.id !== 'terr').map((f) => <Chip key={f.id} small active={filter === f.id} icon={f.id === 'terr' ? f.icon : undefined} onClick={() => setFilter(f.id)} className={filter === f.id ? '' : 'chrome'}>{f.label}</Chip>)}
           </div>
         )}
       </div>
@@ -6378,7 +6387,7 @@ function SceneHost() {
               </div>
               <p className="tnum mt-1.5 text-right text-[12px] text-[#686C72]">{Math.round(clamp(num0(sc.progress), 0, 1) * 100)} % geschafft</p>
               <Press onClick={() => { close(); setTimeout(openLive, reduce ? 0 : 380); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
-              {sc.clubId && (
+              {VIP_ON && sc.clubId && (
                 <>
                   <Press onClick={vipGo} disabled={xp < VIP_COST} className="tnum mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#EADFC8] px-4 text-[#4F3D1C] disabled:opacity-50"><Ticket size={16} /><span className="text-left leading-tight"><span className="block text-[14px] font-semibold">Mit {VIP_COST} XP VIP-Einlass</span><span className="block text-[11.5px] opacity-80">48h Probezeit</span></span></Press>
                   {xp < VIP_COST && <p className="tnum mt-1 text-[12px] text-[#686C72]">Noch {VIP_COST - xp} XP nötig</p>}
@@ -6842,6 +6851,8 @@ const XP_KEY = (uid) => `cadence.v2.xp.${uid || 'local'}`;
 const XP_TIPS = (uid) => `cadence.v2.xptips.${uid || 'local'}`;
 const XP_SNAP = (uid) => `cadence.v2.xpsnap.${uid || 'local'}`;
 const VIP_COST = 120;
+const PULS_ON = false; // Nachfrage-Puls pausiert (Quiet Luxury)
+const VIP_ON = false; // Türsteher-VIP pausiert: Zutritt nur erlaufen
 const XP_START = 100; // faires Startguthaben
 const XpBus = (() => { const l = new Set(); let v = 0; return { ping: () => { v += 1; l.forEach((f) => f(v)); }, on: (f) => { l.add(f); return () => { l.delete(f); }; } }; })();
 const lsJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
@@ -7005,8 +7016,10 @@ function FeedInfo({ stale, onClose }) {
       <button type="button" onClick={onClose} aria-label="Schließen" className="tap absolute right-2 top-2 h-8 w-8 rounded-full text-[#8E9298]"><X size={15} className="mx-auto" /></button>
       <p className="flex items-center gap-1.5 font-semibold"><Footprints size={14} /> Kein Pay-to-Win</p>
       <p className="mt-0.5 text-[#5E6168]">{stale ? 'Dein letztes Training ist über 48 h her. ' : ''}Der Feed sortiert nach echter Bewegung. Geh 15 Min raus, um wieder nach oben zu steigen.</p>
-      <p className="mt-3 flex items-center gap-1.5 font-semibold"><Zap size={14} /> Puls mit Scout-XP</p>
-      <p className="mt-0.5 text-[#5E6168]">100 XP Startguthaben. XP gibt es für Training mit GPS oder Health (+10–30), Tages-Puls (+15) und Pact-Tipps (+10). Ein Puls setzt dich in den Anfragen nach oben – der Preis hängt von Aktivität & Rang des Profils ab, nicht von Likes.</p>
+      {PULS_ON && <p className="mt-3 flex items-center gap-1.5 font-semibold"><Zap size={14} /> Puls mit Scout-XP</p>}
+      {PULS_ON && <p className="mt-0.5 text-[#5E6168]">Ein Puls setzt dich in den Anfragen nach oben – der Preis hängt von Aktivität & Rang des Profils ab, nicht von Likes.</p>}
+      <p className="mt-3 flex items-center gap-1.5 font-semibold"><Heart size={14} /> Connect</p>
+      <p className="mt-0.5 text-[#5E6168]">Ein Like pro Profil. Wenn ihr euch beide wollt, öffnet sich der Chat.</p>
     </motion.div>
   );
 }
@@ -7055,7 +7068,6 @@ function MatchesTab({ active }) {
   return (
     <>
       <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 300px)' }}>
-        <UnlockCard className="mb-5" />
         {glow ? (
           <div role="status" className="mb-4 flex items-center gap-3 rounded-[24px] bg-[#D3DCCB] px-4 py-3 text-[#5E7158]">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/55"><Zap size={17} /></span>
@@ -7067,16 +7079,17 @@ function MatchesTab({ active }) {
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-[#686C72]">
               {glow ? <span className="font-semibold text-[#5E7158]">Gerade trainiert · Live-Energie</span> : <button type="button" onClick={toggleMode} aria-label={`Modus wechseln – aktuell ${dating ? 'Sport & Dating' : 'Nur Sport'}`} className="tap font-medium underline decoration-[rgba(24,26,29,.25)] underline-offset-[3px]">{dating ? 'Sport & Dating' : 'Nur Sport'} ⇄</button>}
-              {todays.length > 0 && <span className="tnum"> · {Math.min(idx + 1, todays.length)} von {todays.length}</span>}
+              {todays.length > 0 && !locked && <span className="tnum"> · {Math.min(idx + 1, todays.length)} von {todays.length}</span>}
             </p>
             <h1 className="truncate text-[34px] font-bold leading-[1.05] tracking-[-0.035em]">{dating ? 'Matches' : 'Trainingspartner'}</h1>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 pb-0.5"><XpChip /><IconBtn label="So funktioniert der Feed" onClick={() => setInfo((o) => !o)} tone="card"><Info size={18} /></IconBtn><IconBtn label="Filter" onClick={() => setFilters(true)} tone="card"><SlidersHorizontal size={18} /></IconBtn></div>
+          <div className="flex shrink-0 items-center gap-1.5 pb-0.5"><IconBtn label="So funktioniert der Feed" onClick={() => setInfo((o) => !o)} tone="card"><Info size={18} /></IconBtn><IconBtn label="Filter" onClick={() => setFilters(true)} tone="card"><SlidersHorizontal size={18} /></IconBtn></div>
         </div>
         <AnimatePresence>{info && <FeedInfo key="info" stale={stale} onClose={() => setInfo(false)} />}</AnimatePresence>
+        {locked && <UnlockCard className="mt-4" />}
         <div className="mt-4">
           <AnimatePresence mode="wait" custom={dir} initial={false}>
-            {current ? (
+            {locked ? null : current ? (
               <motion.div key={current.id} custom={dir}
                 variants={{ enter: { opacity: 0, y: 36, scale: 0.98 }, center: { opacity: 1, y: 0, scale: 1 }, exit: (d) => (d === 'like' ? { opacity: 0, y: -46, scale: 1.02 } : { opacity: 0, x: -80, rotate: -2 }) }}
                 initial="enter" animate="center" exit="exit" transition={{ duration: 0.45, ease: EASE }}>
@@ -7097,8 +7110,8 @@ function MatchesTab({ active }) {
           </motion.div>
         )}
       </AnimatePresence>
-      {(!current || locked) && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 96px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.96) 28px, #F7F6F2)' }} />}
-      {current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 226px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.97) 30px, #F7F6F2 44px)' }} />}
+      {!current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 96px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.96) 28px, #F7F6F2)' }} />}
+      {current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: `calc(var(--bot) + ${PULS_ON ? 226 : 182}px)`, background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.97) 30px, #F7F6F2 44px)' }} />}
       {current && !locked && (
         <div className="pointer-events-none absolute inset-x-0 z-[50] flex items-center justify-between px-6" style={{ bottom: 'calc(var(--bot) + 88px)' }}>
           <Press scale={0.88} onClick={() => doPass(current)} aria-label={`${current.name} überspringen`} className="card rim pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full"><X size={24} /></Press>
@@ -7107,7 +7120,7 @@ function MatchesTab({ active }) {
           </Press>
         </div>
       )}
-      {current && active && !locked && <PulsBar p={current} me={profile} now={now} liked={data.likes && data.likes[current.id]} onSent={(q) => doPuls(current, q)} onLive={openLive} onTips={goTips} />}
+      {PULS_ON && current && active && !locked && <PulsBar p={current} me={profile} now={now} liked={data.likes && data.likes[current.id]} onSent={(q) => doPuls(current, q)} onLive={openLive} onTips={goTips} />}
       <FilterSheet open={filters} onClose={() => setFilters(false)} />
       <CommentSheet ctx={comment} dating={dating} onClose={() => setComment(null)} onSend={(text) => { const c = comment; setComment(null); doLike(c.profile, text, c); }} />
     </>
@@ -8272,8 +8285,8 @@ function UnlockCard({ className = '' }) {
   return (
     <section className={`card rim rounded-[30px] p-[18px] ${className}`} aria-label="Profil freischalten">
       <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Profil freischalten · {(hasPhoto ? 1 : 0) + Math.min(2, done.length)} von 3</p>
-      <h2 className="mt-1.5 text-[24px] font-bold leading-[1.1] tracking-[-0.03em]">Kein billiges Swipen. Zeig, wofür du dich bewegst.</h2>
-      <p className="mt-1.5 text-[13.5px] leading-snug text-[#5E6168]">1 echtes Foto und 2 Antworten – erst dann erscheinst du in den Feeds der anderen.</p>
+      <h2 className="mt-1.5 text-[24px] font-bold leading-[1.1] tracking-[-0.03em]">1 Foto + 2 kurze Antworten → Matches freischalten</h2>
+      <p className="mt-1.5 text-[13.5px] leading-snug text-[#5E6168]">Dauert eine Minute. Erst dann siehst du Profile – und andere sehen dich.</p>
       {!hasPhoto && (
         <Press onClick={() => input.current && input.current.click()} disabled={busy} className="soft mt-4 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold">
           {busy ? <Loader2 size={17} className="spin" /> : <Camera size={17} />} Foto hinzufügen
@@ -8339,7 +8352,7 @@ function ProofStrip() {
   const cur = open && list.find((x) => x.id === open);
   return (
     <>
-      <SectionTitle sub="Echte Fotos aus dem Freunde-Puls · 48 Std.">Proof</SectionTitle>
+      <SectionTitle sub="Echte Fotos deiner Freund:innen · 48 Std.">Proof</SectionTitle>
       <div className="noscroll flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1">
         {latest && (
           <button type="button" onClick={() => openWorkout(latest)} className="stamp-empty tap flex h-[132px] w-[100px] shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-[22px] border-[1.5px] px-2 text-center text-[#686C72]">
@@ -8535,7 +8548,6 @@ function PactSheet({ open, onClose, vs = null }) {
       Analytics.track(EV.DUEL_LINK_CREATED, { type, days });
       sendText(vsId, `Pact-Challenge: ${title} · Einsatz: ${st}. Nimmst du an? ${appUrl()}?duel=${code}`);
       Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: vsName });
-      { const k = drinkOf(st); if (k) setTimeout(() => Scenes.play({ type: 'drink', kind: k, text: st }), 2000); }
       onClose(); return;
     }
     if (opp === DUEL_LINK) {
@@ -8548,7 +8560,7 @@ function PactSheet({ open, onClose, vs = null }) {
     }
     await pacts.create({ opp, type, target, days, stake: st, title, pub });
     Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: firstName((byId(opp) || {}).name) });
-    { const k = drinkOf(st); if (k) setTimeout(() => Scenes.play({ type: 'drink', kind: k, text: st }), 2000); }
+    { const k = drinkOf(st); if (k) setTimeout(() => notify(`Einsatz: ${st}`, k === 'route' ? Route : Coffee), 2100); }
     onClose();
   };
   const shareInvite = async () => {
@@ -8896,11 +8908,11 @@ function DayPulseCard({ className = '', compact = false }) {
     try { if (navigator.vibrate) navigator.vibrate(0); } catch { /* ignore */ }
   };
   return (
-    <section ref={ref} className={`dp relative overflow-hidden ${compact ? 'rounded-[22px] bg-[#F3F1EC] px-3 py-2.5' : 'card rim rounded-[30px] p-[18px]'} ${className}`} aria-label="Tages-Puls">
+    <section ref={ref} className={`dp relative overflow-hidden ${compact ? 'rounded-[22px] bg-[#F3F1EC] px-3 py-2.5' : 'card rim rounded-[30px] p-[18px]'} ${className}`} aria-label="Ruhetag sichern">
       {just && !reduce && <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2" style={{ background: 'linear-gradient(90deg, rgba(211,220,203,0), rgba(211,220,203,.95), rgba(211,220,203,0))' }}
         initial={{ x: '0%' }} animate={{ x: '320%' }} transition={{ duration: 0.8, ease: EASE }} />}
       <div className="relative flex items-center gap-4">
-        <button type="button" disabled={pulsed || capped} aria-label={pulsed ? 'Tages-Puls gesichert' : 'Tages-Puls sichern – gedrückt halten'}
+        <button type="button" disabled={pulsed || capped} aria-label={pulsed ? 'Ruhetag gesichert' : 'Ruhetag sichern – gedrückt halten'}
           onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => { if (e.detail === 0 && !pulsed && !capped) finish(); }}
           className={`sign relative flex shrink-0 items-center justify-center rounded-full text-[#3F5239] disabled:cursor-default ${compact ? 'h-[44px] w-[44px] bg-white/70' : 'h-[64px] w-[64px] bg-[#F3F1EC]'}`}>
@@ -8915,11 +8927,11 @@ function DayPulseCard({ className = '', compact = false }) {
         </button>
         <div className="min-w-0 flex-1">
           {compact ? (
-            <p className="text-[14px] font-semibold leading-snug">{pulsed ? 'Tages-Puls gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Ruhetag? Tages-Puls halten'}
+            <p className="text-[14px] font-semibold leading-snug">{pulsed ? 'Ruhetag gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Ruhetag? Hier sichern'}
               <span className="block text-[12px] font-normal text-[#686C72]">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Zwei Ruhetage in Folge' : '1 Sekunde gedrückt halten'}</span></p>
           ) : (<>
           <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">{pulsed ? 'Ruhetag gesichert' : capped ? 'Zwei Ruhetage in Folge' : 'Ruhetag?'}</p>
-          <p className="mt-0.5 text-[16px] font-semibold leading-snug">{pulsed ? 'Tages-Puls gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Regeneration zählt · Tages-Puls sichern'}</p>
+          <p className="mt-0.5 text-[16px] font-semibold leading-snug">{pulsed ? 'Ruhetag gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Regeneration zählt · Ruhetag sichern'}</p>
           <p className="mt-0.5 text-[12.5px] text-[#686C72]">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Die Serie braucht heute ein Training.' : '1 Sekunde halten'}</p>
           </>)}
         </div>
