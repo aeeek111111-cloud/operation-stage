@@ -14,6 +14,7 @@
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
+import { VelocityTracker } from '../physics/spatialPhysics.js';
 
 const SAGE = '#8FB399', GOLD = '#D6BE8A', ALAB = '#F4F2EC', VOID = '#0D0E10';
 const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
@@ -272,13 +273,13 @@ function buildGraph(d) {
   if (runs.length && n0(d.avgPace) > 0) link('r0', 'pace', 80, 'bridge');
   /* Rang & Pacts */
   add('tier', 'sub', `Rang ${d.tierName || ''}`, n0(d.score) > 0);
-  link('rank', 'tier', 54);
-  if (d.nextTierName) { add('next', 'goal', `Rang ${d.nextTierName}${d.nextKm ? ` · ${de(d.nextKm)} km` : ''}`, false); link('tier', 'next', 46); link('next', d.nextKm ? 'vol' : 'weeks', 130, 'bridge'); }
+  link('rank', 'tier', 70);
+  if (d.nextTierName) { add('next', 'goal', `Rang ${d.nextTierName}${d.nextKm ? ` · ${de(d.nextKm)} km` : ''}`, false); link('tier', 'next', 54); link('next', d.nextKm ? 'vol' : 'weeks', 130, 'bridge'); }
   const rv = G.reviere == null ? (runs.length ? null : 0) : n0(G.reviere);
   add('rev', rv > 0 ? 'sub' : 'goal', rv > 0 ? `Reviere · ${rv}` : rv === 0 ? 'Erstes Revier' : 'Reviere · –', rv > 0);
   const fp = ms.firstPact || {};
   add('gp', 'goal', fp.done ? 'Erster Pact ✓' : 'Erster Matcha-Pact', !!fp.done);
-  link('rank', 'rev', 54); link('rank', 'gp', 54); link('rev', runs.length ? 'r0' : 'g1', 96, 'bridge');
+  link('rank', 'rev', 70); link('rank', 'gp', 70); link('rev', runs.length ? 'r0' : 'g1', 96, 'bridge');
   const pacts = (Array.isArray(G.pacts) ? G.pacts : []).slice(0, 2);
   pacts.forEach((p, i) => { add(`p${i}`, 'pact', `vs. ${p.vs} · ${fmtShort(p.type, p.mine)}/${fmtShort(p.type, p.target)}`, true, { pact: p }); link(i ? `p${i - 1}` : 'gp', `p${i}`, 38, 'chain'); });
 
@@ -304,12 +305,19 @@ function buildGraph(d) {
 
 /* Feder-Physik: Hooke-Federn + Abstoßung + Gravitation zur Mitte + Dämpfung (semi-implizites Euler) */
 function stepSim(S, G, h, damp) {
-  const { n, x, y, vx, vy, fx, fy, m } = S;
-  for (let i = 0; i < n; i += 1) { fx[i] = -GRAVX * x[i] * m[i]; fy[i] = -GRAVY * y[i] * m[i]; }
+  const { n, x, y, vx, vy, fx, fy, m, rk } = S;
+  const wl = S.flT > 0 ? S.wall : null;
+  for (let i = 0; i < n; i += 1) {
+    fx[i] = -GRAVX * x[i] * m[i]; fy[i] = -GRAVY * y[i] * m[i];
+    if (wl) { // weicher Bounce an den Viewport-Grenzen, solange ein Knoten fliegt
+      if (x[i] < wl.x0) fx[i] += (wl.x0 - x[i]) * 0.12 * m[i]; else if (x[i] > wl.x1) fx[i] -= (x[i] - wl.x1) * 0.12 * m[i];
+      if (y[i] < wl.y0) fy[i] += (wl.y0 - y[i]) * 0.12 * m[i]; else if (y[i] > wl.y1) fy[i] -= (y[i] - wl.y1) * 0.12 * m[i];
+    }
+  }
   for (let i = 0; i < n; i += 1) {
     for (let j = i + 1; j < n; j += 1) {
       const dx = x[j] - x[i], dy = y[j] - y[i]; let d2 = dx * dx + dy * dy; if (d2 > CUT2) continue; if (d2 < 16) d2 = 16;
-      const dd = Math.sqrt(d2); const f = REP / d2; const ux = (dx / dd) * f, uy = (dy / dd) * f;
+      const dd = Math.sqrt(d2); const f = (REP * (rk[i] && rk[j] ? 1.6 : 1)) / d2; const ux = (dx / dd) * f, uy = (dy / dd) * f;
       fx[i] -= ux; fy[i] -= uy; fx[j] += ux; fy[j] += uy;
     }
   }
@@ -317,18 +325,31 @@ function stepSim(S, G, h, damp) {
     const e = G.edges[q]; const dx = x[e.b] - x[e.a], dy = y[e.b] - y[e.a]; const dd = Math.sqrt(dx * dx + dy * dy) || 0.01;
     const f = (e.k * (dd - e.L)) / dd; fx[e.a] += dx * f; fy[e.a] += dy * f; fx[e.b] -= dx * f; fy[e.b] -= dy * f;
   }
-  const dp = Math.pow(damp, h); let vmax = 0;
+  const dp = Math.pow(damp, h), dpf = Math.pow(0.93, h); let vmax = 0;
   for (let i = 0; i < n; i += 1) {
     if (i === S.drag) { vx[i] = 0; vy[i] = 0; continue; }
-    vx[i] = (vx[i] + (fx[i] / m[i]) * h) * dp; vy[i] = (vy[i] + (fy[i] / m[i]) * h) * dp;
-    const sp = Math.abs(vx[i]) + Math.abs(vy[i]); if (sp > 7) { vx[i] *= 7 / sp; vy[i] *= 7 / sp; }
+    const fl = i === S.fl && S.flT > 0, d = fl ? dpf : dp, cap = fl ? 26 : 7;
+    vx[i] = (vx[i] + (fx[i] / m[i]) * h) * d; vy[i] = (vy[i] + (fy[i] / m[i]) * h) * d;
+    const sp = Math.abs(vx[i]) + Math.abs(vy[i]); if (sp > cap) { vx[i] *= cap / sp; vy[i] *= cap / sp; }
     x[i] += vx[i] * h; y[i] += vy[i] * h; if (sp > vmax) vmax = sp;
   }
+  // Mindestabstand: Knoten überlappen nie (im Rang-&-Pacts-Cluster großzügiger)
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      const dmin = rk[i] && rk[j] ? 30 : 16; const dx = x[j] - x[i], dy = y[j] - y[i]; const d2 = dx * dx + dy * dy;
+      if (d2 >= dmin * dmin) continue;
+      const dd = Math.sqrt(d2) || 0.01, o = (dmin - dd) / dd, wi = i === S.drag ? 0 : m[j] / (m[i] + m[j]), wj = j === S.drag ? 0 : 1 - wi;
+      x[i] -= dx * o * wi; y[i] -= dy * o * wi; x[j] += dx * o * wj; y[j] += dy * o * wj;
+    }
+  }
+  if (S.flT > 0) { S.flT -= h; if (S.flT <= 0) { S.fl = -1; S.wall = null; } }
   return vmax;
 }
 function makeSim(G) {
   const n = G.nodes.length; const F = () => new Float64Array(n);
-  const S = { n, x: F(), y: F(), vx: F(), vy: F(), fx: F(), fy: F(), m: F(), drag: -1, off: { x: 0, y: 0 }, awake: false, calm: 0 };
+  const S = { n, x: F(), y: F(), vx: F(), vy: F(), fx: F(), fy: F(), m: F(), rk: new Uint8Array(n), drag: -1, off: { x: 0, y: 0 }, awake: false, calm: 0, fl: -1, flT: 0, wall: null };
+  const RK = new Set(['rank', 'tier', 'next', 'rev', 'gp', 'p0', 'p1']);
+  G.nodes.forEach((nd, i) => { if (RK.has(nd.id)) S.rk[i] = 1; });
   G.nodes.forEach((nd, i) => { S.x[i] = G.init[i][0]; S.y[i] = G.init[i][1]; S.m[i] = nd.kind === 'core' ? 5 : nd.kind === 'prim' ? 2.5 : 1; });
   for (let k = 0; k < 720; k += 1) stepSim(S, G, 1, 0.8); // vorab einschwingen → erster Frame ist ruhig
   S.vx.fill(0); S.vy.fill(0);
@@ -474,7 +495,8 @@ export function AthleticTwin5D({ data, portal = null, mark = null, claim = '', o
     const hit = (p, q, m) => p.x < q.x + q.w + m && q.x < p.x + p.w + m && p.y < q.y + q.h && q.y < p.y + p.h;
     const dots = [];
     for (let i = 0; i < S.n; i += 1) { if (fc && !fc.has(i)) continue; const kd = G.nodes[i].kind; const R = (NODE_R[kd] || 4) * rz + 1.5; dots.push({ i, big: kd === 'core' || kd === 'prim', x: SX[i] - R, y: SY[i] - R, w: 2 * R, h: 2 * R }); }
-    orderRef.current.forEach((i) => {
+    const ord = orderRef.current, big = (i) => G.nodes[i].kind === 'core' || G.nodes[i].kind === 'prim';
+    [...ord.filter(big), ...ord.filter((i) => !big(i) && v.tOp[i] === 1), ...ord.filter((i) => !big(i) && v.tOp[i] !== 1)].forEach((i) => {
       const nd = G.nodes[i]; const t = tRefs.current[i]; if (!t) return;
       const th = LBL_Z[nd.kind] != null ? LBL_Z[nd.kind] : 1.35;
       let cand = null;
@@ -500,7 +522,7 @@ export function AthleticTwin5D({ data, portal = null, mark = null, claim = '', o
         if (!c || c.x !== xs || c.y !== ys || c.an !== cand[3]) { t.setAttribute('x', xs); t.setAttribute('y', ys); t.setAttribute('text-anchor', cand[3]); v.tPos[i] = { k: cand[0], x: xs, y: ys, an: cand[3] }; }
       }
       const op = cand ? 1 : 0;
-      if (v.tOp[i] !== op) { v.tOp[i] = op; t.style.opacity = String(op); }
+      if (v.tOp[i] !== op) { v.tOp[i] = op; t.style.transition = op ? '' : 'none'; t.style.opacity = String(op); }
     });
   }, [G, sim]);
 
@@ -604,7 +626,7 @@ export function AthleticTwin5D({ data, portal = null, mark = null, claim = '', o
       }
       if (ptrs.size > 2) return;
       const ne = e.target.closest && e.target.closest('[data-n]');
-      down = { x: p.x, y: p.y, lx: p.x, ly: p.y, moved: false };
+      down = { x: p.x, y: p.y, lx: p.x, ly: p.y, moved: false, vt: new VelocityTracker(90) };
       if (ne) { const i = +ne.getAttribute('data-n'); const w = world(p); mode = 'node'; S.drag = i; S.off = { x: S.x[i] - w.x, y: S.y[i] - w.y }; S.awake = true; }
       else mode = 'pan';
       wake();
@@ -621,7 +643,7 @@ export function AthleticTwin5D({ data, portal = null, mark = null, claim = '', o
       }
       if (!down) return;
       if (!down.moved && Math.hypot(p.x - down.x, p.y - down.y) > 5) down.moved = true;
-      if (mode === 'node' && down.moved && S.drag >= 0) { const w = world(p); S.x[S.drag] = w.x + S.off.x; S.y[S.drag] = w.y + S.off.y; S.awake = true; v.dirty = true; wake(); }
+      if (mode === 'node' && down.moved && S.drag >= 0) { const w = world(p); S.x[S.drag] = w.x + S.off.x; S.y[S.drag] = w.y + S.off.y; down.vt.add(e.timeStamp, S.x[S.drag], S.y[S.drag]); S.awake = true; v.dirty = true; wake(); }
       else if (mode === 'pan' && down.moved) { v.tx += p.x - down.lx; v.ty += p.y - down.ly; v.gtx = v.tx; v.gty = v.ty; v.dirty = true; wake(); }
       down.lx = p.x; down.ly = p.y;
     };
@@ -632,7 +654,15 @@ export function AthleticTwin5D({ data, portal = null, mark = null, claim = '', o
         if (ptrs.size < 2) { v.pinch = false; pinch = null; const cz = clamp(v.z, ZMIN, ZMAX); if (cz !== v.z) zoomTo(cz, v.W / 2, v.H / 2, false); }
         if (!ptrs.size) mode = null; wake(); return;
       }
-      if (mode === 'node') { const i = S.drag; S.drag = -1; S.awake = true; if (down && !down.moved) selectRef.current(i); }
+      if (mode === 'node') {
+        const i = S.drag; S.drag = -1; S.awake = true;
+        if (down && !down.moved) selectRef.current(i);
+        else if (down && i >= 0 && !reduce) { // Fling: Knoten behält Schwung, Federn tragen die Kettenreaktion weiter
+          const k = v.f * v.z || 1, m = 18;
+          S.vx[i] = clamp(down.vt.get(0, e.timeStamp) / 60, -26, 26); S.vy[i] = clamp(down.vt.get(1, e.timeStamp) / 60, -26, 26);
+          S.fl = i; S.flT = 110; S.wall = { x0: (m - v.tx) / k, x1: (v.W - m - v.tx) / k, y0: (m - v.ty) / k, y1: (v.H - m - v.ty) / k };
+        }
+      }
       else if (mode === 'pan' && down && !down.moved) selectRef.current(-1);
       mode = null; down = null; wake();
     };
@@ -647,7 +677,7 @@ export function AthleticTwin5D({ data, portal = null, mark = null, claim = '', o
       root.removeEventListener('wheel', onWheel); root.removeEventListener('touchmove', stopTouch);
       S.drag = -1; v.pinch = false; v.ptr = 0;
     };
-  }, [sim, full, wake, zoomTo]);
+  }, [sim, full, wake, zoomTo, reduce]);
   useEffect(() => { if (!full) return undefined; const k = (e) => { if (e.key === 'Escape') setFull(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [full]);
 
   const selNode = selIdx >= 0 ? G.nodes[selIdx] : null;
@@ -763,10 +793,12 @@ export function PactOrbit5D({ data = null }) {
       const a = arcRefs.current[si]; const fr = M.sides[si].frac;
       if (a) a.setAttribute('d', fr > 0.002 ? ellArc(o.cx, o.cy, rx, ry, o.rot, o.th0, o.th0 + o.dir * fr * TAU, Math.max(6, Math.round(fr * 72))) : '');
     });
-    const K = 85, C = reduce ? 18.5 : 8.5; const pt = { x: 0, y: 0 }; let moving = false;
+    const K = 110, C = reduce ? 18.5 : 6.5; const pt = { x: 0, y: 0 }; let moving = false;
+    const dn = s.drag >= 0 ? M.nodes[s.drag] : null, ddx = dn ? s.x[s.drag] - s.ax[s.drag] : 0, ddy = dn ? s.y[s.drag] - s.ay[s.drag] : 0;
     M.nodes.forEach((nd, i) => {
       const o = O[nd.side]; ellPt(o.cx, o.cy, rx, ry, o.rot, o.th0 + o.dir * ((nd.k + 0.5) / nd.slots) * TAU, pt);
       s.ax[i] = pt.x; s.ay[i] = pt.y;
+      if (dn && i !== s.drag && nd.side === dn.side && Number.isFinite(ddx)) { const g = Math.abs(nd.k - dn.k); const c = g === 1 ? 0.34 : g === 2 ? 0.12 : 0; pt.x += ddx * c; pt.y += ddy * c; } // Nachbarn folgen mit
       if (s.x[i] == null) { s.x[i] = pt.x; s.y[i] = pt.y; s.vx[i] = 0; s.vy[i] = 0; }
       if (i !== s.drag) {
         s.vx[i] += (K * (pt.x - s.x[i]) - C * s.vx[i]) * dt; s.vy[i] += (K * (pt.y - s.y[i]) - C * s.vy[i]) * dt;
@@ -805,19 +837,21 @@ export function PactOrbit5D({ data = null }) {
       const h = e.target.closest && e.target.closest('[data-pn]'); if (!h) return;
       const i = +h.getAttribute('data-pn'); const p = rel(e);
       try { root.setPointerCapture(e.pointerId); } catch { /* ältere Browser */ }
-      down = { id: e.pointerId, i, x: p.x, y: p.y, ox: s.x[i] - p.x, oy: s.y[i] - p.y, moved: false }; s.drag = i; wake();
+      down = { id: e.pointerId, i, x: p.x, y: p.y, ox: s.x[i] - p.x, oy: s.y[i] - p.y, moved: false, vt: new VelocityTracker(80) }; s.drag = i; wake();
     };
     const onMove = (e) => {
       if (!down || e.pointerId !== down.id) return;
       const p = rel(e); if (!down.moved && Math.hypot(p.x - down.x, p.y - down.y) > 4) down.moved = true;
       if (!down.moved) return;
       const i = down.i; let tx = p.x + down.ox - s.ax[i], ty = p.y + down.oy - s.ay[i]; const dd = Math.hypot(tx, ty);
-      if (dd > 34) { const k = (34 + (dd - 34) * 0.22) / dd; tx *= k; ty *= k; } // nur „leicht“ ziehen: Gummiband
-      s.x[i] = s.ax[i] + tx; s.y[i] = s.ay[i] + ty; s.vx[i] = 0; s.vy[i] = 0; wake();
+      if (dd > 52) { const k = (52 + (dd - 52) * 0.22) / dd; tx *= k; ty *= k; } // Gummiband
+      s.x[i] = s.ax[i] + tx; s.y[i] = s.ay[i] + ty; s.vx[i] = 0; s.vy[i] = 0; down.vt.add(e.timeStamp, s.x[i], s.y[i]); wake();
     };
     const onUp = (e) => {
       if (!down || e.pointerId !== down.id) return;
-      const { i, moved } = down; down = null; s.drag = -1; wake();
+      const { i, moved, vt } = down; down = null; s.drag = -1;
+      if (moved) { s.vx[i] = clamp(vt.get(0, e.timeStamp), -900, 900); s.vy[i] = clamp(vt.get(1, e.timeStamp), -900, 900); } // federnder Reset mit Schwung
+      wake();
       if (!moved) {
         setTip(statusRef.current(s.M.nodes[i]));
         clearTimeout(tipTimer.current); tipTimer.current = setTimeout(() => setTip(null), 2600);
@@ -844,23 +878,28 @@ export function PactOrbit5D({ data = null }) {
       <svg aria-hidden="true">
         <defs>
           <pattern id={`pg${uid}`} patternUnits="userSpaceOnUse" width="18" height="18"><circle cx="1" cy="1" r=".55" fill="rgba(244,242,236,.13)" /></pattern>
+          <filter id={`pf${uid}`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
           <radialGradient id={`pl${uid}`} cx="50%" cy="44%" r="58%"><stop offset="0" stopColor="#1A221E" stopOpacity=".95" /><stop offset="1" stopColor={VOID} stopOpacity="0" /></radialGradient>
         </defs>
         <rect width="100%" height="100%" fill={VOID} />
         <rect width="100%" height="100%" fill={`url(#pl${uid})`} />
         <rect width="100%" height="100%" fill={`url(#pg${uid})`} />
-        {[0, 1].map((si) => <ellipse key={si} ref={(el) => { ellRefs.current[si] = el; }} fill="none" stroke={col[si]} strokeOpacity={M.has && !M.pend ? 0.42 : 0.3} strokeWidth=".9" strokeDasharray={M.has ? undefined : '2 3'} vectorEffect="non-scaling-stroke" />)}
+        <g filter={`url(#pf${uid})`}>
+        {[0, 1].map((si) => <ellipse key={si} ref={(el) => { ellRefs.current[si] = el; }} fill="none" stroke={col[si]} strokeOpacity={M.has && !M.pend ? 0.72 : 0.5} strokeWidth=".9" strokeDasharray={M.has ? undefined : '2 3'} vectorEffect="non-scaling-stroke" />)}
         {[0, 1].map((si) => <path key={si} ref={(el) => { arcRefs.current[si] = el; }} fill="none" stroke={col[si]} strokeWidth="1.8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
-        {M.cross.map((_, q) => <line key={`c${q}`} ref={(el) => { crRefs.current[q] = el; }} stroke="rgba(244,242,236,.26)" strokeWidth=".75" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
-        {M.chain.map(([a], q) => <line key={`h${q}`} ref={(el) => { chRefs.current[q] = el; }} stroke={col[M.nodes[a].side]} strokeOpacity=".6" strokeWidth=".9" vectorEffect="non-scaling-stroke" />)}
+        </g>
+        {M.cross.map((_, q) => <line key={`c${q}`} ref={(el) => { crRefs.current[q] = el; }} stroke="rgba(244,242,236,.4)" strokeWidth=".75" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />)}
+        {M.chain.map(([a], q) => <line key={`h${q}`} ref={(el) => { chRefs.current[q] = el; }} stroke={col[M.nodes[a].side]} strokeOpacity=".82" strokeWidth=".9" vectorEffect="non-scaling-stroke" />)}
         {(M.lead[0] >= 0 || M.lead[1] >= 0) && <circle ref={pulseRef} fill="none" stroke={M.lead[0] >= 0 ? SAGE : GOLD} strokeWidth=".9" vectorEffect="non-scaling-stroke" r="8" style={{ opacity: 0 }} />}
+        <g filter={`url(#pf${uid})`}>
         {M.nodes.map((nd, i) => (
           <g key={i} ref={(el) => { nRefs.current[i] = el; }} className="po-hit" data-pn={i}>
             <circle r="15" fill="transparent" />
             {nd.done ? (<><circle r="9" fill={col[nd.side]} fillOpacity=".16" /><circle r="4.3" fill={col[nd.side]} /><circle r="1.6" fill={hi[nd.side]} /></>)
-              : <circle r="3.6" fill={VOID} stroke={col[nd.side]} strokeOpacity={M.has ? 0.6 : 0.4} strokeWidth=".9" vectorEffect="non-scaling-stroke" />}
+              : <circle r="3.6" fill={VOID} stroke={col[nd.side]} strokeOpacity={M.has ? 0.88 : 0.6} strokeWidth=".9" vectorEffect="non-scaling-stroke" />}
           </g>
         ))}
+        </g>
       </svg>
       <span className="po-pill" data-tip={tip ? '1' : '0'}>{tip || pill}</span>
     </div>

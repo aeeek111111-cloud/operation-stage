@@ -22,7 +22,10 @@ import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimatio
 import qrcode from 'qrcode-generator';
 import { BRAND } from './brand.js';
 import { Analytics, EV, bucket } from './analytics.js';
-import { AthleticTwin5D, PactOrbit5D, HomeOrbitRings, MiniConstellation, MiniPactRings } from './src/components/AthleticTwin5D.jsx';
+import { AthleticTwin5D, PactOrbit5D, MiniConstellation, MiniPactRings } from './src/components/AthleticTwin5D.jsx';
+import SpatialHome3D from './src/components/SpatialHome3D.jsx';
+import FlutedGlass3D from './src/components/FlutedGlass3D.jsx';
+import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, HoldDial, TorqueSwipe, Shockwave3D, warp } from './src/components/SpatialMotion.jsx';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
   Clock, CalendarDays, CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer,
@@ -2642,15 +2645,16 @@ const TABS = [
   { id: 'matches', label: 'Matches', icon: MetroIcon },
   { id: 'profile', label: 'Profil', icon: UserRound },
 ];
+const TAB_IDS = TABS.map((t) => t.id);
 /** Mini-Leiste: exakt 4 Tabs + separate runde Chat-Bubble (10 px Abstand) */
 function TabBar({ tab, onTab, unread, onChat }) {
   const i = Math.max(0, TABS.findIndex((t) => t.id === tab));
   return (
     <div className="pointer-events-none absolute inset-x-0 z-[60] flex items-center gap-[10px] px-4" style={{ bottom: 'calc(var(--bot) + 6px)' }}>
       <nav className="glass-nav rim pointer-events-auto relative flex h-[62px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation">
-        <motion.span aria-hidden className="absolute bottom-[5px] left-[5px] top-[5px] rounded-full"
+        <LiquidPill index={i} className="absolute bottom-[5px] left-[5px] top-[5px] rounded-full"
           style={{ width: 'calc((100% - 10px) / 4)', background: 'linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78))', boxShadow: '0 1px 1px rgba(24,26,29,.06), 0 6px 16px -6px rgba(24,26,29,.22), inset 0 0 0 .5px rgba(24,26,29,.05)' }}
-          animate={{ x: `${i * 100}%` }} transition={{ type: 'spring', stiffness: 700, damping: 42 }} />
+          />
         {TABS.map((t) => {
           const A = t.id === tab;
           return (
@@ -3877,7 +3881,7 @@ function LiveActivity({ s }) {
 /* ────────────────────────────────────────────────────────────────────────────
    19 · TAB 1 — HOME („Heute“): Ringe, Pace-Kurve, Communities, Rhythmus-Match
    ──────────────────────────────────────────────────────────────────────────── */
-const RING_COLORS = [['#4A4E55', '#181A1D'], ['#9DB094', '#5E7158'], ['#DCC39C', '#B08D5B']];
+const RING_COLORS = [['#4A4E55', '#0D0E10'], ['#DCC39C', '#B08D5B'], ['#9DB094', '#5E7158']];
 
 
 /* ── Live-Training: echtes GPS ohne Smartwatch (Distanz, Pace, km/h, Top-Speed, Schritte) ─────────────── */
@@ -5044,7 +5048,7 @@ function BrandSplash() {
 function QuietCard({ rows }) {
   if (!rows.length) return null;
   return (
-    <section className="card rim rounded-[24px] px-4 py-1" aria-label="Noch ruhig in deiner Nähe">
+    <section data-torque="" className="card rim relative rounded-[24px] px-4 py-1" aria-label="Noch ruhig in deiner Nähe">
       {rows.map((r) => {
         const I = r.icon;
         return (
@@ -5084,7 +5088,7 @@ function HomeHero({ fresh }) {
         </div>
       )}
       <div className="flex items-center gap-4">
-        <HomeOrbitRings rings={rows} colors={RING_COLORS} size={126} ghost={fresh} />
+        <SpatialHome3D rings={rows} colors={RING_COLORS} size={126} ghost={fresh} rhythm={num0(tr.sessions)} />
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
           {rows.map((r, i) => (
             <div key={r.key} className="flex items-center gap-2.5">
@@ -5098,7 +5102,7 @@ function HomeHero({ fresh }) {
         </div>
       </div>
       <DayPulseCard compact bar className="mt-4" />
-      <Press onClick={openLive} className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[15.5px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(24,26,29,.6)]"><Play size={16} className="fill-current" /> {fresh ? 'Ersten 1-km-Lauf starten' : 'Training starten'}</Press>
+      <Press onClick={(e) => warp(e && e.currentTarget, openLive)} className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[15.5px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(24,26,29,.6)]"><Play size={16} className="fill-current" /> {fresh ? 'Ersten 1-km-Lauf starten' : 'Training starten'}</Press>
     </motion.section>
   );
 }
@@ -5196,7 +5200,7 @@ function HomeBento() {
   return (
     <>
       <div className="mx-4 mt-3 grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => setSheet('index')} className={tile} aria-label={`Athleten-Index ${idx.score}, Rang ${T.name}`}>
+        <button type="button" data-torque="" onClick={() => setSheet('index')} className={tile} aria-label={`Athleten-Index ${idx.score}, Rang ${T.name}`}>
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Athleten-Index</span>
           <MiniConstellation score={idx.score} className="pointer-events-none absolute right-[14px] top-[34px]" />
           <span className="tnum mt-auto text-[26px] font-bold leading-none tracking-[-0.03em]">{pad2(idx.score)}<span className="ml-1.5 text-[14px] font-semibold tracking-normal text-[#5E6168]">· {T.name.charAt(0)}{T.name.slice(1).toLowerCase()}</span></span>
@@ -5204,7 +5208,7 @@ function HomeBento() {
             <motion.span className="block h-full origin-left rounded-full bg-[#8FA486]" initial={{ scaleX: 0 }} animate={{ scaleX: clamp(idx.score / 100, 0.02, 1) }} transition={{ duration: reduce ? 0 : 0.9, ease: EASE, delay: reduce ? 0 : 0.35 }} />
           </span>
         </button>
-        <button type="button" onClick={() => setSheet(act ? 'pacts' : 'new')} className={tile} aria-label={act ? `Aktiver Pact gegen ${oname}` : 'Pact starten'}>
+        <button type="button" data-torque="" onClick={() => setSheet(act ? 'pacts' : 'new')} className={tile} aria-label={act ? `Aktiver Pact gegen ${oname}` : 'Pact starten'}>
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">{act ? (act.status === 'pending' ? 'Pact wartet' : 'Aktiver Pact') : 'Pact'}</span>
           <MiniPactRings active={!!act && act.status === 'active'} className="pointer-events-none absolute right-[14px] top-[34px]" />
           {act ? (
@@ -5230,8 +5234,9 @@ function MatchTeaser({ onOpen, count = 0 }) {
   const { profile } = useApp();
   const live = num0(count) > 0; const city = (profile.city || '').trim();
   return (
-    <section className="relative mt-4 h-[460px] overflow-hidden rounded-[32px] bg-[#E6E2DA]" aria-label="Matches freischalten">
+    <section data-noswipe="" className="relative mt-4 h-[460px] overflow-hidden rounded-[32px] bg-[#E6E2DA]" aria-label="Matches freischalten">
       <div className="absolute -inset-5" style={{ filter: 'blur(8px) saturate(1.08)', transform: 'translateZ(0)' }}><Photo id={typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`} eager pos="50% 40%" className="absolute inset-0" /></div>
+      <FlutedGlass3D src={ph(typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`)} pos="50% 40%" />
       <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(247,246,242,.05) 25%, rgba(24,26,29,.35) 100%)' }} />
       <div className="absolute inset-x-4 bottom-4 rounded-[26px] border border-white/60 p-5" style={{ background: 'rgba(247,246,242,.74)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' }}>
         {live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D3DCCB] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#3F5239]"><LiveDot size={6} /> {city || 'In deiner Nähe'} · Aktiv</span>
@@ -5777,7 +5782,7 @@ function EventListRow({ ev, onOpen }) {
   const { joinEvent } = useApp();
   const S = SPORTS[ev.sport] || SPORTS.run;
   return (
-    <div className="card flex items-center gap-3 rounded-[24px] p-3">
+    <div data-torque="" className="card relative flex items-center gap-3 rounded-[24px] p-3">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-[18px] bg-[#E6E2DA]"><Photo id={ev.img} className="absolute inset-0" /></span>
         <span className="min-w-0 flex-1">
@@ -7185,8 +7190,10 @@ function MatchesTab({ active }) {
               <motion.div key={current.id} custom={dir}
                 variants={{ enter: { opacity: 0, y: 36, scale: 0.98 }, center: { opacity: 1, y: 0, scale: 1 }, exit: (d) => (d === 'like' ? { opacity: 0, y: -46, scale: 1.02 } : { opacity: 0, x: -80, rotate: -2 }) }}
                 initial="enter" animate="center" exit="exit" transition={{ duration: 0.45, ease: EASE }}>
-                <SweatRow p={current} me={profile} now={now} />
-                <ProfileFlow p={current} me={profile} mode={profile.mode} fit onLike={(c) => setComment({ ...c, profile: current })} onMore={() => openUserActions(current)} />
+                <TorqueSwipe onLeft={() => doPass(current)} onRight={() => setComment({ kind: 'photo', id: current.photos[0], profile: current })}>
+                  <SweatRow p={current} me={profile} now={now} />
+                  <ProfileFlow p={current} me={profile} mode={profile.mode} fit onLike={(c) => setComment({ ...c, profile: current })} onMore={() => openUserActions(current)} />
+                </TorqueSwipe>
               </motion.div>
             ) : (
               <EmptyDay key="empty" total={todays.length} onFilters={() => setFilters(true)} onFriends={openFriends} />
@@ -7197,6 +7204,7 @@ function MatchesTab({ active }) {
       <AnimatePresence>
         {burst > 0 && active && (
           <motion.div key={burst} className="pointer-events-none absolute inset-0 z-[55] flex items-center justify-center" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.8, delay: 0.25 }}>
+            <Shockwave3D />
             <motion.span initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: [0.3, 1.2, 1.05], opacity: [0, 1, 1] }} transition={{ duration: 0.5, ease: EASE }}
               className="chrome rim flex h-[108px] w-[108px] items-center justify-center rounded-full"><Heart size={44} className="fill-[#181A1D] text-[#181A1D]" /></motion.span>
           </motion.div>
@@ -8625,7 +8633,10 @@ function usePacts({ uid, active, notify }) {
     .then(() => Analytics.track(EV.PACT_CREATED, { type: String(f.type || 'sessions'), days: num0(f.days), via: 'friend' })), [act, uid]);
   const accept = useCallback((id) => act(() => ds.setPactStatus(id, 'active'), 'Pact gilt – ab jetzt zählt jede Einheit').then(() => Analytics.track(EV.PACT_ACCEPTED)), [act]);
   const decline = useCallback((id) => act(() => ds.setPactStatus(id, 'declined'), 'Pact abgelehnt').then(() => Analytics.track(EV.PACT_DECLINED)), [act]);
-  const remove = useCallback((id) => act(() => ds.deletePact(id), 'Pact zurückgezogen'), [act]);
+  const remove = useCallback((id) => {
+    setList((l) => (Array.isArray(l) ? l.filter((p) => p && p.id !== id) : l)); // sofort raus, refresh() korrigiert bei Fehler
+    return act(() => ds.deletePact(id), 'Pact zurückgezogen');
+  }, [act]);
   return useMemo(() => ({ list, prog, refresh, create, accept, decline, remove }), [list, prog, refresh, create, accept, decline, remove]);
 }
 function PactSheet({ open, onClose, vs = null, hero = null }) {
@@ -8983,7 +8994,7 @@ function DayPulseCard({ className = '', compact = false, bar = false }) {
   const reduce = useReducedMotion();
   const [rest, setRest] = useState(() => readRest(uid));
   const [just, setJust] = useState(false);
-  const ref = useRef(null); const timers = useRef([]);
+  const ref = useRef(null); const timers = useRef([]); const dial = useRef(null);
   useEffect(() => { setRest(readRest(uid)); }, [uid]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const acts = data && data.activities;
@@ -8999,7 +9010,7 @@ function DayPulseCard({ className = '', compact = false, bar = false }) {
   const capped = !pulsed && restOnly(1) && restOnly(2);
   const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   const finish = () => {
-    clear(); const el = ref.current; if (el) el.classList.remove('holding');
+    clear(); const el = ref.current; if (el) el.classList.remove('holding'); dial.current?.snap();
     const next = [...rest.filter((x) => x !== today), today].slice(-120);
     try { localStorage.setItem(restKey(uid), JSON.stringify(next)); } catch { /* privater Modus */ }
     setRest(next); setJust(true); Haptics.success(); XpBus.ping(); Analytics.track(EV.DAY_PULSE, { streak: before + 1 });
@@ -9007,14 +9018,14 @@ function DayPulseCard({ className = '', compact = false, bar = false }) {
   const down = (e) => {
     if (pulsed || capped || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const el = ref.current; if (!el) return;
-    clear(); el.classList.add('holding');
+    clear(); el.classList.add('holding'); dial.current?.charge(1000);
     Haptics.rumble([10, 200, 12, 150, 14, 110, 16, 80, 18, 60, 22]);
     [240, 430, 590, 720, 830, 920].forEach((t) => timers.current.push(setTimeout(() => Haptics.micro(), t)));
     timers.current.push(setTimeout(finish, 1000));
   };
   const up = () => {
     if (!timers.current.length) return;
-    clear(); if (ref.current) ref.current.classList.remove('holding');
+    clear(); if (ref.current) ref.current.classList.remove('holding'); dial.current?.release();
     try { if (navigator.vibrate) navigator.vibrate(0); } catch { /* ignore */ }
   };
   return (
@@ -9027,10 +9038,7 @@ function DayPulseCard({ className = '', compact = false, bar = false }) {
           onClick={(e) => { if (e.detail === 0 && !pulsed && !capped) finish(); }}
           className={`sign relative flex shrink-0 items-center justify-center rounded-full text-[#3F5239] disabled:cursor-default ${bar ? 'h-[34px] w-[34px] bg-white' : compact ? 'h-[44px] w-[44px] bg-[#F3F1EC]' : 'h-[64px] w-[64px] bg-[#F3F1EC]'}`}>
           <span className="dp-wave" /><span className="dp-wave w2" /><span className="dp-wave w3" />
-          <svg className="dp-ring pointer-events-none absolute -inset-[5px]" viewBox="0 0 74 74" aria-hidden="true">
-            <circle cx="37" cy="37" r="34" fill="none" stroke="rgba(94,113,88,.16)" strokeWidth="3" />
-            <circle className="r" pathLength="1" cx="37" cy="37" r="34" fill="none" stroke="#7F9877" strokeWidth="3" strokeLinecap="round" transform="rotate(-90 37 37)" style={pulsed ? { strokeDashoffset: 0 } : undefined} />
-          </svg>
+          <HoldDial ref={dial} done={pulsed} />
           {pulsed ? (
             <motion.span initial={just && !reduce ? { scale: 0.2, opacity: 0, rotate: -20 } : false} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 620, damping: 20 }}><Check size={bar ? 17 : compact ? 21 : 28} className="bold" /></motion.span>
           ) : <Activity size={bar ? 16 : compact ? 19 : 24} className={bar ? 'text-[#7F9877]' : undefined} />}
@@ -9467,7 +9475,7 @@ function StatsView() {
   if (!(IS_NATIVE && profile.watch) && !tr.hasData) {
     return (
       <>
-      <div className="card rim mx-4 mt-4 flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
+      <div data-torque="" className="card rim relative mx-4 mt-4 flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
         <Watch size={30} className="text-[#8E9298]" />
         <p className="serif mt-3 text-[28px] leading-[1.05]">{IS_NATIVE ? 'Deine Statistik wartet auf deine Uhr.' : 'Deine Statistik startet mit deinem ersten GPS-Lauf.'}</p>
         <p className="mt-2 text-[14px] text-[#6C7178]">{IS_NATIVE ? 'Verbinde Apple Health, um Kilometer, Pace und Trainingszeit zu sehen.' : 'Starte deinen ersten GPS-Lauf – nur echte Läufe zählen für Rang, Pacts und Reviere.'}</p>
@@ -9501,7 +9509,7 @@ function StatsView() {
       <RivalryCard className="mt-3" />
       <div className="mt-3 grid grid-cols-2 gap-3">
         {kpis.map((k) => (
-          <div key={k.label} className="card rim rounded-[24px] p-3.5">
+          <div key={k.label} data-torque="" className="card rim relative rounded-[24px] p-3.5">
             <span className="flex items-center gap-1.5 text-[12px] text-[#686C72]"><k.icon size={13} /> {k.label}</span>
             <span className="tnum mt-1 block text-[27px] font-semibold leading-tight tracking-[-0.02em]">{k.val}<span className="ml-1 text-[13px] font-medium text-[#686C72]">{k.unit}</span></span>
             <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-[#5E7158]"><TrendingUp size={11} /> {k.delta}</span>
@@ -9513,7 +9521,7 @@ function StatsView() {
       <GymPRCard acts={data && data.activities} />
       <PerformanceChart tr={tr} />
       {tr.hasHr && <HRZones tr={tr} />}
-      <section className="card rim mt-3 rounded-[28px] p-4">
+      <section data-torque="" className="card rim relative mt-3 rounded-[28px] p-4">
         <p className="text-[15px] font-semibold">Persönliche Rekorde</p>
         <div className="mt-2">
           {tr.records.map((r, i) => (
@@ -9526,7 +9534,7 @@ function StatsView() {
           ))}
         </div>
       </section>
-      <section className="card rim mt-3 rounded-[28px] p-4 pb-5">
+      <section data-torque="" className="card rim relative mt-3 rounded-[28px] p-4 pb-5">
         <p className="text-[15px] font-semibold">Abzeichen</p>
         <p className="text-[12px] text-[#686C72]">Tippe auf ein Abzeichen für Details.</p>
         <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-5">{badges.map((b) => <Badge3D key={b.id} b={b} />)}</div>
@@ -10000,6 +10008,7 @@ function CadenceApp() {
     setTabState((cur) => { if (cur !== t) fx.tick(); return t; });
     setVisited((v) => (v.has(t) ? v : new Set([...v, t])));
   }, []);
+  const peekTabs = useCallback((ids) => setVisited((v) => (ids.every((t) => v.has(t)) ? v : new Set([...v, ...ids]))), []);
   const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose, pact: !!opts.pact, draft: typeof opts.draft === 'string' ? opts.draft.slice(0, 300) : '' }), []);
   const markRead = useCallback((id) => setData((d) => { const m = lastMsg(d.chats[id]); if (!m || ((d.reads || {})[id] || 0) >= m.ts) return d; return { ...d, reads: { ...d.reads, [id]: m.ts } }; }), [setData]);
 
@@ -10450,15 +10459,18 @@ function CadenceApp() {
                   </motion.div>
                 )}
                 {phase === 'app' && profile && data && (
-                  <motion.div key="app" className="ambient absolute inset-0" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, ease: EASE }}>
-                    {['home', 'community', 'matches', 'profile'].map((t) => visited.has(t) && (
-                      <div key={t} className={`absolute inset-0 ${tab === t ? '' : 'pointer-events-none invisible'}`} aria-hidden={tab !== t}>
-                        {t === 'home' && <HomeTab />}
-                        {t === 'community' && <CommunityTab active={tab === 'community'} />}
-                        {t === 'matches' && <MatchesTab active={tab === 'matches'} />}
-                        {t === 'profile' && <ProfileTab />}
-                      </div>
-                    ))}
+                  <motion.div key="app" data-warp-root="" className="ambient absolute inset-0" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, ease: EASE }}>
+                    <TorqueLayer />
+                    <SwipeTabs tab={tab} tabs={TAB_IDS} onTab={setTab} onPeek={peekTabs}>
+                      {TAB_IDS.map((t) => visited.has(t) && (
+                        <TabPane key={t} id={t} active={tab === t}>
+                          {t === 'home' && <HomeTab />}
+                          {t === 'community' && <CommunityTab active={tab === 'community'} />}
+                          {t === 'matches' && <MatchesTab active={tab === 'matches'} />}
+                          {t === 'profile' && <ProfileTab />}
+                        </TabPane>
+                      ))}
+                    </SwipeTabs>
                     {tab !== 'community' && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[40]" style={{ height: 'calc(var(--top) + 6px)', background: 'linear-gradient(rgba(247,246,242,.94), rgba(247,246,242,.6) 60%, rgba(247,246,242,0))' }} />}
                     <TabBar tab={tab} onTab={setTab} unread={unread} onChat={() => openChat(null)} />
                   </motion.div>
