@@ -6412,7 +6412,7 @@ function SceneHost() {
               <Press onClick={() => { close(); openLive(); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
               {sc.clubId && (
                 <>
-                  <Press onClick={vipGo} disabled={xp < VIP_COST} className="tnum mt-2 flex h-[48px] w-full items-center justify-center gap-1.5 rounded-full bg-[#EADFC8] px-3 text-[13.5px] font-semibold text-[#4F3D1C] disabled:opacity-50"><Ticket size={15} /> Mit {VIP_COST} XP VIP-Einlass (48h Probezeit)</Press>
+                  <Press onClick={vipGo} disabled={xp < VIP_COST} className="tnum mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#EADFC8] px-4 text-[#4F3D1C] disabled:opacity-50"><Ticket size={16} /><span className="text-left leading-tight"><span className="block text-[14px] font-semibold">Mit {VIP_COST} XP VIP-Einlass</span><span className="block text-[11.5px] opacity-80">48h Probezeit</span></span></Press>
                   {xp < VIP_COST && <p className="tnum mt-1 text-[12px] text-[#686C72]">Noch {VIP_COST - xp} XP nötig</p>}
                 </>
               )}
@@ -8820,7 +8820,7 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
             <div className="mt-1.5 grid grid-cols-2 gap-2">
               {[[20, 45], [50, 115]].map(([a, w]) => (
                 <Press key={a} onClick={() => doStake(a)} disabled={xp < a} aria-label={`${a} XP setzen, möglicher Gewinn ${w} XP`}
-                  className="tnum flex h-[40px] items-center justify-center rounded-full bg-[#EADFC8] px-2 text-[12.5px] font-semibold text-[#4F3D1C] disabled:opacity-45">{a} XP setzen → {w} XP</Press>
+                  className="tnum flex h-[46px] flex-col items-center justify-center rounded-[18px] bg-[#EADFC8] px-2 leading-tight text-[#4F3D1C] disabled:opacity-45"><span className="text-[13px] font-semibold">{a} XP setzen</span><span className="text-[11.5px] opacity-80">→ {w} XP</span></Press>
               ))}
             </div>
           </motion.div>
