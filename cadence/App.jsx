@@ -5123,6 +5123,26 @@ function HomeHero({ fresh }) {
 }
 /* ── „Dein 2. sportliches Ich“: räumlicher Zwilling im Index-Sheet (lazy – Home lädt ihn nicht) ── */
 const AthleticTwin5D = React.lazy(() => import('./src/components/AthleticTwin5D.jsx'));
+const PactOrbit5D = React.lazy(() => import('./src/components/AthleticTwin5D.jsx').then((m) => ({ default: m.PactOrbit5D })));
+const pactStakeShort = (stake) => (FILL[drinkOf(stake)] || {}).title || String(stake || '').replace(/^Verlierer(:in)?\s*(zahlt|wählt)?\s*/i, '');
+/* 5D-Pact-Orbit: Salbei = du, Gold = Gegner:in; jede Session ein Knoten (nur echte Pact-Daten) */
+function PactOrbitBox({ className = '' }) {
+  const { uid, pacts } = useApp();
+  const list = (pacts && pacts.list) || [];
+  const p = list.find((x) => x.status === 'active') || list.find((x) => x.status === 'pending') || null;
+  const prog = p && pacts && pacts.prog ? pacts.prog[p.id] : null;
+  const data = useMemo(() => {
+    if (!p) return null;
+    const other = p.creator === uid ? p.opponent : p.creator; const pr = prog || {}; const a = pr[uid] || {}, b = pr[other] || {};
+    return { vs: firstName((byId(other) || {}).name) || 'Freund:in', stake: pactStakeShort(p.stake), type: p.type, target: num0(p.target), pending: p.status === 'pending',
+      mine: num0(a[p.type]), theirs: num0(b[p.type]), sesMine: num0(a.sessions), sesTheirs: num0(b.sessions) };
+  }, [p, prog, uid]);
+  return (
+    <div className={`relative h-[240px] overflow-hidden rounded-[26px] bg-[#0B0C0D] ${className}`}>
+      <Suspense fallback={null}><PactOrbit5D data={data} /></Suspense>
+    </div>
+  );
+}
 const capName = (n) => `${String(n || '').charAt(0)}${String(n || '').slice(1).toLowerCase()}`;
 function IndexTwin({ onStart }) {
   const { uid, data, profile, training: tr, pacts } = useApp();
@@ -5132,13 +5152,13 @@ function IndexTwin({ onStart }) {
   const T = tierOf(idx.score); const ti = TIER_IDS.indexOf(T.id); const NT = INDEX_TIERS[ti + 1] || null;
   const avg = tr && tr.hasPace ? num0(tr.avgPace) : 0;
   const nextKm = useMemo(() => { // kleinster GPS-Lauf heute, der den nächsten Rang freischaltet (echte Index-Formel)
-    if (!NT) return null;
-    const p = avg || num0(profile.pace) || 330; const base = Array.isArray(acts) ? acts : [];
-    for (let k = 0.5; k <= 60; k += 0.5) {
-      const sim = [...base, { id: 'sim', sport: 'run', start: Date.now() - 60000, km: k, min: (k * p) / 60, source: 'gps' }];
-      if (tierRank(tierOf(calcAthleteIndex(sim, profile).score).id) > ti) return k;
-    }
-    return null;
+    if (!NT) return null; // Binärsuche über 0,5-km-Schritte: ≤ 8 statt bis zu 120 Index-Berechnungen
+    const p = avg || num0(profile.pace) || 330; const base = Array.isArray(acts) ? acts : []; const at = Date.now() - 60000;
+    const ok = (i) => { const k = i * 0.5; return tierRank(tierOf(calcAthleteIndex([...base, { id: 'sim', sport: 'run', start: at, km: k, min: (k * p) / 60, source: 'gps' }], profile).score).id) > ti; };
+    if (!ok(120)) return null;
+    let lo = 1, hi = 120;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (ok(mid)) hi = mid; else lo = mid + 1; }
+    return lo * 0.5;
   }, [acts, profile, ti, NT, avg]);
   const twin = useMemo(() => {
     const days = new Set((acts || []).map((a) => (a && Number.isFinite(+a.start) ? ymdOf(new Date(+a.start)) : null)).filter(Boolean));
@@ -5156,9 +5176,9 @@ function IndexTwin({ onStart }) {
     };
   }, [acts, uid, pacts, idx, T, NT, nextKm, tr, avg]);
   return (
-    <div className="relative mb-3 h-[min(420px,56vh)] overflow-hidden rounded-[28px] shadow-[inset_0_0_0_1px_rgba(24,26,29,.06)]">
-      <Suspense fallback={<div className="h-full w-full bg-[#F6F5F0]" />}>
-        <AthleticTwin5D data={twin} portal={layer} mark={<Wordmark height={12} color="#A7ABB1" />} onStartRun={onStart} />
+    <div className="relative mb-3 h-[min(420px,56vh)] overflow-hidden rounded-[28px] bg-[#0B0C0D]">
+      <Suspense fallback={<div className="h-full w-full bg-[#0B0C0D]" />}>
+        <AthleticTwin5D data={twin} portal={layer} mark={<Wordmark height={14} color="#F4F2EC" />} claim={BRAND.TAGLINE} onStartRun={onStart} />
       </Suspense>
     </div>
   );
@@ -5198,9 +5218,9 @@ function HomeBento() {
         <div className="px-4 pb-4"><IndexTwin onStart={() => { setSheet(null); setTimeout(openLive, reduce ? 0 : 380); }} /><AthleteIndexCard watch /></div>
       </Sheet>
       <Sheet open={sheet === 'pacts'} onClose={() => setSheet(null)} title="Pacts" subtitle="Deine laufenden Duelle" size="auto">
-        <div className="px-4 pb-4"><PactsCard /></div>
+        <div className="px-4 pb-4"><PactOrbitBox className="mb-3" /><PactsCard /></div>
       </Sheet>
-      <PactSheet open={sheet === 'new'} onClose={() => setSheet(null)} />
+      <PactSheet open={sheet === 'new'} onClose={() => setSheet(null)} hero={<PactOrbitBox className="mb-4" />} />
     </>
   );
 }
@@ -8608,7 +8628,7 @@ function usePacts({ uid, active, notify }) {
   const remove = useCallback((id) => act(() => ds.deletePact(id), 'Pact zurückgezogen'), [act]);
   return useMemo(() => ({ list, prog, refresh, create, accept, decline, remove }), [list, prog, refresh, create, accept, decline, remove]);
 }
-function PactSheet({ open, onClose, vs = null }) {
+function PactSheet({ open, onClose, vs = null, hero = null }) {
   const { pacts, friendIds, peersVer, sendText } = useApp();
   const [opp, setOpp] = useState(null); const [type, setType] = useState('sessions'); const [target, setTarget] = useState(3);
   const [days, setDays] = useState(7); const [stake, setStake] = useState(PACT_STAKES[0]); const [own, setOwn] = useState('');
@@ -8655,6 +8675,7 @@ function PactSheet({ open, onClose, vs = null }) {
   return (
     <Sheet open={open} onClose={onClose} size="auto" title="Neuer Pact" subtitle="Verbindlich · 1 gegen 1 · nur echte Trainings zählen">
       <div className="px-5">
+        {!invite && hero}
         {invite ? (
           <div className="pb-2" data-duel-ready="1">
             <div className="rounded-[22px] bg-[#F3F1EC] p-4">
@@ -9085,7 +9106,7 @@ function PactsCard({ className = '' }) {
             {[[uid, a], [other, b]].map(([id, v]) => (
               <div key={id} className="mt-2">
                 <div className="flex justify-between text-[12px]"><span className="font-semibold">{name(id)}</span><span className="tnum text-[#5E6168]">{pactVal(p.type, v)}</span></div>
-                <div className="mt-1 h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full" style={{ background: id === uid ? '#181A1D' : '#9DA2A8', transform: `scaleX(${clamp(v / T, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+                <div className="mt-1 h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full" style={{ background: id === uid ? '#8FB399' : '#D6BE8A', transform: `scaleX(${clamp(v / T, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
               </div>
             ))}
             <p className="mt-2 text-[12px] text-[#686C72]">{result || p.stake}</p>
