@@ -67,7 +67,7 @@ function capPlugin(name) {
 function triggerHaptic(type = 'light') {
   const H = capPlugin('Haptics'); if (!H) return false;
   try {
-    const r = type === 'success' ? H.notification({ type: 'SUCCESS' }) : H.impact({ style: type === 'medium' ? 'MEDIUM' : 'LIGHT' });
+    const r = type === 'success' ? H.notification({ type: 'SUCCESS' }) : type === 'error' ? H.notification({ type: 'ERROR' }) : H.impact({ style: type === 'medium' ? 'MEDIUM' : 'LIGHT' });
     if (r && typeof r.catch === 'function') r.catch(() => {});
     return true;
   } catch { return false; }
@@ -1726,6 +1726,8 @@ const Haptics = (() => {
     rumble: (p) => { if (!enabled) return; if (triggerHaptic('medium')) return; if (!vib(p)) ios(); },
     /** Mikro-Impuls (nativ/iOS-Switch); im Web übernimmt das laufende rumble-Muster */
     micro: () => { if (!enabled) return; if (triggerHaptic('light')) return; if (!(typeof navigator !== 'undefined' && navigator.vibrate)) ios(); },
+    /** Abweisung: kurzes, knackiges Fehler-Muster */
+    error: () => { if (!enabled) return; if (triggerHaptic('error')) return; if (!vib([28, 40, 28, 40, 60])) { ios(); setTimeout(ios, 90); setTimeout(ios, 180); } },
     /** Kräftiger Doppel-Einschlag */
     impact: () => { if (!enabled) return; if (triggerHaptic('success')) { setTimeout(() => triggerHaptic('medium'), 90); return; } if (!vib([90, 35, 140])) { ios(); setTimeout(ios, 120); } },
   };
@@ -4777,7 +4779,7 @@ const ClubFact = ({ icon: I, label, value, sub, href }) => (
 );
 
 function ClubSheet() {
-  const { hub, uid, profile, notify } = useApp();
+  const { hub, uid, profile, notify, training: tr } = useApp();
   const live = hub.openId ? hub.byId(hub.openId) : null;
   const last = useRef(null); if (live) last.current = live;
   const c = live || last.current;
@@ -4812,10 +4814,17 @@ function ClubSheet() {
   const official = c.web || igUrl;
   const officialLabel = c.web ? (/fitx\.de/i.test(c.web) ? 'Kursplan öffnen ↗' : 'Offiziell beim Veranstalter anmelden ↗') : `@${c.ig} auf Instagram ↗`;
   const act = (fn) => async () => { if (busy) return; setBusy(true); try { await fn(); } catch { /* Hinweis kam per notify */ } finally { setBusy(false); } };
+  const gate = clubGate(c.desc);
   const doJoin = act(async () => {
+    if (gate && !owner && !ext) {
+      const g = gateCheck(gate, tr, profile);
+      Analytics.track(EV.CLUB_GATE_CHECKED, { type: gate.type, ok: g.ok });
+      Scenes.play({ type: 'gate', club: c.name, ask, ...g });
+      if (!g.ok) return;
+    }
     if (ext) { await hub.join(c, 'accepted'); setBanner(true); fx.sync(); notify('Du bist dabei', CircleCheck); }
     else if (ask && !owner) { await hub.join(c, 'pending'); notify('Anfrage gesendet', Send); }
-    else { await hub.join(c, 'accepted'); fx.sync(); notify(`Willkommen bei ${c.name}`, Users); }
+    else { await hub.join(c, 'accepted'); fx.sync(); if (!gate) notify(`Willkommen bei ${c.name}`, Users); }
   });
   const doLeave = act(async () => { await hub.leave(c); notify(isPending ? 'Anfrage zurückgezogen' : ext ? 'Ausgetragen' : 'Ausgetreten', Users); });
   const doDelete = act(async () => { if (!del) { setDel(true); return; } await hub.remove(c); notify('Club gelöscht', Trash2); });
@@ -4839,6 +4848,7 @@ function ClubSheet() {
     <Sheet open={open} onClose={() => hub.open(null)} title={c.name} subtitle={sub} bodyClass="pb-[190px]"
       footer={(
         <div className="flex flex-col gap-2 px-4 pt-2">
+          {gate && !owner && !isIn && <p className="flex items-center gap-2 rounded-[18px] bg-[#F1EEE7] px-3.5 py-2.5 text-[13px] text-[#3D4148]"><Lock size={14} className="shrink-0 text-[#5E6168]" /><span><span className="font-semibold">Türsteher</span> · {gateLabel(gate)}</span></p>}
           {primary}
           {(link || share) && <div className="flex gap-2">{link}{share}</div>}
           {owner ? (
@@ -4914,8 +4924,8 @@ const ClubSwitch = ({ title, sub, on, onChange, disabled = false }) => (
   </div>
 );
 function CreateClubSheet() {
-  const { hub, home, origin, notify } = useApp();
-  const blank = () => ({ cat: 'run_club', name: '', sport: 'run', schedule: '', date: '', place: '', pace: '', price: 'Kostenlos', perk: '', web: '', ig: '', desc: '', request: false, priv: false, external: false });
+  const { hub, home, origin, notify, training: tr, profile } = useApp();
+  const blank = () => ({ gate: null, cat: 'run_club', name: '', sport: 'run', schedule: '', date: '', place: '', pace: '', price: 'Kostenlos', perk: '', web: '', ig: '', desc: '', request: false, priv: false, external: false });
   const [f, setF] = useState(blank);
   const [err, setErr] = useState(null); const [shake, setShake] = useState(0); const [busy, setBusy] = useState(false);
   useEffect(() => { if (hub.creating) { setF(blank()); setErr(null); } }, [hub.creating]);
@@ -4941,7 +4951,7 @@ function CreateClubSheet() {
     setBusy(true);
     try {
       const c = await hub.create({
-        name, cat: f.cat, sport: f.sport, desc: f.desc.trim().slice(0, 600),
+        name, cat: f.cat, sport: f.sport, desc: (f.desc.trim().slice(0, f.gate ? 560 : 600) + (f.gate ? `${f.desc.trim() ? '\n\n' : ''}Türsteher: ${gateLabel(f.gate)}` : '')).slice(0, 600),
         schedule: (date ? new Date(date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : f.schedule.trim()).slice(0, 120), date,
         pace: f.pace.trim().slice(0, 120), price: f.price.trim().slice(0, 60) || 'Kostenlos', mode: f.priv || f.request ? 'request' : f.external && canExt ? 'external' : 'open',
         perk: String(f.perk || '').trim().slice(0, 80), place: f.place.trim().slice(0, 120), city: clubStr(home.city, 80), lat: Math.round(at.lat * 100) / 100, lng: Math.round(at.lng * 100) / 100, ig, web, priv: f.priv,
@@ -4979,6 +4989,19 @@ function CreateClubSheet() {
           <ClubSwitch title="Beitritt nur auf Anfrage" sub="Du nimmst Anfragen an oder lehnst sie ab" on={f.request || f.priv} disabled={f.priv} onChange={(v) => set({ request: v })} />
           <ClubSwitch title="Privat (nur per Einladungslink)" sub="Nicht in der Liste sichtbar – Beitritt per Link und Freigabe" on={f.priv} onChange={(v) => set({ priv: v })} />
           {canExt && <ClubSwitch title="Anmeldung über die Website" sub="„Teilnehmen & Anmelden“ führt zur offiziellen Anmeldung" on={f.external} onChange={(v) => set({ external: v })} />}
+        </div>
+        <div className="card rounded-[22px] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="min-w-0"><span className="block text-[15px] font-semibold">Türsteher aktivieren</span><span className="block text-[12.5px] leading-snug text-[#686C72]">Eintrittsbedingung · geprüft mit echten Trainingsdaten</span></span>
+            <Switch on={!!f.gate} onChange={(v) => set({ gate: v ? { type: 'km', value: 20 } : null })} label="Türsteher aktivieren" />
+          </div>
+          {f.gate && (
+            <>
+              <Segmented className="mt-3" value={f.gate.type} onChange={(t) => set({ gate: { type: t, value: GATE_PRESETS[t][1] } })} label="Eintrittsbedingung" options={GATE_TYPES} />
+              <div className="mt-2 flex flex-wrap gap-1.5">{GATE_PRESETS[f.gate.type].map((v) => <Chip key={v} small active={f.gate.value === v} onClick={() => set({ gate: { ...f.gate, value: v } })}>{gatePreset({ type: f.gate.type, value: v })}</Chip>)}</div>
+              <Press onClick={() => Scenes.play({ type: 'gate', club: f.name.trim() || 'Dein Club', ...gateCheck(f.gate, tr, profile) })} className="soft mt-3 flex h-[42px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-semibold"><Lock size={15} /> Türsteher an mir testen</Press>
+            </>
+          )}
         </div>
       </div>
     </Sheet>
@@ -6035,7 +6058,14 @@ function ChatView({ id, bodyRef, pact = false }) {
 
 /* Action-First: leere Match-Chats starten mit einem Plan statt mit „Hey, wie geht's?" */
 const DRINKS = { coffee: { label: 'Coffee', de: 'Kaffee' }, matcha: { label: 'Matcha', de: 'Matcha' } };
-const drinkOf = (t) => (/matcha/i.test(String(t || '')) ? 'matcha' : /kaffee|coffee/i.test(String(t || '')) ? 'coffee' : null);
+const drinkOf = (t) => { const x = String(t || ''); return /matcha/i.test(x) ? 'matcha' : /kaffee|coffee/i.test(x) ? 'coffee' : /smoothie/i.test(x) ? 'smoothie' : /frühstück|croissant/i.test(x) ? 'breakfast' : /route/i.test(x) ? 'route' : null; };
+const FILL = {
+  coffee: { title: 'Kaffee', sub: 'Frisch gebrüht' },
+  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#B9C8AE', bot: '#8EA283', foam: '#EEF1E6', straw: '#5E7158', ice: true },
+  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#E3B0A6', bot: '#B5717A', foam: '#F5E7DD', straw: '#8C4F59', ice: false },
+  breakfast: { title: 'Frühstück', sub: 'Frisch aus dem Ofen' },
+  route: { title: 'Route', sub: 'Gewinner:in wählt die Strecke' },
+};
 const sundayIdea = (drink) => ({ sport: 'run', title: `Sunday Run + ${(DRINKS[drink] || DRINKS.coffee).label}`, start: nextWeekday(0, 9, 30).getTime(), dur: 90, km: 6 });
 const duelText = (name) => `Revier-Duell, ${name || 'du'}: Wer holt diese Woche mehr Zonen in unserem Viertel? Wer verliert, gibt Kaffee oder Matcha aus.`;
 function DrinkToggle({ value, onChange, text = '', className = '' }) {
@@ -6086,30 +6116,70 @@ function ActionFirst({ id, p, autoPact = false }) {
 
 /* ── Signature-Szenen: Pact besiegelt · Afterglow-Zündung · Kaffee/Matcha-Füllung (tap to dismiss, reduced motion) ── */
 const Scenes = (() => { const l = new Set(); return { play: (x) => l.forEach((f) => f(x)), on: (f) => { l.add(f); return () => { l.delete(f); }; } }; })();
+let sceneSeq = 0;
 function DrinkFill({ kind = 'coffee', size = 44 }) {
   const reduce = useReducedMotion(); const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const matcha = kind === 'matcha';
+  const F = FILL[kind] || FILL.coffee;
+  const T = reduce ? { duration: 0 } : { duration: 1.2, ease: EASE };
+  const steam = (xs, y0) => xs.map((x, i) => (
+    <motion.path key={x} d={`M${x} ${y0} c-3 -4 3 -6 0 -10 s3 -6 0 -9`} stroke="#B9B2A8" strokeWidth="1.4" strokeLinecap="round"
+      initial={{ opacity: 0, y: 4 }} animate={reduce ? { opacity: 0.7, y: 0 } : { opacity: [0, 0.85, 0], y: [4, -5] }}
+      transition={reduce ? { duration: 0 } : { delay: 0.8 + i * 0.28, duration: 1.3, repeat: Infinity, repeatDelay: 0.15 }} />
+  ));
+  const box = { width: size, height: size * 1.25, viewBox: '0 0 64 80', fill: 'none', 'aria-hidden': 'true', className: 'shrink-0' };
+  if (kind === 'breakfast') return (
+    <svg {...box}>
+      <defs>
+        <radialGradient id={`bw${uid}`}><stop offset="0" stopColor="#F3D9A8" stopOpacity=".9" /><stop offset="1" stopColor="#F3D9A8" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`bc${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E9B872" /><stop offset="1" stopColor="#C98B45" /></linearGradient>
+      </defs>
+      <motion.circle cx="32" cy="52" r="28" fill={`url(#bw${uid})`} initial={{ opacity: reduce ? 0.8 : 0 }} animate={{ opacity: 0.8 }} transition={{ delay: reduce ? 0 : 0.5, duration: reduce ? 0 : 0.8 }} />
+      <ellipse cx="32" cy="64" rx="26" ry="7" fill="#F3F1EC" stroke="#C9C4BA" strokeWidth="1.4" />
+      <motion.g initial={{ y: reduce ? 0 : -16, opacity: reduce ? 1 : 0 }} animate={{ y: 0, opacity: 1 }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 18, delay: 0.15 }}>
+        <path d="M11 56 C 15 40, 49 40, 53 56 C 47 51, 41 53, 32 59 C 23 53, 17 51, 11 56 Z" fill={`url(#bc${uid})`} stroke="#A8763E" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M23 46 L26.5 56 M32 43.5 V58 M41 46 L37.5 56" stroke="#A8763E" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" />
+      </motion.g>
+      {steam([26, 38], 38)}
+    </svg>
+  );
+  if (kind === 'route') return (
+    <svg {...box}>
+      <rect x="6" y="10" width="52" height="62" rx="12" fill="#F3F1EC" />
+      <path d="M6 44 H58 M30 10 V72" stroke="#E6E1D8" strokeWidth="1.2" />
+      <circle cx="16" cy="62" r="3.2" fill="#181A1D" />
+      <motion.path d="M16 62 C 24 48, 12 40, 28 34 S 46 30, 46 22" stroke="#181A1D" strokeWidth="2.2" strokeLinecap="round"
+        initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={T} />
+      <motion.path d="M46 6 c-4.4 0 -7.5 3.2 -7.5 7.3 c0 5.3 7.5 11.7 7.5 11.7 s7.5 -6.4 7.5 -11.7 c0 -4.1 -3.1 -7.3 -7.5 -7.3 z" fill="#5E7158"
+        initial={{ y: reduce ? 0 : -10, opacity: reduce ? 1 : 0 }} animate={{ y: 0, opacity: 1 }} transition={reduce ? { duration: 0 } : { delay: 1.0, type: 'spring', stiffness: 420, damping: 18 }} />
+      <circle cx="46" cy="13.3" r="2.4" fill="#F7F6F2" />
+    </svg>
+  );
+  const glassy = kind === 'matcha' || kind === 'smoothie';
   const glass = 'M14 18 H50 L46 72 Q45.5 75 42.5 75 H21.5 Q18.5 75 18 72 Z';
   const cup = 'M11 32 H49 V58 Q49 72 35 72 H25 Q11 72 11 58 Z';
   return (
-    <svg width={size} height={size * 1.25} viewBox="0 0 64 80" fill="none" aria-hidden="true" className="shrink-0">
+    <svg {...box}>
       <defs>
-        <clipPath id={`dc${uid}`}><path d={matcha ? glass : cup} /></clipPath>
-        <linearGradient id={`dg${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={matcha ? '#B9C8AE' : '#6B4632'} /><stop offset="1" stopColor={matcha ? '#8EA283' : '#4A2F22'} /></linearGradient>
+        <clipPath id={`dc${uid}`}><path d={glassy ? glass : cup} /></clipPath>
+        <linearGradient id={`dg${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={glassy ? F.top : '#6B4632'} /><stop offset="1" stopColor={glassy ? F.bot : '#4A2F22'} /></linearGradient>
       </defs>
-      {!matcha && [26, 34].map((x, i) => (
-        <motion.path key={x} d={`M${x} 27 c-3 -4 3 -6 0 -10 s3 -6 0 -9`} stroke="#B9B2A8" strokeWidth="1.4" strokeLinecap="round"
-          initial={{ opacity: 0, y: 4 }} animate={reduce ? { opacity: 0.7, y: 0 } : { opacity: [0, 0.85, 0], y: [4, -5] }}
-          transition={reduce ? { duration: 0 } : { delay: 0.9 + i * 0.28, duration: 1.3, repeat: Infinity, repeatDelay: 0.15 }} />
-      ))}
+      {!glassy && steam([26, 34], 27)}
       <g clipPath={`url(#dc${uid})`}>
-        <motion.g initial={{ y: reduce ? 0 : 54 }} animate={{ y: 0 }} transition={reduce ? { duration: 0 } : { duration: 1.2, ease: EASE }}>
-          {matcha ? (
+        <motion.g initial={{ y: reduce ? 0 : 54 }} animate={{ y: 0 }} transition={T}>
+          {glassy ? (
             <>
               <rect x="8" y="30" width="48" height="50" fill={`url(#dg${uid})`} />
-              <rect x="8" y="25" width="48" height="6.5" rx="3" fill="#EEF1E6" />
-              <rect x="22" y="38" width="10" height="10" rx="2.5" stroke="rgba(255,255,255,.75)" strokeWidth="1.2" transform="rotate(-12 27 43)" />
-              <rect x="33" y="47" width="9" height="9" rx="2.5" stroke="rgba(255,255,255,.6)" strokeWidth="1.2" transform="rotate(10 37 51)" />
+              <rect x="8" y="25" width="48" height="6.5" rx="3" fill={F.foam} />
+              {F.ice ? (
+                <>
+                  <rect x="22" y="38" width="10" height="10" rx="2.5" stroke="rgba(255,255,255,.75)" strokeWidth="1.2" transform="rotate(-12 27 43)" />
+                  <rect x="33" y="47" width="9" height="9" rx="2.5" stroke="rgba(255,255,255,.6)" strokeWidth="1.2" transform="rotate(10 37 51)" />
+                </>
+              ) : (
+                <>
+                  <circle cx="26" cy="44" r="2" fill="rgba(255,255,255,.45)" /><circle cx="37" cy="52" r="1.6" fill="rgba(255,255,255,.4)" /><circle cx="30" cy="60" r="1.3" fill="rgba(255,255,255,.35)" />
+                </>
+              )}
             </>
           ) : (
             <>
@@ -6119,12 +6189,12 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
             </>
           )}
         </motion.g>
-        {matcha && !reduce && <motion.path d="M0 80 L7 80 L17 12 L10 12 Z" fill="rgba(255,255,255,.4)" initial={{ x: -18, opacity: 0 }} animate={{ x: 54, opacity: [0, 1, 0] }} transition={{ delay: 1.0, duration: 0.9, ease: EASE }} />}
+        {glassy && !reduce && <motion.path d="M0 80 L7 80 L17 12 L10 12 Z" fill="rgba(255,255,255,.4)" initial={{ x: -18, opacity: 0 }} animate={{ x: 54, opacity: [0, 1, 0] }} transition={{ delay: 1.0, duration: 0.9, ease: EASE }} />}
       </g>
-      {matcha ? (
+      {glassy ? (
         <>
           <path d={glass} stroke="#9AA39A" strokeWidth="1.6" strokeLinejoin="round" />
-          <path d="M39 5 L34 44" stroke="#5E7158" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M39 5 L34 44" stroke={F.straw} strokeWidth="2.2" strokeLinecap="round" />
         </>
       ) : (
         <>
@@ -6136,11 +6206,55 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
     </svg>
   );
 }
+
+/* Club-Türsteher: Eintrittsbedingung im Beschreibungstext („Türsteher: …“) – keine DB-Migration nötig */
+const GATE_TYPES = [{ value: 'km', label: 'Wochen-km' }, { value: 'pace', label: 'Pace-Limit' }, { value: 'tier', label: 'Mindest-Rang' }];
+const GATE_PRESETS = { km: [10, 20, 30], pace: [360, 330, 300], tier: ['silber', 'gold', 'apex'] };
+const GATE_RE = /Türsteher:\s*(?:mind\.\s*(\d{1,3})\s*km\/Woche|Pace unter (\d{1,2}):([0-5]\d)\s*\/km|mind\.\s*Rang\s+(Silber|Gold|Apex))/i;
+const tierLabel = (id) => { const t = INDEX_TIERS.find((x) => x.id === id) || INDEX_TIERS[0]; return t.name.charAt(0) + t.name.slice(1).toLowerCase(); };
+function clubGate(desc) {
+  const m = GATE_RE.exec(String(desc || '')); if (!m) return null;
+  if (m[1]) return { type: 'km', value: clamp(+m[1], 1, 500) };
+  if (m[2]) return { type: 'pace', value: +m[2] * 60 + +m[3] };
+  return { type: 'tier', value: m[4].toLowerCase() };
+}
+const gatePreset = (g) => (g.type === 'km' ? `${g.value} km` : g.type === 'pace' ? `unter ${paceStr(g.value)}` : tierLabel(g.value));
+const gateLabel = (g) => (g.type === 'km' ? `mind. ${g.value} km/Woche` : g.type === 'pace' ? `Pace unter ${paceStr(g.value)} /km` : `mind. Rang ${tierLabel(g.value)}`);
+/** Prüft echte Daten: Wochen-km (7 Tage), Ø-Pace aus Läufen (14 Tage), höchster Index-Rang */
+function gateCheck(g, tr, profile) {
+  if (!g) return { ok: true, progress: 1, line: '', meta: '' };
+  if (g.type === 'km') {
+    const have = Math.max(0, num0(tr && tr.weekKm));
+    return { ok: have >= g.value, progress: clamp(have / g.value, 0, 1), line: `Heute nicht. Dir fehlen noch ${de(Math.max(0.1, g.value - have))} km diese Woche.`, meta: `${de(have)} von ${g.value} km · letzte 7 Tage` };
+  }
+  if (g.type === 'pace') {
+    const have = tr && tr.hasPace ? num0(tr.avgPace) : 0;
+    return { ok: have > 0 && have <= g.value, progress: have > 0 ? clamp(g.value / have, 0, 1) : 0, line: `Erst unter ${paceStr(g.value)}er Pace.`, meta: have > 0 ? `Dein Schnitt: ${paceStr(have)} /km · 14 Tage` : 'Noch kein Lauf mit Pace in den letzten 14 Tagen' };
+  }
+  const r = tierRank(profile && profile.tier), need = tierRank(g.value);
+  return { ok: r >= need, progress: clamp((r + 1) / (need + 1), 0, 1), line: `Erst ab Rang ${tierLabel(g.value)}.`, meta: `Dein Rang: ${tierLabel(TIER_IDS[r] || 'bronze')}` };
+}
+function GateBarrier({ ok, reduce }) {
+  const d = (v) => (reduce ? 0 : v);
+  return (
+    <motion.div className="relative h-[120px] w-[204px]" animate={ok || reduce ? undefined : { x: [0, -12, 11, -8, 6, -3, 0] }} transition={{ delay: 0.25, duration: 0.5, ease: 'easeOut' }}>
+      {ok && <motion.span aria-hidden className="absolute left-1/2 top-1/2 -ml-[120px] -mt-[120px] h-[240px] w-[240px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(169,188,159,.6), rgba(211,220,203,0) 68%)' }}
+        initial={{ opacity: 0, scale: reduce ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: d(0.55), duration: d(0.8), ease: EASE }} />}
+      <span className="absolute bottom-[8px] left-[12px] right-[12px] h-[6px] rounded-full bg-[rgba(24,26,29,.10)]" />
+      <span className="absolute bottom-[14px] left-[24px] h-[78px] w-[14px] rounded-[7px] bg-[#181A1D]" />
+      <span className="absolute bottom-[14px] right-[26px] h-[64px] w-[10px] rounded-[5px] bg-[#C9C4BA]" />
+      <motion.span className="absolute left-[31px] top-[34px] h-[12px] w-[152px] origin-left rounded-full" style={{ background: 'repeating-linear-gradient(90deg,#181A1D 0 16px,#F7F6F2 16px 30px)', boxShadow: '0 0 0 1.5px #181A1D' }}
+        initial={{ rotate: 0 }} animate={{ rotate: ok ? -78 : 0 }} transition={{ delay: d(0.35), duration: d(0.9), ease: EASE }} />
+      <span className="absolute left-[22px] top-[31px] h-[18px] w-[18px] rounded-full bg-[#181A1D] ring-4 ring-[#F7F6F2]" />
+    </motion.div>
+  );
+}
+
 function SceneHost() {
   const layer = useContext(LayerCtx); const reduce = useReducedMotion();
-  const { uid, data } = useApp();
+  const { uid, data, openLive } = useApp();
   const [sc, setSc] = useState(null);
-  useEffect(() => Scenes.on((x) => setSc({ ...x, k: Date.now() })), []);
+  useEffect(() => Scenes.on((x) => { sceneSeq += 1; setSc({ ...x, k: sceneSeq }); }), []);
   const acts = data && data.activities;
   useEffect(() => { // Afterglow-Zündung: einmal pro Training, sobald das 30-Min-Fenster läuft
     const end = lastActivityEnd(acts); const since = Date.now() - end;
@@ -6151,8 +6265,12 @@ function SceneHost() {
   }, [acts, uid]);
   useEffect(() => {
     if (!sc) return undefined;
-    const hz = setTimeout(() => { if (sc.type === 'seal') Haptics.impact(); else if (sc.type === 'glow') Haptics.success(); else Haptics.tap(); }, reduce || sc.type === 'drink' ? 0 : sc.type === 'seal' ? 380 : 520);
-    const t = setTimeout(() => setSc(null), sc.type === 'drink' ? 1900 : sc.type === 'seal' ? 1950 : 1850);
+    const gate = sc.type === 'gate';
+    const hz = setTimeout(() => {
+      if (gate) { if (sc.ok) Haptics.success(); else Haptics.error(); } else if (sc.type === 'seal') Haptics.impact(); else if (sc.type === 'glow') Haptics.success(); else Haptics.tap();
+    }, reduce || sc.type === 'drink' ? 0 : gate ? (sc.ok ? 700 : 250) : sc.type === 'seal' ? 380 : 520);
+    const dur = sc.type === 'drink' ? 1900 : sc.type === 'seal' ? 1950 : gate ? (sc.ok ? 1700 : 0) : 1850; // abgewiesen: bleibt stehen (CTA)
+    const t = dur ? setTimeout(() => setSc(null), dur) : 0;
     return () => { clearTimeout(hz); clearTimeout(t); };
   }, [sc, reduce]);
   if (!layer) return null;
@@ -6166,7 +6284,7 @@ function SceneHost() {
           initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
           <button type="button" onClick={close} aria-label="Schließen" className="chrome rim pointer-events-auto flex items-center gap-3.5 rounded-[26px] py-3 pl-3.5 pr-5 text-left">
             <DrinkFill kind={sc.kind} size={42} />
-            <span className="min-w-0"><span className="block text-[15px] font-semibold">{sc.kind === 'matcha' ? 'Matcha' : 'Kaffee'}</span><span className="block max-w-[210px] truncate text-[12.5px] text-[#5E6168]">{sc.text || (sc.kind === 'matcha' ? 'Frisch aufgeschäumt' : 'Frisch gebrüht')}</span></span>
+            <span className="min-w-0"><span className="block text-[15px] font-semibold">{(FILL[sc.kind] || FILL.coffee).title}</span><span className="block max-w-[210px] truncate text-[12.5px] text-[#5E6168]">{sc.text || (FILL[sc.kind] || FILL.coffee).sub}</span></span>
           </button>
         </motion.div>
       )}
@@ -6187,6 +6305,26 @@ function SceneHost() {
           <motion.p className="serif mt-7 text-[38px] leading-none" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.5), duration: 0.6, ease: EASE }}>Pact besiegelt</motion.p>
           <motion.p className="mt-2.5 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.65) }}>{sc.sub}</motion.p>
           {sc.who && <motion.p className="mt-1 text-[12.5px] text-[#686C72]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.75) }}>Startet, sobald {sc.who} gegenzeichnet</motion.p>}
+        </motion.div>
+      )}
+      {sc && sc.type === 'gate' && (
+        <motion.div key={sc.k} role={sc.ok ? 'status' : 'alertdialog'} aria-live="assertive" aria-label={sc.ok ? 'Zutritt gewährt' : 'Kein Zutritt'} onClick={close}
+          className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center px-8 text-center" style={glass}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
+          <GateBarrier ok={sc.ok} reduce={reduce} />
+          <motion.p className={`mt-6 text-[12px] font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-[#5E7158]' : 'text-[#686C72]'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
+          <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok ? 'text-[38px]' : 'text-[28px]'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
+          <motion.p className="mt-2 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.7) }}>{sc.ok ? (sc.ask ? 'Deine Anfrage geht jetzt an den Club' : 'Willkommen im Club') : sc.meta}</motion.p>
+          {!sc.ok && (
+            <motion.div className="mt-5 w-full max-w-[290px]" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.8), duration: 0.5, ease: EASE }}>
+              <div className="h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(num0(sc.progress), 0, 1) * 100)}>
+                <motion.div className="h-full origin-left rounded-full bg-[#5E7158]" initial={{ scaleX: reduce ? clamp(num0(sc.progress), 0, 1) : 0 }} animate={{ scaleX: clamp(num0(sc.progress), 0, 1) }} transition={{ delay: d(0.95), duration: d(0.8), ease: EASE }} />
+              </div>
+              <p className="tnum mt-1.5 text-right text-[12px] text-[#686C72]">{Math.round(clamp(num0(sc.progress), 0, 1) * 100)} % geschafft</p>
+              <Press onClick={() => { close(); openLive(); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
+              <button type="button" onClick={close} className="tap mt-1 h-[40px] w-full text-[13.5px] font-semibold text-[#5E6168]">Später</button>
+            </motion.div>
+          )}
         </motion.div>
       )}
       {sc && sc.type === 'glow' && (
@@ -8048,7 +8186,7 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
   const fire = async () => {
     const el = ref.current; if (!el) return;
     el.classList.remove('holding'); el.classList.add('signed'); Haptics.success(); setBusy(true);
-    try { await onSign(); } catch { if (ref.current) ref.current.classList.remove('signed'); } finally { if (ref.current) setBusy(false); }
+    try { await onSign(); setTimeout(() => { if (ref.current) ref.current.classList.remove('signed'); }, 1200); } catch { if (ref.current) ref.current.classList.remove('signed'); } finally { if (ref.current) setBusy(false); }
   };
   const down = (e) => {
     if (disabled || busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -8145,6 +8283,7 @@ function PactSheet({ open, onClose, vs = null }) {
       Analytics.track(EV.DUEL_LINK_CREATED, { type, days });
       sendText(vsId, `Pact-Challenge: ${title} · Einsatz: ${st}. Nimmst du an? ${appUrl()}?duel=${code}`);
       Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: vsName });
+      { const k = drinkOf(st); if (k) setTimeout(() => Scenes.play({ type: 'drink', kind: k, text: st }), 2000); }
       onClose(); return;
     }
     if (opp === DUEL_LINK) {
@@ -8157,6 +8296,7 @@ function PactSheet({ open, onClose, vs = null }) {
     }
     await pacts.create({ opp, type, target, days, stake: st, title });
     Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: firstName((byId(opp) || {}).name) });
+    { const k = drinkOf(st); if (k) setTimeout(() => Scenes.play({ type: 'drink', kind: k, text: st }), 2000); }
     onClose();
   };
   const shareInvite = async () => {
