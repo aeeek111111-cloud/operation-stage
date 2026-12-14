@@ -49,6 +49,10 @@ export const EV = Object.freeze({
   PACT_TIP: 'pact_tip',
   PACT_COMMENT: 'pact_comment',
   DAY_PULSE: 'day_pulse',
+  XP_PULSE_SENT: 'xp_pulse_sent',
+  XP_DEMAND_INFO_OPENED: 'xp_demand_info_opened',
+  PACT_STAKE_PLACED: 'pact_stake_placed',
+  CLUB_VIP_PASS_USED: 'club_vip_pass_used',
 });
 
 const KEY_CONSENT = 'cadence.v2.analytics';

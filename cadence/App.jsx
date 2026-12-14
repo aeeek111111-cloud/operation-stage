@@ -1157,7 +1157,7 @@ class CloudBackend extends DataService {
       sb.from('matches').select('*').or(pair),
       sb.from('friendships').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`),
       sb.from('likes').select('liked_id,created_at').eq('liker_id', uid),
-      sb.from('likes').select('liker_id').eq('liked_id', uid),
+      sb.from('likes').select('liker_id,note').eq('liked_id', uid),
       sb.from('messages').select('*').or(`sender_id.eq.${uid},receiver_id.eq.${uid}`).order('created_at', { ascending: false }).limit(800),
       sb.rpc('my_block_list'),
       sb.from('profiles').select('*').eq('onboarded', true).neq('id', uid).order('updated_at', { ascending: false }).limit(150),
@@ -1168,12 +1168,13 @@ class CloudBackend extends DataService {
     const friends = {}; f.data.forEach((x) => { const out = x.requester_id === uid; friends[out ? x.addressee_id : x.requester_id] = { status: x.status, dir: out ? 'out' : 'in', at: Date.parse(x.created_at) }; });
     const likes = {}; l.data.forEach((x) => { const at = Date.parse(x.created_at); likes[x.liked_id] = { at, day: dayKey(at) }; });
     const likedBy = new Set(inc.data.map((x) => x.liker_id));
+    const pulsedBy = new Set(inc.data.filter((x) => typeof x.note === 'string' && x.note.startsWith('⚡ Puls')).map((x) => x.liker_id));
     let d = { chats: {}, sessions: [] };
     msgs.data.slice().reverse().forEach((r) => { const peer = r.sender_id === uid ? r.receiver_id : r.sender_id; d = applyMessage(d, uid, peer, msgFromRow(r, uid)); });
     cand.data.forEach((r) => { PEERS.set(r.id, { ...peerFromRow(r, me), candidate: true }); });
     const missing = [...Object.keys(matches), ...Object.keys(friends), ...Object.keys(d.chats)].filter((id) => !PEERS.has(id));
     if (missing.length) await this.fetchPeers(missing, me);
-    PEERS.forEach((p, id) => { p.likesYou = likedBy.has(id); });
+    PEERS.forEach((p, id) => { p.likesYou = likedBy.has(id); p.pulseYou = pulsedBy.has(id); });
     return { matches, friends, likes, blocked, chats: d.chats, chatSessions: d.sessions };
   }
   subscribe(uid, h) {
@@ -4743,6 +4744,7 @@ function useClubHub({ uid, at, active, notify }) {
 
 function ClubCard({ c, m, onOpen }) {
   const S = SPORTS[c.sport] || SPORTS.run;
+  const { led } = useXp(); const vip = vipUntil(led, c.id) - Date.now();
   const where = [c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
   const kind = c.source === 'auto' ? c.pace : c.cat === 'gym' ? S.short : CLUB_CATS[c.cat];
   return (
@@ -4761,6 +4763,7 @@ function ClubCard({ c, m, onOpen }) {
           <p className="line-clamp-2 text-[17px] font-semibold leading-[1.15]">{c.name}</p>
           <p className="mt-0.5 truncate text-[12px] text-white/80">{where || 'In deiner Nähe'}</p>
           {c.schedule && <p className="truncate text-[12px] text-white/65">{c.schedule}</p>}
+          {vip > 0 && <span className="tnum mt-1.5 inline-flex h-[22px] items-center gap-1 rounded-full bg-[#EADFC8] px-2 text-[11px] font-semibold text-[#4F3D1C]"><Hourglass size={11} /> VIP-Probezeit · {Math.ceil(vip / 3600000)} h</span>}
         </div>
         {m ? (
           <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold ${m.status === 'pending' ? 'glass-ph' : 'bg-white text-[#181A1D]'}`}>
@@ -4842,6 +4845,7 @@ function ClubSheet() {
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState(false);
   const [del, setDel] = useState(false);
+  const { led } = useXp();
   const open = !!hub.openId && !!c;
   const cid = c ? c.id : '';
   useEffect(() => { setBanner(false); setDel(false); }, [cid]);
@@ -4869,11 +4873,13 @@ function ClubSheet() {
   const officialLabel = c.web ? (/fitx\.de/i.test(c.web) ? 'Kursplan öffnen ↗' : 'Offiziell beim Veranstalter anmelden ↗') : `@${c.ig} auf Instagram ↗`;
   const act = (fn) => async () => { if (busy) return; setBusy(true); try { await fn(); } catch { /* Hinweis kam per notify */ } finally { setBusy(false); } };
   const gate = clubGate(c.desc);
+  const vipLeft = Math.max(0, vipUntil(led, c.id) - Date.now());
   const doJoin = act(async () => {
-    if (gate && !owner && !ext) {
+    if (gate && !owner && !ext && !vipLeft) {
       const g = gateCheck(gate, tr, profile);
       Analytics.track(EV.CLUB_GATE_CHECKED, { type: gate.type, ok: g.ok });
-      Scenes.play({ type: 'gate', club: c.name, ask, ...g });
+      const onVip = () => (ask ? hub.join(c, 'pending').then(() => notify('Anfrage gesendet · VIP-Probezeit läuft', Send)) : hub.join(c, 'accepted').then(() => fx.sync()));
+      Scenes.play({ type: 'gate', club: c.name, ask, ...g, gtype: gate.type, clubId: c.id, onVip });
       if (!g.ok) return;
     }
     if (ext) { await hub.join(c, 'accepted'); setBanner(true); fx.sync(); notify('Du bist dabei', CircleCheck); }
@@ -4903,6 +4909,7 @@ function ClubSheet() {
       footer={(
         <div className="flex flex-col gap-2 px-4 pt-2">
           {gate && !owner && !isIn && <p className="flex items-center gap-2 rounded-[18px] bg-[#F1EEE7] px-3.5 py-2.5 text-[13px] text-[#3D4148]"><Lock size={14} className="shrink-0 text-[#5E6168]" /><span><span className="font-semibold">Türsteher</span> · {gateLabel(gate)}</span></p>}
+          {gate && vipLeft > 0 && <p className="tnum flex items-center gap-2 rounded-[18px] bg-[#EADFC8] px-3.5 py-2.5 text-[13px] text-[#4F3D1C]"><Hourglass size={14} className="shrink-0" /><span><span className="font-semibold">VIP-Probezeit · noch {Math.ceil(vipLeft / 3600000)} Std.</span> · Ziel: {gateLabel(gate)}</span></p>}
           {primary}
           {(link || share) && <div className="flex gap-2">{link}{share}</div>}
           {owner ? (
@@ -6047,9 +6054,10 @@ function ProposalCard({ m, partner, onAccept }) {
 }
 
 function ChatView({ id, bodyRef, pact = false }) {
-  const { data, profile, acceptProposal, typing, openPass, sessions } = useApp();
+  const { uid, data, profile, acceptProposal, typing, openPass, sessions } = useApp();
   const p = byId(id);
   const msgs = data.chats[id] || [];
+  const pz = useMemo(() => xpLedger(uid).filter((e) => e.k === 'pulse' && e.peer === id).pop(), [uid, id]);
   const c = compat(profile, p);
   const isTyping = !!typing[id];
   useEffect(() => { const el = bodyRef.current; if (el) requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; }); }, [msgs.length, isTyping, bodyRef]);
@@ -6067,6 +6075,8 @@ function ChatView({ id, bodyRef, pact = false }) {
         <Avatar src={p.photos[0]} name={p.name} size={64} />
         <p className="mt-2 flex items-center gap-1.5 text-[16px] font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}{p.human && <HumanCheck size={15} />}</p>
         <p className="text-[12.5px] text-[#686C72]">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
+        {pz ? <p className="tnum mt-2 inline-flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F3D1C]"><Zap size={12} /> Mit {Math.abs(pz.amt)} XP Priorität gesendet</p>
+          : p.pulseYou ? <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F3D1C]"><Zap size={12} /> Hat dir einen Puls gesendet</p> : null}
       </div>
       {!msgs.length && <ActionFirst id={id} p={p} autoPact={pact} />}
       {msgs.map((m, i) => {
@@ -6308,7 +6318,7 @@ function GateBarrier({ ok, reduce }) {
 
 function SceneHost() {
   const layer = useContext(LayerCtx); const reduce = useReducedMotion();
-  const { uid, data, openLive } = useApp();
+  const { uid, data, openLive } = useApp(); const { xp, spend } = useXp();
   const [sc, setSc] = useState(null);
   useEffect(() => Scenes.on((x) => { sceneSeq += 1; setSc({ ...x, k: sceneSeq }); }), []);
   const acts = data && data.activities;
@@ -6323,15 +6333,22 @@ function SceneHost() {
     if (!sc) return undefined;
     const gate = sc.type === 'gate';
     const hz = setTimeout(() => {
-      if (gate) { if (sc.ok) Haptics.success(); else Haptics.error(); } else if (sc.type === 'seal') Haptics.impact(); else if (sc.type === 'glow') Haptics.success(); else Haptics.tap();
-    }, reduce || sc.type === 'drink' ? 0 : gate ? (sc.ok ? 700 : 250) : sc.type === 'seal' ? 380 : 520);
-    const dur = sc.type === 'drink' ? 1900 : sc.type === 'seal' ? 1950 : gate ? (sc.ok ? 1700 : 0) : 1850; // abgewiesen: bleibt stehen (CTA)
+      if (gate) { if (sc.ok) Haptics.success(); else Haptics.error(); } else if (sc.type === 'seal' || sc.type === 'puls') Haptics.impact(); else if (sc.type === 'glow') Haptics.success(); else Haptics.tap();
+    }, reduce || sc.type === 'drink' || sc.type === 'puls' ? 0 : gate ? (sc.ok ? 700 : 250) : sc.type === 'seal' ? 380 : 520);
+    const dur = sc.type === 'drink' ? 1900 : sc.type === 'puls' ? 1900 : sc.type === 'seal' ? 1950 : gate ? (sc.ok ? (sc.vip ? 2600 : 1700) : 0) : 1850; // abgewiesen: bleibt stehen (CTA)
     const t = dur ? setTimeout(() => setSc(null), dur) : 0;
     return () => { clearTimeout(hz); clearTimeout(t); };
   }, [sc, reduce]);
   if (!layer) return null;
   const close = () => setSc(null);
   const d = (v) => (reduce ? 0 : v);
+  const vipGo = () => {
+    if (!sc || !sc.clubId) return;
+    if (!spend(VIP_COST, { k: 'vip', club: sc.clubId, until: Date.now() + 48 * 3600000 })) { Haptics.error(); return; }
+    Analytics.track(EV.CLUB_VIP_PASS_USED, { type: sc.gtype || 'none' });
+    const go = sc.onVip; sceneSeq += 1; setSc({ ...sc, ok: true, vip: true, k: sceneSeq });
+    if (typeof go === 'function') Promise.resolve().then(go).catch(() => {});
+  };
   const glass = { background: 'rgba(247,246,242,.62)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' };
   return createPortal(
     <AnimatePresence>
@@ -6363,14 +6380,29 @@ function SceneHost() {
           {sc.who && <motion.p className="mt-1 text-[12.5px] text-[#686C72]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.75) }}>Startet, sobald {sc.who} gegenzeichnet</motion.p>}
         </motion.div>
       )}
+      {sc && sc.type === 'puls' && (
+        <motion.div key={sc.k} role="status" aria-live="polite" onClick={close} className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center overflow-hidden px-8 text-center" style={glass}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
+          <div className="relative flex h-[120px] w-[120px] items-center justify-center">
+            {!reduce && [0, 0.2, 0.4].map((dl, i) => (
+              <motion.span key={dl} aria-hidden className="absolute inset-0 rounded-full" style={{ border: `2px solid ${i === 1 ? '#C9A962' : '#8FA486'}` }}
+                initial={{ scale: 0.4, opacity: 0.9 }} animate={{ scale: 3.2, opacity: 0 }} transition={{ delay: dl, duration: 1.2, ease: [0.2, 0.7, 0.3, 1] }} />
+            ))}
+            <motion.span className="relative flex h-[84px] w-[84px] items-center justify-center rounded-full text-[#181A1D]" style={{ background: 'radial-gradient(circle at 35% 30%, #EADFC8, #C9A962 58%, #8FA486)' }}
+              initial={{ scale: reduce ? 1 : 0.5 }} animate={{ scale: reduce ? 1 : [0.5, 1.12, 1] }} transition={{ duration: 0.55, ease: EASE }}><Zap size={34} /></motion.span>
+          </div>
+          <motion.p className="serif mt-8 text-[34px] leading-[1.08]" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.35), duration: 0.5, ease: EASE }}>Direkter Puls gesendet</motion.p>
+          <motion.p className="tnum mt-2 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.5) }}>{sc.price} XP eingesetzt · Du stehst ganz oben{sc.name ? ` bei ${sc.name}` : ''}</motion.p>
+        </motion.div>
+      )}
       {sc && sc.type === 'gate' && (
         <motion.div key={sc.k} role={sc.ok ? 'status' : 'alertdialog'} aria-live="assertive" aria-label={sc.ok ? 'Zutritt gewährt' : 'Kein Zutritt'} onClick={close}
           className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center px-8 text-center" style={glass}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
           <GateBarrier ok={sc.ok} reduce={reduce} />
           <motion.p className={`mt-6 text-[12px] font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-[#5E7158]' : 'text-[#686C72]'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
-          <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok ? 'text-[38px]' : 'text-[28px]'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
-          <motion.p className="mt-2 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.7) }}>{sc.ok ? (sc.ask ? 'Deine Anfrage geht jetzt an den Club' : 'Willkommen im Club') : sc.meta}</motion.p>
+          <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok && !sc.vip ? 'text-[38px]' : sc.vip ? 'text-[32px]' : 'text-[28px]'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.vip ? 'VIP-Probezeit aktiv' : sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
+          <motion.p className="mt-2 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.7) }}>{sc.vip ? `48h · ${sc.gtype === 'km' ? 'Hol dir die fehlenden km' : 'Erfüll das Ziel in der Zeit'}` : sc.ok ? (sc.ask ? 'Deine Anfrage geht jetzt an den Club' : 'Willkommen im Club') : sc.meta}</motion.p>
           {!sc.ok && (
             <motion.div className="mt-5 w-full max-w-[290px]" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.8), duration: 0.5, ease: EASE }}>
               <div className="h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(num0(sc.progress), 0, 1) * 100)}>
@@ -6378,6 +6410,12 @@ function SceneHost() {
               </div>
               <p className="tnum mt-1.5 text-right text-[12px] text-[#686C72]">{Math.round(clamp(num0(sc.progress), 0, 1) * 100)} % geschafft</p>
               <Press onClick={() => { close(); openLive(); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
+              {sc.clubId && (
+                <>
+                  <Press onClick={vipGo} disabled={xp < VIP_COST} className="tnum mt-2 flex h-[48px] w-full items-center justify-center gap-1.5 rounded-full bg-[#EADFC8] px-3 text-[13.5px] font-semibold text-[#4F3D1C] disabled:opacity-50"><Ticket size={15} /> Mit {VIP_COST} XP VIP-Einlass (48h Probezeit)</Press>
+                  {xp < VIP_COST && <p className="tnum mt-1 text-[12px] text-[#686C72]">Noch {VIP_COST - xp} XP nötig</p>}
+                </>
+              )}
               <button type="button" onClick={close} className="tap mt-1 h-[40px] w-full text-[13.5px] font-semibold text-[#5E6168]">Später</button>
             </motion.div>
           )}
@@ -6583,7 +6621,7 @@ function dailyProfiles(profile, data, now = Date.now()) {
     .map((p) => { const c = compat(profile, p).score; return { p, c, s: sweatOf(p, c, now).score }; })
     .sort((a, b) => b.s - a.s || b.c - a.c || num0(a.p.dist) - num0(b.p.dist)).map((x) => x.p); // Sweat-Rank statt Pay-to-Win
   let todays = fits.slice(0, 4);
-  const mutual = fits.find((p) => p.likesYou);
+  const mutual = fits.find((p) => p.pulseYou) || fits.find((p) => p.likesYou); // Puls zuerst
   if (mutual && !todays.includes(mutual)) todays = [todays[0], mutual, ...todays.slice(1, 3)].filter(Boolean);
   const done = (p) => (likes[p.id] && likes[p.id].day === key) || (passes[p.id] && passes[p.id].day === key);
   return { todays, remaining: todays.filter((p) => !done(p)), total: fits.length, filters: f };
@@ -6832,8 +6870,178 @@ function EmptyDay({ total, onFilters, onFriends }) {
   );
 }
 
+/* ── Scout-XP: ein lokales Wallet. Verdient (abgeleitet): Training, Tages-Puls, Pact-Tipps · Ausgaben & Gewinne: Ledger in localStorage ── */
+const XP_KEY = (uid) => `cadence.v2.xp.${uid || 'local'}`;
+const XP_TIPS = (uid) => `cadence.v2.xptips.${uid || 'local'}`;
+const XP_SNAP = (uid) => `cadence.v2.xpsnap.${uid || 'local'}`;
+const VIP_COST = 120;
+const XpBus = (() => { const l = new Set(); let v = 0; return { ping: () => { v += 1; l.forEach((f) => f(v)); }, on: (f) => { l.add(f); return () => { l.delete(f); }; } }; })();
+const lsJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
+const xpLedger = (uid) => { const v = lsJson(XP_KEY(uid), []); return Array.isArray(v) ? v.filter((e) => e && typeof e.k === 'string' && Number.isFinite(e.amt)) : []; };
+const xpOfAct = (a) => (a && (num0(a.min) >= 10 || num0(a.km) >= 1) ? Math.min(30, 10 + Math.round(num0(a.km))) : 0);
+const setTipCount = (uid, n) => { try { localStorage.setItem(XP_TIPS(uid), String(Math.max(0, Math.floor(num0(n))))); } catch { /* privater Modus */ } XpBus.ping(); };
+function xpBalance(uid, acts, led = xpLedger(uid)) {
+  const earned = (acts || []).reduce((s, a) => s + xpOfAct(a), 0) + readRest(uid).length * 15 + Math.max(0, Math.floor(num0(lsJson(XP_TIPS(uid), 0)))) * 10;
+  const v = earned + led.reduce((s, e) => s + e.amt, 0);
+  return Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0;
+}
+const xpAdd = (uid, e) => { const l = [...xpLedger(uid), { ...e, at: Date.now() }].slice(-2000); try { localStorage.setItem(XP_KEY(uid), JSON.stringify(l)); } catch { return false; } XpBus.ping(); return true; };
+const vipUntil = (led, cid) => led.reduce((m, e) => (e.k === 'vip' && e.club === cid && num0(e.until) > m ? num0(e.until) : m), 0);
+function useXp() {
+  const { uid, data } = useApp(); const acts = data && data.activities;
+  const [v, setV] = useState(0);
+  useEffect(() => XpBus.on(setV), []);
+  const led = useMemo(() => xpLedger(uid), [uid, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const xp = useMemo(() => xpBalance(uid, acts, led), [uid, acts, led]);
+  const spend = useCallback((amt, e) => (xpBalance(uid, acts) >= amt ? xpAdd(uid, { ...e, amt: -amt }) : false), [uid, acts]);
+  return { xp, led, spend };
+}
+/* Wetten auflösen ohne Server-Ergebnis: Schnappschuss bei jedem Laden. „Zieht durch“ gewinnt, sobald das Ziel sichtbar erreicht ist;
+   nach Ablauf zählt nur ein Schnappschuss aus den letzten 2 Std. – sonst gibt es den Einsatz zurück. */
+function settleStakes(uid, list, now = Date.now()) {
+  const led = xpLedger(uid); const closed = new Set(led.filter((e) => e.k === 'settle').map((e) => e.key));
+  const open = led.filter((e) => e.k === 'stake' && !closed.has(e.key)); if (!open.length) return;
+  const snaps = lsJson(XP_SNAP(uid), {}) || {};
+  list.forEach((s) => { if (open.some((e) => e.key === s.key)) snaps[s.key] = { at: now, have: num0(s.done[s.type]), target: num0(s.target) }; });
+  open.forEach((e) => {
+    const sn = snaps[e.key]; const reached = !!sn && sn.target > 0 && sn.have >= sn.target; const ends = num0(e.ends);
+    let res = null;
+    if (e.vote === 'pass' && reached) res = 'win';
+    else if (now > ends) res = sn && sn.at >= ends - 2 * 3600000 ? ((reached ? 'pass' : 'fail') === e.vote ? 'win' : 'lost') : 'refund';
+    if (!res) return;
+    xpAdd(uid, { k: 'settle', key: e.key, res, amt: res === 'win' ? num0(e.win) : res === 'refund' ? Math.abs(e.amt) : 0 });
+    delete snaps[e.key];
+  });
+  try { localStorage.setItem(XP_SNAP(uid), JSON.stringify(snaps)); } catch { /* privater Modus */ }
+}
+function XpChip({ className = '' }) {
+  const { xp } = useXp(); const reduce = useReducedMotion();
+  const mv = useMotionValue(xp); const txt = useTransform(mv, (x) => String(Math.max(0, Math.round(num0(x)))));
+  const prev = useRef(xp); const born = useRef(Date.now()); const [delta, setDelta] = useState(null);
+  useEffect(() => {
+    const d = xp - prev.current; prev.current = xp;
+    if (!d) return undefined;
+    if (Date.now() - born.current > 1500) setDelta({ d, k: Date.now() });
+    if (reduce) { mv.set(xp); return undefined; }
+    const c = animate(mv, xp, { duration: Math.min(1.2, 0.45 + Math.abs(d) / 250), ease: EASE });
+    return () => c.stop();
+  }, [xp, reduce, mv]);
+  return (
+    <span role="status" aria-label={`${xp} Scout-XP`} className={`tnum relative inline-flex h-[30px] shrink-0 items-center gap-1 rounded-full bg-[#D3DCCB] px-3 text-[12.5px] font-semibold text-[#3F5239] ${className}`}>
+      <Zap size={13} aria-hidden /><motion.span aria-hidden>{txt}</motion.span><span aria-hidden>XP</span>
+      <AnimatePresence>
+        {delta && (
+          <motion.span key={delta.k} aria-hidden className={`pointer-events-none absolute -top-1 right-2 text-[12.5px] font-bold ${delta.d > 0 ? 'text-[#5E7158]' : 'text-[#874A2E]'}`}
+            initial={{ y: 0, opacity: 0 }} animate={{ y: reduce ? 0 : -26, opacity: [0, 1, 0] }} transition={{ duration: 1.2, ease: EASE }} onAnimationComplete={() => setDelta(null)}>
+            {delta.d > 0 ? `+${delta.d}` : `−${Math.abs(delta.d)}`}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+/* Nachfrage-Puls: Preis aus Aktivität, Rang & Live-Energie (Sweat-Rank) – bewusst NICHT aus Likes */
+const PULS_TIERS = [
+  { id: 'normal', lo: 0, hi: 35, min: 50, max: 70, name: 'Normale Nachfrage', label: 'Normal', bg: '#F3F1EC', fg: '#3D4148' },
+  { id: 'gefragt', lo: 35, hi: 60, min: 100, max: 140, name: 'Gefragt', label: '↗ Gefragt', bg: '#D3DCCB', fg: '#3F5239' },
+  { id: 'hoch', lo: 60, hi: 85, min: 160, max: 210, name: 'Hohe Nachfrage', label: '⚡ Hohe Nachfrage', bg: '#EADFC8', fg: '#5A4520' },
+  { id: 'top', lo: 85, hi: 120, min: 240, max: 300, name: 'Extrem gefragt', label: '✦ Extrem gefragt', bg: '#181A1D', fg: '#E3CC94' },
+];
+function pulsPrice(p, c, now = Date.now()) {
+  const s = sweatOf(p, c, now);
+  const T = [...PULS_TIERS].reverse().find((t) => s.score >= t.lo) || PULS_TIERS[0];
+  const f = clamp((s.score - T.lo) / (T.hi - T.lo), 0, 1);
+  const raw = Math.round((T.min + f * (T.max - T.min)) / 5) * 5;
+  const price = Number.isFinite(raw) ? raw : 50;
+  const TN = s.tier && INDEX_TIERS.find((t) => t.id === s.tier);
+  const parts = [s.live && 'Live-Energie', s.fresh && 'aktiv in 48 h', s.km > 0 && `${de(s.km)} km/Woche`, TN && `Rang ${TN.name.charAt(0)}${TN.name.slice(1).toLowerCase()}`, `${num0(c)} % Match`].filter(Boolean);
+  return { price, T, parts };
+}
+function PulsBar({ p, me, now, onSent, onLive, onTips }) {
+  const { xp, spend } = useXp(); const reduce = useReducedMotion();
+  const q = useMemo(() => pulsPrice(p, compat(me, p).score, now), [p, me, now]);
+  const [hint, setHint] = useState(false); const [info, setInfo] = useState(false); const [hold, setHold] = useState(false);
+  const t = useRef(0);
+  useEffect(() => { setHint(false); setInfo(false); }, [p.id]);
+  useEffect(() => () => clearTimeout(t.current), []);
+  const enough = xp >= q.price; const miss = Math.max(0, q.price - xp);
+  const short = () => { setInfo(false); setHint(true); Haptics.error(); };
+  const fire = () => {
+    if (!spend(q.price, { k: 'pulse', peer: p.id })) { short(); return; }
+    Analytics.track(EV.XP_PULSE_SENT, { price: q.price, tier: q.T.id }); onSent(q);
+  };
+  const stop = () => { clearTimeout(t.current); setHold(false); };
+  const down = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!enough) { short(); return; }
+    setInfo(false); setHint(false); setHold(true); Haptics.micro(); clearTimeout(t.current);
+    t.current = setTimeout(() => { setHold(false); fire(); }, 600);
+  };
+  const key = (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (enough) fire(); else short(); };
+  const openInfo = () => { const nx = !info; setHint(false); setInfo(nx); if (nx) Analytics.track(EV.XP_DEMAND_INFO_OPENED, { tier: q.T.id, price: q.price }); };
+  return (
+    <div className="pointer-events-none absolute inset-x-0 z-[50] flex flex-col items-center gap-2 px-5" style={{ bottom: 'calc(var(--bot) + 158px)' }}>
+      <AnimatePresence>
+        {(hint || info) && (
+          <motion.div key={hint ? 'hint' : 'info'} role={hint ? 'alert' : 'dialog'} aria-label={hint ? 'Zu wenig XP' : `Warum genau ${q.price} XP?`}
+            initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}
+            className="chrome rim pointer-events-auto w-full max-w-[360px] rounded-[22px] p-3.5 text-[13px] leading-snug text-[#3D4148]">
+            {hint ? (
+              <>
+                <p><span className="font-semibold">{q.T.name} ({q.price} XP)</span> · Dir fehlen noch <span className="tnum font-semibold">{miss} XP</span> – lauf 1 Runde oder setz auf Pacts.</p>
+                <div className="mt-2.5 flex items-center gap-2">
+                  <Press onClick={() => { setHint(false); onLive(); }} className="ink flex h-[36px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Play size={14} /> Live-GPS</Press>
+                  <Press onClick={() => { setHint(false); onTips(); }} className="soft flex h-[36px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Target size={14} /> Pact-Tipp</Press>
+                  <button type="button" onClick={() => setHint(false)} aria-label="Schließen" className="tap ml-auto h-[36px] w-[36px] rounded-full text-[#8E9298]"><X size={15} className="mx-auto" /></button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold">Warum genau {q.price} XP?</p>
+                <dl className="tnum mt-1.5 space-y-0.5">
+                  <div className="flex justify-between"><dt>Basis</dt><dd>50 XP</dd></div>
+                  <div className="flex justify-between"><dt>Nachfrage & Aktivität</dt><dd>+{q.price - 50} XP</dd></div>
+                  <div className="flex justify-between border-t border-[rgba(24,26,29,.1)] pt-1 font-semibold"><dt>{q.T.name}</dt><dd>= {q.price} XP</dd></div>
+                </dl>
+                <p className="mt-2 text-[12px] text-[#5E6168]">Aus {q.parts.join(' · ')}. Berechnet aus Aktivität, Rang und Live-Energie – nicht aus Likes. Gleiche Regel für alle.</p>
+              </>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="pointer-events-auto flex items-center gap-2">
+        <button type="button" onPointerDown={down} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}
+          aria-label={`Puls an ${p.name} für ${q.price} XP senden – gedrückt halten`} aria-disabled={!enough}
+          className="relative flex h-[48px] select-none items-center gap-2 overflow-hidden rounded-full pl-4 pr-5 text-left shadow-[0_10px_24px_-14px_rgba(24,26,29,.5)]"
+          style={{ background: q.T.bg, color: q.T.fg, opacity: enough ? 1 : 0.75, touchAction: 'none', WebkitTouchCallout: 'none' }}>
+          <motion.span aria-hidden className="absolute inset-0 origin-left" style={{ background: q.T.id === 'top' ? 'rgba(227,204,148,.24)' : 'rgba(24,26,29,.1)' }}
+            initial={false} animate={{ scaleX: hold ? 1 : 0 }} transition={{ duration: hold && !reduce ? 0.6 : 0.15, ease: 'linear' }} />
+          <Zap size={17} className="relative" aria-hidden />
+          <span className="relative leading-tight">
+            <span className="tnum block text-[14.5px] font-semibold">Puls · {q.price} XP</span>
+            <span className="block text-[11.5px] opacity-80">{enough ? `${q.T.label} · halten` : `${q.T.label} · noch ${miss} XP`}</span>
+          </span>
+        </button>
+        <button type="button" onClick={openInfo} aria-expanded={info} aria-label={`Warum genau ${q.price} XP?`} className="chrome rim tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-[#5E6168]"><Info size={17} /></button>
+      </div>
+    </div>
+  );
+}
+function XpTipBanner() {
+  const [seen, setSeen] = useState(() => { try { return localStorage.getItem('cadence.v2.xptip') === '1'; } catch { return true; } });
+  if (seen) return null;
+  const close = () => { setSeen(true); try { localStorage.setItem('cadence.v2.xptip', '1'); } catch { /* privater Modus */ } };
+  return (
+    <div role="note" className="mb-4 flex items-start gap-3 rounded-[22px] bg-[#EADFC8] px-4 py-3 text-[#4F3D1C]">
+      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/50"><Zap size={16} /></span>
+      <p className="min-w-0 flex-1 text-[13px] leading-snug"><span className="font-semibold">Neu: Puls mit Scout-XP.</span> XP gibt es für Training (+10–30), Tages-Puls (+15) und Pact-Tipps (+10). Ein Puls setzt dich in den Anfragen ganz nach oben – der Preis hängt von Aktivität & Rang des Profils ab, nicht von Likes.</p>
+      <button type="button" onClick={close} aria-label="Tipp ausblenden" className="tap -mr-1 h-8 w-8 shrink-0 rounded-full"><X size={15} className="mx-auto" /></button>
+    </div>
+  );
+}
+
 function MatchesTab({ active }) {
-  const { profile, data, daily, like, pass, focusId, clearFocus, openUserActions, openFriends } = useApp();
+  const { profile, data, daily, like, pass, focusId, clearFocus, openUserActions, openFriends, openLive, setTab } = useApp();
   const [filters, setFilters] = useState(false);
   const actList = data && data.activities;
   const lastEnd = useMemo(() => lastActivityEnd(actList), [actList]);
@@ -6868,10 +7076,13 @@ function MatchesTab({ active }) {
   const after = (d) => { setDir(d); setFocus(null); requestAnimationFrame(() => scroller.current && scroller.current.scrollTo({ top: 0, behavior: 'smooth' })); };
   const doLike = (p, note, ctx) => { setBurst((b) => b + 1); like(p, note, ctx); after('like'); };
   const doPass = (p) => { Haptics.tap(); pass(p); after('skip'); };
+  const doPuls = (p, q) => { Scenes.play({ type: 'puls', price: q.price, name: firstName(p.name) }); like(p, `⚡ Puls · ${q.price} XP`); after('like'); };
+  const goTips = () => { setTab('home'); setTimeout(() => { const el = document.getElementById('pact-tipp'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 380); };
   return (
     <>
-      <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 244px)' }}>
+      <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 300px)' }}>
         <UnlockCard className="mb-5" />
+        <XpTipBanner />
         {glow ? (
           <div role="status" className="mb-4 flex items-center gap-3 rounded-[24px] bg-[#D3DCCB] px-4 py-3 text-[#5E7158]">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/55"><Zap size={17} /></span>
@@ -6889,7 +7100,7 @@ function MatchesTab({ active }) {
             </p>
             <h1 className="truncate text-[34px] font-bold leading-[1.05] tracking-[-0.035em]">{dating ? 'Matches' : 'Trainingspartner'}</h1>
           </div>
-          <div className="shrink-0 pb-0.5"><IconBtn label="Filter" onClick={() => setFilters(true)} tone="card"><SlidersHorizontal size={18} /></IconBtn></div>
+          <div className="flex shrink-0 items-center gap-2 pb-0.5"><XpChip /><IconBtn label="Filter" onClick={() => setFilters(true)} tone="card"><SlidersHorizontal size={18} /></IconBtn></div>
         </div>
         <div className="mt-4">
           <AnimatePresence mode="wait" custom={dir} initial={false}>
@@ -6915,7 +7126,7 @@ function MatchesTab({ active }) {
         )}
       </AnimatePresence>
       {!current && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 96px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.96) 28px, #F7F6F2)' }} />}
-      {current && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 182px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.97) 30px, #F7F6F2 44px)' }} />}
+      {current && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 226px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.97) 30px, #F7F6F2 44px)' }} />}
       {current && (
         <div className="pointer-events-none absolute inset-x-0 z-[50] flex items-center justify-between px-6" style={{ bottom: 'calc(var(--bot) + 88px)' }}>
           <Press scale={0.88} onClick={() => doPass(current)} aria-label={`${current.name} überspringen`} className="card rim pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full"><X size={24} /></Press>
@@ -6924,6 +7135,7 @@ function MatchesTab({ active }) {
           </Press>
         </div>
       )}
+      {current && active && <PulsBar p={current} me={profile} now={now} onSent={(q) => doPuls(current, q)} onLive={openLive} onTips={goTips} />}
       <FilterSheet open={filters} onClose={() => setFilters(false)} />
       <CommentSheet ctx={comment} dating={dating} onClose={() => setComment(null)} onSend={(text) => { const c = comment; setComment(null); doLike(c.profile, text, c); }} />
     </>
@@ -8476,13 +8688,14 @@ const tipLeft = (s) => {
 const tipEnds = (ends, now = Date.now()) => { const h = Math.max(0, Math.round((ends - now) / 3600000)); return h >= 48 ? `noch ${Math.round(h / 24)} Tage` : h >= 1 ? `noch ${h} Std.` : 'endet gleich'; };
 function PactTipFeed({ className = '' }) {
   const { uid, data, profile, notify } = useApp();
-  const [subs, setSubs] = useState(null); const [tips, setTips] = useState([]); const [comments, setComments] = useState([]); const [xp, setXp] = useState(0);
+  const [subs, setSubs] = useState(null); const [tips, setTips] = useState([]); const [comments, setComments] = useState([]);
+  const { xp, led, spend } = useXp();
   const load = useCallback(async () => {
     if (!CLOUD || !uid || typeof ds.publicPacts !== 'function') { setSubs([]); return; }
     try {
       const list = await ds.publicPacts(); const pids = [...new Set(list.map((x) => x.pid))];
       const [t, c, n] = await Promise.all([ds.pactTips(pids), ds.pactComments(pids), ds.myTipCount(uid)]);
-      setSubs(list); setTips(t); setComments(c); setXp(n * 10);
+      setSubs(list); setTips(t); setComments(c); setTipCount(uid, n); settleStakes(uid, list);
     } catch { setSubs((x) => x || []); }
   }, [uid]);
   useEffect(() => { load(); }, [load]);
@@ -8494,9 +8707,9 @@ function PactTipFeed({ className = '' }) {
     const prev = tipOf(sub.pid, sub.sid, uid); if (prev === v) return false;
     const before = tips;
     setTips((ts) => [...ts.filter((x) => !(x.pact_id === sub.pid && x.subject_id === sub.sid && x.user_id === uid)), { pact_id: sub.pid, subject_id: sub.sid, user_id: uid, vote: v }]);
-    if (!prev) setXp((x) => x + 10);
+    if (!prev) setTipCount(uid, num0(lsJson(XP_TIPS(uid), 0)) + 1);
     Analytics.track(EV.PACT_TIP, { vote: v, first: !prev });
-    try { await ds.tipPact(uid, sub.pid, sub.sid, v); } catch { setTips(before); if (!prev) setXp((x) => Math.max(0, x - 10)); notify('Tipp konnte nicht gespeichert werden', Info); return false; }
+    try { await ds.tipPact(uid, sub.pid, sub.sid, v); } catch { setTips(before); if (!prev) setTipCount(uid, num0(lsJson(XP_TIPS(uid), 0)) - 1); notify('Tipp konnte nicht gespeichert werden', Info); return false; }
     return !prev;
   };
   const send = async (sub, text) => {
@@ -8507,16 +8720,28 @@ function PactTipFeed({ className = '' }) {
       setComments((cs) => cs.filter((c) => c.id !== tmp.id)); notify(/rate limit/.test(String(e && e.message)) ? 'Kurz durchatmen – zu viele Kommentare in kurzer Zeit' : 'Kommentar konnte nicht gesendet werden', Info);
     }
   };
+  const stakeOf = (key) => {
+    const st = led.filter((e) => e.k === 'stake' && e.key === key).pop(); if (!st) return null;
+    const se = led.find((e) => e.k === 'settle' && e.key === key);
+    return { amt: Math.abs(st.amt), win: num0(st.win), vote: st.vote, res: se ? se.res : null };
+  };
+  const placeStake = (sub, amt) => {
+    const v = tipOf(sub.pid, sub.sid, uid); if (!v || sub.sid === uid || stakeOf(sub.key)) return false;
+    const win = amt >= 50 ? 115 : 45;
+    if (!spend(amt, { k: 'stake', key: sub.key, vote: v, win, ends: sub.ends })) { notify(`Dir fehlen noch ${Math.max(0, amt - xp)} XP`, Info); return false; }
+    Haptics.impact(); Analytics.track(EV.PACT_STAKE_PLACED, { amt, vote: v }); return true;
+  };
+  const oracle = (u) => (u === uid ? xp >= 150 : tips.filter((t) => t.user_id === u).length * 10 >= 150);
   const remove = async (c) => {
     const before = comments; setComments((cs) => cs.filter((x) => x.id !== c.id));
     try { await ds.deletePactComment(c.id); } catch { setComments(before); notify('Löschen hat nicht geklappt', Info); }
   };
   if (subs === null) return null;
   return (
-    <section className={className} aria-label="Pact-Tipp">
+    <section id="pact-tipp" className={className} aria-label="Pact-Tipp">
       <div className="flex items-end justify-between gap-3 px-5">
         <div className="min-w-0"><h2 className="text-[22px] font-bold tracking-[-0.025em]">Pact-Tipp</h2><p className="text-[13px] text-[#686C72]">Öffentliche Pacts · tipp mit, kommentier mit</p></div>
-        <span className="tnum mb-0.5 shrink-0 rounded-full bg-[#D3DCCB] px-3 py-1 text-[12px] font-semibold text-[#3F5239]">Scout-XP {xp}</span>
+        <XpChip className="mb-0.5" />
       </div>
       {!list.length ? (
         <div className="card mx-4 mt-3 rounded-[26px] p-4 text-[13.5px] leading-snug text-[#5E6168]">Gerade läuft kein öffentlicher Pact. Schalte beim nächsten Pact „Öffentlich tippen lassen“ ein – dann tippt die Community mit.</div>
@@ -8525,14 +8750,15 @@ function PactTipFeed({ className = '' }) {
           {list.map((sub) => (
             <TipCard key={sub.key} sub={sub} uid={uid} mine={tipOf(sub.pid, sub.sid, uid)} tips={tips.filter((t) => t.pact_id === sub.pid && t.subject_id === sub.sid)}
               comments={comments.filter((c) => c.pid === sub.pid && c.sid === sub.sid && !blocked[c.user])} voteOf={(user) => tipOf(sub.pid, sub.sid, user)}
-              onVote={(v) => vote(sub, v)} onSend={(t) => send(sub, t)} onDelete={remove} />
+              onVote={(v) => vote(sub, v)} onSend={(t) => send(sub, t)} onDelete={remove}
+              xp={xp} stake={stakeOf(sub.key)} onStake={(a) => placeStake(sub, a)} oracle={oracle} />
           ))}
         </div>
       )}
     </section>
   );
 }
-function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDelete }) {
+function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDelete, xp = 0, stake = null, onStake, oracle }) {
   const reduce = useReducedMotion();
   const ctl = { pass: useAnimationControls(), fail: useAnimationControls() };
   const [burst, setBurst] = useState(null); const [open, setOpen] = useState(false); const [text, setText] = useState('');
@@ -8549,6 +8775,9 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
     if (first) setBurst({ v, k: Date.now() });
   };
   const submit = (t) => { const v = String(t || '').trim(); if (!v) return; onSend(v); setText(''); setOpen(true); };
+  const [kick, setKick] = useState(null);
+  const doStake = (a) => { if (onStake && onStake(a)) setKick({ a, k: Date.now() }); };
+  const RES = { win: `Gewonnen · +${stake && stake.win} XP`, lost: `Einsatz verloren · ${stake && stake.amt} XP`, refund: `Einsatz erstattet · ${stake && stake.amt} XP` };
   return (
     <article className="card w-[88%] max-w-[360px] shrink-0 snap-center rounded-[28px] p-4">
       <div className="flex items-center gap-3">
@@ -8584,6 +8813,30 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
       <p className="tnum mt-1.5 flex justify-between text-[12px] text-[#686C72]">
         <span>{total ? `${pct} % · ${100 - pct} %` : self ? 'Das bist du – die Community tippt' : 'Sei der erste Tipp'}</span><span>{total} {total === 1 ? 'Stimme' : 'Stimmen'}</span>
       </p>
+      <AnimatePresence initial={false}>
+        {mine && !self && !stake && (
+          <motion.div key="stake" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: reduce ? 0 : 0.3, ease: EASE }} className="overflow-hidden">
+            <p className="mt-3 text-[12px] font-semibold text-[#5E6168]">XP auf „{TIP[mine].label}“ setzen?</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              {[[20, 45], [50, 115]].map(([a, w]) => (
+                <Press key={a} onClick={() => doStake(a)} disabled={xp < a} aria-label={`${a} XP setzen, möglicher Gewinn ${w} XP`}
+                  className="tnum flex h-[40px] items-center justify-center rounded-full bg-[#EADFC8] px-2 text-[12.5px] font-semibold text-[#4F3D1C] disabled:opacity-45">{a} XP setzen → {w} XP</Press>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {stake && (
+        <div className="relative mt-3">
+          <p className="tnum inline-flex rounded-full bg-[#EADFC8] px-3 py-1.5 text-[12px] font-semibold text-[#4F3D1C]">{stake.res ? RES[stake.res] : `Dein Einsatz: ${stake.amt} XP · mögl. Gewinn: ${stake.win} XP`}</p>
+          <AnimatePresence>
+            {kick && (
+              <motion.span key={kick.k} aria-hidden className="pointer-events-none absolute left-3 -top-1 text-[12.5px] font-bold text-[#874A2E]"
+                initial={{ y: 0, opacity: 0 }} animate={{ y: reduce ? 0 : -26, opacity: [0, 1, 0] }} transition={{ duration: 1, ease: EASE }} onAnimationComplete={() => setKick(null)}>−{kick.a}</motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="tap mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-[#3D4148]">
         <MessageCircle size={15} /> {comments.length} {comments.length === 1 ? 'Kommentar' : 'Kommentare'}<ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -8599,6 +8852,7 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
                       <span className="mt-[6px] h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: v ? TIP[v].on : '#D5D2CB' }} aria-hidden />
                       <span className="min-w-0 flex-1">
                         <span className="text-[12.5px] font-semibold">{c.user === uid ? 'Du' : c.name}</span>
+                        {oracle && oracle(c.user) && <span className="ml-1 inline-flex h-[17px] items-center rounded-full px-1.5 align-[1px] text-[10.5px] font-semibold text-[#4F3D1C]" style={{ background: 'linear-gradient(90deg,#EADFC8,#D3DCCB)' }}>Orakel</span>}
                         <span className="text-[11.5px] text-[#686C72]"> · {v ? `tippt „${TIP[v].label}“` : 'ohne Tipp'} · {agoStr(c.at)}</span>
                         <span className="block break-words text-[13.5px] leading-snug text-[#3D4148]">{c.body}</span>
                       </span>
@@ -8612,7 +8866,7 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="noscroll -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1">
+      <div className="mt-2 flex flex-wrap gap-1.5">
         {chips.map((t) => <Chip key={t} small onClick={() => submit(t)}>{t}</Chip>)}
       </div>
       <form className="mt-2 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
@@ -8653,7 +8907,7 @@ function DayPulseCard({ className = '' }) {
     clear(); const el = ref.current; if (el) el.classList.remove('holding');
     const next = [...rest.filter((x) => x !== today), today].slice(-120);
     try { localStorage.setItem(restKey(uid), JSON.stringify(next)); } catch { /* privater Modus */ }
-    setRest(next); setJust(true); Haptics.success(); Analytics.track(EV.DAY_PULSE, { streak: before + 1 });
+    setRest(next); setJust(true); Haptics.success(); XpBus.ping(); Analytics.track(EV.DAY_PULSE, { streak: before + 1 });
   };
   const down = (e) => {
     if (pulsed || capped || (e.pointerType === 'mouse' && e.button !== 0)) return;
