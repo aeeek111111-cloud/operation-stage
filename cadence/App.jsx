@@ -16,7 +16,7 @@
  *
  * Einbinden: <App /> in ein Projekt mit Tailwind (content muss diese Datei enthalten).
  */
-import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, memo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, memo, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, useMotionValue, useSpring, useTransform, animate, motionValue } from 'framer-motion';
 import qrcode from 'qrcode-generator';
@@ -5121,8 +5121,50 @@ function HomeHero({ fresh }) {
     </motion.section>
   );
 }
+/* ── „Dein 2. sportliches Ich“: räumlicher Zwilling im Index-Sheet (lazy – Home lädt ihn nicht) ── */
+const AthleticTwin5D = React.lazy(() => import('./src/components/AthleticTwin5D.jsx'));
+const capName = (n) => `${String(n || '').charAt(0)}${String(n || '').slice(1).toLowerCase()}`;
+function IndexTwin({ onStart }) {
+  const { uid, data, profile, training: tr, pacts } = useApp();
+  const layer = useContext(LayerCtx);
+  const acts = data && data.activities;
+  const idx = useMemo(() => calcAthleteIndex(acts, profile), [acts, profile]);
+  const T = tierOf(idx.score); const ti = TIER_IDS.indexOf(T.id); const NT = INDEX_TIERS[ti + 1] || null;
+  const avg = tr && tr.hasPace ? num0(tr.avgPace) : 0;
+  const nextKm = useMemo(() => { // kleinster GPS-Lauf heute, der den nächsten Rang freischaltet (echte Index-Formel)
+    if (!NT) return null;
+    const p = avg || num0(profile.pace) || 330; const base = Array.isArray(acts) ? acts : [];
+    for (let k = 0.5; k <= 60; k += 0.5) {
+      const sim = [...base, { id: 'sim', sport: 'run', start: Date.now() - 60000, km: k, min: (k * p) / 60, source: 'gps' }];
+      if (tierRank(tierOf(calcAthleteIndex(sim, profile).score).id) > ti) return k;
+    }
+    return null;
+  }, [acts, profile, ti, NT, avg]);
+  const twin = useMemo(() => {
+    const days = new Set((acts || []).map((a) => (a && Number.isFinite(+a.start) ? ymdOf(new Date(+a.start)) : null)).filter(Boolean));
+    const rest = new Set(readRest(uid)); const any = (i) => days.has(ymdBack(i)) || rest.has(ymdBack(i));
+    let streak = 0; for (let i = any(0) ? 0 : 1; i < 400 && any(i); i += 1) streak += 1;
+    let restDays7 = 0; for (let i = 0; i < 7; i += 1) if (rest.has(ymdBack(i)) && !days.has(ymdBack(i))) restDays7 += 1;
+    const list = (pacts && pacts.list) || []; const pa = list.find((x) => x.status === 'active') || null;
+    const other = pa ? (pa.creator === uid ? pa.opponent : pa.creator) : null;
+    const nextLine = !NT ? 'Höchster Rang erreicht.' : nextKm && nextKm <= 15 ? `Noch ${de(nextKm)} km mit GPS bis Rang ${capName(NT.name)}` : nextKm ? `Für ${capName(NT.name)} zählt jetzt Regelmäßigkeit – mehr aktive Tage & Wochen` : idx.gateHint ? `${capName(NT.name)}: ${idx.gateHint.replace(/^[A-Z]+:\s*/, '')}` : `Für ${capName(NT.name)} zählen jetzt aktive Tage & Wochen`;
+    return {
+      score: idx.score, tierId: T.id, tierName: capName(T.name), tierAccent: T.dark ? '#121314' : T.accent, nextTierName: NT ? capName(NT.name) : '', nextKm: nextKm && nextKm <= 15 ? nextKm : null, gateHint: idx.gateHint, nextLine,
+      pillars: idx.pillars, verifiedRatio: idx.verifiedRatio, gps30: idx.verified30, km30: idx.km30, activeWeeks12: idx.activeWeeks12, bestPace: idx.bestPace,
+      weekKm: tr ? tr.weekKm : 0, avgPace: avg, streak, restDays7, week7: [6, 5, 4, 3, 2, 1, 0].map((i) => days.has(ymdBack(i))),
+      pact: pa ? { vs: firstName((byId(other) || {}).name) || 'Freund:in' } : null,
+    };
+  }, [acts, uid, pacts, idx, T, NT, nextKm, tr, avg]);
+  return (
+    <div className="relative mb-3 h-[min(420px,56vh)] overflow-hidden rounded-[28px] shadow-[inset_0_0_0_1px_rgba(24,26,29,.06)]">
+      <Suspense fallback={<div className="h-full w-full bg-[#F6F5F0]" />}>
+        <AthleticTwin5D data={twin} portal={layer} mark={<Wordmark height={12} color="#A7ABB1" />} onStartRun={onStart} />
+      </Suspense>
+    </div>
+  );
+}
 function HomeBento() {
-  const { uid, data, profile, pacts } = useApp(); const reduce = useReducedMotion();
+  const { uid, data, profile, pacts, openLive } = useApp(); const reduce = useReducedMotion();
   const [sheet, setSheet] = useState(null);
   const acts = data && data.activities;
   const idx = useMemo(() => calcAthleteIndex(acts, profile), [acts, profile]);
@@ -5153,7 +5195,7 @@ function HomeBento() {
         </button>
       </div>
       <Sheet open={sheet === 'index'} onClose={() => setSheet(null)} title="Athleten-Index" subtitle="Rang aus echten Trainings" size="auto">
-        <div className="px-4 pb-4"><AthleteIndexCard watch /></div>
+        <div className="px-4 pb-4"><IndexTwin onStart={() => { setSheet(null); setTimeout(openLive, reduce ? 0 : 380); }} /><AthleteIndexCard watch /></div>
       </Sheet>
       <Sheet open={sheet === 'pacts'} onClose={() => setSheet(null)} title="Pacts" subtitle="Deine laufenden Duelle" size="auto">
         <div className="px-4 pb-4"><PactsCard /></div>
