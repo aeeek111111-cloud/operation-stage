@@ -4353,16 +4353,18 @@ function planPresets(profile) {
     { sport: 'walk', label: `${fmt(d)} · Spaziergang` },
   ];
 }
-function PulseCard() {
+function PulseCard({ hideEmpty = false, onEmpty, startEdit = false, onDone }) {
   const { uid, profile, pulse, friendIds, openChat, openFriends, peersVer } = useApp();
-  const [edit, setEdit] = useState(false); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState(startEdit); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
   const now = useNow(60000);
   const presets = useMemo(() => planPresets(profile), [profile, edit, now]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = pulse.pings.find((x) => x.uid === uid && x.kind === 'plan' && x.exp > now);
   const plans = useMemo(() => pulse.pings.filter((x) => x.kind === 'plan' && x.uid !== uid && x.exp > now && byId(x.uid)), [pulse.pings, uid, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const feed = useMemo(() => pulse.pings.filter((x) => x.kind === 'workout' && x.exp > now && (x.uid === uid || byId(x.uid))).slice(0, 8), [pulse.pings, uid, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!CLOUD) return null;
-  const set = async (p) => { if (busy) return; setBusy(true); const ok = await pulse.setPlan(p); setBusy(false); if (ok) { setEdit(false); setTxt(''); } };
+  const isEmpty = CLOUD && !mine && !plans.length && !feed.length;
+  useEffect(() => { if (onEmpty) onEmpty(isEmpty); }, [isEmpty]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!CLOUD || (hideEmpty && isEmpty && !edit)) return null;
+  const set = async (p) => { if (busy) return; setBusy(true); const ok = await pulse.setPlan(p); setBusy(false); if (ok) { setEdit(false); setTxt(''); if (onDone) onDone(); } };
   const main = profile.sports.find((s) => s !== 'strength' && s !== 'hybrid') || 'run';
   return (
     <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.1 }} className="card rim mx-4 mt-4 rounded-[30px] p-[18px]">
@@ -5020,95 +5022,54 @@ function ChallengeSheet({ open, onClose }) {
   );
 }
 
-/* ── Signature-Intro: Community-Vortex → Implosion → Lock-in (1× pro App-Start, Tap überspringt). Marke kommt ausschließlich aus brand.js ── */
+/* ── Signature-Intro: 0,8 s Alabaster-Ruhe (1× pro App-Start, Tap überspringt). Marke & Claim ausschließlich aus brand.js ── */
 const SPLASH_KEY = 'cadence.v2.splash';
-function MatchaCupIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M13.5 1.5 12 7" stroke="#5E7158" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M5.5 7h13l-1.4 13.2a2 2 0 0 1-2 1.8H8.9a2 2 0 0 1-2-1.8Z" fill="#E9EFE5" stroke="#8FA486" strokeWidth="1.2" />
-      <path d="M6.4 11.5h11.2l-.95 8.7a1.4 1.4 0 0 1-1.4 1.3H8.75a1.4 1.4 0 0 1-1.4-1.3Z" fill="#A9BD98" />
-      <rect x="9" y="13" width="2.6" height="2.6" rx=".6" fill="#fff" fillOpacity=".7" /><rect x="12.6" y="15.6" width="2.4" height="2.4" rx=".6" fill="#fff" fillOpacity=".6" />
-      <path d="M4.6 7h14.8" stroke="#8FA486" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-function BarrierIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3" y="13" width="4" height="9" rx="1" fill="#686C72" />
-      <g transform="rotate(-38 5 14)">
-        <rect x="5" y="12.6" width="17" height="2.8" rx="1.4" fill="#fff" stroke="#B08D5B" strokeWidth=".8" />
-        <path d="M8 12.6h2.4v2.8H8Zm4.8 0h2.4v2.8h-2.4Zm4.8 0H20v2.8h-2.4Z" fill="#C9775A" />
-      </g>
-      <circle cx="5" cy="14" r="1.6" fill="#3D4148" />
-    </svg>
-  );
-}
-const SPLASH_ITEMS = [
-  { k: 'cup', icon: MatchaCupIcon, bare: true }, { k: 'm', t: 'Matcha geht auf dich' }, { k: 'pace', t: '5:15 /km' }, { k: 'bar', icon: BarrierIcon, bare: true },
-  { k: 'zieh', t: 'Zieh durch!' }, { k: 'shoe', icon: Footprints, bare: true }, { k: 'tur', icon: Lock, t: 'Türsteher · Gold' }, { k: 'heart', icon: Heart, bare: true },
-  { k: 'route', icon: Navigation, t: '✓ GPS' },
-];
+const SPRING_EASE = [0.22, 1, 0.36, 1];
 function BrandSplash() {
   const layer = useContext(LayerCtx); const reduce = useReducedMotion();
   const [on, setOn] = useState(() => { try { if (sessionStorage.getItem(SPLASH_KEY)) return false; sessionStorage.setItem(SPLASH_KEY, '1'); return true; } catch { return false; } });
-  useEffect(() => { if (!on) return undefined; const t = setTimeout(() => setOn(false), reduce ? 700 : 1400); return () => clearTimeout(t); }, [on, reduce]);
+  useEffect(() => { if (!on) return undefined; const t = setTimeout(() => setOn(false), reduce ? 500 : 800); return () => clearTimeout(t); }, [on, reduce]);
   if (!layer) return null;
-  const n = SPLASH_ITEMS.length;
   return createPortal(
     <AnimatePresence>
       {on && (
         <motion.div key="splash" role="presentation" onClick={() => setOn(false)} className="pointer-events-auto absolute inset-0 z-[140] flex items-center justify-center overflow-hidden"
-          style={{ background: '#F7F6F2' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4, ease: EASE } }}>
-          {/* Phase 0–1,4 s: weicher, drehender Matcha-/Sand-Lichtwirbel */}
-          <motion.span aria-hidden className="absolute h-[760px] w-[760px] rounded-full"
-            style={{ background: 'conic-gradient(from 0deg, rgba(211,220,203,0) 0deg, rgba(169,189,152,.55) 70deg, rgba(247,246,242,0) 140deg, rgba(234,223,200,.6) 200deg, rgba(247,246,242,0) 270deg, rgba(211,220,203,.5) 330deg, rgba(211,220,203,0) 360deg)', filter: 'blur(38px)', willChange: 'transform' }}
-            initial={{ rotate: 0, scale: 1.05, opacity: 0.9 }} animate={reduce ? { opacity: 0.6 } : { rotate: 210, scale: 0.72, opacity: [0.9, 1, 0.55] }} transition={{ duration: 1.4, ease: [0.4, 0, 0.2, 1] }} />
-          <span aria-hidden className="absolute h-[420px] w-[420px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(247,246,242,.95) 0%, rgba(247,246,242,.6) 38%, rgba(247,246,242,0) 70%)' }} />
-          {/* Phase 1 (0–0,55 s): Easter-Eggs ziehen von weit außen spiralförmig ins Zentrum – Logo noch unsichtbar */}
-          {!reduce && SPLASH_ITEMS.map((it, i) => {
-            const a = (i / n) * Math.PI * 2 - Math.PI / 2; const R = [250, 175, 95, 0]; const turn = [0, 0.75, 1.5, 2.2];
-            const xs = R.map((r, k) => Math.cos(a + turn[k]) * r); const ys = R.map((r, k) => Math.sin(a + turn[k]) * r * 1.3);
-            const I = it.icon;
-            return (
-              <motion.span key={it.k} aria-hidden
-                className={`absolute flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white text-[12.5px] font-semibold text-[#3D4148] shadow-[0_6px_18px_-8px_rgba(24,26,29,.35)] ${it.bare ? 'h-[38px] w-[38px] justify-center' : 'h-[34px] px-3'}`}
-                style={{ willChange: 'transform, opacity' }}
-                initial={{ x: xs[0], y: ys[0], opacity: 0, scale: 1 }}
-                animate={{ x: xs, y: ys, opacity: [0, 1, 1, 0], scale: [1, 0.9, 0.6, 0.2], rotate: [0, -10, -20, -32] }}
-                transition={{ duration: 0.55 - i * 0.012, delay: i * 0.012, ease: [0.5, 0, 0.75, 0.6], times: [0, 0.38, 0.72, 1] }}>
-                {I && <I size={it.bare ? 19 : 13} className={it.k === 'heart' ? 'text-[#C9775A]' : 'text-[#5E7158]'} />}{it.t}
-              </motion.span>
-            );
-          })}
-          {/* Phase 2 (0,55–0,95 s): Implosion → Matcha-/Gold-Halo */}
-          {!reduce && <motion.span aria-hidden className="absolute h-[140px] w-[140px] rounded-full" style={{ border: '2px solid rgba(201,169,98,.7)', boxShadow: '0 0 46px rgba(143,164,134,.6), inset 0 0 30px rgba(234,223,200,.7)', willChange: 'transform, opacity' }}
-            initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: [0.2, 2.4], opacity: [0, 0.9, 0] }} transition={{ delay: 0.55, duration: 0.6, ease: 'easeOut' }} />}
-          {!reduce && <motion.span aria-hidden className="absolute h-[220px] w-[220px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(234,223,200,.9) 0%, rgba(211,220,203,.55) 45%, rgba(211,220,203,0) 72%)' }}
-            initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: [0.3, 1.15, 1], opacity: [0, 1, 0.55] }} transition={{ delay: 0.5, duration: 0.5, ease: EASE }} />}
-          {/* Phase 2–3: Marke poppt auf, Claim rastet ein */}
+          style={{ background: '#F7F6F2' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.38, ease: SPRING_EASE } }}>
+          <motion.span aria-hidden className="absolute h-[340px] w-[340px] rounded-full"
+            style={{ background: 'radial-gradient(circle, rgba(211,220,203,.55) 0%, rgba(234,223,200,.35) 42%, rgba(247,246,242,0) 70%)', willChange: 'transform, opacity' }}
+            initial={{ scale: reduce ? 1 : 0.9, opacity: 0 }} animate={reduce ? { opacity: 0.8 } : { scale: [0.9, 1.04, 1], opacity: [0, 0.9, 0.75] }} transition={{ duration: 0.8, ease: SPRING_EASE }} />
           <div className="relative flex flex-col items-center">
-            <motion.div initial={{ scale: reduce ? 1 : 0.75, opacity: 0 }} animate={{ scale: reduce ? 1 : [0.82, 1], opacity: 1 }}
-              transition={reduce ? { duration: 0.2 } : { delay: 0.55, scale: { delay: 0.55, type: 'spring', stiffness: 360, damping: 16 }, opacity: { delay: 0.55, duration: 0.15 } }}>
-              <Wordmark height={44} />
+            <motion.div initial={{ opacity: 0, y: reduce ? 0 : 10, scale: reduce ? 1 : 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: reduce ? 0.2 : 0.6, ease: SPRING_EASE }}>
+              <Wordmark height={40} />
             </motion.div>
-            <motion.p className="serif mt-5 max-w-[260px] text-center text-[18px] leading-snug text-[#3D4148]" initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: reduce ? 0.1 : 0.95, duration: 0.3, ease: EASE }}>
+            <motion.p className="serif mt-4 max-w-[260px] text-center text-[18px] leading-snug text-[#3D4148]" initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: reduce ? 0.05 : 0.16, duration: reduce ? 0.2 : 0.55, ease: SPRING_EASE }}>
               {(BRAND.TAGLINE_LINES || [BRAND.TAGLINE]).map((l) => <span key={l} className="block">{l}</span>)}
             </motion.p>
           </div>
-          {/* Phase 3: max. 2 ruhige Easter-Egg-Pills mit großem Abstand zum Logo */}
-          {!reduce && (<>
-            <motion.span aria-hidden className="absolute flex items-center gap-1 rounded-full border border-[#D3DCCB] bg-white/80 px-2.5 py-1 text-[11.5px] font-semibold text-[#3F5239]"
-              initial={{ x: 118, y: -104, opacity: 0, scale: 0.8 }} animate={{ x: 118, y: -104, opacity: 1, scale: 1 }} transition={{ delay: 0.98, duration: 0.3, ease: EASE }}><Check size={12} /> GPS</motion.span>
-            <motion.span aria-hidden className="absolute flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white/80"
-              initial={{ x: -126, y: -92, opacity: 0, scale: 0.8 }} animate={{ x: -126, y: -92, opacity: 1, scale: 1 }} transition={{ delay: 1.02, duration: 0.3, ease: EASE }}><MatchaCupIcon size={22} /></motion.span>
-          </>)}
         </motion.div>
       )}
     </AnimatePresence>,
     layer,
+  );
+}
+
+/* ── Community: leere Bereiche ruhig in EINER Karte bündeln ── */
+function QuietCard({ rows }) {
+  if (!rows.length) return null;
+  return (
+    <section className="card rim rounded-[24px] px-4 py-1" aria-label="Noch ruhig in deiner Nähe">
+      {rows.map((r) => {
+        const I = r.icon;
+        return (
+          <div key={r.k} className="flex items-center gap-3 border-t hair py-2.5 first:border-t-0">
+            <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#5E7158]"><I size={15} /></span>
+            <span className="min-w-0 flex-1 truncate text-[13.5px] text-[#5E6168]">{r.t}</span>
+            <Press onClick={r.on} className="soft flex h-[32px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold"><Plus size={13} /> {r.b}</Press>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -5186,10 +5147,10 @@ function HomeBento() {
           )}
         </button>
       </div>
-      <Sheet open={sheet === 'index'} onClose={() => setSheet(null)} title="Athleten-Index" subtitle="Rang aus echten Trainings">
+      <Sheet open={sheet === 'index'} onClose={() => setSheet(null)} title="Athleten-Index" subtitle="Rang aus echten Trainings" size="auto">
         <div className="px-4 pb-4"><AthleteIndexCard watch /></div>
       </Sheet>
-      <Sheet open={sheet === 'pacts'} onClose={() => setSheet(null)} title="Pacts" subtitle="Deine laufenden Duelle">
+      <Sheet open={sheet === 'pacts'} onClose={() => setSheet(null)} title="Pacts" subtitle="Deine laufenden Duelle" size="auto">
         <div className="px-4 pb-4"><PactsCard /></div>
       </Sheet>
       <PactSheet open={sheet === 'new'} onClose={() => setSheet(null)} />
@@ -5202,7 +5163,7 @@ function MatchTeaser({ onOpen }) {
   const { profile } = useApp();
   return (
     <section className="relative mt-4 h-[460px] overflow-hidden rounded-[32px] bg-[#E6E2DA]" aria-label="Matches freischalten">
-      <div className="absolute -inset-4 blur-[7px]"><Photo id={P.sunsetRun} className="absolute inset-0" /></div>
+      <div className="absolute -inset-5" style={{ filter: 'blur(8px) saturate(1.08)', transform: 'translateZ(0)' }}><Photo id={typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`} eager pos="50% 40%" className="absolute inset-0" /></div>
       <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(247,246,242,.05) 25%, rgba(24,26,29,.35) 100%)' }} />
       <div className="absolute inset-x-4 bottom-4 rounded-[26px] border border-white/60 p-5" style={{ background: 'rgba(247,246,242,.74)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' }}>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D3DCCB] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#3F5239]"><LiveDot size={6} /> {profile.city || 'In deiner Nähe'} · Aktiv</span>
@@ -5781,6 +5742,7 @@ function CommunityTab({ active }) {
   const [areas, setAreas] = useState(() => [areaKey(origin.pos || home)]);
   const [draft, setDraft] = useState(false);
   const [createAt, setCreateAt] = useState(null);
+  const [pactEmpty, setPactEmpty] = useState(false); const [pulseEmpty, setPulseEmpty] = useState(false); const [quiet, setQuiet] = useState(null);
   const [q, setQ] = useState(''); const [searchOpen, setSearchOpen] = useState(false);
   const [results, setResults] = useState(null); const [searching, setSearching] = useState(false);
   const [fresh, setFresh] = useState(null);
@@ -5929,21 +5891,22 @@ function CommunityTab({ active }) {
       </div>
       {view === 'list' && (
         <div className="noscroll absolute inset-0 overflow-y-auto px-4" style={{ paddingTop: 'calc(var(--top) + 118px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
-          <div className="-mx-4 mb-8"><ClubHub sport={filter} /><PactTipFeed className="mt-6" /></div>
+          <div className="-mx-4 mb-8"><ClubHub sport={filter} /><PactTipFeed className="mt-6" hideEmpty onEmpty={setPactEmpty} /></div>
           <div className="flex items-baseline justify-between px-1 pb-3">
             <h1 className="text-[28px] font-bold tracking-[-0.03em]">In deiner Nähe</h1>
             <span className="tnum text-[13px] text-[#686C72]">{list.length} Sessions · {NEARBY_KM} km</span>
           </div>
           <div className="flex flex-col gap-2.5">
             {list.map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}
-            {!list.length && (
-              <div className="card rim flex items-center gap-3 rounded-[22px] px-4 py-3">
-                <span className="min-w-0 flex-1 text-[13.5px] text-[#5E6168]">Noch keine Session in {NEARBY_KM} km</span>
-                <Press onClick={() => setCreateAt(me)} className="ink flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold"><Plus size={14} /> Erstellen</Press>
-              </div>
-            )}
+            <QuietCard rows={[
+              !list.length && { k: 's', icon: CalendarPlus, t: `Noch keine Session in ${NEARBY_KM} km`, b: 'Erstellen', on: () => setCreateAt(me) },
+              pactEmpty && { k: 'p', icon: Swords, t: 'Gerade kein öffentlicher Pact', b: 'Pact', on: () => setQuiet('pact') },
+              pulseEmpty && { k: 'a', icon: HeartPulse, t: 'Heute noch niemand aktiv', b: 'Status', on: () => setQuiet('pulse') },
+            ].filter(Boolean)} />
           </div>
-          <div className="-mx-4 mt-2"><PulseCard /><PeopleCard /></div>
+          <div className="-mx-4 mt-2"><PulseCard hideEmpty onEmpty={setPulseEmpty} /><PeopleCard /></div>
+          <PactSheet open={quiet === 'pact'} onClose={() => setQuiet(null)} />
+          <Sheet open={quiet === 'pulse'} onClose={() => setQuiet(null)} title="Heute aktiv" subtitle="Zeig, wann du trainierst" size="auto"><PulseCard startEdit onDone={() => setQuiet(null)} /></Sheet>
         </div>
       )}
       {/* Kopfbereich: Suche, Ansicht, Filter */}
@@ -8731,7 +8694,7 @@ const tipLeft = (s) => {
   return `braucht noch ${Math.ceil(left)} ${Math.ceil(left) === 1 ? 'Session' : 'Sessions'}`;
 };
 const tipEnds = (ends, now = Date.now()) => { const h = Math.max(0, Math.round((ends - now) / 3600000)); return h >= 48 ? `noch ${Math.round(h / 24)} Tage` : h >= 1 ? `noch ${h} Std.` : 'endet gleich'; };
-function PactTipFeed({ className = '' }) {
+function PactTipFeed({ className = '', hideEmpty = false, onEmpty }) {
   const { uid, data, profile, notify } = useApp();
   const [newPact, setNewPact] = useState(false);
   const [subs, setSubs] = useState(null); const [tips, setTips] = useState([]); const [comments, setComments] = useState([]);
@@ -8747,6 +8710,8 @@ function PactTipFeed({ className = '' }) {
   useEffect(() => { load(); }, [load]);
   const blocked = (data && data.blocked) || {};
   const list = (subs || []).filter((x) => !blocked[x.sid]);
+  const pEmpty = subs !== null && !list.length;
+  useEffect(() => { if (onEmpty) onEmpty(pEmpty); }, [pEmpty]); // eslint-disable-line react-hooks/exhaustive-deps
   const tipOf = (pid, sid, user) => { const t = tips.find((x) => x.pact_id === pid && x.subject_id === sid && x.user_id === user); return t ? t.vote : null; };
   const vote = async (sub, v) => {
     if (!uid || sub.sid === uid) return false;
@@ -8782,7 +8747,7 @@ function PactTipFeed({ className = '' }) {
     const before = comments; setComments((cs) => cs.filter((x) => x.id !== c.id));
     try { await ds.deletePactComment(c.id); } catch { setComments(before); notify('Löschen hat nicht geklappt', Info); }
   };
-  if (subs === null) return null;
+  if (subs === null || (hideEmpty && !list.length)) return null;
   return (
     <section id="pact-tipp" className={className} aria-label="Pact-Tipp">
       <div className="flex items-end justify-between gap-3 px-5">
@@ -9782,7 +9747,7 @@ function CadenceApp() {
   const boot = useMemo(() => ds.snapshot(), []);
   const initialPhase = boot.uid ? (boot.profile.onboarded ? 'app' : 'wizard') : boot.device.introSeen ? 'auth' : 'intro';
   const [phase, setPhase] = useState(initialPhase);
-  const [launch, setLaunch] = useState(initialPhase !== 'intro'); // Launch-Intro bei jedem Start (Onboarding nur für Neue)
+  const [launch, setLaunch] = useState(initialPhase !== 'intro' && initialPhase !== 'app'); // Launch-Intro bei jedem Start (Onboarding nur für Neue)
   const [uid, setUid] = useState(boot.uid);
   const [profile, setProfileState] = useState(boot.profile);
   const [data, setDataState] = useState(boot.data);

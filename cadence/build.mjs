@@ -107,7 +107,7 @@ ${favicon}${pwaLinks}<link rel="preconnect" href="https://fonts.googleapis.com">
    LAYOUT  zentrierter Titan-Geräterahmen am Desktop; auf dem Handy randlos im Vollbild mit Safe Areas */
 :root{color-scheme:light}
 html,body{margin:0;height:100%;background:#F7F6F2;overflow:hidden;overscroll-behavior:none}
-#boot{position:fixed;inset:0;display:grid;place-items:center;color:#7E838A;font:15px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;letter-spacing:.32em}
+#boot{position:fixed;inset:0;display:grid;place-items:center;color:transparent;font:15px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;letter-spacing:.32em}
 ${css}
 </style>
 ${leafletCss}</head>
