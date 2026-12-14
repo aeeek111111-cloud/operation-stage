@@ -25,7 +25,7 @@ import { Analytics, EV, bucket } from './analytics.js';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
   Clock, CalendarDays, CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer,
-  Mountain, Trophy, Zap, Sparkles, Pencil, TrendingUp, Route, Search, Lock, ShieldCheck, Medal, Target, Coffee, Leaf, Eye,
+  Mountain, Trophy, Zap, Sparkles, Pencil, TrendingUp, Route, Search, Lock, ShieldCheck, Medal, Target, Coffee, Leaf, MessageCircle, Eye,
   EyeOff, Waves, SlidersHorizontal, Map as MapIcon, List, Ticket, LogOut, ArrowLeftRight, RotateCcw,
   Volume2, Camera, Trash2, Mail, ArrowRight, HeartPulse, Sunrise, Loader2, Info, Navigation, Minus, Hourglass,
   CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, QrCode, Flag, Ban, AtSign, FileText, UserCheck, Euro,
@@ -1422,6 +1422,7 @@ class CloudBackend extends DataService {
     const { error } = await sb.from('pacts').insert({
       creator_id: uid, opponent_id: f.opp, title: String(f.title || '').slice(0, 80) || 'Pact', target_type: ['sessions', 'km', 'steps'].includes(f.type) ? f.type : 'sessions',
       target_value: clamp(num0(f.target), 1, 1000000), stake: String(f.stake || '').slice(0, 80) || 'Verlierer zahlt Kaffee', ends_at: new Date(Date.now() + days * 86400000).toISOString(),
+      ...(f.pub ? { is_public: true } : {}),
     });
     if (error) throw this._err(error);
     return true;
@@ -1445,6 +1446,51 @@ class CloudBackend extends DataService {
     const out = {};
     (Array.isArray(data) ? data : []).forEach((x) => { if (x && typeof x.user_id === 'string') out[x.user_id] = { sessions: Number(x.sessions) || 0, km: Number(x.km) || 0, steps: Number(x.steps) || 0 }; });
     return out;
+  }
+  /* Pact-Tipp: öffentliche Pacts, Tipps & Kommentare (RLS: alle lesen, eigene schreiben) */
+  async publicPacts() {
+    const sb = await this.client();
+    const { data, error } = await sb.rpc('public_pacts');
+    if (error) throw this._err(error);
+    return (Array.isArray(data) ? data : []).map(tipSubjectFromRow).filter(Boolean);
+  }
+  async pactTips(pids) {
+    if (!pids.length) return [];
+    const sb = await this.client();
+    const { data, error } = await sb.from('pact_tips').select('pact_id,subject_id,user_id,vote').in('pact_id', pids.slice(0, 40)).limit(2000);
+    if (error) throw this._err(error);
+    return (data || []).filter((x) => x && typeof x.user_id === 'string' && (x.vote === 'pass' || x.vote === 'fail'));
+  }
+  async myTipCount(uid) {
+    const sb = await this.client();
+    const { count, error } = await sb.from('pact_tips').select('pact_id', { count: 'exact', head: true }).eq('user_id', uid);
+    if (error) throw this._err(error);
+    return num0(count);
+  }
+  async tipPact(uid, pid, sid, vote) {
+    const sb = await this.client();
+    const { error } = await sb.from('pact_tips').upsert({ pact_id: pid, subject_id: sid, user_id: uid, vote: vote === 'fail' ? 'fail' : 'pass' }, { onConflict: 'pact_id,subject_id,user_id' });
+    if (error) throw this._err(error);
+    return true;
+  }
+  async pactComments(pids) {
+    if (!pids.length) return [];
+    const sb = await this.client();
+    const { data, error } = await sb.from('pact_comments').select('id,pact_id,subject_id,user_id,author_name,body,created_at').in('pact_id', pids.slice(0, 40)).order('created_at', { ascending: false }).limit(300);
+    if (error) throw this._err(error);
+    return (data || []).map(tipCommentFromRow).filter(Boolean).reverse();
+  }
+  async addPactComment(pid, sid, body) {
+    const sb = await this.client();
+    const { data, error } = await sb.from('pact_comments').insert({ pact_id: pid, subject_id: sid, body: String(body || '').trim().slice(0, 280) }).select('id,pact_id,subject_id,user_id,author_name,body,created_at').single();
+    if (error) throw this._err(error);
+    return tipCommentFromRow(data);
+  }
+  async deletePactComment(id) {
+    const sb = await this.client();
+    const { error } = await sb.from('pact_comments').delete().eq('id', id);
+    if (error) throw this._err(error);
+    return true;
   }
   async uploadProof(uid, blob) {
     const sb = await this.client();
@@ -2047,6 +2093,14 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 :where(.cad button:not(.pfx):not(:disabled):active){scale:.97;transition-duration:.06s}
 @media (max-width:767px){.cad-full{width:100%;max-width:100vw;min-height:100dvh}}
 @media (prefers-reduced-motion:reduce){.ping,.halo,.skel::after,.wm-shine::after,.dot1,.dot2,.dot3{animation:none}}
+.dp-ring .r{stroke-dasharray:1;stroke-dashoffset:1}
+.dp.holding .dp-ring .r{stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
+.dp-wave{position:absolute;inset:0;border-radius:9999px;border:1.5px solid rgba(94,113,88,.45);opacity:0;pointer-events:none}
+.dp.holding .dp-wave{animation:dpwave 1s ease-out infinite}
+.dp.holding .dp-wave.w2{animation-delay:.33s}
+.dp.holding .dp-wave.w3{animation-delay:.66s}
+@keyframes dpwave{from{transform:scale(1);opacity:.7}to{transform:scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.dp.holding .dp-wave{animation:none}}
 .sign-ring{position:absolute;right:13px;top:50%;width:30px;height:30px;margin-top:-15px;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s}
 .sign-ring .r{stroke-dasharray:1;stroke-dashoffset:1}
 .sign.holding .sign-ring,.sign.signed .sign-ring{opacity:1}
@@ -5142,6 +5196,7 @@ function HomeTab() {
         <p className="text-[14px] font-medium text-[#686C72]">{greeting()}, {firstName(profile.name) || 'du'} · {longDate()}</p>
         <h1 className="text-[36px] font-bold leading-[1.05] tracking-[-0.035em]">Heute</h1>
       </div>
+      <DayPulseCard className="mx-4 mt-4" />
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
       <SummaryCard />
       <AthleteIndexCard className="mx-4 mt-4" watch />
@@ -5150,6 +5205,7 @@ function HomeTab() {
       <PulseCard />
       <RivalryCard className="mx-4 mt-4" />
       <PactsCard className="mx-4 mt-4" />
+      <PactTipFeed className="mt-6" />
       <ClubHub />
       {spot && (
         <>
@@ -8216,6 +8272,17 @@ const PACT_PRESETS = { sessions: [2, 3, 4, 5], km: [10, 20, 30, 50], steps: [500
 const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Matcha', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];
 const DUEL_LINK = 'link';
 const pactVal = (type, v) => (type === 'km' ? `${de(num0(v))} km` : type === 'steps' ? `${Math.round(num0(v)).toLocaleString('de-DE')} Schritte` : `${Math.round(num0(v))} ${Math.round(num0(v)) === 1 ? 'Session' : 'Sessions'}`);
+const tipSubjectFromRow = (r) => {
+  if (!r || typeof r.pact_id !== 'string' || typeof r.subject_id !== 'string') return null;
+  const ends = Date.parse(r.ends_at); if (!Number.isFinite(ends)) return null;
+  return {
+    key: `${r.pact_id}:${r.subject_id}`, pid: r.pact_id, sid: r.subject_id, name: String(r.subject_name || 'Athlet:in').slice(0, 40), photo: safeUrl(r.subject_photo) ? r.subject_photo : null,
+    title: String(r.title || '').slice(0, 80), type: ['sessions', 'km', 'steps'].includes(r.target_type) ? r.target_type : 'sessions', target: Math.max(0, num0(r.target_value)),
+    stake: String(r.stake || '').slice(0, 80), ends, done: { sessions: num0(r.sessions), km: num0(r.km), steps: num0(r.steps) },
+  };
+};
+const tipCommentFromRow = (r) => (r && typeof r.id === 'string' && typeof r.user_id === 'string' && typeof r.body === 'string'
+  ? { id: r.id, pid: r.pact_id, sid: r.subject_id, user: r.user_id, name: String(r.author_name || 'Athlet:in').slice(0, 40), body: r.body.slice(0, 280), at: Date.parse(r.created_at) || Date.now() } : null);
 const pactFromRow = (r) => {
   if (!r || typeof r.id !== 'string' || typeof r.creator_id !== 'string' || typeof r.opponent_id !== 'string') return null;
   const ends = Date.parse(r.ends_at); const starts = Date.parse(r.starts_at);
@@ -8223,7 +8290,7 @@ const pactFromRow = (r) => {
   return {
     id: r.id, creator: r.creator_id, opponent: r.opponent_id, title: String(r.title || '').slice(0, 80), type: ['sessions', 'km', 'steps'].includes(r.target_type) ? r.target_type : 'sessions',
     target: Math.max(0, Number(r.target_value) || 0), stake: String(r.stake || '').slice(0, 80), status: ['pending', 'active', 'completed', 'declined'].includes(r.status) ? r.status : 'pending',
-    starts: Number.isFinite(starts) ? starts : Date.now(), ends,
+    starts: Number.isFinite(starts) ? starts : Date.now(), ends, pub: r.is_public === true,
   };
 };
 function usePacts({ uid, active, notify }) {
@@ -8266,11 +8333,11 @@ function PactSheet({ open, onClose, vs = null }) {
   const [opp, setOpp] = useState(null); const [type, setType] = useState('sessions'); const [target, setTarget] = useState(3);
   const [days, setDays] = useState(7); const [stake, setStake] = useState(PACT_STAKES[0]); const [own, setOwn] = useState('');
   const { notify } = useApp();
-  const [invite, setInvite] = useState(null);
+  const [invite, setInvite] = useState(null); const [pub, setPub] = useState(false);
   const friends = useMemo(() => friendIds.map((id) => byId(id)).filter(Boolean), [friendIds, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const vsId = vs && vs.id ? vs.id : null; const vsName = vs ? firstName(vs.name) || vs.name || '' : '';
   const vsFriend = !!vsId && friendIds.includes(vsId);
-  useEffect(() => { if (open) { setInvite(null); setOpp((o) => vsId || o || (friends[0] && friends[0].id) || DUEL_LINK); } }, [open, friends, vsId]);
+  useEffect(() => { if (open) { setInvite(null); setPub(false); setOpp((o) => vsId || o || (friends[0] && friends[0].id) || DUEL_LINK); } }, [open, friends, vsId]);
   const st = (own.trim() || stake).slice(0, 80);
   const title = `${pactVal(type, target)} in ${days} Tagen`;
   const sign = async () => {
@@ -8294,7 +8361,7 @@ function PactSheet({ open, onClose, vs = null }) {
       setInvite({ url: `${appUrl()}?duel=${code}`, text: `Ich fordere dich heraus: ${title} · Einsatz: ${st}. Nimmst du an?` });
       return;
     }
-    await pacts.create({ opp, type, target, days, stake: st, title });
+    await pacts.create({ opp, type, target, days, stake: st, title, pub });
     Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: firstName((byId(opp) || {}).name) });
     { const k = drinkOf(st); if (k) setTimeout(() => Scenes.play({ type: 'drink', kind: k, text: st }), 2000); }
     onClose();
@@ -8347,6 +8414,12 @@ function PactSheet({ open, onClose, vs = null }) {
             <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Einsatz</p>
             <div className="mt-2 flex flex-wrap gap-1.5">{PACT_STAKES.map((s) => <Chip key={s} small active={!own.trim() && stake === s} onClick={() => { setStake(s); setOwn(''); const k = drinkOf(s); if (k) Scenes.play({ type: 'drink', kind: k, text: s }); }}>{s.replace('Verlierer ', '')}</Chip>)}</div>
             <Field className="mt-2" label="Eigener Einsatz (optional)" value={own} onChange={(e) => setOwn(e.target.value.slice(0, 80))} placeholder="z. B. Verlierer putzt die Laufschuhe" />
+            {opp && opp !== DUEL_LINK && !(vsId && opp === vsId && !vsFriend) && (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-[20px] bg-[#F3F1EC] px-4 py-3">
+                <span className="min-w-0"><span className="block text-[14px] font-semibold">Öffentlich tippen lassen</span><span className="block text-[12px] leading-snug text-[#686C72]">Vorname, Ziel & Fortschritt für die Community – erst wenn die Gegenseite annimmt</span></span>
+                <Switch on={pub} onChange={setPub} label="Öffentlich tippen lassen" />
+              </div>
+            )}
             <div className="mt-4 rounded-[20px] bg-[#F3F1EC] px-4 py-3 text-[13.5px] leading-snug text-[#3D4148]">
               <span className="font-semibold">{title}</span> gegen {opp === DUEL_LINK ? 'die Person, die deinen Link annimmt' : (vsId && opp === vsId ? vsName : firstName((byId(opp) || {}).name)) || 'deine:n Freund:in'} · {st}
             </div>
@@ -8391,6 +8464,247 @@ function DuelInviteSheet({ duel, onClose }) {
     </Sheet>
   );
 }
+/* ── Pact-Tipp: öffentliche Community-Tipps & Kommentare (nur echte, öffentlich freigegebene Pacts) ── */
+const TIP = { pass: { label: 'Zieht durch', bar: '#8FA486', soft: '#D3DCCB', ink: '#3F5239', on: '#5E7158' }, fail: { label: 'Knickt ein', bar: '#C98B6B', soft: '#F1DED3', ink: '#874A2E', on: '#B0664A' } };
+const tipLeft = (s) => {
+  const have = num0(s.done[s.type]); const left = Math.max(0, s.target - have);
+  if (left <= 0) return 'Ziel erreicht';
+  if (s.type === 'km') return `braucht noch ${de(left)} km`;
+  if (s.type === 'steps') return `braucht noch ${Math.round(left).toLocaleString('de-DE')} Schritte`;
+  return `braucht noch ${Math.ceil(left)} ${Math.ceil(left) === 1 ? 'Session' : 'Sessions'}`;
+};
+const tipEnds = (ends, now = Date.now()) => { const h = Math.max(0, Math.round((ends - now) / 3600000)); return h >= 48 ? `noch ${Math.round(h / 24)} Tage` : h >= 1 ? `noch ${h} Std.` : 'endet gleich'; };
+function PactTipFeed({ className = '' }) {
+  const { uid, data, profile, notify } = useApp();
+  const [subs, setSubs] = useState(null); const [tips, setTips] = useState([]); const [comments, setComments] = useState([]); const [xp, setXp] = useState(0);
+  const load = useCallback(async () => {
+    if (!CLOUD || !uid || typeof ds.publicPacts !== 'function') { setSubs([]); return; }
+    try {
+      const list = await ds.publicPacts(); const pids = [...new Set(list.map((x) => x.pid))];
+      const [t, c, n] = await Promise.all([ds.pactTips(pids), ds.pactComments(pids), ds.myTipCount(uid)]);
+      setSubs(list); setTips(t); setComments(c); setXp(n * 10);
+    } catch { setSubs((x) => x || []); }
+  }, [uid]);
+  useEffect(() => { load(); }, [load]);
+  const blocked = (data && data.blocked) || {};
+  const list = (subs || []).filter((x) => !blocked[x.sid]);
+  const tipOf = (pid, sid, user) => { const t = tips.find((x) => x.pact_id === pid && x.subject_id === sid && x.user_id === user); return t ? t.vote : null; };
+  const vote = async (sub, v) => {
+    if (!uid || sub.sid === uid) return false;
+    const prev = tipOf(sub.pid, sub.sid, uid); if (prev === v) return false;
+    const before = tips;
+    setTips((ts) => [...ts.filter((x) => !(x.pact_id === sub.pid && x.subject_id === sub.sid && x.user_id === uid)), { pact_id: sub.pid, subject_id: sub.sid, user_id: uid, vote: v }]);
+    if (!prev) setXp((x) => x + 10);
+    Analytics.track(EV.PACT_TIP, { vote: v, first: !prev });
+    try { await ds.tipPact(uid, sub.pid, sub.sid, v); } catch { setTips(before); if (!prev) setXp((x) => Math.max(0, x - 10)); notify('Tipp konnte nicht gespeichert werden', Info); return false; }
+    return !prev;
+  };
+  const send = async (sub, text) => {
+    const body = String(text || '').trim().slice(0, 280); if (!body || !uid) return;
+    const tmp = { id: `tmp_${Date.now()}`, pid: sub.pid, sid: sub.sid, user: uid, name: firstName(profile.name) || 'Du', body, at: Date.now(), pending: true };
+    setComments((cs) => [...cs, tmp]); Haptics.tap(); Analytics.track(EV.PACT_COMMENT, { len: body.length });
+    try { const row = await ds.addPactComment(sub.pid, sub.sid, body); setComments((cs) => cs.map((c) => (c.id === tmp.id ? (row || { ...tmp, pending: false }) : c))); } catch (e) {
+      setComments((cs) => cs.filter((c) => c.id !== tmp.id)); notify(/rate limit/.test(String(e && e.message)) ? 'Kurz durchatmen – zu viele Kommentare in kurzer Zeit' : 'Kommentar konnte nicht gesendet werden', Info);
+    }
+  };
+  const remove = async (c) => {
+    const before = comments; setComments((cs) => cs.filter((x) => x.id !== c.id));
+    try { await ds.deletePactComment(c.id); } catch { setComments(before); notify('Löschen hat nicht geklappt', Info); }
+  };
+  if (subs === null) return null;
+  return (
+    <section className={className} aria-label="Pact-Tipp">
+      <div className="flex items-end justify-between gap-3 px-5">
+        <div className="min-w-0"><h2 className="text-[22px] font-bold tracking-[-0.025em]">Pact-Tipp</h2><p className="text-[13px] text-[#686C72]">Öffentliche Pacts · tipp mit, kommentier mit</p></div>
+        <span className="tnum mb-0.5 shrink-0 rounded-full bg-[#D3DCCB] px-3 py-1 text-[12px] font-semibold text-[#3F5239]">Scout-XP {xp}</span>
+      </div>
+      {!list.length ? (
+        <div className="card mx-4 mt-3 rounded-[26px] p-4 text-[13.5px] leading-snug text-[#5E6168]">Gerade läuft kein öffentlicher Pact. Schalte beim nächsten Pact „Öffentlich tippen lassen“ ein – dann tippt die Community mit.</div>
+      ) : (
+        <div className="noscroll mt-3 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-1">
+          {list.map((sub) => (
+            <TipCard key={sub.key} sub={sub} uid={uid} mine={tipOf(sub.pid, sub.sid, uid)} tips={tips.filter((t) => t.pact_id === sub.pid && t.subject_id === sub.sid)}
+              comments={comments.filter((c) => c.pid === sub.pid && c.sid === sub.sid && !blocked[c.user])} voteOf={(user) => tipOf(sub.pid, sub.sid, user)}
+              onVote={(v) => vote(sub, v)} onSend={(t) => send(sub, t)} onDelete={remove} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDelete }) {
+  const reduce = useReducedMotion();
+  const ctl = { pass: useAnimationControls(), fail: useAnimationControls() };
+  const [burst, setBurst] = useState(null); const [open, setOpen] = useState(false); const [text, setText] = useState('');
+  const self = sub.sid === uid;
+  const pass = tips.filter((t) => t.vote === 'pass').length; const total = tips.length; const share = total ? pass / total : 0;
+  const pct = Math.round(share * 100);
+  const drink = (FILL[drinkOf(sub.stake)] || {}).title;
+  const chips = ['Keine Ausreden.', `${drink && drink !== 'Route' ? drink : 'Matcha'} geht auf dich.`, 'Zieh durch!'];
+  const tap = async (v) => {
+    if (self) return;
+    if (!reduce) ctl[v].start({ scale: [0.9, 1.08, 1], transition: { duration: 0.45, ease: EASE } });
+    Haptics.tap(); setTimeout(() => Haptics.tap('medium'), 110);
+    const first = await onVote(v);
+    if (first) setBurst({ v, k: Date.now() });
+  };
+  const submit = (t) => { const v = String(t || '').trim(); if (!v) return; onSend(v); setText(''); setOpen(true); };
+  return (
+    <article className="card w-[88%] max-w-[360px] shrink-0 snap-center rounded-[28px] p-4">
+      <div className="flex items-center gap-3">
+        <Avatar src={sub.photo} name={sub.name} size={44} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold">{sub.name} · {sub.title}</p>
+          <p className="truncate text-[12.5px] text-[#5E6168]">{tipLeft(sub)} · {tipEnds(sub.ends)}</p>
+        </div>
+      </div>
+      <p className="mt-2 truncate text-[12.5px] text-[#686C72]">Einsatz: {sub.stake.replace(/^Verlierer(:in)?\s*/i, '')}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {['pass', 'fail'].map((v) => {
+          const C = TIP[v]; const on = mine === v;
+          return (
+            <div key={v} className="relative">
+              <motion.button type="button" animate={ctl[v]} whileTap={reduce || self ? undefined : { scale: 0.94 }} onClick={() => tap(v)} disabled={self} aria-pressed={on}
+                className="h-[46px] w-full rounded-full text-[14.5px] font-semibold disabled:opacity-50" style={{ background: on ? C.on : C.soft, color: on ? '#FFFFFF' : C.ink }}>
+                {C.label}
+              </motion.button>
+              <AnimatePresence>
+                {burst && burst.v === v && (
+                  <motion.span key={burst.k} aria-hidden className="pointer-events-none absolute inset-x-0 -top-1 text-center text-[12px] font-bold" style={{ color: C.ink }}
+                    initial={{ y: 0, opacity: 0 }} animate={{ y: reduce ? 0 : -30, opacity: [0, 1, 0] }} transition={{ duration: 0.9, ease: EASE }} onAnimationComplete={() => setBurst(null)}>+10 Scout-XP</motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 h-[8px] overflow-hidden rounded-full" style={{ background: total ? TIP.fail.bar : '#E9E4DA' }} role="img" aria-label={total ? `${pct} Prozent zieht durch, ${100 - pct} Prozent knickt ein, ${total} Stimmen` : 'Noch keine Tipps'}>
+        <motion.div className="h-full origin-left" style={{ background: TIP.pass.bar }} initial={false} animate={{ scaleX: total ? share : 0 }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 170, damping: 24 }} />
+      </div>
+      <p className="tnum mt-1.5 flex justify-between text-[12px] text-[#686C72]">
+        <span>{total ? `${pct} % · ${100 - pct} %` : self ? 'Das bist du – die Community tippt' : 'Sei der erste Tipp'}</span><span>{total} {total === 1 ? 'Stimme' : 'Stimmen'}</span>
+      </p>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="tap mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-[#3D4148]">
+        <MessageCircle size={15} /> {comments.length} {comments.length === 1 ? 'Kommentar' : 'Kommentare'}<ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div key="thread" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: reduce ? 0 : 0.28, ease: EASE }} className="overflow-hidden">
+            <ul className="mt-2 flex max-h-[220px] flex-col overflow-y-auto">
+              <AnimatePresence initial={false}>
+                {comments.map((c) => {
+                  const v = voteOf(c.user);
+                  return (
+                    <motion.li key={c.id} layout={!reduce} initial={reduce ? false : { opacity: 0, x: 18 }} animate={{ opacity: c.pending ? 0.6 : 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.28, ease: EASE }} className="flex gap-2.5 py-1.5">
+                      <span className="mt-[6px] h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: v ? TIP[v].on : '#D5D2CB' }} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="text-[12.5px] font-semibold">{c.user === uid ? 'Du' : c.name}</span>
+                        <span className="text-[11.5px] text-[#686C72]"> · {v ? `tippt „${TIP[v].label}“` : 'ohne Tipp'} · {agoStr(c.at)}</span>
+                        <span className="block break-words text-[13.5px] leading-snug text-[#3D4148]">{c.body}</span>
+                      </span>
+                      {!c.pending && (c.user === uid || self) && <button type="button" onClick={() => onDelete(c)} aria-label="Kommentar löschen" className="tap mt-0.5 h-6 w-6 shrink-0 rounded-full text-[#8E9298]"><X size={13} className="mx-auto" /></button>}
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+              {!comments.length && <li className="py-1.5 text-[13px] text-[#686C72]">Noch still hier. Mach den Anfang.</li>}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="noscroll -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1">
+        {chips.map((t) => <Chip key={t} small onClick={() => submit(t)}>{t}</Chip>)}
+      </div>
+      <form className="mt-2 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
+        <input value={text} onChange={(e) => setText(e.target.value.slice(0, 280))} placeholder="Öffentlich kommentieren …" aria-label={`Kommentar zu ${sub.name}`} maxLength={280}
+          className="h-[40px] min-w-0 flex-1 rounded-full bg-[#F3F1EC] px-4 text-[14px] outline-none placeholder:text-[#8E9298]" />
+        <Press onClick={() => submit(text)} disabled={!text.trim()} aria-label="Senden" className="ink flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full disabled:opacity-40"><Send size={16} /></Press>
+      </form>
+    </article>
+  );
+}
+
+/* ── Tages-Puls: Ruhetag bewusst sichern (localStorage). Serie = Tage mit Training oder Tages-Puls; max. 2 Ruhetage in Folge ── */
+const ymdOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const ymdBack = (i) => { const d = new Date(); d.setDate(d.getDate() - i); return ymdOf(d); };
+const restKey = (uid) => `cadence.v2.restpulse.${uid || 'local'}`;
+const readRest = (uid) => { try { const v = JSON.parse(localStorage.getItem(restKey(uid)) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x)).slice(-120) : []; } catch { return []; } };
+function DayPulseCard({ className = '' }) {
+  const { uid, data, openLive } = useApp();
+  const reduce = useReducedMotion();
+  const [rest, setRest] = useState(() => readRest(uid));
+  const [just, setJust] = useState(false);
+  const ref = useRef(null); const timers = useRef([]);
+  useEffect(() => { setRest(readRest(uid)); }, [uid]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const acts = data && data.activities;
+  const actDays = useMemo(() => new Set((acts || []).map((a) => (a && Number.isFinite(+a.start) ? ymdOf(new Date(+a.start)) : null)).filter(Boolean)), [acts]);
+  const today = ymdBack(0);
+  if (actDays.has(today)) return null; // heute schon trainiert → kein Ruhetag
+  const restSet = new Set(rest);
+  const any = (k) => actDays.has(k) || restSet.has(k);
+  let before = 0; for (let i = 1; i < 400 && any(ymdBack(i)); i += 1) before += 1;
+  const pulsed = restSet.has(today);
+  const streak = pulsed ? before + 1 : before;
+  const restOnly = (i) => restSet.has(ymdBack(i)) && !actDays.has(ymdBack(i));
+  const capped = !pulsed && restOnly(1) && restOnly(2);
+  const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  const finish = () => {
+    clear(); const el = ref.current; if (el) el.classList.remove('holding');
+    const next = [...rest.filter((x) => x !== today), today].slice(-120);
+    try { localStorage.setItem(restKey(uid), JSON.stringify(next)); } catch { /* privater Modus */ }
+    setRest(next); setJust(true); Haptics.success(); Analytics.track(EV.DAY_PULSE, { streak: before + 1 });
+  };
+  const down = (e) => {
+    if (pulsed || capped || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const el = ref.current; if (!el) return;
+    clear(); el.classList.add('holding');
+    Haptics.rumble([10, 200, 12, 150, 14, 110, 16, 80, 18, 60, 22]);
+    [240, 430, 590, 720, 830, 920].forEach((t) => timers.current.push(setTimeout(() => Haptics.micro(), t)));
+    timers.current.push(setTimeout(finish, 1000));
+  };
+  const up = () => {
+    if (!timers.current.length) return;
+    clear(); if (ref.current) ref.current.classList.remove('holding');
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch { /* ignore */ }
+  };
+  return (
+    <section ref={ref} className={`dp card rim relative overflow-hidden rounded-[30px] p-[18px] ${className}`} aria-label="Tages-Puls">
+      {just && !reduce && <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2" style={{ background: 'linear-gradient(90deg, rgba(211,220,203,0), rgba(211,220,203,.95), rgba(211,220,203,0))' }}
+        initial={{ x: '0%' }} animate={{ x: '320%' }} transition={{ duration: 0.8, ease: EASE }} />}
+      <div className="relative flex items-center gap-4">
+        <button type="button" disabled={pulsed || capped} aria-label={pulsed ? 'Tages-Puls gesichert' : 'Tages-Puls sichern – gedrückt halten'}
+          onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
+          onClick={(e) => { if (e.detail === 0 && !pulsed && !capped) finish(); }}
+          className="sign relative flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#3F5239] disabled:cursor-default">
+          <span className="dp-wave" /><span className="dp-wave w2" /><span className="dp-wave w3" />
+          <svg className="dp-ring pointer-events-none absolute -inset-[5px]" viewBox="0 0 74 74" aria-hidden="true">
+            <circle cx="37" cy="37" r="34" fill="none" stroke="rgba(94,113,88,.16)" strokeWidth="3" />
+            <circle className="r" pathLength="1" cx="37" cy="37" r="34" fill="none" stroke="#7F9877" strokeWidth="3" strokeLinecap="round" transform="rotate(-90 37 37)" style={pulsed ? { strokeDashoffset: 0 } : undefined} />
+          </svg>
+          {pulsed ? (
+            <motion.span initial={just && !reduce ? { scale: 0.2, opacity: 0, rotate: -20 } : false} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 620, damping: 20 }}><Check size={28} className="bold" /></motion.span>
+          ) : <Activity size={24} />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">{pulsed ? 'Ruhetag gesichert' : capped ? 'Zwei Ruhetage in Folge' : 'Ruhetag?'}</p>
+          <p className="mt-0.5 text-[16px] font-semibold leading-snug">{pulsed ? 'Tages-Puls gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Regeneration zählt · Tages-Puls sichern'}</p>
+          <p className="mt-0.5 text-[12.5px] text-[#686C72]">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Die Serie braucht heute ein Training.' : '1 Sekunde halten'}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <span className="relative block h-[30px] overflow-hidden text-[26px] font-bold leading-[30px] tracking-[-0.02em]">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span key={streak} className="tnum block" initial={reduce ? false : { y: '100%', opacity: 0 }} animate={{ y: '0%', opacity: 1 }} exit={reduce ? { opacity: 0 } : { y: '-100%', opacity: 0 }} transition={{ duration: 0.18, ease: [0.2, 0.9, 0.3, 1.2] }}>{streak}</motion.span>
+            </AnimatePresence>
+          </span>
+          <span className="block text-[11.5px] text-[#686C72]">{streak === 1 ? 'Tag' : 'Tage'}</span>
+        </div>
+      </div>
+      {capped && <Press onClick={openLive} className="ink relative mt-3 flex h-[44px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Play size={15} /> Training starten</Press>}
+    </section>
+  );
+}
+
 function PactsCard({ className = '' }) {
   const { uid, pacts, friendIds } = useApp();
   const [sheet, setSheet] = useState(false);
@@ -8413,6 +8727,7 @@ function PactsCard({ className = '' }) {
             <div key={p.id} className="mt-3 rounded-[22px] bg-[#F3F1EC] p-3.5">
               <p className="text-[14px] font-semibold">{p.title}</p>
               <p className="text-[12.5px] text-[#686C72]">{mine ? `Wartet auf ${name(other)}` : `${name(other)} fordert dich heraus`} · {p.stake}</p>
+              {p.pub && <p className="mt-0.5 text-[12px] font-medium text-[#4E6248]">Öffentlicher Pact · Vorname, Ziel & Fortschritt sieht die Community</p>}
               {mine ? <button type="button" onClick={() => pacts.remove(p.id).catch(() => {})} className="tap mt-2 text-[12.5px] font-semibold text-[#686C72]">Zurückziehen</button> : (
                 <div className="mt-2.5">
                   <HoldToSign label="Halten zum Gegenzeichnen" onSign={() => pacts.accept(p.id)} />

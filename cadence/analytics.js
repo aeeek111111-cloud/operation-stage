@@ -46,6 +46,9 @@ export const EV = Object.freeze({
   PROFILE_UNLOCKED: 'profile_unlocked',
   ICEBREAKER_TAPPED: 'icebreaker_tapped',
   CLUB_GATE_CHECKED: 'club_gate_checked',
+  PACT_TIP: 'pact_tip',
+  PACT_COMMENT: 'pact_comment',
+  DAY_PULSE: 'day_pulse',
 });
 
 const KEY_CONSENT = 'cadence.v2.analytics';
