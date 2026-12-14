@@ -55,6 +55,14 @@ function useAnimator(fn, enabled) {
   }, [enabled, wake]);
   return wake;
 }
+/* Ambient-Leben: nach Aufwachen/Interaktion `life` s Bewegung, dann weich in die Ruhepose → Schlaf (0 % Leerlauf) */
+function ambient(s, now, dt, life) {
+  if (!s.last || now - s.last > 250) s.life = life;
+  s.last = now; s.life -= dt;
+  const to = s.life > 0 ? 1 : 0; s.a = n0(s.a) + (to - n0(s.a)) * (1 - Math.exp(-dt * 2.4));
+  if (!to && s.a < 0.003) { s.a = 0; return false; }
+  return true;
+}
 function useReduced() {
   const [r, setR] = useState(() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } });
   useEffect(() => {
@@ -169,14 +177,15 @@ export function MiniConstellation({ score = 0, className = '' }) {
   const reduce = useReduced(); const ref = useRef(null); const vis = useInView(ref);
   const lit = 2 + Math.round((clamp(n0(score), 0, 100) / 100) * 5);
   const on = new Set(MC_ORDER.slice(0, lit));
-  const nRefs = useRef([]); const eRefs = useRef([]); const t = useRef(0);
+  const nRefs = useRef([]); const eRefs = useRef([]); const t = useRef({ t: 0, a: 0 });
   useAnimator((now, dt) => {
-    if (!reduce) t.current += dt;
-    const T = t.current;
-    const P = MC_N.map(([x, y], i) => [x + Math.sin(T * 0.9 + i * 1.7) * 0.55, y + Math.cos(T * 0.8 + i * 2.3) * 0.55]);
-    P.forEach(([x, y], i) => { const el = nRefs.current[i]; if (el) el.setAttribute('transform', `translate(${fx2(x)} ${fx2(y)}) scale(${(1 + 0.08 * Math.sin(T * 1.3 + i)).toFixed(3)})`); });
+    const S = t.current; const on = !reduce && ambient(S, now, dt, 6);
+    if (on) S.t += dt;
+    const T = S.t, A = S.a;
+    const P = MC_N.map(([x, y], i) => [x + Math.sin(T * 0.9 + i * 1.7) * 0.55 * A, y + Math.cos(T * 0.8 + i * 2.3) * 0.55 * A]);
+    P.forEach(([x, y], i) => { const el = nRefs.current[i]; if (el) el.setAttribute('transform', `translate(${fx2(x)} ${fx2(y)}) scale(${(1 + 0.08 * A * Math.sin(T * 1.3 + i)).toFixed(3)})`); });
     MC_E.forEach(([a, b], i) => { const el = eRefs.current[i]; if (el) { el.setAttribute('x1', fx2(P[a][0])); el.setAttribute('y1', fx2(P[a][1])); el.setAttribute('x2', fx2(P[b][0])); el.setAttribute('y2', fx2(P[b][1])); } });
-    return !reduce;
+    return on;
   }, vis);
   return (
     <svg ref={ref} className={className} width="50" height="26" viewBox="3 4.5 50 26" aria-hidden="true" focusable="false" style={{ overflow: 'visible' }}>
@@ -197,12 +206,13 @@ export function MiniConstellation({ score = 0, className = '' }) {
 const MP_E = [{ cx: 24, cy: 17, rx: 17, ry: 7.2, rot: -0.38, c: '#7FA48A', dot: '#5F8A6C', sp: TAU / 7, ph: -1.2 }, { cx: 32, cy: 17, rx: 17, ry: 7.2, rot: 0.38, c: '#C9AD78', dot: '#A8884F', sp: -TAU / 9, ph: 2 }];
 export function MiniPactRings({ active = false, className = '' }) {
   const reduce = useReduced(); const ref = useRef(null); const vis = useInView(ref);
-  const dRefs = useRef([]); const t = useRef(0);
+  const dRefs = useRef([]); const t = useRef({ t: 0, a: 0 });
   useAnimator((now, dt) => {
-    if (!reduce) t.current += dt;
+    const S = t.current; const on = !reduce && ambient(S, now, dt, 6);
+    S.t += dt * S.a; /* Umlauf beschleunigt/bremst weich mit dem Ambient-Pegel */
     const o = { x: 0, y: 0 };
-    MP_E.forEach((e, i) => { ellPt(e.cx, e.cy, e.rx, e.ry, e.rot, e.ph + e.sp * t.current, o); const el = dRefs.current[i]; if (el) el.setAttribute('transform', `translate(${fx2(o.x)} ${fx2(o.y)})`); });
-    return !reduce;
+    MP_E.forEach((e, i) => { ellPt(e.cx, e.cy, e.rx, e.ry, e.rot, e.ph + e.sp * S.t, o); const el = dRefs.current[i]; if (el) el.setAttribute('transform', `translate(${fx2(o.x)} ${fx2(o.y)})`); });
+    return on;
   }, vis);
   const p0 = MP_E.map((e) => ellPt(e.cx, e.cy, e.rx, e.ry, e.rot, e.ph, { x: 0, y: 0 }));
   return (
@@ -775,12 +785,14 @@ export function PactOrbit5D({ data = null }) {
   const M = useMemo(() => pactModel(has, pend, type, tgt, mine, theirs, sm, sth), [has, pend, type, tgt, mine, theirs, sm, sth]);
   const [tip, setTip] = useState(null);
   const st = useRef(null);
-  if (!st.current || st.current.M !== M) st.current = { M, x: [], y: [], vx: [], vy: [], ax: [], ay: [], drag: -1, t: st.current ? st.current.t : 0 };
+  if (!st.current || st.current.M !== M) st.current = { M, x: [], y: [], vx: [], vy: [], ax: [], ay: [], drag: -1, t: st.current ? st.current.t : 0, a: st.current ? st.current.a : 0 };
   const ellRefs = useRef([]); const arcRefs = useRef([]); const nRefs = useRef([]); const chRefs = useRef([]); const crRefs = useRef([]); const pulseRef = useRef(null);
   const wake = useAnimator((now, dt) => {
     const s = st.current; const el = rootRef.current; if (!el) return false;
     const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return true;
-    if (!reduce) s.t += dt;
+    if (s.drag >= 0) s.life = 12;
+    const amb = !reduce && ambient(s, now, dt, 12); /* Orbit dreht ~12 s nach Öffnen/Berühren, dann Ruhe */
+    s.t += dt * s.a;
     const t = s.t; const cx = W / 2, cy = (H - 46) / 2 + 5; const rx = clamp(W * 0.34, 70, 136), ry = rx * 0.42;
     const osc = reduce ? 0 : 0.07 * Math.sin(t * 0.23);
     const O = [
@@ -812,8 +824,8 @@ export function PactOrbit5D({ data = null }) {
     M.chain.forEach(([a, b], q) => line(chRefs.current[q], a, b));
     M.cross.forEach(([a, b], q) => line(crRefs.current[q], a, b));
     const pr = pulseRef.current; const li = M.lead[0] >= 0 ? M.lead[0] : M.lead[1];
-    if (pr && li >= 0) { const ph = reduce ? 0.35 : (t * 0.6) % 1; pr.setAttribute('cx', fx2(s.x[li])); pr.setAttribute('cy', fx2(s.y[li])); pr.setAttribute('r', fx2(7 + ph * 9)); pr.style.opacity = String(reduce ? 0.5 : 0.75 * (1 - ph)); }
-    return !reduce || moving || s.drag >= 0;
+    if (pr && li >= 0) { const ph = reduce ? 0.35 : (t * 0.6) % 1; pr.setAttribute('cx', fx2(s.x[li])); pr.setAttribute('cy', fx2(s.y[li])); pr.setAttribute('r', fx2(7 + ph * 9)); pr.style.opacity = String(reduce ? 0.5 : 0.75 * (1 - ph) * s.a); }
+    return amb || moving || s.drag >= 0;
   }, vis);
   useEffect(() => {
     const el = rootRef.current; if (!el) return undefined;
