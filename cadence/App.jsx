@@ -590,18 +590,6 @@ function trainingFrom(profile, acts, hk) {
   };
 }
 
-/* Catmull-Rom → kubische Bézier-Kurve (glatte Trendlinien) */
-function smoothPath(pts) {
-  if (pts.length < 2) return '';
-  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
-  }
-  return d;
-}
 function useWidth(ref) {
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -3906,123 +3894,6 @@ function ActivityRings({ rings, size = 124, ghost = false }) {
   );
 }
 
-function TrendCurve({ metric, tr }) {
-  const ref = useRef(null); const w = useWidth(ref); const h = 86;
-  const [hover, setHover] = useState(null);
-  const raw = metric === 'pace' ? tr.pace14 : tr.cad14;
-  const vals = metric === 'pace' ? raw.map((v) => -v) : raw;
-  const mn = Math.min(...vals), mx = Math.max(...vals);
-  const pts = w ? vals.map((v, i) => [10 + (i * (w - 20)) / (vals.length - 1), 12 + (1 - (v - mn) / (mx - mn || 1)) * (h - 28)]) : [];
-  const d = w ? smoothPath(pts) : '';
-  const area = w ? `${d} L${pts[pts.length - 1][0].toFixed(1)},${h} L${pts[0][0].toFixed(1)},${h} Z` : '';
-  const pick = (e) => {
-    const r = e.currentTarget.getBoundingClientRect(); const s = r.width / w;
-    setHover(clamp(Math.round((((e.clientX - r.left) / s - 10) / (w - 20)) * (vals.length - 1)), 0, vals.length - 1));
-  };
-  const fmt = (i) => (metric === 'pace' ? `${paceStr(raw[i])} /km` : `${raw[i]} spm`);
-  const last = pts[pts.length - 1];
-  const dayOf = (i) => { const x = new Date(); x.setDate(x.getDate() - (13 - i)); return `${WD[x.getDay()]}, ${x.getDate()}. ${MON[x.getMonth()].slice(0, 3)}`; };
-  return (
-    <div ref={ref} className="relative mt-2 w-full" style={{ height: h }}>
-      {w > 0 && (
-        <svg width={w} height={h} className="absolute inset-0 touch-none overflow-visible" onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setHover(null)}
-          role="img" aria-label={metric === 'pace' ? `Pace der letzten 14 Tage, zuletzt ${fmt(13)}` : `Cadence der letzten 14 Tage, zuletzt ${fmt(13)}`}>
-          <defs>
-            <linearGradient id="cadArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9DB094" stopOpacity=".32" /><stop offset="1" stopColor="#9DB094" stopOpacity="0" /></linearGradient>
-            <linearGradient id="cadLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#181A1D" stopOpacity=".35" /><stop offset=".7" stopColor="#181A1D" /><stop offset="1" stopColor="#181A1D" /></linearGradient>
-          </defs>
-          {[0.33, 0.66].map((g) => <line key={g} x1="0" x2={w} y1={h * g} y2={h * g} stroke="#181A1D" strokeOpacity=".06" />)}
-          <motion.path initial={{ opacity: 0, d: area }} animate={{ opacity: 1, d: area }} transition={{ opacity: { delay: 0.9, duration: 1 }, d: { duration: 0.6, ease: EASE } }} fill="url(#cadArea)" />
-          <motion.path initial={{ pathLength: 0, d }} animate={{ pathLength: 1, d }} transition={{ pathLength: { duration: 1.7, ease: EASE, delay: 0.35 }, d: { duration: 0.6, ease: EASE } }}
-            fill="none" stroke="url(#cadLine)" strokeWidth="2" strokeLinecap="round" />
-          <motion.g initial={{ opacity: 0, scale: 0 }} animate={{ opacity: hover == null ? 1 : 0.35, scale: 1, x: last[0], y: last[1] }} transition={{ delay: hover == null ? 1.8 : 0, ...spring }}>
-            <circle r="11" fill="#5E7158" fillOpacity=".25" className="halo" style={{ transformOrigin: '0 0' }} />
-            <circle r="4.5" fill="#fff" stroke="#181A1D" strokeWidth="2" />
-          </motion.g>
-          {hover != null && (
-            <g>
-              <line x1={pts[hover][0]} x2={pts[hover][0]} y1="0" y2={h} stroke="#181A1D" strokeOpacity=".2" strokeDasharray="2 3" />
-              <circle cx={pts[hover][0]} cy={pts[hover][1]} r="4.5" fill="#181A1D" stroke="#fff" strokeWidth="2" />
-            </g>
-          )}
-        </svg>
-      )}
-      {hover != null && w > 0 && (
-        <div className="chrome pointer-events-none absolute -top-10 rounded-[12px] px-2.5 py-1 text-[11.5px] font-semibold" style={{ left: clamp(pts[hover][0] - 58, 0, w - 116), width: 116 }}>
-          <span className="block text-[10.5px] font-medium text-[#686C72]">{dayOf(hover)}</span><span className="tnum">{fmt(hover)}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SummaryCard() {
-  const { profile, training: tr, openWatch, hk, openLive } = useApp();
-  const [metric, setMetric] = useState('pace');
-  const steps = hk && hk.today && hk.today.steps ? ` · ${hk.today.steps.toLocaleString('de-DE')} Schritte` : '';
-  const connected = IS_NATIVE && !!profile.watch;
-  const g = profile.goal;
-  const weekVal = g.type === 'km' ? tr.weekKm : tr.sessions;
-  const weekGoal = g.type === 'km' ? g.value : g.value;
-  const rings = [
-    { key: 'today', label: 'Heute', val: de(tr.today), goal: `${de(tr.dailyTarget)} km`, p: tr.today / tr.dailyTarget },
-    { key: 'week', label: 'Wochenziel', val: g.type === 'km' ? de(weekVal) : String(weekVal), goal: g.type === 'km' ? `${weekGoal} km` : `${weekGoal} Sessions`, p: weekVal / weekGoal },
-    { key: 'active', label: 'Aktiv', val: String(tr.activeToday), goal: '45 min', p: tr.activeToday / 45 },
-  ];
-  const left = Math.max(0, (g.type === 'km' ? g.value - tr.weekKm : g.value - tr.sessions));
-  return (
-    <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.05 }} className="card rim mx-4 mt-4 rounded-[30px] p-[18px]">
-      <div className="flex items-center justify-between">
-        <span className="text-[15px] font-semibold">Tagesbilanz</span>
-        {connected ? <span className="flex items-center gap-1.5 text-[12px] text-[#686C72]"><LiveDot size={6} /> Live · Apple Health{steps}</span>
-          : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[12px] font-medium text-[#686C72]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Health verbinden</button>}
-      </div>
-      <div className="relative mt-3 flex items-center gap-4">
-        <ActivityRings rings={rings} />
-        <div className="flex flex-1 flex-col gap-3">
-          {rings.map((r, i) => (
-            <div key={r.key} className="flex items-center gap-2.5">
-              <span className="h-[26px] w-[4px] rounded-full" style={{ background: `linear-gradient(${RING_COLORS[i][0]},${RING_COLORS[i][1]})` }} />
-              <div className="leading-tight">
-                <span className="block text-[12px] text-[#686C72]">{r.label}</span>
-                <span className="tnum text-[17px] font-semibold"><RollingNumber value={r.val} /><span className="text-[13px] font-medium text-[#686C72]"> / {r.goal}</span></span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-      {connected || tr.hasData ? (
-        <>
-          <p className="mt-3 flex items-center gap-1.5 rounded-[14px] bg-[#F3F1EC] px-3 py-2 text-[12.5px] text-[#3D4148]">
-            <Target size={14} className="shrink-0" />
-            {left > 0 ? <span>Wochenziel {goalStr(g).replace(' pro Woche', '')}: noch <b className="font-semibold">{g.type === 'km' ? `${de(left)} km` : `${left} ${left === 1 ? 'Session' : 'Sessions'}`}</b></span> : <span><b className="font-semibold">Wochenziel erreicht.</b> Stark.</span>}
-          </p>
-          {tr.hasPace ? (<>
-          <div className="my-4 h-px bg-[rgba(24,26,29,.07)]" />
-          <div className="flex items-center justify-between gap-3">
-            <div className="leading-tight">
-              <span className="block text-[12px] text-[#686C72]">{metric === 'pace' ? 'Ø-Pace · 14 Tage' : 'Ø-Cadence · 14 Tage'}</span>
-              <span className="tnum text-[24px] font-semibold tracking-[-0.02em]">{metric === 'pace' ? paceStr(tr.avgPace) : tr.avgCad}<span className="text-[13px] font-medium text-[#686C72]">{metric === 'pace' ? ' /km' : ' spm'}</span></span>
-              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[#E9EFE5] px-2 py-0.5 align-[3px] text-[11px] font-semibold text-[#4E6248]">
-                <TrendingUp size={11} /> {metric === 'pace' ? `${Math.max(0, tr.paceDelta)} s schneller` : `+${Math.max(0, tr.cadDelta)} spm`}
-              </span>
-            </div>
-            <Segmented small value={metric} onChange={setMetric} label="Kennzahl" options={[{ value: 'pace', label: 'Pace' }, { value: 'cad', label: 'Cadence' }]} className="w-[146px] shrink-0" />
-          </div>
-          <TrendCurve metric={metric} tr={tr} />
-          </>) : <p className="mt-3 px-1 text-[12.5px] leading-snug text-[#686C72]">Die Pace-Kurve erscheint nach deinem ersten Lauf mit Distanz und Zeit.</p>}
-        </>
-      ) : (
-        <div className="mt-4 rounded-[20px] bg-[#F3F1EC] p-4 text-center">
-          <p className="text-[14px] font-semibold">{IS_NATIVE ? 'Ringe & Pace-Kurve kommen aus Apple Health.' : 'Noch keine Aktivität in dieser Woche.'}</p>
-          <p className="mt-1 text-[12.5px] leading-snug text-[#686C72]">{IS_NATIVE ? 'Verbinde Apple Health – Apple Watch, Garmin, Whoop & Co. synchronisieren automatisch.' : 'Live-Smartwatch-Sync über Apple Health startet automatisch in der iOS-App. Hier trägst du Läufe ein oder importierst sie als .GPX.'}</p>
-          <Press onClick={openWatch} className="ink mx-auto mt-3 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Plus size={16} /> Aktivität eintragen</>}</Press>
-        </div>
-      )}
-      <Press onClick={openLive} className={`${connected || tr.hasData ? 'ink' : 'soft'} mt-4 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold`}><Play size={16} /> Training starten</Press>
-    </motion.section>
-  );
-}
 
 /* ── Live-Training: echtes GPS ohne Smartwatch (Distanz, Pace, km/h, Top-Speed, Schritte) ─────────────── */
 /* Live-Sportarten: Label & Icon kommen aus SPORTS (eine Quelle, keine Dubletten) */
@@ -5149,51 +5020,91 @@ function ChallengeSheet({ open, onClose }) {
   );
 }
 
-/* ── Signature-Intro: Matcha-Vortex (1× pro Session, Tap überspringt). Marke kommt ausschließlich aus brand.js ── */
+/* ── Signature-Intro: Community-Vortex → Implosion → Lock-in (1× pro App-Start, Tap überspringt). Marke kommt ausschließlich aus brand.js ── */
 const SPLASH_KEY = 'cadence.v2.splash';
+function MatchaCupIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M13.5 1.5 12 7" stroke="#5E7158" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M5.5 7h13l-1.4 13.2a2 2 0 0 1-2 1.8H8.9a2 2 0 0 1-2-1.8Z" fill="#E9EFE5" stroke="#8FA486" strokeWidth="1.2" />
+      <path d="M6.4 11.5h11.2l-.95 8.7a1.4 1.4 0 0 1-1.4 1.3H8.75a1.4 1.4 0 0 1-1.4-1.3Z" fill="#A9BD98" />
+      <rect x="9" y="13" width="2.6" height="2.6" rx=".6" fill="#fff" fillOpacity=".7" /><rect x="12.6" y="15.6" width="2.4" height="2.4" rx=".6" fill="#fff" fillOpacity=".6" />
+      <path d="M4.6 7h14.8" stroke="#8FA486" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+function BarrierIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="13" width="4" height="9" rx="1" fill="#686C72" />
+      <g transform="rotate(-38 5 14)">
+        <rect x="5" y="12.6" width="17" height="2.8" rx="1.4" fill="#fff" stroke="#B08D5B" strokeWidth=".8" />
+        <path d="M8 12.6h2.4v2.8H8Zm4.8 0h2.4v2.8h-2.4Zm4.8 0H20v2.8h-2.4Z" fill="#C9775A" />
+      </g>
+      <circle cx="5" cy="14" r="1.6" fill="#3D4148" />
+    </svg>
+  );
+}
 const SPLASH_ITEMS = [
-  { icon: Leaf, t: 'Matcha geht auf dich' }, { icon: Lock, t: 'Türsteher · Gold' }, { icon: Footprints, t: '5:15 /km' }, { icon: Navigation, t: '✓ GPS' },
-  { icon: Signature, t: 'Zieh durch!' }, { icon: Heart, t: 'Match' }, { icon: Activity, t: 'Ruhetag gesichert' }, { icon: Trophy, t: 'Rang Silber' },
+  { k: 'cup', icon: MatchaCupIcon, bare: true }, { k: 'm', t: 'Matcha geht auf dich' }, { k: 'pace', t: '5:15 /km' }, { k: 'bar', icon: BarrierIcon, bare: true },
+  { k: 'zieh', t: 'Zieh durch!' }, { k: 'shoe', icon: Footprints, bare: true }, { k: 'tur', icon: Lock, t: 'Türsteher · Gold' }, { k: 'heart', icon: Heart, bare: true },
+  { k: 'route', icon: Navigation, t: '✓ GPS' },
 ];
 function BrandSplash() {
   const layer = useContext(LayerCtx); const reduce = useReducedMotion();
   const [on, setOn] = useState(() => { try { if (sessionStorage.getItem(SPLASH_KEY)) return false; sessionStorage.setItem(SPLASH_KEY, '1'); return true; } catch { return false; } });
-  useEffect(() => { if (!on) return undefined; const t = setTimeout(() => setOn(false), reduce ? 700 : 1450); return () => clearTimeout(t); }, [on, reduce]);
+  useEffect(() => { if (!on) return undefined; const t = setTimeout(() => setOn(false), reduce ? 700 : 1400); return () => clearTimeout(t); }, [on, reduce]);
   if (!layer) return null;
   const n = SPLASH_ITEMS.length;
   return createPortal(
     <AnimatePresence>
       {on && (
         <motion.div key="splash" role="presentation" onClick={() => setOn(false)} className="pointer-events-auto absolute inset-0 z-[140] flex items-center justify-center overflow-hidden"
-          style={{ background: '#F7F6F2' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.45, ease: EASE } }}>
-          <motion.span aria-hidden className="absolute h-[520px] w-[520px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(211,220,203,.85) 0%, rgba(234,223,200,.55) 38%, rgba(247,246,242,0) 70%)' }}
-            initial={{ scale: reduce ? 1 : 0.7, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 1.2, ease: EASE }} />
+          style={{ background: '#F7F6F2' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4, ease: EASE } }}>
+          {/* Phase 0–1,4 s: weicher, drehender Matcha-/Sand-Lichtwirbel */}
+          <motion.span aria-hidden className="absolute h-[760px] w-[760px] rounded-full"
+            style={{ background: 'conic-gradient(from 0deg, rgba(211,220,203,0) 0deg, rgba(169,189,152,.55) 70deg, rgba(247,246,242,0) 140deg, rgba(234,223,200,.6) 200deg, rgba(247,246,242,0) 270deg, rgba(211,220,203,.5) 330deg, rgba(211,220,203,0) 360deg)', filter: 'blur(38px)', willChange: 'transform' }}
+            initial={{ rotate: 0, scale: 1.05, opacity: 0.9 }} animate={reduce ? { opacity: 0.6 } : { rotate: 210, scale: 0.72, opacity: [0.9, 1, 0.55] }} transition={{ duration: 1.4, ease: [0.4, 0, 0.2, 1] }} />
+          <span aria-hidden className="absolute h-[420px] w-[420px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(247,246,242,.95) 0%, rgba(247,246,242,.6) 38%, rgba(247,246,242,0) 70%)' }} />
+          {/* Phase 1 (0–0,55 s): Easter-Eggs ziehen von weit außen spiralförmig ins Zentrum – Logo noch unsichtbar */}
           {!reduce && SPLASH_ITEMS.map((it, i) => {
-            const a = (i / n) * Math.PI * 2 - Math.PI / 2; const a2 = a + 1.1; const r = 158; const r2 = 92;
+            const a = (i / n) * Math.PI * 2 - Math.PI / 2; const R = [250, 175, 95, 0]; const turn = [0, 0.75, 1.5, 2.2];
+            const xs = R.map((r, k) => Math.cos(a + turn[k]) * r); const ys = R.map((r, k) => Math.sin(a + turn[k]) * r * 1.3);
             const I = it.icon;
             return (
-              <motion.span key={it.t} aria-hidden className="chrome rim absolute flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12.5px] font-semibold text-[#3D4148]"
-                initial={{ x: Math.cos(a) * r, y: Math.sin(a) * r * 1.25, opacity: 0, scale: 0.7 }}
-                animate={{ x: [Math.cos(a) * r, Math.cos(a2) * r2, 0], y: [Math.sin(a) * r * 1.25, Math.sin(a2) * r2 * 1.25, 0], opacity: [0, 1, 1, 0], scale: [0.7, 1, 0.25], rotate: [0, -8, 18] }}
-                transition={{ duration: 0.95, delay: i * 0.025, ease: [0.55, 0, 0.7, 1], times: [0, 0.5, 1], opacity: { duration: 0.95, delay: i * 0.025, times: [0, 0.2, 0.85, 1] } }}>
-                <I size={13} className="text-[#5E7158]" /> {it.t}
+              <motion.span key={it.k} aria-hidden
+                className={`absolute flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white text-[12.5px] font-semibold text-[#3D4148] shadow-[0_6px_18px_-8px_rgba(24,26,29,.35)] ${it.bare ? 'h-[38px] w-[38px] justify-center' : 'h-[34px] px-3'}`}
+                style={{ willChange: 'transform, opacity' }}
+                initial={{ x: xs[0], y: ys[0], opacity: 0, scale: 1 }}
+                animate={{ x: xs, y: ys, opacity: [0, 1, 1, 0], scale: [1, 0.9, 0.6, 0.2], rotate: [0, -10, -20, -32] }}
+                transition={{ duration: 0.55 - i * 0.012, delay: i * 0.012, ease: [0.5, 0, 0.75, 0.6], times: [0, 0.38, 0.72, 1] }}>
+                {I && <I size={it.bare ? 19 : 13} className={it.k === 'heart' ? 'text-[#C9775A]' : 'text-[#5E7158]'} />}{it.t}
               </motion.span>
             );
           })}
-          {!reduce && <motion.span aria-hidden className="absolute h-[120px] w-[120px] rounded-full" style={{ border: '2px solid rgba(201,169,98,.75)', boxShadow: '0 0 40px rgba(143,164,134,.55)' }}
-            initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: [0.2, 2.6], opacity: [0, 0.9, 0] }} transition={{ delay: 0.72, duration: 0.6, ease: 'easeOut' }} />}
+          {/* Phase 2 (0,55–0,95 s): Implosion → Matcha-/Gold-Halo */}
+          {!reduce && <motion.span aria-hidden className="absolute h-[140px] w-[140px] rounded-full" style={{ border: '2px solid rgba(201,169,98,.7)', boxShadow: '0 0 46px rgba(143,164,134,.6), inset 0 0 30px rgba(234,223,200,.7)', willChange: 'transform, opacity' }}
+            initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: [0.2, 2.4], opacity: [0, 0.9, 0] }} transition={{ delay: 0.55, duration: 0.6, ease: 'easeOut' }} />}
+          {!reduce && <motion.span aria-hidden className="absolute h-[220px] w-[220px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(234,223,200,.9) 0%, rgba(211,220,203,.55) 45%, rgba(211,220,203,0) 72%)' }}
+            initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: [0.3, 1.15, 1], opacity: [0, 1, 0.55] }} transition={{ delay: 0.5, duration: 0.5, ease: EASE }} />}
+          {/* Phase 2–3: Marke poppt auf, Claim rastet ein */}
           <div className="relative flex flex-col items-center">
-            <motion.div initial={{ scale: reduce ? 1 : 0.55, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={reduce ? { duration: 0.2 } : { delay: 0.5, type: 'spring', stiffness: 320, damping: 17 }}>
-              <Wordmark height={40} />
+            <motion.div initial={{ scale: reduce ? 1 : 0.75, opacity: 0 }} animate={{ scale: reduce ? 1 : [0.82, 1], opacity: 1 }}
+              transition={reduce ? { duration: 0.2 } : { delay: 0.55, scale: { delay: 0.55, type: 'spring', stiffness: 360, damping: 16 }, opacity: { delay: 0.55, duration: 0.15 } }}>
+              <Wordmark height={44} />
             </motion.div>
-            <motion.p className="serif mt-4 text-[19px] text-[#3D4148]" initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0.1 : 0.95, duration: 0.4, ease: EASE }}>{BRAND.TAGLINE}</motion.p>
-            {!reduce && (
-              <motion.div aria-hidden className="mt-3 flex gap-2" initial={{ opacity: 0, y: 6 }} animate={{ opacity: [0, 1, 0.9], y: 0 }} transition={{ delay: 1.0, duration: 0.4 }}>
-                <span className="rounded-full bg-[#D3DCCB] px-2.5 py-1 text-[11px] font-semibold text-[#3F5239]">✓ GPS</span>
-                <span className="flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11px] font-semibold text-[#4F3D1C]"><Leaf size={11} /> Matcha</span>
-              </motion.div>
-            )}
+            <motion.p className="serif mt-5 max-w-[260px] text-center text-[18px] leading-snug text-[#3D4148]" initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: reduce ? 0.1 : 0.95, duration: 0.3, ease: EASE }}>
+              {(BRAND.TAGLINE_LINES || [BRAND.TAGLINE]).map((l) => <span key={l} className="block">{l}</span>)}
+            </motion.p>
           </div>
+          {/* Phase 3: max. 2 ruhige Easter-Egg-Pills mit großem Abstand zum Logo */}
+          {!reduce && (<>
+            <motion.span aria-hidden className="absolute flex items-center gap-1 rounded-full border border-[#D3DCCB] bg-white/80 px-2.5 py-1 text-[11.5px] font-semibold text-[#3F5239]"
+              initial={{ x: 118, y: -104, opacity: 0, scale: 0.8 }} animate={{ x: 118, y: -104, opacity: 1, scale: 1 }} transition={{ delay: 0.98, duration: 0.3, ease: EASE }}><Check size={12} /> GPS</motion.span>
+            <motion.span aria-hidden className="absolute flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white/80"
+              initial={{ x: -126, y: -92, opacity: 0, scale: 0.8 }} animate={{ x: -126, y: -92, opacity: 1, scale: 1 }} transition={{ delay: 1.02, duration: 0.3, ease: EASE }}><MatchaCupIcon size={22} /></motion.span>
+          </>)}
         </motion.div>
       )}
     </AnimatePresence>,
@@ -5201,36 +5112,47 @@ function BrandSplash() {
   );
 }
 
-/* ── Home-Bento: dunkle Hero-Card + 2 Kacheln ── */
+/* ── Home: EINE helle Quiet-Luxury-Card (Ringe + Kennzahlen + Ruhetag + 1 CTA) ── */
 function HomeHero({ fresh }) {
-  const { profile, training: tr, openLive } = useApp(); const reduce = useReducedMotion();
+  const { profile, training: tr, openLive, openWatch, hk } = useApp();
   const g = profile.goal && num0(profile.goal.value) > 0 ? profile.goal : { type: 'km', value: 20 };
   const km = g.type === 'km';
-  const have = km ? num0(tr.weekKm) : num0(tr.sessions);
-  const pct = fresh ? 0 : clamp(have / num0(g.value), 0, 1);
-  const left = Math.max(0, num0(g.value) - have);
-  const R = 36; const CIRC = 2 * Math.PI * R;
+  const week = km ? num0(tr.weekKm) : num0(tr.sessions);
+  const today = num0(tr.today); const daily = num0(tr.dailyTarget) || 1;
+  const hasPace = !!tr.hasPace && num0(tr.avgPace) > 0; const tPace = num0(profile.pace) || 0;
+  const connected = IS_NATIVE && !!profile.watch;
+  const steps = connected && hk && hk.today && hk.today.steps ? hk.today.steps.toLocaleString('de-DE') : '';
+  const rows = [
+    { key: 'today', label: 'Heute', val: de(fresh ? 0 : today), goal: `${de(daily)} km`, p: fresh ? 0 : today / daily },
+    { key: 'week', label: 'Wochenziel', val: km ? de(fresh ? 0 : week) : String(fresh ? 0 : week), goal: km ? `${de(num0(g.value))} km` : `${num0(g.value)} Sessions`, p: fresh ? 0 : week / num0(g.value) },
+    { key: 'pace', label: 'Ø-Pace', val: hasPace && !fresh ? paceStr(tr.avgPace) : '–', goal: '/km', p: hasPace && !fresh && tPace ? tPace / num0(tr.avgPace) : 0 },
+  ].map((r) => ({ ...r, p: clamp(Number.isFinite(r.p) ? r.p : 0, 0, 1) }));
   return (
-    <section className="relative mx-4 mt-4 overflow-hidden rounded-[32px] p-5 text-white shadow-[0_24px_48px_-28px_rgba(18,19,20,.8)]" style={{ background: '#121314' }}>
-      <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(120% 90% at 100% 0%, rgba(143,164,134,.30), rgba(18,19,20,0) 58%), radial-gradient(90% 70% at 0% 100%, rgba(201,169,98,.16), rgba(18,19,20,0) 62%)' }} />
-      <svg aria-hidden viewBox="0 0 360 200" className="pointer-events-none absolute inset-0 h-full w-full opacity-[.14]" preserveAspectRatio="none">
-        <path d="M-10 170 C 60 150, 90 90, 150 104 S 250 160, 300 84 S 350 30, 380 36" fill="none" stroke="#D3DCCB" strokeWidth="1.6" strokeDasharray="2 6" strokeLinecap="round" />
-      </svg>
-      <div className="relative flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white/55">{fresh ? 'Dein Start' : `Wochenziel · ${longDate()}`}</p>
-          <p className="tnum mt-2.5 text-[46px] font-bold leading-none tracking-[-0.045em]">{km ? de(fresh ? 0 : have) : fresh ? 0 : have}<span className="ml-1.5 text-[17px] font-semibold tracking-normal text-white/55">{km ? 'km' : have === 1 ? 'Session' : 'Sessions'}</span></p>
-          <p className="mt-2 text-[13px] text-white/60">{fresh ? '1 km mit GPS – dann geht’s los' : left > 0 ? `noch ${km ? `${de(left)} km` : `${Math.ceil(left)} ${Math.ceil(left) === 1 ? 'Session' : 'Sessions'}`} bis zum Ziel` : 'Wochenziel geschafft'}</p>
+    <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}
+      className="mx-4 mt-4 rounded-[32px] border border-white/80 bg-white p-[18px] shadow-[0_1px_0_rgba(255,255,255,.9)_inset,0_18px_40px_-26px_rgba(60,52,38,.35)]">
+      {IS_NATIVE && (
+        <div className="-mt-0.5 mb-2 flex justify-end">
+          {connected ? <span className="flex items-center gap-1.5 text-[11.5px] text-[#686C72]"><LiveDot size={6} /> Apple Health{steps ? ` · ${steps} Schritte` : ''}</span>
+            : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#686C72]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Health verbinden</button>}
         </div>
-        <svg width="88" height="88" viewBox="0 0 88 88" className="shrink-0" role="img" aria-label={`${Math.round(pct * 100)} Prozent vom Wochenziel`}>
-          <circle cx="44" cy="44" r={R} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="7" />
-          <motion.circle cx="44" cy="44" r={R} fill="none" stroke="#D3DCCB" strokeWidth="7" strokeLinecap="round" transform="rotate(-90 44 44)" strokeDasharray={CIRC}
-            initial={{ strokeDashoffset: CIRC }} animate={{ strokeDashoffset: CIRC * (1 - pct) }} transition={{ duration: reduce ? 0 : 1.1, ease: EASE, delay: reduce ? 0 : 0.3 }} />
-          <text x="44" y="49" textAnchor="middle" className="tnum" fill="#FFFFFF" fontSize="15" fontWeight="700">{Math.round(pct * 100)}%</text>
-        </svg>
+      )}
+      <div className="flex items-center gap-4">
+        <ActivityRings rings={rows} size={118} ghost={fresh} />
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          {rows.map((r, i) => (
+            <div key={r.key} className="flex items-center gap-2.5">
+              <span className="h-[26px] w-[4px] shrink-0 rounded-full" style={{ background: `linear-gradient(${RING_COLORS[i][0]},${RING_COLORS[i][1]})` }} />
+              <div className="min-w-0 leading-tight">
+                <span className="block text-[11.5px] font-medium text-[#686C72]">{r.label}</span>
+                <span className="tnum whitespace-nowrap text-[17px] font-semibold tracking-[-0.01em]">{r.val}<span className="text-[12.5px] font-medium text-[#686C72]">{r.key === 'pace' ? ` ${r.goal}` : ` / ${r.goal}`}</span></span>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
-      <Press onClick={openLive} className="relative mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-white text-[15.5px] font-semibold text-[#121314]"><Play size={16} className="fill-current" /> {fresh ? 'Ersten 1-km-Lauf starten' : 'Training starten'}</Press>
-    </section>
+      <DayPulseCard compact bar className="mt-4" />
+      <Press onClick={openLive} className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[15.5px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(24,26,29,.6)]"><Play size={16} className="fill-current" /> {fresh ? 'Ersten 1-km-Lauf starten' : 'Training starten'}</Press>
+    </motion.section>
   );
 }
 function HomeBento() {
@@ -5293,7 +5215,7 @@ function MatchTeaser({ onOpen }) {
 }
 
 function HomeTab() {
-  const { profile, data, sessions, openPlanned, setTab, upcoming, pulse, pacts, friendIds } = useApp();
+  const { profile, data, sessions, openPlanned, setTab, upcoming, pulse, pacts, friendIds, training } = useApp();
   const [challenge, setChallenge] = useState(false);
   const scroller = useRef(null);
   usePullRefresh(scroller, () => Promise.all([pulse.refresh(true), pacts ? pacts.refresh() : null]));
@@ -5318,13 +5240,11 @@ function HomeTab() {
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
       <HomeHero fresh={fresh} />
       <HomeBento />
-      <DayPulseCard compact className="mx-4 mt-3" />
       {!fresh && (
         <>
-          <SummaryCard />
           <ProofStrip />
-          <TerritoryWatchCard compact className="mx-4 mt-4" />
-          {(friendIds || []).length > 0 && <ChallengeCard onOpen={() => setChallenge(true)} />}
+          <TerritoryWatchCard compact className="mx-4 mt-3" />
+          {(friendIds || []).length > 0 && num0(training && (profile.goal && profile.goal.type === 'sessions' ? training.sessions : training.weekKm)) > 0 && <ChallengeCard onOpen={() => setChallenge(true)} />}
         </>
       )}
       <div className="mt-12 flex flex-col items-center gap-2 pb-2 text-[#686C72]">
@@ -9013,7 +8933,7 @@ const ymdOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getD
 const ymdBack = (i) => { const d = new Date(); d.setDate(d.getDate() - i); return ymdOf(d); };
 const restKey = (uid) => `cadence.v2.restpulse.${uid || 'local'}`;
 const readRest = (uid) => { try { const v = JSON.parse(localStorage.getItem(restKey(uid)) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x)).slice(-120) : []; } catch { return []; } };
-function DayPulseCard({ className = '', compact = false }) {
+function DayPulseCard({ className = '', compact = false, bar = false }) {
   const { uid, data, openLive } = useApp();
   const reduce = useReducedMotion();
   const [rest, setRest] = useState(() => readRest(uid));
@@ -9053,25 +8973,27 @@ function DayPulseCard({ className = '', compact = false }) {
     try { if (navigator.vibrate) navigator.vibrate(0); } catch { /* ignore */ }
   };
   return (
-    <section ref={ref} className={`dp relative overflow-hidden ${compact ? 'card rim rounded-[22px] px-3 py-2.5' : 'card rim rounded-[30px] p-[18px]'} ${className}`} aria-label="Ruhetag sichern">
+    <section ref={ref} className={`dp relative overflow-hidden ${bar ? 'rounded-full bg-[#F3F1EC] py-1.5 pl-1.5 pr-4' : compact ? 'card rim rounded-[22px] px-3 py-2.5' : 'card rim rounded-[30px] p-[18px]'} ${className}`} aria-label="Ruhetag sichern">
       {just && !reduce && <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2" style={{ background: 'linear-gradient(90deg, rgba(211,220,203,0), rgba(211,220,203,.95), rgba(211,220,203,0))' }}
         initial={{ x: '0%' }} animate={{ x: '320%' }} transition={{ duration: 0.8, ease: EASE }} />}
-      <div className="relative flex items-center gap-4">
+      <div className={`relative flex items-center ${bar ? 'gap-3' : 'gap-4'}`}>
         <button type="button" disabled={pulsed || capped} aria-label={pulsed ? 'Ruhetag gesichert' : 'Ruhetag sichern – gedrückt halten'}
           onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => { if (e.detail === 0 && !pulsed && !capped) finish(); }}
-          className={`sign relative flex shrink-0 items-center justify-center rounded-full text-[#3F5239] disabled:cursor-default ${compact ? 'h-[44px] w-[44px] bg-[#F3F1EC]' : 'h-[64px] w-[64px] bg-[#F3F1EC]'}`}>
+          className={`sign relative flex shrink-0 items-center justify-center rounded-full text-[#3F5239] disabled:cursor-default ${bar ? 'h-[34px] w-[34px] bg-white' : compact ? 'h-[44px] w-[44px] bg-[#F3F1EC]' : 'h-[64px] w-[64px] bg-[#F3F1EC]'}`}>
           <span className="dp-wave" /><span className="dp-wave w2" /><span className="dp-wave w3" />
           <svg className="dp-ring pointer-events-none absolute -inset-[5px]" viewBox="0 0 74 74" aria-hidden="true">
             <circle cx="37" cy="37" r="34" fill="none" stroke="rgba(94,113,88,.16)" strokeWidth="3" />
             <circle className="r" pathLength="1" cx="37" cy="37" r="34" fill="none" stroke="#7F9877" strokeWidth="3" strokeLinecap="round" transform="rotate(-90 37 37)" style={pulsed ? { strokeDashoffset: 0 } : undefined} />
           </svg>
           {pulsed ? (
-            <motion.span initial={just && !reduce ? { scale: 0.2, opacity: 0, rotate: -20 } : false} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 620, damping: 20 }}><Check size={compact ? 21 : 28} className="bold" /></motion.span>
-          ) : <Activity size={compact ? 19 : 24} />}
+            <motion.span initial={just && !reduce ? { scale: 0.2, opacity: 0, rotate: -20 } : false} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 620, damping: 20 }}><Check size={bar ? 17 : compact ? 21 : 28} className="bold" /></motion.span>
+          ) : <Activity size={bar ? 16 : compact ? 19 : 24} className={bar ? 'text-[#7F9877]' : undefined} />}
         </button>
         <div className="min-w-0 flex-1">
-          {compact ? (
+          {bar ? (
+            <p className="truncate text-[14px] font-semibold">{pulsed ? 'Ruhetag gesichert' : capped ? 'Heute zählt Bewegung' : 'Ruhetag sichern'}{!pulsed && !capped && <span className="font-normal text-[#686C72]"> · 1 s halten</span>}</p>
+          ) : compact ? (
             <p className="text-[14px] font-semibold leading-snug">{pulsed ? 'Ruhetag gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Ruhetag? Hier sichern'}
               <span className="block text-[12px] font-normal text-[#686C72]">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Zwei Ruhetage in Folge' : '1 Sekunde gedrückt halten'}</span></p>
           ) : (<>
@@ -9080,6 +9002,7 @@ function DayPulseCard({ className = '', compact = false }) {
           <p className="mt-0.5 text-[12.5px] text-[#686C72]">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Die Serie braucht heute ein Training.' : '1 Sekunde halten'}</p>
           </>)}
         </div>
+        {bar ? <span className="tnum shrink-0 text-[13.5px] font-semibold text-[#3D4148]">{streak} {streak === 1 ? 'Tag' : 'Tage'}</span> : (
         <div className="shrink-0 text-right">
           <span className={`relative block overflow-hidden font-bold tracking-[-0.02em] ${compact ? 'h-[24px] text-[20px] leading-[24px]' : 'h-[30px] text-[26px] leading-[30px]'}`}>
             <AnimatePresence mode="wait" initial={false}>
@@ -9087,7 +9010,7 @@ function DayPulseCard({ className = '', compact = false }) {
             </AnimatePresence>
           </span>
           <span className="block text-[11.5px] text-[#686C72]">{streak === 1 ? 'Tag' : 'Tage'}</span>
-        </div>
+        </div>)}
       </div>
       {capped && !compact && <Press onClick={openLive} className="ink relative mt-3 flex h-[44px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Play size={15} /> Training starten</Press>}
     </section>
