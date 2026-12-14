@@ -8,6 +8,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND } from './brand.js';
+import { ANALYTICS_CONFIG } from './analytics.js';
+
+// Launch-Check: fehlende Pflichtangaben laut ausgeben (Build läuft trotzdem)
+for (const [k, v] of [['brand.js → SUPPORT_EMAIL', BRAND.SUPPORT_EMAIL], ['brand.js → LEGAL_RESPONSIBLE', BRAND.LEGAL_RESPONSIBLE], ['analytics.js → ANALYTICS_CONFIG.key', ANALYTICS_CONFIG.key]]) {
+  if (!v) console.warn(`⚠  Vor dem Beta-Start eintragen: ${k}`);
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const offline = process.argv.includes('--offline-images');

@@ -416,6 +416,7 @@ Rechenweg:
 | `cadence/migrations/20261213_02_revier_wache_duell.sql` (neu, **live eingespielt**) | `territory_watch()`, `duel_invites` + RLS, `create_duel_invite`, `duel_invite_preview`, `redeem_duel_invite` | Sprint 4 |
 | `cadence/migrations/20261214_01_pact_tips.sql` (**live eingespielt** 14.12.2026) | `pacts.is_public`, `public_pacts()`, `pact_tips`, `pact_comments` + RLS | Pact-Tipp |
 | `cadence/migrations/20261214_02_security_hardening.sql` (**live eingespielt** 14.12.2026, verifiziert) | Spalten-Grants auf `profiles` (week_km/month_*/highest_tier/last_workout_at gesperrt), `last_workout_at`, Trigger `activities_recalc`, `refresh_my_stats()`, `upgrade_like_note()`, Pacts ohne manuelle Aktivitäten, Backfill | Launch-Härtung |
+| `cadence/migrations/20261214_03_pre_beta_lockdown.sql` (**live eingespielt** 14.12.2026, verifiziert: `is_human_verified` INSERT/UPDATE für authenticated = false, RPC nur für authenticated) | `is_human_verified` nicht mehr per Upsert schreibbar; Einweg-RPC `confirm_human_selfie()` (nur eigenes Konto, nur mit Foto, `human_verified_at`). Scout-XP bleiben in der Beta bewusst lokal (Spielpunkte ohne Geldwert, nur für Pact-Tipps/Orakel; serverseitiges Ledger erst, wenn XP etwas Knappes freischalten) | Pre-Beta-Lockdown |
 | `cadence/supabase.sql` | Abschnitte 14 und 15 angehängt | Reproduzierbares Gesamtschema |
 | Supabase Auth-Config (live) | `password_min_length` 6 → 8 | F7 |
 | `cadence/index.html`, `cadence/manifest.webmanifest` | Neu gebaut | Build-Artefakt |

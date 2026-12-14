@@ -914,8 +914,8 @@ const profileToRow = (uid, p) => ({
   lat: p.coords ? roundCoord(p.coords.lat) : null, lng: p.coords ? roundCoord(p.coords.lng) : null,
   photos: (p.photos || []).filter((x) => /^https:/.test(x || '')), sports: p.sports || [], pace: p.pace || 330, goal: p.goal || null,
   prompts: (p.prompts || []).map((x) => ({ q: x.q, a: x.a })), mode: p.mode === 'dating' ? 'dating' : 'sport', watch: p.watch || null,
-  is_human_verified: !!p.human, onboarded: !!p.onboarded,
-}); // week_km, month_*, highest_tier & last_workout_at rechnet nur noch der Server (Trigger auf activities)
+  onboarded: !!p.onboarded,
+}); // is_human_verified nur per RPC confirm_human_selfie · week_km, month_*, highest_tier & last_workout_at rechnet nur noch der Server (Trigger auf activities)
 /** Körperdaten → profile_body (RLS: nur die eigene Person) */
 const bodyToRow = (uid, b) => {
   if (!b || typeof b !== 'object' || !Object.keys(b).length) return null;
@@ -1111,7 +1111,11 @@ class CloudBackend extends DataService {
     const row = profileToRow(uid, profile); const key = JSON.stringify(row);
     const bRow = bodyToRow(uid, profile.body); const bKey = JSON.stringify(bRow);
     if (bRow && bKey !== this.lastBody) { try { const sb0 = await this.client(); const { error: be } = await sb0.from('profile_body').upsert(bRow); if (!be) this.lastBody = bKey; } catch { /* offline – nächster Versuch beim nächsten Speichern */ } }
-    if (key === this.lastRow) return profile;
+    const syncHuman = () => { // Einweg: erst wenn ein Foto in der Cloud liegt, sonst beim nächsten Speichern erneut
+      if (!profile.human || this.humanOk || !(profile.photos || []).some((x) => /^https:/.test(x || ''))) return;
+      this.client().then((c) => c.rpc('confirm_human_selfie')).then((r) => { if (r && r.data === true) this.humanOk = true; }).catch(() => { /* offline */ });
+    };
+    if (key === this.lastRow) { syncHuman(); return profile; }
     let sb; try { sb = await this.client(); } catch { this.s.set(`cloud.dirty.${uid}`, true); throw new AuthError('network'); }
     const { error } = await sb.from('profiles').upsert(row);
     if (error && error.code === '23505') { // @username vergeben: restliche Felder trotzdem speichern
@@ -1120,7 +1124,7 @@ class CloudBackend extends DataService {
       throw new AuthError('username');
     }
     if (error) { this.s.set(`cloud.dirty.${uid}`, true); throw this._err(error); }
-    this.s.remove(`cloud.dirty.${uid}`); this.lastRow = key; return profile;
+    this.s.remove(`cloud.dirty.${uid}`); this.lastRow = key; syncHuman(); return profile;
   }
   async sendMessage(uid, chatId, msg) {
     const sb = await this.client();
@@ -3917,7 +3921,7 @@ const wakeLock = {
 const trkPush = (s, p, t) => { if (!s.trk || s.trk.length >= 20000) return; const last = s.trk.length ? s.trk[s.trk.length - 1][3] : 0; s.trk.push([p.lat, p.lng, s.dist, Math.max(last, s.active + (t - s.runFrom))]); };
 const liveSteps = (s) => (NO_STRIDE.has(s.sport) ? 0 : s.m.on && (s.sport === 'hybrid' || s.dist < 50) ? s.m.n : Math.round(s.distSteps));
 function LiveSessionSheet({ open, onClose }) {
-  const { uid, profile, training: tr, addActivities, openWorkout, notify, pulse, friendIds, peersVer } = useApp();
+  const { uid, profile, data: appData, training: tr, addActivities, openWorkout, notify, pulse, friendIds, peersVer } = useApp();
   const [ghostOn, setGhostOn] = useState(false); const [ghostId, setGhostId] = useState(null);
   const ghosts = useMemo(() => {
     const out = [];
@@ -4011,6 +4015,7 @@ function LiveSessionSheet({ open, onClose }) {
     starting.current = false;
     fx.sync(); setPaused(false); setConfirm(false); setPhase('live');
     Analytics.track(EV.GPS_SESSION_STARTED, { sport, motion: motionOk });
+    if (!((appData && appData.activities) || []).some((a) => a && a.source !== 'manual')) Analytics.track(EV.FIRST_GPS_RUN_STARTED, { sport });
   };
   const togglePause = () => {
     const s = S.current; if (!s) return;
@@ -5064,7 +5069,7 @@ function QuietCard({ rows }) {
         return (
           <div key={r.k} className="flex items-center gap-3 border-t hair py-2.5 first:border-t-0">
             <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#5E7158]"><I size={15} /></span>
-            <span className="min-w-0 flex-1 truncate text-[13.5px] text-[#5E6168]">{r.t}</span>
+            <span className="min-w-0 flex-1 text-[13.5px] leading-snug text-[#5E6168]">{r.t}</span>
             <Press onClick={r.on} className="soft flex h-[32px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold"><Plus size={13} /> {r.b}</Press>
           </div>
         );
@@ -5159,17 +5164,19 @@ function HomeBento() {
 }
 
 /* ── Matches gesperrt: Neugier statt Formular ── */
-function MatchTeaser({ onOpen }) {
+function MatchTeaser({ onOpen, count = 0 }) {
   const { profile } = useApp();
+  const live = num0(count) > 0; const city = (profile.city || '').trim();
   return (
     <section className="relative mt-4 h-[460px] overflow-hidden rounded-[32px] bg-[#E6E2DA]" aria-label="Matches freischalten">
       <div className="absolute -inset-5" style={{ filter: 'blur(8px) saturate(1.08)', transform: 'translateZ(0)' }}><Photo id={typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`} eager pos="50% 40%" className="absolute inset-0" /></div>
       <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(247,246,242,.05) 25%, rgba(24,26,29,.35) 100%)' }} />
       <div className="absolute inset-x-4 bottom-4 rounded-[26px] border border-white/60 p-5" style={{ background: 'rgba(247,246,242,.74)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' }}>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D3DCCB] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#3F5239]"><LiveDot size={6} /> {profile.city || 'In deiner Nähe'} · Aktiv</span>
-        <h2 className="mt-3 text-[26px] font-bold leading-[1.08] tracking-[-0.03em]">Athlet:innen in deiner Nähe</h2>
-        <p className="mt-1.5 text-[14px] leading-snug text-[#3D4148]">1 Foto + 2 kurze Antworten – in 30 Sek. freischalten.</p>
-        <Press onClick={onOpen} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold">Jetzt freischalten <ArrowRight size={16} /></Press>
+        {live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D3DCCB] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#3F5239]"><LiveDot size={6} /> {city || 'In deiner Nähe'} · Aktiv</span>
+          : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#4F3D1C]"><Leaf size={11} aria-hidden /> {city ? `${city} · ` : ''}Founding Beta</span>}
+        <h2 className="mt-3 text-[26px] font-bold leading-[1.08] tracking-[-0.03em] [text-wrap:balance]">{live ? 'Athlet:innen in deiner Nähe' : 'Sei von Anfang an dabei'}</h2>
+        <p className="mt-1.5 text-[14px] leading-snug text-[#3D4148]">{live ? '1 Foto + 2 kurze Antworten – in 30 Sek. freischalten.' : `Sichere dir deinen Platz unter den ersten Athlet:innen in ${city || 'deiner Stadt'}.`}</p>
+        <Press onClick={onOpen} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold">{live ? 'Jetzt freischalten' : 'Platz sichern'} <ArrowRight size={16} /></Press>
       </div>
     </section>
   );
@@ -5899,8 +5906,8 @@ function CommunityTab({ active }) {
           <div className="flex flex-col gap-2.5">
             {list.map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}
             <QuietCard rows={[
-              !list.length && { k: 's', icon: CalendarPlus, t: `Noch keine Session in ${NEARBY_KM} km`, b: 'Erstellen', on: () => setCreateAt(me) },
-              pactEmpty && { k: 'p', icon: Swords, t: 'Gerade kein öffentlicher Pact', b: 'Pact', on: () => setQuiet('pact') },
+              !list.length && { k: 's', icon: CalendarPlus, t: `Keine Session in ${NEARBY_KM} km`, b: 'Erstellen', on: () => setCreateAt(me) },
+              pactEmpty && { k: 'p', icon: Swords, t: 'Kein öffentlicher Pact', b: 'Pact', on: () => setQuiet('pact') },
               pulseEmpty && { k: 'a', icon: HeartPulse, t: 'Heute noch niemand aktiv', b: 'Status', on: () => setQuiet('pulse') },
             ].filter(Boolean)} />
           </div>
@@ -6912,7 +6919,7 @@ function settleStakes(uid, list, now = Date.now()) {
   });
   try { localStorage.setItem(XP_SNAP(uid), JSON.stringify(snaps)); } catch { /* privater Modus */ }
 }
-function XpChip({ className = '' }) {
+function XpChip({ className = '', onInfo }) {
   const { xp } = useXp(); const reduce = useReducedMotion();
   const mv = useMotionValue(xp); const txt = useTransform(mv, (x) => String(Math.max(0, Math.round(num0(x)))));
   const prev = useRef(xp); const born = useRef(Date.now()); const [delta, setDelta] = useState(null);
@@ -6926,7 +6933,8 @@ function XpChip({ className = '' }) {
   }, [xp, reduce, mv]);
   return (
     <span role="status" aria-label={`${xp} Scout-XP`} className={`tnum relative inline-flex h-[30px] shrink-0 items-center gap-1 rounded-full bg-[#D3DCCB] px-3 text-[12.5px] font-semibold text-[#3F5239] ${className}`}>
-      <Zap size={13} aria-hidden /><motion.span aria-hidden>{txt}</motion.span><span aria-hidden>XP</span>
+      <Zap size={13} aria-hidden /><motion.span aria-hidden>{txt}</motion.span><span aria-hidden>XP</span>{onInfo && <Info size={12} aria-hidden className="ml-0.5 opacity-70" />}
+      {onInfo && <button type="button" onClick={onInfo} aria-label="Was sind Scout-XP?" className="absolute inset-0 rounded-full" />}
       <AnimatePresence>
         {delta && (
           <motion.span key={delta.k} aria-hidden className={`pointer-events-none absolute -top-1 right-2 text-[12.5px] font-bold ${delta.d > 0 ? 'text-[#5E7158]' : 'text-[#874A2E]'}`}
@@ -7079,6 +7087,8 @@ function MatchesTab({ active }) {
   const idx = current ? todays.findIndex((p) => p.id === current.id) : todays.length;
   const dating = profile.mode === 'dating';
   const locked = !(profile.photos || []).some(Boolean) || (profile.prompts || []).filter((x) => x && typeof x.a === 'string' && x.a.trim().length >= 3).length < 2; // Freischalt-Card sichtbar
+  const wasLocked = useRef(locked);
+  useEffect(() => { if (wasLocked.current && !locked) Analytics.track(EV.MATCHES_UNLOCKED, { mode: dating ? 'dating' : 'sport' }); wasLocked.current = locked; }, [locked]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleMode = () => { const m = dating ? 'sport' : 'dating'; setProfile({ mode: m }); Haptics.tap(); notify(m === 'dating' ? 'Modus: Sport & Dating' : 'Modus: Nur Sport', Users); };
   const after = (d) => { setDir(d); setFocus(null); requestAnimationFrame(() => scroller.current && scroller.current.scrollTo({ top: 0, behavior: 'smooth' })); };
   const doLike = (p, note, ctx) => { setBurst((b) => b + 1); like(p, note, ctx); after('like'); };
@@ -7106,7 +7116,7 @@ function MatchesTab({ active }) {
           <div className="flex shrink-0 items-center gap-1.5 pb-0.5"><IconBtn label="So funktioniert der Feed" onClick={() => setInfo((o) => !o)} tone="card"><Info size={18} /></IconBtn><IconBtn label="Filter" onClick={() => setFilters(true)} tone="card"><SlidersHorizontal size={18} /></IconBtn></div>
         </div>
         <AnimatePresence>{info && <FeedInfo key="info" stale={stale} onClose={() => setInfo(false)} />}</AnimatePresence>
-        {locked && <MatchTeaser onOpen={() => setUnlockOpen(true)} />}
+        {locked && <MatchTeaser count={todays.length} onOpen={() => setUnlockOpen(true)} />}
         <div className="mt-4">
           <AnimatePresence mode="wait" custom={dir} initial={false}>
             {locked ? null : current ? (
@@ -7360,10 +7370,13 @@ function UserActionsSheet({ target, onClose }) {
 }
 
 /* AGB & Datenschutz (App Store Guideline 1.2 & 5.1) – formatierte Info-Sheets */
+const LEGAL_WHO = BRAND.LEGAL_RESPONSIBLE ? BRAND.LEGAL_RESPONSIBLE : `Betreiber von ${APP_NAME} – Name und ladungsfähige Anschrift werden vor dem öffentlichen Start ergänzt.`;
+const LEGAL_MAIL = BRAND.SUPPORT_EMAIL ? `Kontakt: ${BRAND.SUPPORT_EMAIL}.` : 'Eine Kontakt-E-Mail wird vor dem öffentlichen Start ergänzt.';
 const LEGAL = {
   agb: {
     title: 'AGB', subtitle: 'Nutzungsbedingungen · Stand Dezember 2026',
     sections: [
+      ['Anbieter', `${LEGAL_WHO} ${LEGAL_MAIL}`],
       ['Geltungsbereich', `${APP_NAME} hilft dir, Trainingspartner:innen, Sessions und Communitys in deinem Tempo zu finden. Mit der Registrierung akzeptierst du diese Bedingungen.`],
       ['Konto & Mindestalter', 'Die Nutzung ist ab 18 Jahren erlaubt. Mach wahrheitsgemäße Angaben, nutze nur ein Konto und halte deine Zugangsdaten geheim.'],
       ['Null Toleranz', 'Belästigende, diskriminierende, sexuell explizite, gewaltverherrlichende oder illegale Inhalte sind verboten – ebenso Fake-Profile, Spam und Werbung. Verstöße führen zur Entfernung der Inhalte und zum dauerhaften Ausschluss.'],
@@ -7377,12 +7390,16 @@ const LEGAL = {
   privacy: {
     title: 'Datenschutz', subtitle: 'Datenschutzerklärung · Stand Dezember 2026',
     sections: [
-      ['Verantwortlich', `Verantwortlich ist der Betreiber von ${APP_NAME} (siehe Impressum im App Store-Eintrag).`],
+      ['Verantwortlich', `${LEGAL_WHO} ${LEGAL_MAIL}${BRAND.LEGAL_CONTACT_NOTE ? ` ${BRAND.LEGAL_CONTACT_NOTE}` : ''}`],
       ['Welche Daten', 'Konto (E-Mail-Adresse oder Apple-ID), Profil (Vorname, @Benutzername, Alter, Stadt, Fotos, Sportarten, Pace, Wochenziel, Prompts, Sichtbarkeit), Aktivität (Likes, Matches, Freundschaften, Nachrichten, Sessions) sowie Meldungen und Blockierungen.'],
       ['Zweck & Rechtsgrundlage', 'Bereitstellung der App und Vermittlung von Trainingspartner:innen (Art. 6 Abs. 1 lit. b DSGVO); Sicherheit der Community und Bearbeitung von Meldungen (Art. 6 Abs. 1 lit. f DSGVO).'],
       ['Standort', 'Dein genauer Standort wird nur auf deinem Gerät für die Karte genutzt. In deinem Profil speichern wir höchstens deine Stadt und einen auf rund 1 km gerundeten Punkt.'],
       ['Reviere', 'Nach einer GPS-Einheit speichern wir nur die Mittelpunkte der 350-m-Felder, die du gesichert hast – nie die Spur. Die ersten und letzten 400 m sowie deine Privatzone (nur auf deinem Gerät gespeichert) werden nie beansprucht. Deinen Namen an einem Revier sehen nur du und deine Freund:innen.'],
-      ['Selfie-Verifizierung', 'Das Selfie bleibt auf deinem Gerät. Gespeichert wird nur der Status „als echter Mensch verifiziert“.'],
+      ['Selfie-Verifizierung', 'Das Selfie bleibt auf deinem Gerät. Gespeichert wird nur der Status „als echter Mensch verifiziert“ mit Zeitpunkt.'],
+      ['Fotos', 'Profilfotos speichern wir verkleinert im Cloud-Speicher; sie sind für angemeldete Nutzer:innen sichtbar. Fotos zu einem Training (Proof) verschwinden nach 48 Stunden aus dem Feed.'],
+      ['Aktivitäts- & Gesundheitsdaten', 'Trainings (Sportart, Distanz, Dauer, Pace, Herzfrequenz-Zonen, falls vorhanden) speichern wir, um Wochenziel, Athleten-Index, Reviere und Pacts zu berechnen. Daten aus Apple Health liest die App nur nach deiner ausdrücklichen Freigabe (Art. 9 Abs. 2 lit. a DSGVO); du kannst sie jederzeit in iOS widerrufen.'],
+      ['Sport & Dating', 'Im Modus „Sport & Dating“ zeigen wir dein Profil auch Menschen, die Dating-Kontakte suchen. Den Modus wählst du selbst und kannst ihn jederzeit auf „Nur Sport“ stellen. Likes, Matches und Nachrichten sehen nur die Beteiligten.'],
+      ['Analyse (optional)', 'Nur mit deiner Zustimmung in den Einstellungen senden wir pseudonyme Nutzungsereignisse (ohne Namen, E-Mail, Koordinaten oder Texte) an PostHog (EU-Server). Widerruf jederzeit.'],
       ['Hosting & Empfänger', CLOUD
         ? 'Konto, Profile, Fotos und Nachrichten werden bei Supabase (Datenbank, Authentifizierung, Speicher) verarbeitet. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation). Keine Werbung, kein Verkauf von Daten.'
         : 'Im Demo-Modus bleiben alle Daten im Speicher deines Browsers. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation).'],
@@ -9632,14 +9649,21 @@ function ProfileTab() {
   const [view, setView] = useState('stats');
   const [preview, setPreview] = useState(false);
   const [accounts, setAccounts] = useState(false);
-  const [pass, setPass] = useState(false);
+  const [pass, setPass] = useState(false); const [xpInfo, setXpInfo] = useState(false);
   const self = useMemo(() => selfView(profile, training), [profile, training]);
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
       <div className="flex items-center justify-between gap-2 px-4">
-        <span className="flex items-center gap-1.5"><XpChip /><span className="flex h-[30px] items-center rounded-full bg-[#F3F1EC] px-3 text-[12.5px] font-semibold text-[#3D4148]">Rang {((INDEX_TIERS.find((t) => t.id === profile.tier) || INDEX_TIERS[0]).name).charAt(0)}{((INDEX_TIERS.find((t) => t.id === profile.tier) || INDEX_TIERS[0]).name).slice(1).toLowerCase()}</span></span>
+        <span className="flex items-center gap-1.5"><XpChip onInfo={() => setXpInfo(true)} /><span className="flex h-[30px] items-center whitespace-nowrap rounded-full bg-[#F3F1EC] px-2.5 text-[12.5px] font-semibold text-[#3D4148]" aria-label="Rang"><Trophy size={12} aria-hidden className="mr-1 text-[#8A6A3B]" />{((INDEX_TIERS.find((t) => t.id === profile.tier) || INDEX_TIERS[0]).name).charAt(0)}{((INDEX_TIERS.find((t) => t.id === profile.tier) || INDEX_TIERS[0]).name).slice(1).toLowerCase()}</span></span>
         <WatchPill watch={profile.watch} onClick={openWatch} />
       </div>
+      <Sheet open={xpInfo} onClose={() => setXpInfo(false)} title="Scout-XP" subtitle="Für Pact-Tipps & Orakel-Rang" size="auto">
+        <div className="px-5 pb-2 text-[14px] leading-relaxed text-[#3D4148]">
+          <p><b className="font-semibold">Verdienen:</b> GPS-Trainings (bis 30 XP), gesicherte Ruhetage und richtige Pact-Tipps.</p>
+          <p className="mt-2"><b className="font-semibold">Einsetzen:</b> Setz XP auf deinen Tipp in öffentlichen Pacts – liegst du richtig, gibt’s mehr zurück. Ab 150 XP aus Tipps wirst du Orakel.</p>
+          <p className="mt-2 text-[12.5px] text-[#686C72]">Beta: Scout-XP sind Spielpunkte ohne Geldwert und werden auf diesem Gerät gespeichert.</p>
+        </div>
+      </Sheet>
       <PhotoNudge className="mx-4 mt-2" />
       <div className="mt-2 flex flex-col items-center px-5 text-center">
         <span className="rounded-full bg-white p-[3px] shadow-[0_16px_32px_-16px_rgba(24,26,29,.45)]"><Avatar src={profile.photos[0]} name={profile.name} size={96} /></span>
