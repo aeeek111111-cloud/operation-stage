@@ -2,6 +2,7 @@ import type { ActionKind, ActionSigner } from "./actions.js";
 import { firstTimedEvent, type CalendarSource, type DayEvent } from "./calendar.js";
 import type { HolidayRange } from "./config.js";
 import { buildExcuse } from "./excuse.js";
+import { isPublicHolidayNW } from "./feiertage.js";
 import type { Mailer } from "./mailer.js";
 import { shortcutUrl, type Pusher } from "./ntfy.js";
 import type { ExcuseDraft, Store } from "./store.js";
@@ -11,6 +12,8 @@ export interface GuardSettings {
   timeZone: string;
   schoolDays: number[];
   holidays: HolidayRange[];
+  publicHolidays: "NW" | "none";
+  excuseMode: "auto" | "approve";
   alarmLeadMinutes: number;
   publicBaseUrl: string;
   studentName: string;
@@ -56,6 +59,7 @@ export class MorningGuard {
     if (!s.autopilot) return "autopilot_off";
     if (s.pausedUntil && date <= s.pausedUntil) return "paused";
     if (this.d.settings.holidays.some((h) => date >= h.from && date <= h.to)) return "holiday";
+    if (this.d.settings.publicHolidays === "NW" && isPublicHolidayNW(date)) return "holiday";
     if (!this.d.settings.schoolDays.includes(weekdayOf(date))) return "no_school_day";
     return null;
   }
@@ -115,8 +119,8 @@ export class MorningGuard {
   // ---------------------------------------------------------------- 07:50 Entwurf
 
   /**
-   * Legt den Entschuldigungs-Entwurf an und fragt per Push nach Freigabe.
-   * Sendet NIE selbst – das passiert nur in approveExcuse().
+   * Legt den Entschuldigungs-Entwurf an. Im Modus "auto" wird er bei fehlendem Check-in sofort gesendet,
+   * im Modus "approve" (und beim Krank-Button) nur per Push zur Freigabe angeboten.
    */
   async prepareExcuse(now: Date, reason: ExcuseDraft["reason"] = "no_checkin"): Promise<StepResult> {
     const date = this.today(now);
@@ -146,10 +150,21 @@ export class MorningGuard {
       d.excuse = draft;
     });
 
+    if (reason === "no_checkin" && this.d.settings.excuseMode === "auto") {
+      try {
+        const sent = await this.approveExcuse(date, now);
+        if (sent.done) return { done: true, detail: "sent" };
+      } catch (e) {
+        this.log("auto send failed, falling back to approval push", { error: String(e) });
+      }
+    }
+
     const intro =
       reason === "sick_button"
         ? "Krankmeldung vorbereitet."
-        : "Immer noch kein Check-in. Ich habe die Entschuldigung vorbereitet, aber NICHT gesendet.";
+        : this.d.settings.excuseMode === "auto"
+          ? "Automatischer Versand ist fehlgeschlagen. Der Entwurf liegt bereit."
+          : "Immer noch kein Check-in. Ich habe die Entschuldigung vorbereitet, aber NICHT gesendet.";
     await this.d.pusher.publish({
       title: "Eren 2.0 • Entschuldigung freigeben?",
       message: `${intro}\nAn: ${draft.to}\nBetreff: ${draft.subject}\n\nTipp auf „Prüfen & senden“, um den Text zu sehen und zu bestätigen.`,
@@ -165,7 +180,7 @@ export class MorningGuard {
     return { done: true };
   }
 
-  /** Einziger Weg, auf dem eine Mail rausgeht: ausdrückliche Freigabe für heute. */
+  /** Versendet den heutigen Entwurf (Freigabe-Button, API oder Auto-Modus). */
   async approveExcuse(date: string, now: Date): Promise<StepResult> {
     if (date !== this.today(now)) return { done: false, reason: "not_today" };
     const day = this.d.store.day(date);

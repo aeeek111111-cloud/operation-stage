@@ -8,11 +8,11 @@ Node 22 · TypeScript strict · Fastify · Zod · node-cron · ntfy · Nodemaile
 | Zeit (Europe/Berlin) | Bedingung | Aktion |
 |---|---|---|
 | Mo–Fr **07:40** | kein Check-in, kein Ferientag, Autopilot an | ntfy-Push Priorität 5 mit Button **„Ich bin wach – Abbrechen“** |
-| Mo–Fr **07:50** | immer noch kein Check-in | legt einen **Entwurf** der Krankmeldung an und pusht **„Prüfen & senden“ / „Verwerfen“ / „Ich bin wach“** |
-| jederzeit | du tippst „Prüfen & senden“ → Seite zeigt den Text → **„Jetzt senden“** | erst jetzt geht die Mail über Gmail SMTP raus |
+| Mo–Fr **07:50** | immer noch kein Check-in, `EXCUSE_MODE=auto` (Standard) | **sendet die Entschuldigung automatisch** über Gmail SMTP und bestätigt per Push |
+| Mo–Fr **07:50** | immer noch kein Check-in, `EXCUSE_MODE=approve` | legt nur einen **Entwurf** an und pusht **„Prüfen & senden“ / „Verwerfen“ / „Ich bin wach“** |
 | täglich **21:00** | morgen gibt es einen Termin mit Uhrzeit | Push „Morgen geht's mit … los“ + Button **„Wecker HH:MM stellen“** (Termin minus 60 Min.) |
 
-**Die Mail wird nie automatisch gesendet.** Der einzige Weg zum Versand ist `approveExcuse()` – ausgelöst durch den „Jetzt senden“-Button oder `POST /api/excuse/:datum/approve`. Ein Entwurf gilt nur für den heutigen Tag, und ein späterer Check-in verwirft ihn automatisch.
+Schlägt der automatische Versand fehl (z. B. SMTP down), bleibt der Entwurf offen und du bekommst den Freigabe-Push. Der Cockpit-Button „Sofort krankmelden“ legt immer nur einen Entwurf an. Ein Entwurf gilt nur für den heutigen Tag, und ein späterer Check-in verwirft ihn. Ferien stehen in `HOLIDAYS` (NRW 2026/27 vorausgefüllt), gesetzliche NRW-Feiertage werden automatisch berechnet (`PUBLIC_HOLIDAYS=NW`).
 
 ## Endpunkte
 
@@ -55,6 +55,6 @@ Docker: `docker build -t eren-morgen-waechter .` und `/app/data` als Volume moun
 1. **Kalender** wird zunächst nur **gelesen**, über die *geheime iCal-Adresse* aus Google Kalender (`CALENDAR_ICS_URL`). Kein OAuth nötig. Schreiben in den Kalender läuft vorerst über den Kurzbefehl `ErenKalender` auf dem iPhone.
 2. **Buttons sind „view“-Aktionen** (öffnen einen Link). „http“-Aktionen von ntfy sind auf iOS nicht sicher belegt; „view“ funktioniert überall.
 3. **Zustand** liegt als JSON-Datei (`STATE_FILE`). Supabase kommt mit Stufe 1 des Gesamtsystems.
-4. **Ferien** werden als Liste in `HOLIDAYS` gepflegt (Bundesland noch unbekannt), plus Pause-Switch per API.
+4. **Ferien NRW** sind für 2026/27 eingetragen (Quellen: kalenderpedia, news.de; Ostern 2027 bitte mit dem Schulministerium abgleichen). Die 3 beweglichen Ferientage legt deine Schule fest – bitte ergänzen.
 5. **Mailtext** ist bewusst knapp, ohne Krankheitsdetails, „schriftliche Entschuldigung folgt“.
 6. Kurzbefehl-Links nutzen das korrekte iOS-Format `shortcuts://run-shortcut?name=…&input=text&text=…`.

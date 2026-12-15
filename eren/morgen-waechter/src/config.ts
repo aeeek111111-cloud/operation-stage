@@ -50,6 +50,10 @@ const EnvSchema = z.object({
   EVENING_BRIEFING_TIME: hhmm.default("21:00"),
   ALARM_LEAD_MINUTES: z.coerce.number().int().min(0).max(600).default(60),
   HOLIDAYS: z.string().default("").transform(parseHolidays),
+  /** NW = gesetzliche Feiertage NRW automatisch berücksichtigen; "none" = aus */
+  PUBLIC_HOLIDAYS: z.enum(["NW", "none"]).default("NW"),
+  /** auto = 07:50 sendet selbst; approve = nur Entwurf + Freigabe per Push */
+  EXCUSE_MODE: z.enum(["auto", "approve"]).default("auto"),
 
   CALENDAR_ICS_URL: optionalString,
 

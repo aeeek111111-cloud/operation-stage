@@ -22,6 +22,8 @@ async function main() {
       timeZone: cfg.TIMEZONE,
       schoolDays: cfg.SCHOOL_DAYS,
       holidays: cfg.HOLIDAYS,
+      publicHolidays: cfg.PUBLIC_HOLIDAYS,
+      excuseMode: cfg.EXCUSE_MODE,
       alarmLeadMinutes: cfg.ALARM_LEAD_MINUTES,
       publicBaseUrl: cfg.PUBLIC_BASE_URL,
       studentName: cfg.STUDENT_NAME,
@@ -49,7 +51,7 @@ async function main() {
     log,
   );
   await app.listen({ port: cfg.PORT, host: "0.0.0.0" });
-  log("Morgen-Wächter läuft", { port: cfg.PORT, warn: cfg.WARN_TIME, excuse: cfg.EXCUSE_TIME, briefing: cfg.EVENING_BRIEFING_TIME });
+  log("Morgen-Wächter läuft", { port: cfg.PORT, excuseMode: cfg.EXCUSE_MODE, warn: cfg.WARN_TIME, excuse: cfg.EXCUSE_TIME, briefing: cfg.EVENING_BRIEFING_TIME });
 }
 
 main().catch((e: unknown) => {

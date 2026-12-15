@@ -85,6 +85,8 @@ beforeEach(async () => {
       timeZone: "Europe/Berlin",
       schoolDays: [1, 2, 3, 4, 5],
       holidays: [{ from: "2026-12-23", to: "2027-01-06" }],
+      publicHolidays: "NW",
+      excuseMode: "approve",
       alarmLeadMinutes: 60,
       publicBaseUrl: "https://eren.test",
       studentName: "Max Muster",
@@ -227,5 +229,55 @@ describe("HTTP", () => {
     const res = await mk(at("07:52")).inject({ method: "GET", url });
     expect(res.body).toContain("Der Entwurf wurde verworfen");
     expect(store.day("2027-01-12").excuse?.status).toBe("discarded");
+  });
+});
+
+describe("Auto-Modus & Feiertage", () => {
+  const autoGuard = () =>
+    new MorningGuard({
+      settings: {
+        timeZone: "Europe/Berlin",
+        schoolDays: [1, 2, 3, 4, 5],
+        holidays: [],
+        publicHolidays: "NW",
+        excuseMode: "auto",
+        alarmLeadMinutes: 60,
+        publicBaseUrl: "https://eren.test",
+        studentName: "Max Muster",
+        schoolEmail: "sekretariat@schule.test",
+      },
+      store,
+      pusher,
+      mailer,
+      signer,
+    });
+
+  it("sendet im Auto-Modus um 07:50 selbst und bestätigt per Push", async () => {
+    expect(await autoGuard().prepareExcuse(at("07:50"))).toEqual({ done: true, detail: "sent" });
+    expect(mailer.sent).toHaveLength(1);
+    expect(store.day("2027-01-12").excuse?.status).toBe("sent");
+    expect(pusher.sent.at(-1)?.title).toBe("Eren 2.0 • Gesendet");
+  });
+
+  it("fällt bei SMTP-Fehler auf Freigabe-Push zurück", async () => {
+    mailer.send = async () => {
+      throw new Error("SMTP down");
+    };
+    expect(await autoGuard().prepareExcuse(at("07:50"))).toEqual({ done: true });
+    expect(store.day("2027-01-12").excuse?.status).toBe("draft");
+    expect(pusher.sent.at(-1)?.title).toBe("Eren 2.0 • Entschuldigung freigeben?");
+  });
+
+  it("Krank-Button bleibt auch im Auto-Modus ein Entwurf", async () => {
+    await autoGuard().prepareExcuse(at("07:00"), "sick_button");
+    expect(mailer.sent).toHaveLength(0);
+  });
+
+  it("kennt die NRW-Feiertage (Fronleichnam, Himmelfahrt 2027)", async () => {
+    const g = autoGuard();
+    expect(g.skipReason("2027-05-27")).toBe("holiday");
+    expect(g.skipReason("2027-05-06")).toBe("holiday");
+    expect(g.skipReason("2027-05-17")).toBe("holiday");
+    expect(g.skipReason("2027-05-26")).toBeNull();
   });
 });
