@@ -39,7 +39,7 @@ export function providersFromEnv(env: NodeJS.ProcessEnv = process.env): Provider
     gemini: env.GEMINI_API_KEY
       ? {
           name: "gemini",
-          model: env.GEMINI_MODEL || "gemini-2.5-flash",
+          model: env.GEMINI_MODEL || "gemini-3.5-flash",
           url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
           apiKey: env.GEMINI_API_KEY,
         }

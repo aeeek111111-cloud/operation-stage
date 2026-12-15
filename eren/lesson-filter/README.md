@@ -36,7 +36,7 @@ Kostenlose Keys: Groq unter console.groq.com, Gemini unter aistudio.google.com.
 
 ## Annahmen
 
-- Standard-Modelle `llama-3.3-70b-versatile` (Groq) und `gemini-2.5-flash` (Gemini) sind nicht live geprüft. Modellnamen ändern sich, daher per `GROQ_MODEL` / `GEMINI_MODEL` überschreibbar.
+- Gemini-Standard ist `gemini-3.5-flash` (live getestet am 15.12.2026, wie im Eren-2.0-Fundament; `gemini-2.5-flash` ist für neue Nutzer abgeschaltet). Groq-Standard `llama-3.3-70b-versatile` ist nicht live geprüft. Modellnamen ändern sich, daher per `GROQ_MODEL` / `GEMINI_MODEL` überschreibbar.
 - Gemini wird über seinen OpenAI-kompatiblen Endpunkt angesprochen.
 - Texte über 120.000 Zeichen werden abgelehnt (noch kein Chunking).
 
