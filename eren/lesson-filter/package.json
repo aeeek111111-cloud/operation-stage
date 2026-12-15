@@ -1,0 +1,21 @@
+{
+  "name": "eren-lesson-filter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Eren 2.0 – Unterrichts-Filter (Text-Version): Transkript/Notizen rein, gefilterte Notizen, Klausur-Signale und Aufgaben als Zod-validiertes JSON raus.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "filter": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,12 @@
+Lehrer: So, setzt euch bitte. Heute geht es um die Ableitung, genauer um die Kettenregel. Schlagt Seite 84 auf.
+Schüler 1: (leise) Hast du gestern noch gezockt?
+Schüler 2: Ja bis zwei, ich bin komplett tot.
+Lehrer: Also. Wenn ihr eine verkettete Funktion habt, f(x) = u(v(x)), dann ist die Ableitung f'(x) = u'(v(x)) mal v'(x). Äußere Ableitung mal innere Ableitung. Merkt euch das, das kommt in der Klausur garantiert dran.
+Schüler 3: Muss man die innere Ableitung immer dazuschreiben, auch wenn innen nur 2x steht?
+Lehrer: Ja, genau. Auch dann. Bei v(x) = 2x ist v'(x) = 2, und die 2 muss als Faktor dazu. Das vergessen viele, das ist die klassische Fehlerquelle.
+Schüler 1: Kommst du am Samstag mit ins Kino?
+Lehrer: Beispiel: f(x) = (3x + 1)^4. Erstens: äußere Funktion bestimmen, u(z) = z^4. Zweitens: innere Funktion, v(x) = 3x + 1. Drittens: beide ableiten, u'(z) = 4z^3 und v'(x) = 3. Viertens: zusammensetzen, f'(x) = 4(3x + 1)^3 mal 3 = 12(3x + 1)^3.
+Schüler 4: Ist das dann 12 mal 3x plus 1 hoch 3?
+Lehrer: Nein, die Klammer bleibt. 12 mal Klammer 3x plus 1, und die Klammer hoch 3.
+Lehrer: Bis Donnerstag macht ihr auf Seite 85 die Nummer 3 a bis f. Und denkt dran: Die Klausur ist am 14. Januar.
+Schüler 2: Boah, das Mittagessen heute war so eklig.
