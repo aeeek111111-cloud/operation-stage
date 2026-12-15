@@ -1,9 +1,5 @@
-# Opération Stage
+# operation-stage
 
-3D-Lernspiel für Französisch (Abitur NRW): Paris erkunden, Missionen lösen, Auto fahren, Eselsbrücken sammeln.
+Das frühere Französisch-Lernspiel „Opération Stage“ wurde entfernt (wiederherstellbar über die Git-Historie, Commit 1c34de0).
 
-Themen: Vokabeln Leçon 3+4, Zahlen 70–1000, Fragen mit est-ce que, vouloir/pouvoir/partir, devoir/lire/écrire, passé composé, Texte lesen, E-Mail schreiben.
-
-- `src/` – der Code in Teilen
-- `build.sh` – baut daraus `index.html`
-- `index.html` – das fertige Spiel
+Hier liegen noch Teile von Eren 2.0 (`eren/`). Das Hauptprojekt lebt im Repo `eren-2.0`.
