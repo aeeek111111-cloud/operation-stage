@@ -40,6 +40,8 @@ export function TabPane({ id, active, children }) {
 // Dock-Pille hört live auf die Swipe-Position (Bruchteil-Index)
 const pillSubs = new Set();
 const emitPill = (x) => pillSubs.forEach((f) => f(x));
+/** Tab-Leiste: Finger-Scrub treibt die Kapsel direkt (Bruchteil-Index), null gibt sie frei. */
+export const driveTabPill = (x) => emitPill(x);
 
 // ── 1 · Unterbrechbarer 3D-Tab-Swipe ───────────────────────────────────────────────────
 const BLOCK = '[data-noswipe],[data-nodrag],.leaflet-container,input,textarea,select,[contenteditable="true"],[role="dialog"],[role="slider"]';

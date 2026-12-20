@@ -25,7 +25,19 @@ import { Analytics, EV, bucket } from './analytics.js';
 import { AthleticTwin5D, PactOrbit5D, MiniConstellation, MiniPactRings } from './src/components/AthleticTwin5D.jsx';
 import SpatialHome3D from './src/components/SpatialHome3D.jsx';
 import FlutedGlass3D from './src/components/FlutedGlass3D.jsx';
-import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, HoldDial, TorqueSwipe, Shockwave3D, warp } from './src/components/SpatialMotion.jsx';
+import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, HoldDial, TorqueSwipe, Shockwave3D, warp, driveTabPill } from './src/components/SpatialMotion.jsx';
+import { Avran5DField, shockFrom } from './src/components/avran-fx/Avran5DField.tsx';
+import { LiquidGlass5D } from './src/components/avran-fx/LiquidGlass5D.tsx';
+import { ChatOrb5D } from './src/components/avran-fx/ChatOrb5D.tsx';
+import { AvranProvider, gateLive } from './src/avran/bridge.tsx';
+import { HeroGenome, StreakRow, useZen, AvranSheets, ForgeStage } from './src/components/genome/AvranHome.tsx';
+import { ProfileGlass } from './src/components/profile/ProfileGlass.tsx';
+import { CityVessel } from './src/components/community/CityVessel.tsx';
+import { PactLevel, Kintsugi } from './src/components/chat/PactLevel.tsx';
+import { VibeVeil, ResonanceOrb, useVibeFirst, setVibeFirst } from './src/components/matches/MatchFx.tsx';
+import { HexTerrain3D } from './src/components/revier/HexTerrain3D.tsx';
+import { PaceHorizon } from './src/components/training/PaceHorizon.tsx';
+import { splitGlass, sealWax } from './src/components/avran-fx/fxMoments.ts';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
   Clock, CalendarDays, CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer,
@@ -132,7 +144,7 @@ const A_BOX = { x: 340, y: 6, w: 372, h: 424 }; // Begrenzungsrahmen des „A“
 const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
 
 const C = {
-  bg: '#F7F6F2', bg2: '#EFEDE7', ink: '#181A1D', ink2: '#3D4148', mute: '#686C72', faint: '#8E9298',
+  bg: '#FBF9F4', bg2: '#F2EFE7', ink: '#161618', ink2: '#3D4148', mute: '#686C72', faint: '#8E9298',
   hair: 'rgba(24,26,29,.08)', sand: '#E9DECB', sage: '#D3DCCB', sageInk: '#5E7158', green: '#34C759', blue: '#0A84FF',
 };
 const EASE = [0.22, 1, 0.36, 1]; // iOS-Sheet-Kurve
@@ -1373,7 +1385,7 @@ class CloudBackend extends DataService {
     const { data, error } = await sb.rpc('territories_near', { p_lat: lat, p_lng: lng, p_km: km });
     if (error) throw this._err(error);
     return (Array.isArray(data) ? data : []).filter((x) => x && Number.isInteger(x.q) && Number.isInteger(x.r))
-      .map((x) => ({ id: String(x.hex_id), q: x.q, r: x.r, mine: x.is_mine === true, friend: x.is_friend === true, owner: typeof x.owner_name === 'string' ? x.owner_name.slice(0, 60) : '', score: Number(x.score) || 0 }));
+      .map((x) => ({ id: String(x.hex_id), q: x.q, r: x.r, mine: x.is_mine === true, friend: x.is_friend === true, owner: typeof x.owner_name === 'string' ? x.owner_name.slice(0, 60) : '', score: Number(x.score) || 0, takeovers: Number(x.takeovers) || 0, at: Date.parse(x.updated_at) || 0 }));
   }
   /* Revier-Wache: gehaltene, bald verfallende und verlorene Reviere */
   async territoryWatch() {
@@ -1957,14 +1969,14 @@ const CSS = `
 .gtilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:6;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.42),transparent 62%);opacity:var(--gl,0);transition:opacity .45s ease}
 .kring{transform:rotate(-90deg);transform-origin:50% 50%}
 .kburst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
-.kburst i{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#181A1D;opacity:0;transform:rotate(var(--a)) translateY(-10px)}
+.kburst i{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#161618;opacity:0;transform:rotate(var(--a)) translateY(-10px)}
 .kburst.go i{animation:cadKb .56s cubic-bezier(.22,1,.36,1) forwards}
 @keyframes cadKb{0%{opacity:.9;transform:rotate(var(--a)) translateY(-12px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-28px) scale(.35)}}
 .flame-pop{animation:cadFp .6s cubic-bezier(.34,1.32,.64,1)}
 @keyframes cadFp{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
 .rsig{transform-box:fill-box;transform-origin:50% 50%;animation:cadBreath 4.8s ease-in-out infinite}
 @keyframes cadBreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.14)}}
-.stamp{border:1.5px solid rgba(24,26,29,.82);background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.9),rgba(243,241,236,.9));box-shadow:inset 0 0 0 4px rgba(247,246,242,.9),inset 0 0 0 5px rgba(24,26,29,.28),inset 0 1px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.8),0 8px 18px -12px rgba(24,26,29,.35)}
+.stamp{border:1.5px solid rgba(24,26,29,.82);background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.9),rgba(243,241,236,.9));box-shadow:inset 0 0 0 4px rgba(251,249,244,.9),inset 0 0 0 5px rgba(24,26,29,.28),inset 0 1px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.8),0 8px 18px -12px rgba(24,26,29,.35)}
 .stamp-empty{border-style:dashed;border-color:rgba(24,26,29,.22);box-shadow:none;background:transparent}
 @media (prefers-reduced-motion:reduce){.kburst.go i,.flame-pop,.rsig{animation:none}.gtilt{transform:none}}
 .metal{background:linear-gradient(135deg,#EDECE8 0%,#CFCEC9 24%,#F6F5F1 46%,#BDBCB7 72%,#E6E5E0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(24,26,29,.12),0 14px 30px -18px rgba(24,26,29,.45)}
@@ -2122,6 +2134,14 @@ const LayerCtx = React.createContext(null);
 const SheetCtx = React.createContext({ stack: [], push() {}, pop() {} });
 const AppCtx = React.createContext(null);
 const useApp = () => useContext(AppCtx);
+const EMPTY_LIST = []; const EMPTY_OBJ = {};
+/** Hält neue 5D-Effekte isoliert: scheitert einer auf einem Gerät, bleibt die App bedienbar (mit Fallback). */
+class FxBoundary extends React.Component {
+  constructor(p) { super(p); this.state = { err: false }; }
+  static getDerivedStateFromError() { return { err: true }; }
+  componentDidCatch(e) { try { console.warn('5D-Effekt pausiert:', (e && e.message) || e); } catch { /* ignore */ } }
+  render() { return this.state.err ? (this.props.fallback ?? null) : this.props.children; }
+}
 
 /* ────────────────────────────────────────────────────────────────────────────
    11 · PRIMITIVE BAUSTEINE
@@ -2212,7 +2232,7 @@ function Segmented({ options, value, onChange, small = false, className = '', la
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
           onClick={() => { if (Date.now() - quiet.current < 350) return; if (o.value !== value) onChange(o.value); }}
-          className={`relative z-[1] flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 font-semibold transition-colors duration-200 ${small ? 'h-[28px] text-[12.5px]' : 'h-[34px] text-[13.5px]'} ${o.value === value ? 'text-[#181A1D]' : 'text-[#6C7178]'}`}>
+          className={`relative z-[1] flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 font-semibold transition-colors duration-200 ${small ? 'h-[28px] text-[12.5px]' : 'h-[34px] text-[13.5px]'} ${o.value === value ? 'text-[#161618]' : 'text-[#6C7178]'}`}>
           {o.icon && <o.icon size={small ? 13 : 15} />}{o.label}
         </button>
       ))}
@@ -2259,7 +2279,7 @@ function WatchPill({ watch, onClick, className = '' }) {
 
 const IconBtn = ({ children, onClick, label, className = '', size = 40, tone = 'chrome', ...rest }) => (
   <Press scale={0.92} onClick={onClick} aria-label={label} title={label} {...rest}
-    className={`${tone} flex shrink-0 items-center justify-center rounded-full text-[#181A1D] ${className}`} style={{ width: size, height: size }}>
+    className={`${tone} flex shrink-0 items-center justify-center rounded-full text-[#161618] ${className}`} style={{ width: size, height: size }}>
     {children}
   </Press>
 );
@@ -2323,7 +2343,7 @@ function RangeSlider({ lo, hi, min, max, step = 5, onChange, label, fmt = (v) =>
   return (
     <div className="dual relative h-[32px]">
       <span className="absolute inset-x-0 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-[rgba(24,26,29,.12)]" />
-      <span className="absolute top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-[#181A1D]" style={{ left: `${pl}%`, right: `${100 - pr}%` }} />
+      <span className="absolute top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-[#161618]" style={{ left: `${pl}%`, right: `${100 - pr}%` }} />
       <input type="range" min={min} max={max} step={step} value={lo} aria-label={`${label} von`} aria-valuetext={fmt(lo)}
         onChange={(e) => onChange([Math.min(Number(e.target.value), hi - step), hi])} />
       <input type="range" min={min} max={max} step={step} value={hi} aria-label={`${label} bis`} aria-valuetext={fmt(hi)}
@@ -2646,28 +2666,45 @@ const TABS = [
   { id: 'profile', label: 'Profil', icon: UserRound },
 ];
 const TAB_IDS = TABS.map((t) => t.id);
-/** Mini-Leiste: exakt 4 Tabs + separate runde Chat-Bubble (10 px Abstand) */
-function TabBar({ tab, onTab, unread, onChat }) {
+/** Mini-Leiste: exakt 4 Tabs + separate runde Chat-Bubble (10 px Abstand).
+    Finger über die Leiste ziehen: die Glas-Kapsel folgt wie flüssiges Quecksilber, Loslassen wechselt den Tab. */
+function TabBar({ tab, onTab, unread, onChat, pactWait = false }) {
   const i = Math.max(0, TABS.findIndex((t) => t.id === tab));
+  const nav = useRef(null); const scrub = useRef(null);
+  const frac = (x) => { const r = nav.current.getBoundingClientRect(); return clamp(((x - r.left - 5) / Math.max(1, r.width - 10)) * TABS.length - 0.5, -0.25, TABS.length - 0.75); };
+  const end = (e, commit) => {
+    const s = scrub.current; scrub.current = null;
+    if (!s || !s.on) return;
+    driveTabPill(null);
+    if (commit) { const k = clamp(Math.round(frac(e.clientX)), 0, TABS.length - 1); onTab(TABS[k].id); }
+  };
   return (
     <div className="pointer-events-none absolute inset-x-0 z-[60] flex items-center gap-[10px] px-4" style={{ bottom: 'calc(var(--bot) + 6px)' }}>
-      <nav className="glass-nav rim pointer-events-auto relative flex h-[62px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation">
+      <nav ref={nav} className="glass-nav rim pointer-events-auto relative flex h-[62px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation" style={{ touchAction: 'pan-y' }}
+        onPointerDown={(e) => { if (e.button > 0) return; scrub.current = { id: e.pointerId, x: e.clientX, on: false, last: Math.round(frac(e.clientX)) }; }}
+        onPointerMove={(e) => {
+          const s = scrub.current; if (!s || s.id !== e.pointerId) return;
+          if (!s.on) { if (Math.abs(e.clientX - s.x) < 9) return; s.on = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
+          const f = frac(e.clientX); driveTabPill(f);
+          const k = clamp(Math.round(f), 0, TABS.length - 1); if (k !== s.last) { s.last = k; Haptics.micro(); }
+        }}
+        onPointerUp={(e) => end(e, true)} onPointerCancel={(e) => end(e, false)}>
         <LiquidPill index={i} className="absolute bottom-[5px] left-[5px] top-[5px] rounded-full"
-          style={{ width: 'calc((100% - 10px) / 4)', background: 'linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78))', boxShadow: '0 1px 1px rgba(24,26,29,.06), 0 6px 16px -6px rgba(24,26,29,.22), inset 0 0 0 .5px rgba(24,26,29,.05)' }}
+          style={{ width: 'calc((100% - 10px) / 4)', background: 'linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78))', boxShadow: '0 1px 1px rgba(22,22,24,.06), 0 6px 16px -6px rgba(22,22,24,.22), inset 0 0 0 .5px rgba(22,22,24,.05), inset 0 1px .5px rgba(255,255,255,.95)' }}
           />
         {TABS.map((t) => {
           const A = t.id === tab;
           return (
             <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={(e) => { if (e.detail === 0) onTab(t.id); }} aria-current={A ? 'page' : undefined}
               className="tap relative z-[1] flex h-full flex-1 flex-col items-center justify-center gap-[2px]">
-              <t.icon size={23} className={A ? 'text-[#181A1D]' : 'text-[#868A91]'} />
-              <span className={`text-[10px] font-semibold tracking-[-0.005em] ${A ? 'text-[#181A1D]' : 'text-[#868A91]'}`}>{t.label}</span>
+              <t.icon size={23} className={A ? 'text-[#161618]' : 'text-[#868A91]'} />
+              <span className={`text-[10px] font-semibold tracking-[-0.005em] ${A ? 'text-[#161618]' : 'text-[#868A91]'}`}>{t.label}</span>
             </button>
           );
         })}
       </nav>
-      <Press scale={0.92} onClick={onChat} aria-label={unread ? `Nachrichten, ${unread} ungelesen` : 'Nachrichten'}
-        className="glass-nav rim pointer-events-auto relative flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-[#181A1D]">
+      <ChatOrb5D onOpen={onChat} pact={pactWait} label={unread ? `Nachrichten, ${unread} ungelesen` : pactWait ? 'Nachrichten, ein Pact wartet' : 'Nachrichten'}
+        className="glass-nav rim pointer-events-auto relative flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-[#161618]">
         <ChatGlyph size={26} />
         <AnimatePresence>
           {unread > 0 && (
@@ -2675,7 +2712,7 @@ function TabBar({ tab, onTab, unread, onChat }) {
               className="absolute right-[14px] top-[14px] h-[10px] w-[10px] rounded-full border-2 border-white bg-[#0A84FF]" />
           )}
         </AnimatePresence>
-      </Press>
+      </ChatOrb5D>
     </div>
   );
 }
@@ -2719,7 +2756,7 @@ function useSwipe({ onLeft, onRight, min = 50 }) {
 const ActDots = ({ act, total = 4 }) => (
   <div className="flex items-center justify-center gap-1.5" aria-label={`Akt ${act} von ${total}`}>
     {Array.from({ length: total }, (_, i) => (
-      <motion.span key={i} className="h-[6px] rounded-full bg-[#181A1D]" animate={{ width: i + 1 === act ? 18 : 6, opacity: i + 1 === act ? 0.9 : 0.18 }} transition={spring} />
+      <motion.span key={i} className="h-[6px] rounded-full bg-[#161618]" animate={{ width: i + 1 === act ? 18 : 6, opacity: i + 1 === act ? 0.9 : 0.18 }} transition={spring} />
     ))}
   </div>
 );
@@ -2747,7 +2784,7 @@ function VerifiedCard() {
   return (
     <div className="card frost rim flex h-full flex-col items-center rounded-[26px] p-4 text-center">
       <span className="chrome flex h-[28px] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold"><LiveDot size={6} /> Health aktiv</span>
-      <span className="mt-4 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-[#F1EEE7]"><BadgeCheck size={30} className="text-[#181A1D]" /></span>
+      <span className="mt-4 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-[#F1EEE7]"><BadgeCheck size={30} className="text-[#161618]" /></span>
       <span className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">Verifiziertes Tempo</span>
       <span className="mt-1 text-[11.5px] leading-snug text-[#686C72]">Pace & Cadence direkt von deiner Uhr</span>
     </div>
@@ -2853,7 +2890,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
           <span className={`block font-semibold tracking-[-0.01em] ${featured ? 'text-[16px]' : 'text-[15px]'}`}>{featured ? 'Apple Health & Apple Watch' : w.name}</span>
           <span className="block truncate text-[12.5px] text-[#686C72]">{featured ? 'Empfohlen · Pace, Cadence & Herzfrequenz' : w.sub}</span>
         </span>
-        <span className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border transition-colors ${on ? 'border-[#181A1D] bg-[#181A1D] text-white' : 'border-[rgba(24,26,29,.2)]'}`}>
+        <span className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border transition-colors ${on ? 'border-[#161618] bg-[#161618] text-white' : 'border-[rgba(24,26,29,.2)]'}`}>
           {on && <Check size={13} className="bold" />}
         </span>
       </button>
@@ -3048,8 +3085,8 @@ function ModePicker({ value, onChange }) {
           const on = value === m.id;
           return (
             <Press key={m.id} scale={0.97} role="radio" aria-checked={on} onClick={() => { if (!on) { fx.tick(); onChange(m.id); } }}
-              className={`card rim relative flex min-h-[188px] flex-col rounded-[28px] p-4 text-left transition-shadow duration-300 ${on ? 'shadow-[0_0_0_2px_#181A1D,0_18px_40px_-18px_rgba(24,26,29,.45)]' : ''}`}>
-              <span className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-colors duration-300 ${on ? 'bg-[#181A1D] text-white' : 'bg-[#F1EEE7] text-[#181A1D]'}`}><m.icon size={21} /></span>
+              className={`card rim relative flex min-h-[188px] flex-col rounded-[28px] p-4 text-left transition-shadow duration-300 ${on ? 'shadow-[0_0_0_2px_#161618,0_18px_40px_-18px_rgba(24,26,29,.45)]' : ''}`}>
+              <span className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-colors duration-300 ${on ? 'bg-[#161618] text-white' : 'bg-[#F1EEE7] text-[#161618]'}`}><m.icon size={21} /></span>
               <span className="mt-auto pt-4 text-[17px] font-semibold leading-[1.15] tracking-[-0.02em]">{m.title}</span>
               <span className="mt-1.5 text-[12.5px] leading-snug text-[#6C7178]">{m.sub}</span>
               <AnimatePresence>
@@ -3205,8 +3242,8 @@ function AgreeRow({ agree, setAgree, onOpen, error }) {
     <div className="mt-4">
       <label className="flex cursor-pointer items-start gap-2.5 px-1 text-left text-[13px] leading-snug text-[#5E6168]">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="peer sr-only" />
-        <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#0A84FF] ${agree ? 'border-[#181A1D] bg-[#181A1D] text-white' : error ? 'border-[#D70015] bg-white' : 'border-[rgba(24,26,29,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
-        <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-[#181A1D] underline decoration-[rgba(24,26,29,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-[#181A1D] underline decoration-[rgba(24,26,29,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
+        <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#0A84FF] ${agree ? 'border-[#161618] bg-[#161618] text-white' : error ? 'border-[#D70015] bg-white' : 'border-[rgba(24,26,29,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
+        <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-[#161618] underline decoration-[rgba(24,26,29,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-[#161618] underline decoration-[rgba(24,26,29,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
       </label>
       {error && <p role="alert" className="mt-1.5 px-1 text-[12.5px] font-medium text-[#D70015]">{error}</p>}
     </div>
@@ -3335,7 +3372,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <p className="text-center text-[15px] font-medium leading-snug text-[#3D4148]">{BRAND.CLAIM}</p>
-              <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[16px] font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
+              <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#161618] text-[16px] font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>
               {!IS_NATIVE && <p id="apple-ios" className="mt-1.5 text-center text-[11.5px] font-medium text-[#686C72]">In der iOS-App verfügbar</p>}
@@ -3345,13 +3382,13 @@ function AuthScreen({ onAuthed, restoring = false }) {
               </Press>
               {invite}
               <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />
-              <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-[14px] text-[#6C7178]">Bereits einen Account? <span className="font-semibold text-[#181A1D]">Anmelden</span></button>
+              <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-[14px] text-[#6C7178]">Bereits einen Account? <span className="font-semibold text-[#161618]">Anmelden</span></button>
             </motion.div>
           ) : view === 'confirm' ? (
             <motion.div key="confirm" className="text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <span className="ink mx-auto flex h-12 w-12 items-center justify-center rounded-full"><Mail size={20} /></span>
               <p className="serif mt-3 text-[30px] leading-[1.05]">Fast geschafft.</p>
-              <p className="mt-2 text-[14px] leading-relaxed text-[#5E6168]">Wir haben dir einen Bestätigungslink an <b className="font-semibold text-[#181A1D]">{email.trim()}</b> geschickt. Tippe darauf und melde dich danach hier an.</p>
+              <p className="mt-2 text-[14px] leading-relaxed text-[#5E6168]">Wir haben dir einen Bestätigungslink an <b className="font-semibold text-[#161618]">{email.trim()}</b> geschickt. Tippe darauf und melde dich danach hier an.</p>
               <Press onClick={() => go('login')} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">Zur Anmeldung <ArrowRight size={18} /></Press>
             </motion.div>
           ) : (
@@ -3372,7 +3409,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
                 {busy ? <Loader2 size={18} className="spin" /> : view === 'register' ? 'Account erstellen' : 'Anmelden'}
               </Press>
               <button type="button" onClick={() => go(view === 'register' ? 'login' : 'register')} className="tap mx-auto mt-3.5 block py-1 text-[14px] text-[#6C7178]">
-                {view === 'register' ? <>Bereits einen Account? <span className="font-semibold text-[#181A1D]">Anmelden</span></> : <>Noch kein Account? <span className="font-semibold text-[#181A1D]">Registrieren</span></>}
+                {view === 'register' ? <>Bereits einen Account? <span className="font-semibold text-[#161618]">Anmelden</span></> : <>Noch kein Account? <span className="font-semibold text-[#161618]">Registrieren</span></>}
               </button>
             </motion.form>
           )}
@@ -3470,7 +3507,7 @@ function CityField({ city, onPick, error, shake, notify }) {
     <div>
       <Field label="Wohnort" value={q} placeholder="z. B. Hamburg" autoComplete="address-level2" error={error} shake={shake}
         onChange={(e) => { setQ(e.target.value); const c = Geo.findCity(e.target.value); onPick({ city: e.target.value, coords: c ? { lat: c.lat, lng: c.lng } : null }); }}
-        right={<button type="button" onClick={locate} disabled={busy} aria-label="Aktuellen Standort verwenden" className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full bg-[#F1EEE7] text-[#181A1D]">{busy ? <Loader2 size={17} className="spin" /> : <LocateFixed size={18} />}</button>} />
+        right={<button type="button" onClick={locate} disabled={busy} aria-label="Aktuellen Standort verwenden" className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full bg-[#F1EEE7] text-[#161618]">{busy ? <Loader2 size={17} className="spin" /> : <LocateFixed size={18} />}</button>} />
       {sugg.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2 px-1">
           {sugg.map((s) => <Chip key={s.name} small icon={MapPin} onClick={() => { setQ(s.name); onPick({ city: s.name, coords: { lat: s.lat, lng: s.lng } }); }}>{s.name}</Chip>)}
@@ -3656,7 +3693,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         <div className="mt-3 flex gap-1.5" aria-hidden="true">
           {[1, 2, 3].map((i) => (
             <span key={i} className="h-[4px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.1)]">
-              <motion.span className="block h-full w-full origin-left rounded-full bg-[#181A1D]" initial={false} animate={{ scaleX: i <= pos ? 1 : 0 }} transition={{ duration: 0.5, ease: EASE }} />
+              <motion.span className="block h-full w-full origin-left rounded-full bg-[#161618]" initial={false} animate={{ scaleX: i <= pos ? 1 : 0 }} transition={{ duration: 0.5, ease: EASE }} />
             </span>
           ))}
         </div>
@@ -3732,7 +3769,7 @@ const QR = memo(function QR({ text, size = 172, label = 'QR-Code für den Check-
 /** Die drei Aktionen jeder Session: Kalender · Karten · Event-Pass */
 function EventActions({ s, dark = false, onPass }) {
   const { saveToCalendar, openPass } = useApp();
-  const tile = `tap flex h-[74px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-center text-[11.5px] font-semibold leading-tight ${dark ? 'bg-white/[0.1] text-white' : 'card text-[#181A1D]'}`;
+  const tile = `tap flex h-[74px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-center text-[11.5px] font-semibold leading-tight ${dark ? 'bg-white/[0.1] text-white' : 'card text-[#161618]'}`;
   return (
     <div className="grid grid-cols-3 gap-2">
       <button type="button" className={tile} onClick={() => saveToCalendar(s)}><CalendarPlus size={19} />In Kalender sichern</button>
@@ -3760,7 +3797,7 @@ function EventPassSheet({ s, onClose }) {
           <GlassTiltCard className="rounded-[26px]">
           <motion.div initial={{ y: 24, rotateX: 8, opacity: 0 }} animate={{ y: 0, rotateX: 0, opacity: 1 }} transition={{ duration: 0.6, ease: EASE, delay: 0.1 }} style={{ transformPerspective: 900 }}
             className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(24,26,29,.08),0_24px_50px_-20px_rgba(24,26,29,.35)]">
-            <div className="relative overflow-hidden bg-[#181A1D] px-5 pb-5 pt-4 text-white">
+            <div className="relative overflow-hidden bg-[#161618] px-5 pb-5 pt-4 text-white">
               <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(211,220,203,.28), rgba(211,220,203,0) 70%)' }} />
               <div className="relative flex items-center justify-between">
                 <Wordmark height={13} color="#fff" />
@@ -3777,8 +3814,8 @@ function EventPassSheet({ s, onClose }) {
               <PassField k="Dauer" v={hm(p.dur || 60)} />
             </div>
             <div className="relative h-[22px]" aria-hidden="true">
-              <span className="absolute -left-[11px] top-0 h-[22px] w-[22px] rounded-full bg-[#F7F6F2]" />
-              <span className="absolute -right-[11px] top-0 h-[22px] w-[22px] rounded-full bg-[#F7F6F2]" />
+              <span className="absolute -left-[11px] top-0 h-[22px] w-[22px] rounded-full bg-[#FBF9F4]" />
+              <span className="absolute -right-[11px] top-0 h-[22px] w-[22px] rounded-full bg-[#FBF9F4]" />
               <span className="absolute inset-x-5 top-1/2 border-t-[1.5px] border-dashed border-[rgba(24,26,29,.14)]" />
             </div>
             <div className="flex flex-col items-center px-5 pb-6 pt-2">
@@ -3851,7 +3888,7 @@ function LiveActivity({ s }) {
   const running = s.start <= now;
   return (
     <motion.div layout initial={{ opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ layout: { duration: 0.45, ease: EASE }, default: spring }}
-      className="relative mx-4 mt-4 overflow-hidden bg-[#181A1D] text-white shadow-[0_18px_36px_-18px_rgba(24,26,29,.7)]" style={{ borderRadius: 28 }}>
+      className="relative mx-4 mt-4 overflow-hidden bg-[#161618] text-white shadow-[0_18px_36px_-18px_rgba(24,26,29,.7)]" style={{ borderRadius: 28 }}>
       <motion.button layout="position" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2.5 py-2.5 pl-2.5 pr-3.5 text-left">
         <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-white/[0.12]"><S.icon size={16} /></span>
         <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{liveLabel(s)}</span>
@@ -3865,7 +3902,7 @@ function LiveActivity({ s }) {
                 <p className="text-[12px] font-medium text-white/55">{running ? 'Gerade aktiv' : 'Beginnt'}</p>
                 <p className="tnum text-[30px] font-semibold leading-none tracking-[-0.03em]">{running ? 'Jetzt' : countdown(s.start - now)}</p>
               </div>
-              <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={30} className="ring-2 ring-[#181A1D]" />)}</div>
+              <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={30} className="ring-2 ring-[#161618]" />)}</div>
             </div>
             <p className="mt-3 text-[14px] font-semibold">{s.title}</p>
             <p className="mt-0.5 text-[12.5px] text-white/60">{longWhen(s.start)}{s.pace ? ` · ${s.pace}` : ''}</p>
@@ -4066,7 +4103,7 @@ function LiveSessionSheet({ open, onClose }) {
             })}
           </div>
           <div className="card rim mt-4 rounded-[24px] p-4 text-[13px] leading-snug text-[#5E6168]">
-            <p className="flex items-center gap-2 text-[14px] font-semibold text-[#181A1D]"><Navigation size={15} /> Live-GPS mit Jitter-Schutz</p>
+            <p className="flex items-center gap-2 text-[14px] font-semibold text-[#161618]"><Navigation size={15} /> Live-GPS mit Jitter-Schutz</p>
             <p className="mt-1">Kilometer, aktuelle & Ø-Pace, km/h, Top-Speed und Schritte in Echtzeit – direkt vom iPhone, ohne Uhr. Stehenbleiben erzeugt keine Kilometer. Das Display bleibt während des Trainings an.</p>
           </div>
           <div className="card rim mt-3 rounded-[24px] p-4">
@@ -4081,6 +4118,7 @@ function LiveSessionSheet({ open, onClose }) {
         </div>
       ) : (
         <div className="relative px-5 pt-1">
+          <FxBoundary><PaceHorizon pace={!bike && cur > 0.5 && 1000 / cur < 1200 ? 1000 / cur : 0} target={num0(profile.pace)} paused={paused} spm={!bike && secs > 20 ? liveSteps(s) / (secs / 60) : 0} /></FxBoundary>
           <p className="tnum text-[68px] font-semibold leading-none tracking-[-0.045em]" aria-live="off">{clockStr(secs)}</p>
           <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#686C72]">{paused ? <><Pause size={12} /> Pausiert</> : <><LiveDot size={6} /> Dauer</>}</p>
           <div className="mt-5 grid grid-cols-2 gap-2.5">
@@ -4104,7 +4142,7 @@ function LiveSessionSheet({ open, onClose }) {
                 <div className="relative mt-2 h-[10px] overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]">
                   <span className="absolute inset-y-0 left-1/2 w-px bg-[rgba(24,26,29,.25)]" />
                   <div className="absolute inset-0" style={{ transform: `translateX(${pct.toFixed(2)}%)`, transition: 'transform 900ms cubic-bezier(.22,1,.36,1)' }}>
-                    <span className={`absolute left-1/2 top-1/2 h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full ${ahead ? 'bg-[#181A1D]' : 'bg-[#C2502D]'}`} />
+                    <span className={`absolute left-1/2 top-1/2 h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full ${ahead ? 'bg-[#161618]' : 'bg-[#C2502D]'}`} />
                   </div>
                 </div>
               </div>
@@ -4183,6 +4221,7 @@ function WorkoutSheet({ act, onClose }) {
     <Sheet open={!!act} onClose={onClose} size="auto" title={`${a.sport === 'walk' ? 'Gehen' : S.label} · Analyse`}
       subtitle={`${new Date(a.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeStr(a.start)} · ${src}`}>
       <div className="px-5 pt-1">
+        <FxBoundary><ForgeStage runId={String(a.id)} open={!!act} /></FxBoundary>
         <div className="card rim rounded-[26px] p-4">
           <div className="flex items-end justify-between gap-3">
             <div className="leading-tight">
@@ -4210,7 +4249,7 @@ function WorkoutSheet({ act, onClose }) {
         {curve && <ScrubCurve curve={curve} bike={a.sport === 'bike'} />}
         {a.prLabel && num0(a.prWeight) > 0 && (
           <div className="card rim mt-3 flex items-center gap-3 rounded-[22px] p-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#181A1D] text-white"><Medal size={18} /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#161618] text-white"><Medal size={18} /></span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold">{a.prLabel} · {kgStr(a.prWeight)} × {Math.round(num0(a.prReps)) || 1}</span>
               <span className="text-[12px] text-[#686C72]">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{num0((profile.body || {}).weight_kg) > 30 ? ` · ${de(e1rm(a.prWeight, a.prReps) / num0(profile.body.weight_kg), 2)}× KG` : ''}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
             <span className="shrink-0 rounded-full bg-[rgba(24,26,29,.07)] px-2.5 py-1 text-[11.5px] font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
@@ -4478,7 +4517,7 @@ function RivalryCard({ className = '' }) {
           <span className="tnum shrink-0 font-semibold"><RollingNumber value={fmt(r)} />{sub(r) && <span className="ml-1 text-[11px] font-medium text-[#686C72]">{sub(r)}</span>}</span>
         </div>
         <div className="mt-1 h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]">
-          <motion.div className="h-full rounded-full" style={{ background: r.id === 'me' ? '#181A1D' : '#B9BCC1' }} initial={false} animate={{ width: `${clamp(val(r) / maxV, 0, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
+          <motion.div className="h-full rounded-full" style={{ background: r.id === 'me' ? '#161618' : '#B9BCC1' }} initial={false} animate={{ width: `${clamp(val(r) / maxV, 0, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
         </div>
       </div>
     </div>
@@ -4627,7 +4666,7 @@ function ClubCard({ c, m, onOpen }) {
           {vip > 0 && <span className="tnum mt-1.5 inline-flex h-[22px] items-center gap-1 rounded-full bg-[#EADFC8] px-2 text-[11px] font-semibold text-[#4F3D1C]"><Hourglass size={11} /> VIP-Probezeit · {Math.ceil(vip / 3600000)} h</span>}
         </div>
         {m ? (
-          <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold ${m.status === 'pending' ? 'glass-ph' : 'bg-white text-[#181A1D]'}`}>
+          <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold ${m.status === 'pending' ? 'glass-ph' : 'bg-white text-[#161618]'}`}>
             {m.status === 'pending' ? <><Hourglass size={13} /> Angefragt</> : <><Check size={14} className="bold" /> Dabei</>}
           </span>
         ) : (c.priv || c.mode === 'request') ? (
@@ -4788,10 +4827,10 @@ function ClubSheet() {
         <AnimatePresence initial={false}>
           {ext && (banner || isIn) && (
             <motion.div key="reg" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.26, ease: EASE }} role="status"
-              className="mt-4 rounded-[24px] bg-[#181A1D] p-4 text-white">
+              className="mt-4 rounded-[24px] bg-[#161618] p-4 text-white">
               <p className="flex items-center gap-2 text-[15.5px] font-semibold"><CircleCheck size={18} /> {official ? 'Letzter Schritt: offizielle Anmeldung' : `Du bist in ${APP_NAME} eingetragen`}</p>
               <p className="mt-1 text-[12.5px] leading-snug text-white/70">{official ? `In ${APP_NAME} sehen alle, dass du dabei bist. Deinen Start- bzw. Kursplatz sicherst du direkt beim Veranstalter.` : 'Buchung, Preise und Zeiten direkt vor Ort beim Anbieter.'}</p>
-              {official && <a href={official} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[48px] items-center justify-center rounded-full bg-white px-4 text-center text-[14.5px] font-semibold text-[#181A1D]">{officialLabel}</a>}
+              {official && <a href={official} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[48px] items-center justify-center rounded-full bg-white px-4 text-center text-[14.5px] font-semibold text-[#161618]">{officialLabel}</a>}
             </motion.div>
           )}
         </AnimatePresence>
@@ -4806,7 +4845,7 @@ function ClubSheet() {
         <div className="mt-5 flex items-center gap-3 px-1">
           {accepted.length > 0 && (
             <div className="flex shrink-0 -space-x-2">
-              {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-[#F7F6F2]" />; })}
+              {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-[#FBF9F4]" />; })}
             </div>
           )}
           <p className="text-[13.5px] leading-snug text-[#6C7178]">{accepted.length ? `${int(accepted.length)} aus ${APP_NAME} ${ext ? 'sind dabei' : 'im Club'}` : `Noch niemand aus ${APP_NAME} dabei – sei die erste Person.`}</p>
@@ -4947,7 +4986,7 @@ function PeopleCard() {
                 <div className="relative">
                   <span className="block rounded-full bg-[rgba(24,26,29,.08)] p-[2px]"><Avatar src={(p.photos || [])[0]} name={p.name} size={56} ring /></span>
                   <Press scale={0.85} onClick={() => requestFriend(p)} aria-label={`${p.name} als Freund:in hinzufügen`}
-                    className="absolute -bottom-1 -right-1 flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 border-white bg-[#181A1D] text-white">
+                    className="absolute -bottom-1 -right-1 flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 border-white bg-[#161618] text-white">
                     <Plus size={12} className="bold" />
                   </Press>
                 </div>
@@ -4976,7 +5015,7 @@ function ChallengeCard({ onOpen }) {
       </div>
       <p className="mt-1 text-[13px] text-[#6C7178]">Schaffe dein Wochenziel – {goalStr(g)}.</p>
       <div className="mt-3 h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]">
-        <motion.span className="block h-full origin-left rounded-full bg-[#181A1D]" initial={{ scaleX: 0 }} animate={{ scaleX: p }} transition={{ duration: 1.2, ease: EASE, delay: 0.3 }} />
+        <motion.span className="block h-full origin-left rounded-full bg-[#161618]" initial={{ scaleX: 0 }} animate={{ scaleX: p }} transition={{ duration: 1.2, ease: EASE, delay: 0.3 }} />
       </div>
       <p className="tnum mt-2 text-[12.5px] font-medium">{g.type === 'km' ? `${de(val)} von ${g.value} km` : `${val} von ${g.value} Sessions`} · {Math.round(p * 100)} %</p>
     </Press>
@@ -5024,9 +5063,9 @@ function BrandSplash() {
     <AnimatePresence>
       {on && (
         <motion.div key="splash" role="presentation" onClick={() => setOn(false)} className="pointer-events-auto absolute inset-0 z-[140] flex items-center justify-center overflow-hidden"
-          style={{ background: '#F7F6F2' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.38, ease: SPRING_EASE } }}>
+          style={{ background: '#FBF9F4' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.38, ease: SPRING_EASE } }}>
           <motion.span aria-hidden className="absolute h-[340px] w-[340px] rounded-full"
-            style={{ background: 'radial-gradient(circle, rgba(211,220,203,.55) 0%, rgba(234,223,200,.35) 42%, rgba(247,246,242,0) 70%)', willChange: 'transform, opacity' }}
+            style={{ background: 'radial-gradient(circle, rgba(211,220,203,.55) 0%, rgba(234,223,200,.35) 42%, rgba(251,249,244,0) 70%)', willChange: 'transform, opacity' }}
             initial={{ scale: reduce ? 1 : 0.9, opacity: 0 }} animate={reduce ? { opacity: 0.8 } : { scale: [0.9, 1.04, 1], opacity: [0, 0.9, 0.75] }} transition={{ duration: 0.8, ease: SPRING_EASE }} />
           <div className="relative flex flex-col items-center">
             <motion.div initial={{ opacity: 0, y: reduce ? 0 : 10, scale: reduce ? 1 : 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: reduce ? 0.2 : 0.6, ease: SPRING_EASE }}>
@@ -5063,9 +5102,11 @@ function QuietCard({ rows }) {
   );
 }
 
-/* ── Home: EINE helle Quiet-Luxury-Card (Ringe + Kennzahlen + Ruhetag + 1 CTA) ── */
+/* ── Home: EINE Liquid-Glass-Card – links das Living Genome (echte Trainings), rechts Kennzahlen + Streak, darunter Ruhetag + 1 CTA ── */
 function HomeHero({ fresh }) {
   const { profile, training: tr, openLive, openWatch, hk } = useApp();
+  const { stack } = useContext(SheetCtx);
+  const zen = useZen();
   const g = profile.goal && num0(profile.goal.value) > 0 ? profile.goal : { type: 'km', value: 20 };
   const km = g.type === 'km';
   const week = km ? num0(tr.weekKm) : num0(tr.sessions);
@@ -5078,20 +5119,29 @@ function HomeHero({ fresh }) {
     { key: 'week', label: 'Wochenziel', val: km ? de(fresh ? 0 : week) : String(fresh ? 0 : week), goal: km ? `${de(num0(g.value))} km` : `${num0(g.value)} Sessions`, p: fresh ? 0 : week / num0(g.value) },
     { key: 'pace', label: 'Ø-Pace', val: hasPace && !fresh ? paceStr(tr.avgPace) : '–', goal: '/km', p: hasPace && !fresh && tPace ? tPace / num0(tr.avgPace) : 0 },
   ].map((r) => ({ ...r, p: clamp(Number.isFinite(r.p) ? r.p : 0, 0, 1) }));
+  const tips = {
+    today: `Heute ${rows[0].val} von ${rows[0].goal} · ${Math.round(rows[0].p * 100)} %${rows[0].p < 1 ? ` · noch ${de(Math.max(0, daily - (fresh ? 0 : today)))} km` : ' · Tagesziel erreicht'}`,
+    week: km ? `Letzte 7 Tage ${rows[1].val} von ${rows[1].goal} · ${Math.round(rows[1].p * 100)} %` : `Letzte 7 Tage ${rows[1].val} von ${rows[1].goal}`,
+    pace: hasPace && !fresh ? `Ø-Pace ${paceStr(tr.avgPace)} /km${tPace ? ` · Ziel ${paceStr(tPace)} /km` : ''}` : 'Ø-Pace erscheint nach dem ersten Lauf mit Zeit',
+  };
   return (
+    <div className="av-hero-wrap">
     <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}
-      data-orbit-card="" className="mx-4 mt-4 rounded-[32px] border border-white/80 bg-white p-[18px] shadow-[0_1px_0_rgba(255,255,255,.9)_inset,0_18px_40px_-26px_rgba(60,52,38,.35)]">
+      data-orbit-card="" className={`card rim lg5 rounded-[32px] p-[18px] ${zen ? 'avh-zen' : ''}`}>
+      <span className="lg5-tint" aria-hidden /><span className="lg5-sheen" aria-hidden />
       {IS_NATIVE && (
-        <div className="-mt-0.5 mb-2 flex justify-end">
+        <div className="relative -mt-0.5 mb-2 flex justify-end">
           {connected ? <span className="flex items-center gap-1.5 text-[11.5px] text-[#686C72]"><LiveDot size={6} /> Apple Health{steps ? ` · ${steps} Schritte` : ''}</span>
             : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#686C72]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Health verbinden</button>}
         </div>
       )}
-      <div className="flex items-center gap-4">
-        <SpatialHome3D rings={rows} colors={RING_COLORS} size={126} ghost={fresh} rhythm={num0(tr.sessions)} />
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+      <div className="avh-grid relative">
+        <FxBoundary fallback={<SpatialHome3D rings={rows} colors={RING_COLORS} size={126} ghost={fresh} rhythm={num0(tr.sessions)} />}>
+          <HeroGenome active={!stack.length} />
+        </FxBoundary>
+        <div className="avh-metrics">
           {rows.map((r, i) => (
-            <div key={r.key} className="flex items-center gap-2.5">
+            <div key={r.key} className="flex items-center gap-2.5" data-stat={tips[r.key]}>
               <span className="h-[26px] w-[4px] shrink-0 rounded-full" style={{ background: `linear-gradient(${RING_COLORS[i][0]},${RING_COLORS[i][1]})` }} />
               <div className="min-w-0 leading-tight">
                 <span className="block text-[11.5px] font-medium text-[#686C72]">{r.label}</span>
@@ -5099,11 +5149,13 @@ function HomeHero({ fresh }) {
               </div>
             </div>
           ))}
+          <FxBoundary><StreakRow /></FxBoundary>
         </div>
       </div>
-      <DayPulseCard compact bar className="mt-4" />
-      <Press onClick={(e) => warp(e && e.currentTarget, openLive)} className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#181A1D] text-[15.5px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(24,26,29,.6)]"><Play size={16} className="fill-current" /> {fresh ? 'Ersten 1-km-Lauf starten' : 'Training starten'}</Press>
+      <DayPulseCard compact bar className="relative mt-4" />
+      <Press onClick={(e) => warp(e && e.currentTarget, openLive)} className="ink avh-cta relative mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold text-white"><Play size={16} className="fill-current" /> {fresh ? 'Ersten 1-km-Lauf starten' : 'Training starten'}</Press>
     </motion.section>
+    </div>
   );
 }
 /* ── „Dein 2. sportliches Ich“: räumlicher Zwilling im Index-Sheet (lazy – Home lädt ihn nicht) ── */
@@ -5200,15 +5252,15 @@ function HomeBento() {
   return (
     <>
       <div className="mx-4 mt-3 grid grid-cols-2 gap-3">
-        <button type="button" data-torque="" onClick={() => setSheet('index')} className={tile} aria-label={`Athleten-Index ${idx.score}, Rang ${T.name}`}>
+        <LiquidGlass5D as="button" type="button" onClick={() => setSheet('index')} className={tile} aria-label={`Athleten-Index ${idx.score}, Rang ${T.name}`}>
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Athleten-Index</span>
           <MiniConstellation score={idx.score} className="pointer-events-none absolute right-[14px] top-[34px]" />
           <span className="tnum mt-auto text-[26px] font-bold leading-none tracking-[-0.03em]">{pad2(idx.score)}<span className="ml-1.5 text-[14px] font-semibold tracking-normal text-[#5E6168]">· {T.name.charAt(0)}{T.name.slice(1).toLowerCase()}</span></span>
           <span className="mt-3 block h-[6px] overflow-hidden rounded-full bg-[#ECE9E2]">
             <motion.span className="block h-full origin-left rounded-full bg-[#8FA486]" initial={{ scaleX: 0 }} animate={{ scaleX: clamp(idx.score / 100, 0.02, 1) }} transition={{ duration: reduce ? 0 : 0.9, ease: EASE, delay: reduce ? 0 : 0.35 }} />
           </span>
-        </button>
-        <button type="button" data-torque="" onClick={() => setSheet(act ? 'pacts' : 'new')} className={tile} aria-label={act ? `Aktiver Pact gegen ${oname}` : 'Pact starten'}>
+        </LiquidGlass5D>
+        <LiquidGlass5D as="button" type="button" onClick={() => setSheet(act ? 'pacts' : 'new')} className={tile} aria-label={act ? `Aktiver Pact gegen ${oname}` : 'Pact starten'}>
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">{act ? (act.status === 'pending' ? 'Pact wartet' : 'Aktiver Pact') : 'Pact'}</span>
           <MiniPactRings active={!!act && act.status === 'active'} className="pointer-events-none absolute right-[14px] top-[34px]" />
           {act ? (
@@ -5216,7 +5268,7 @@ function HomeBento() {
           ) : (
             <span className="mt-auto"><span className="flex items-center gap-1 text-[17px] font-bold tracking-[-0.02em]"><Plus size={17} /> Pact starten</span><span className="mt-1 block text-[12.5px] text-[#5E6168]">Verlierer zahlt Matcha</span></span>
           )}
-        </button>
+        </LiquidGlass5D>
       </div>
       <Sheet open={sheet === 'index'} onClose={() => setSheet(null)} title="Athleten-Index" subtitle="Rang aus echten Trainings" size="auto">
         <div className="px-4 pb-4"><IndexTwin onStart={() => { setSheet(null); setTimeout(openLive, reduce ? 0 : 380); }} /><AthleteIndexCard watch /></div>
@@ -5237,8 +5289,8 @@ function MatchTeaser({ onOpen, count = 0 }) {
     <section data-noswipe="" className="relative mt-4 h-[460px] overflow-hidden rounded-[32px] bg-[#E6E2DA]" aria-label="Matches freischalten">
       <div className="absolute -inset-5" style={{ filter: 'blur(8px) saturate(1.08)', transform: 'translateZ(0)' }}><Photo id={typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`} eager pos="50% 40%" className="absolute inset-0" /></div>
       <FlutedGlass3D src={ph(typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`)} pos="50% 40%" />
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(247,246,242,.05) 25%, rgba(24,26,29,.35) 100%)' }} />
-      <div className="absolute inset-x-4 bottom-4 rounded-[26px] border border-white/60 p-5" style={{ background: 'rgba(247,246,242,.74)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' }}>
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(251,249,244,.05) 25%, rgba(24,26,29,.35) 100%)' }} />
+      <div className="absolute inset-x-4 bottom-4 rounded-[26px] border border-white/60 p-5" style={{ background: 'rgba(251,249,244,.74)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' }}>
         {live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D3DCCB] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#3F5239]"><LiveDot size={6} /> {city || 'In deiner Nähe'} · Aktiv</span>
           : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#4F3D1C]"><Leaf size={11} aria-hidden /> {city ? `${city} · ` : ''}Founding Beta</span>}
         <h2 className="mt-3 text-[26px] font-bold leading-[1.08] tracking-[-0.03em] [text-wrap:balance]">{live ? 'Athlet:innen in deiner Nähe' : 'Sei von Anfang an dabei'}</h2>
@@ -5265,7 +5317,7 @@ function HomeTab() {
         <div className="flex-1" />
         <IconBtn label={planned ? `Geplant: ${planned} Sessions` : 'Geplant'} onClick={openPlanned} className="relative">
           <CalendarDays size={19} />
-          {planned > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#181A1D] px-1 text-[10px] font-bold text-white">{planned}</span>}
+          {planned > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#161618] px-1 text-[10px] font-bold text-white">{planned}</span>}
         </IconBtn>
       </div>
       <div className="mt-5 px-5">
@@ -5282,7 +5334,7 @@ function HomeTab() {
           {(friendIds || []).length > 0 && num0(training && (profile.goal && profile.goal.type === 'sessions' ? training.sessions : training.weekKm)) > 0 && <ChallengeCard onOpen={() => setChallenge(true)} />}
         </>
       )}
-      <div className="mt-12 flex flex-col items-center gap-2 pb-2 text-[#686C72]">
+      <div data-glint="" className="relative mx-auto mt-12 flex w-fit flex-col items-center gap-2 rounded-[22px] px-6 py-2 text-[#686C72]">
         <Wordmark height={11} color="#A7ABB1" />
         <p className="serif text-[17px]">{BRAND.TAGLINE}</p>
       </div>
@@ -5378,8 +5430,8 @@ function MarkerPin({ item, selected }) {
     const S = sportOf(item.sport);
     return (
       <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2">
-        <div className="flex h-[28px] max-w-[150px] items-center gap-1 rounded-full border border-[rgba(24,26,29,.75)] bg-[rgba(247,246,242,.96)] pl-1 pr-2.5 text-[11.5px] font-semibold text-[#181A1D] shadow-[0_6px_14px_-6px_rgba(24,26,29,.35)]">
-          <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full bg-[#181A1D] text-white"><S.icon size={11} /></span>
+        <div className="flex h-[28px] max-w-[150px] items-center gap-1 rounded-full border border-[rgba(24,26,29,.75)] bg-[rgba(251,249,244,.96)] pl-1 pr-2.5 text-[11.5px] font-semibold text-[#161618] shadow-[0_6px_14px_-6px_rgba(24,26,29,.35)]">
+          <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full bg-[#161618] text-white"><S.icon size={11} /></span>
           <span className="truncate">{item.title}</span>
         </div>
       </div>
@@ -5400,7 +5452,7 @@ function MarkerPin({ item, selected }) {
       <motion.div className="flex flex-col items-center" style={{ transformOrigin: '50% 100%' }}
         initial={item.fresh ? { y: -40, opacity: 0 } : false} animate={{ y: selected ? -10 : 0, scale: selected ? 1.12 : 1, opacity: 1 }} transition={spring}>
         <span className={`pin flex h-[34px] items-center gap-1.5 rounded-full pl-[5px] pr-2.5 text-[12.5px] font-semibold ${selected ? 'pin-sel' : ''}`}>
-          <span className={`flex h-[24px] w-[24px] items-center justify-center rounded-full ${selected ? 'bg-white/[0.14]' : item.mine ? 'bg-[#181A1D] text-white' : 'bg-[#F1EEE7]'}`}><S.icon size={13} /></span>
+          <span className={`flex h-[24px] w-[24px] items-center justify-center rounded-full ${selected ? 'bg-white/[0.14]' : item.mine ? 'bg-[#161618] text-white' : 'bg-[#F1EEE7]'}`}><S.icon size={13} /></span>
           <span className="tnum">{item.going}</span>
           {item.joined && <Check size={12} className={`bold ${selected ? 'text-[#7BE495]' : 'text-[#34C759]'}`} />}
         </span>
@@ -5558,9 +5610,9 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
     const g = hexLayer.current; g.clearLayers();
     (Array.isArray(hexes) ? hexes : []).slice(0, 600).forEach((h) => {
       if (!h || !Number.isInteger(h.q) || !Number.isInteger(h.r)) return;
-      const st = h.mine ? { color: '#181A1D', weight: 1.6, opacity: 0.75, fillColor: '#181A1D', fillOpacity: 0.2 }
+      const st = h.mine ? { color: '#161618', weight: 1.6, opacity: 0.75, fillColor: '#161618', fillOpacity: 0.2 }
         : h.friend ? { color: '#5E6369', weight: 1.2, opacity: 0.55, fillColor: '#7E838A', fillOpacity: 0.14, dashArray: '4 4' }
-          : { color: '#181A1D', weight: 1, opacity: 0.22, fillColor: '#181A1D', fillOpacity: 0.05 };
+          : { color: '#161618', weight: 1, opacity: 0.22, fillColor: '#161618', fillOpacity: 0.05 };
       L.polygon(hexPolygon(h.q, h.r), { ...st, interactive: false, smoothFactor: 0.5 }).addTo(g);
     });
   }, [hexes, ready]);
@@ -5613,7 +5665,7 @@ function PreviewCard({ ev, onClose, onOpen }) {
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-[12px] text-[#686C72]">{ev.going}/{ev.max}</span></span>
-        <Press onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-[14px] font-semibold ${ev.joined ? 'bg-[#E9EFE5] text-[#4E6248]' : 'ink'}`}>
+        <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-[14px] font-semibold ${ev.joined ? 'bg-[#E9EFE5] text-[#4E6248]' : 'ink'}`}>
           {ev.joined ? <><Check size={15} className="bold" /> Dabei</> : 'Dabei'}
         </Press>
       </div>
@@ -5683,7 +5735,7 @@ function EventSheet({ ev, onClose }) {
               {!mine && <Press onClick={() => leaveEvent(e.id)} className="card flex h-[52px] items-center rounded-full px-5 text-[14.5px] font-semibold text-[#D70015]">Absagen</Press>}
             </div>
           ) : (
-            <Press onClick={() => joinEvent({ ...e, place })} className="ink flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><Check size={18} className="bold" /> Dabei sein</Press>
+            <Press data-ticket="Dabei" onClick={() => joinEvent({ ...e, place })} className="ink flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><Check size={18} className="bold" /> Dabei sein</Press>
           )}
         </div>
         <div className="mt-3"><EventActions s={asSession} onPass={joined ? undefined : () => joinEvent({ ...e, place }, { openPass: true })} /></div>
@@ -5697,7 +5749,7 @@ function EventSheet({ ev, onClose }) {
                   <button key={fid} type="button" disabled={sent} onClick={() => { inviteToSession(fid, { ...asSession, place }); setInvited((x) => [...x, fid]); }}
                     className="tap flex w-[60px] shrink-0 flex-col items-center gap-1" aria-label={sent ? `${p.name} eingeladen` : `${p.name} zur Session einladen`}>
                     <span className="relative"><Avatar src={p.photos[0]} name={p.name} size={46} />
-                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-[#34C759] text-white' : 'bg-[#181A1D] text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
+                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-[#34C759] text-white' : 'bg-[#161618] text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
                     </span>
                     <span className="w-full truncate text-center text-[11.5px] font-medium">{sent ? 'Eingeladen' : p.name}</span>
                   </button>
@@ -5791,7 +5843,7 @@ function EventListRow({ ev, onOpen }) {
           <span className="block truncate text-[12.5px] text-[#6C7178]">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? (ev.drink === 'matcha' ? ' · Matcha' : ' · Coffee') : ''}</span>
         </span>
       </button>
-      <Press onClick={() => joinEvent(ev)} disabled={ev.joined} aria-label={ev.joined ? 'Zugesagt' : `Bei ${ev.title} dabei sein`}
+      <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} aria-label={ev.joined ? 'Zugesagt' : `Bei ${ev.title} dabei sein`}
         className={`flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold ${ev.joined ? 'bg-[#E9EFE5] text-[#4E6248]' : 'ink'}`}>
         {ev.joined ? <Check size={14} className="bold" /> : 'Dabei'}
       </Press>
@@ -5802,7 +5854,7 @@ function EventListRow({ ev, onOpen }) {
 /** Von außen gesetzter Karten-Filter (z. B. Revier-Wache → Reviere-Ansicht) */
 const mapIntent = { filter: null };
 function CommunityTab({ active }) {
-  const { profile, data, events: userEvents, saveUserEvent, joinEvent, openEvent, notify, origin, setOrigin, home, uid, setData, openFriends, friendReqs, refreshEvents, hub } = useApp();
+  const { profile, data, events: userEvents, saveUserEvent, joinEvent, openEvent, notify, origin, setOrigin, home, uid, setData, openFriends, friendReqs, refreshEvents, hub, openLive } = useApp();
   const [view, setView] = useState(() => (mapIntent.filter ? 'map' : 'list')); // Community zuerst: Clubs, Pact-Tipps, Sessions
   const [filter, setFilter] = useState(() => { const f = mapIntent.filter; mapIntent.filter = null; return f || 'all'; });
   useEffect(() => {
@@ -5873,6 +5925,7 @@ function CommunityTab({ active }) {
     .map((c) => ({ id: `club:${c.id}`, kind: 'club', sport: c.sport, title: c.name, cat: c.cat, lat: c.lat, lng: c.lng })), [hubAll, me]);
   const items = useMemo(() => [...shown, ...(filter === 'all' || filter === 'run' ? spots : []), ...clubPins.filter((c) => filter === 'all' || (filter !== 'today' && matchFilter(c, filter)))], [shown, spots, filter, clubPins]);
   const [hexes, setHexes] = useState([]);
+  const [terr3d, setTerr3d] = useState(false);
   const terrAt = me && Number.isFinite(me.lat) && Number.isFinite(me.lng) ? `${me.lat.toFixed(2)},${me.lng.toFixed(2)}` : '';
   useEffect(() => {
     if (!CLOUD || !uid || !active || !terrAt) return undefined;
@@ -5936,6 +5989,8 @@ function CommunityTab({ active }) {
     <div className="absolute inset-0 overflow-hidden bg-[#EEEBE4]">
       <div className={`absolute inset-0 transition-opacity duration-300 ${view === 'map' ? 'opacity-100' : 'pointer-events-none opacity-0'}`} aria-hidden={view !== 'map'}>
         <LeafletMap home={home} user={me} approx={!!origin.approx} items={items} selectedId={sel} onSelect={select} onMoveEnd={onMoveEnd} apiRef={api} onStatus={setStatus} hexes={hexes} />
+        {view === 'map' && <PactSheet open={quiet === 'pact'} onClose={() => setQuiet(null)} />}
+        {terr3d && view === 'map' && me && Number.isFinite(me.lat) && <FxBoundary><HexTerrain3D hexes={hexes} center={latLngToHex(me.lat, me.lng)} onClose={() => setTerr3d(false)} onRun={() => { setTerr3d(false); openLive(); }} onChallenge={() => { setTerr3d(false); setQuiet('pact'); }} /></FxBoundary>}
         <AnimatePresence>
           {(status === 'loading' || status === 'loading-tiles') && (
             <motion.div key="sk" className="skel absolute inset-0 flex items-center justify-center" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>
@@ -5956,8 +6011,8 @@ function CommunityTab({ active }) {
             <motion.div key="draft" className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <motion.div className="-mt-[46px] flex flex-col items-center" initial={{ y: -30 }} animate={{ y: 0 }} transition={spring}>
                 <span className="ink flex h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Plus size={15} /> Treffpunkt</span>
-                <span className="h-[14px] w-[2px] rounded-full bg-[#181A1D]" />
-                <span className="h-[8px] w-[8px] rounded-full border-2 border-white bg-[#181A1D] shadow" />
+                <span className="h-[14px] w-[2px] rounded-full bg-[#161618]" />
+                <span className="h-[8px] w-[8px] rounded-full border-2 border-white bg-[#161618] shadow" />
               </motion.div>
             </motion.div>
           )}
@@ -5965,6 +6020,7 @@ function CommunityTab({ active }) {
       </div>
       {view === 'list' && (
         <div className="noscroll absolute inset-0 overflow-y-auto px-4" style={{ paddingTop: 'calc(var(--top) + 118px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
+          <div className="mb-4"><FxBoundary><CommunityVessel /></FxBoundary></div>
           <div className="-mx-4 mb-8"><ClubHub sport={filter} /><PactTipFeed className="mt-6" hideEmpty onEmpty={setPactEmpty} /></div>
           <div className="flex items-baseline justify-between px-1 pb-3">
             <h1 className="text-[28px] font-bold tracking-[-0.03em]">In deiner Nähe</h1>
@@ -5984,7 +6040,7 @@ function CommunityTab({ active }) {
         </div>
       )}
       {/* Kopfbereich: Suche, Ansicht, Filter */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[20] px-3" style={{ paddingTop: 'calc(var(--top) + 4px)', ...(view === 'list' ? { background: 'rgba(247,246,242,.94)', backdropFilter: 'blur(18px) saturate(1.3)', WebkitBackdropFilter: 'blur(18px) saturate(1.3)', borderBottom: '1px solid rgba(24,26,29,.06)' } : {}) }}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[20] px-3" style={{ paddingTop: 'calc(var(--top) + 4px)', ...(view === 'list' ? { background: 'rgba(251,249,244,.94)', backdropFilter: 'blur(18px) saturate(1.3)', WebkitBackdropFilter: 'blur(18px) saturate(1.3)', borderBottom: '1px solid rgba(24,26,29,.06)' } : {}) }}>
         <div className="flex items-center gap-2">
           <form onSubmit={runSearch} className="chrome rim searchbox pointer-events-auto flex h-[46px] flex-1 items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
             <Search size={17} className="shrink-0 text-[#6C7178]" />
@@ -6033,7 +6089,10 @@ function CommunityTab({ active }) {
         <div className="pointer-events-none absolute inset-x-0 z-[20]" style={{ bottom: 'calc(var(--bot) + 80px)' }}>
           <div className="mb-2.5 flex items-end justify-between px-3">
             <span className="min-w-0">{statusChip && !draft && <span className="chrome flex h-[30px] max-w-[230px] items-center gap-1.5 truncate rounded-full px-3 text-[11.5px] font-medium text-[#5E6168]"><Info size={13} className="shrink-0" /> <span className="truncate">{statusChip}</span></span>}</span>
-            <IconBtn label="Auf meinen Standort zentrieren" className="pointer-events-auto" size={46} onClick={() => locate(true)}><LocateFixed size={19} /></IconBtn>
+            <span className="flex items-center gap-2">
+              <IconBtn label={terr3d ? '3D-Revier schließen' : 'Reviere in 3D'} className="pointer-events-auto" size={46} onClick={() => setTerr3d((v) => !v)}><Hexagon size={19} /></IconBtn>
+              <IconBtn label="Auf meinen Standort zentrieren" className="pointer-events-auto" size={46} onClick={() => locate(true)}><LocateFixed size={19} /></IconBtn>
+            </span>
           </div>
           <AnimatePresence mode="wait">
             {draft ? (
@@ -6103,7 +6162,7 @@ function ProposalCard({ m, partner, onAccept }) {
   const mine = m.from === 'me'; const ok = m.status === 'accepted';
   const d = new Date(s.start);
   return (
-    <div className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-[#181A1D] text-white' : 'card'}`}>
+    <div className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-[#161618] text-white' : 'card'}`}>
       <div className="px-4 pb-3 pt-3.5">
         <span className={`flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${mine ? 'text-white/55' : 'text-[#686C72]'}`}><S.icon size={12} /> Session-Vorschlag</span>
         <p className="serif mt-1 text-[25px] leading-[1.02]">{WDL[d.getDay()]} · {timeStr(d)}</p>
@@ -6121,6 +6180,42 @@ function ProposalCard({ m, partner, onAccept }) {
       </div>
     </div>
   );
+}
+
+/* ── 5D-Brücken: echte App-Daten → Glas-Komponenten ── */
+function VibeSwitch() {
+  const on = useVibeFirst();
+  return (
+    <Press scale={0.95} onClick={() => { setVibeFirst(!on); Haptics.micro(); }} aria-pressed={on} aria-label={on ? 'Vibe First ausschalten' : 'Vibe First: Fotos erst freiwischen'}
+      className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold ${on ? 'ink' : 'card rim text-[#3D4148]'}`}>
+      <Waves size={13} /> Vibe First
+    </Press>
+  );
+}
+function ChatPact({ peer }) {
+  const { uid, pacts, typing } = useApp();
+  const list = (pacts && pacts.list) || EMPTY_LIST;
+  const p = list.find((x) => (x.status === 'active' || x.status === 'pending') && ((x.creator === uid && x.opponent === peer) || (x.opponent === uid && x.creator === peer)));
+  if (!p) return null;
+  const pr = ((pacts && pacts.prog) || EMPTY_OBJ)[p.id] || {}; const a = pr[uid] || {}, b = pr[peer] || {};
+  return <PactLevel vs={firstName((byId(peer) || {}).name) || 'Freund:in'} stake={pactStakeShort(p.stake)} mine={num0(a[p.type])} theirs={num0(b[p.type])} target={num0(p.target)} type={p.type} pending={p.status === 'pending'} typing={!!(typing && typing[peer])} />;
+}
+const kmOfLabel = (t) => { const m = String(t || '').match(/(\d+(?:[.,]\d+)?)\s*km/i); return m ? parseFloat(m[1].replace(',', '.')) || 0 : 0; };
+function CommunityVessel() {
+  const { uid, profile, data, pulse, peersVer } = useApp();
+  const now = useNow(60000);
+  const pearls = useMemo(() => {
+    const d0 = new Date(now); d0.setHours(0, 0, 0, 0); const t0 = d0.getTime();
+    const mine = ((data && data.activities) || []).filter((a) => a && +a.start >= t0 && +a.start <= now + 60000).map((a) => ({
+      id: `a:${a.id}`, who: 'Du', km: num0(a.km), run: a.sport === 'run' || a.sport === 'trail',
+      label: `${sportOf(a.sport).label}${num0(a.km) ? ` · ${de(num0(a.km))} km` : ''}${num0(a.min) ? ` · ${hm(num0(a.min))}` : ''}`,
+    }));
+    const theirs = (((pulse && pulse.pings) || EMPTY_LIST)).filter((x) => x && x.kind === 'workout' && x.uid !== uid && x.exp > now && byId(x.uid)).map((x) => ({
+      id: `p:${x.id}`, who: firstName(byId(x.uid).name) || byId(x.uid).name, km: kmOfLabel(x.label), run: x.sport === 'run' || x.sport === 'trail', label: String(x.label || sportOf(x.sport).label),
+    }));
+    return [...mine, ...theirs].slice(0, 40);
+  }, [data, pulse, uid, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <CityVessel pearls={pearls} place={(profile.city || '').trim()} />;
 }
 
 function ChatView({ id, bodyRef, pact = false }) {
@@ -6148,6 +6243,7 @@ function ChatView({ id, bodyRef, pact = false }) {
         {pz ? <p className="tnum mt-2 inline-flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F3D1C]"><Zap size={12} /> Mit {Math.abs(pz.amt)} XP Priorität gesendet</p>
           : p.pulseYou ? <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F3D1C]"><Zap size={12} /> Hat dir einen Puls gesendet</p> : null}
       </div>
+      <FxBoundary><ChatPact peer={id} /></FxBoundary>
       {!msgs.length && <ActionFirst id={id} p={p} autoPact={pact} />}
       {msgs.map((m, i) => {
         const dk = new Date(m.ts).toDateString();
@@ -6168,7 +6264,7 @@ function ChatView({ id, bodyRef, pact = false }) {
                     {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-[12px] font-semibold text-[#0A84FF]"><Ticket size={13} /> Event-Pass öffnen</button>}
                   </div>
                 ) : (
-                  <span className={`max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-[15.5px] leading-[1.3] ${mine ? 'bg-[#181A1D] text-white' : 'chrome text-[#181A1D]'}`}
+                  <span data-torque="" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-[15.5px] leading-[1.3] ${mine ? 'bg-[#161618] text-white' : 'chrome text-[#161618]'}`}
                     style={{ borderRadius: 20, borderBottomRightRadius: mine && tail ? 6 : 20, borderBottomLeftRadius: !mine && tail ? 6 : 20 }}>
                     {m.context && <span className={`mb-1 block border-l-2 pl-2 text-[12.5px] ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(24,26,29,.2)] text-[#686C72]'}`}>{m.context}</span>}
                     {m.text}
@@ -6210,7 +6306,7 @@ function DrinkToggle({ value, onChange, text = '', className = '' }) {
       {['coffee', 'matcha'].map((k) => (
         <button key={k} type="button" role="radio" aria-checked={value === k}
           onClick={(e) => { e.stopPropagation(); if (value === k) return; onChange(k); Scenes.play({ type: 'drink', kind: k, text }); }}
-          className={`tap h-[28px] rounded-full px-2.5 text-[12px] font-semibold ${value === k ? 'bg-white text-[#181A1D] shadow-[0_1px_3px_rgba(24,26,29,.12)]' : 'text-[#686C72]'}`}>{DRINKS[k].label}</button>
+          className={`tap h-[28px] rounded-full px-2.5 text-[12px] font-semibold ${value === k ? 'bg-white text-[#161618] shadow-[0_1px_3px_rgba(24,26,29,.12)]' : 'text-[#686C72]'}`}>{DRINKS[k].label}</button>
       ))}
     </span>
   );
@@ -6224,7 +6320,7 @@ function ActionFirst({ id, p, autoPact = false }) {
   const once = (kind, fn) => () => { if (Date.now() - last.current < 800) return; last.current = Date.now(); Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind, drink }); fn(); };
   const name = firstName(p.name) || 'du';
   const D = DRINKS[drink];
-  const row = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#181A1D]';
+  const row = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#161618]';
   return (
     <div className="mb-4 px-1">
       <p className="text-center text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Weniger schreiben. Mehr erleben.</p>
@@ -6282,12 +6378,12 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
     <svg {...box}>
       <rect x="6" y="10" width="52" height="62" rx="12" fill="#F3F1EC" />
       <path d="M6 44 H58 M30 10 V72" stroke="#E6E1D8" strokeWidth="1.2" />
-      <circle cx="16" cy="62" r="3.2" fill="#181A1D" />
-      <motion.path d="M16 62 C 24 48, 12 40, 28 34 S 46 30, 46 22" stroke="#181A1D" strokeWidth="2.2" strokeLinecap="round"
+      <circle cx="16" cy="62" r="3.2" fill="#161618" />
+      <motion.path d="M16 62 C 24 48, 12 40, 28 34 S 46 30, 46 22" stroke="#161618" strokeWidth="2.2" strokeLinecap="round"
         initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={T} />
       <motion.path d="M46 6 c-4.4 0 -7.5 3.2 -7.5 7.3 c0 5.3 7.5 11.7 7.5 11.7 s7.5 -6.4 7.5 -11.7 c0 -4.1 -3.1 -7.3 -7.5 -7.3 z" fill="#5E7158"
         initial={{ y: reduce ? 0 : -10, opacity: reduce ? 1 : 0 }} animate={{ y: 0, opacity: 1 }} transition={reduce ? { duration: 0 } : { delay: 1.0, type: 'spring', stiffness: 420, damping: 18 }} />
-      <circle cx="46" cy="13.3" r="2.4" fill="#F7F6F2" />
+      <circle cx="46" cy="13.3" r="2.4" fill="#FBF9F4" />
     </svg>
   );
   const glassy = kind === 'matcha' || kind === 'smoothie';
@@ -6377,11 +6473,11 @@ function GateBarrier({ ok, reduce }) {
       {ok && <motion.span aria-hidden className="absolute left-1/2 top-1/2 -ml-[120px] -mt-[120px] h-[240px] w-[240px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(169,188,159,.6), rgba(211,220,203,0) 68%)' }}
         initial={{ opacity: 0, scale: reduce ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: d(0.55), duration: d(0.8), ease: EASE }} />}
       <span className="absolute bottom-[8px] left-[12px] right-[12px] h-[6px] rounded-full bg-[rgba(24,26,29,.10)]" />
-      <span className="absolute bottom-[14px] left-[24px] h-[78px] w-[14px] rounded-[7px] bg-[#181A1D]" />
+      <span className="absolute bottom-[14px] left-[24px] h-[78px] w-[14px] rounded-[7px] bg-[#161618]" />
       <span className="absolute bottom-[14px] right-[26px] h-[64px] w-[10px] rounded-[5px] bg-[#C9C4BA]" />
-      <motion.span className="absolute left-[31px] top-[34px] h-[12px] w-[152px] origin-left rounded-full" style={{ background: 'repeating-linear-gradient(90deg,#181A1D 0 16px,#F7F6F2 16px 30px)', boxShadow: '0 0 0 1.5px #181A1D' }}
+      <motion.span className="absolute left-[31px] top-[34px] h-[12px] w-[152px] origin-left rounded-full" style={{ background: 'repeating-linear-gradient(90deg,#161618 0 16px,#FBF9F4 16px 30px)', boxShadow: '0 0 0 1.5px #161618' }}
         initial={{ rotate: 0 }} animate={{ rotate: ok ? -78 : 0 }} transition={{ delay: d(0.35), duration: d(0.9), ease: EASE }} />
-      <span className="absolute left-[22px] top-[31px] h-[18px] w-[18px] rounded-full bg-[#181A1D] ring-4 ring-[#F7F6F2]" />
+      <span className="absolute left-[22px] top-[31px] h-[18px] w-[18px] rounded-full bg-[#161618] ring-4 ring-[#FBF9F4]" />
     </motion.div>
   );
 }
@@ -6419,7 +6515,7 @@ function SceneHost() {
     const go = sc.onVip; sceneSeq += 1; setSc({ ...sc, ok: true, vip: true, k: sceneSeq });
     if (typeof go === 'function') Promise.resolve().then(go).catch(() => {});
   };
-  const glass = { background: 'rgba(247,246,242,.62)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' };
+  const glass = { background: 'rgba(251,249,244,.62)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' };
   return createPortal(
     <AnimatePresence>
       {sc && sc.type === 'drink' && (
@@ -6437,7 +6533,7 @@ function SceneHost() {
           <div className="relative h-[132px] w-[132px]">
             <motion.span aria-hidden className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(169,188,159,.6), rgba(211,220,203,0) 70%)' }}
               initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1.5, opacity: 0.75 }} transition={{ delay: d(0.35), duration: d(0.9), ease: EASE }} />
-            <motion.span className="absolute inset-[10px] flex items-center justify-center rounded-full bg-[#F7F6F2] shadow-[0_24px_44px_-20px_rgba(24,26,29,.45),inset_0_0_0_1px_rgba(255,255,255,.9)]"
+            <motion.span className="absolute inset-[10px] flex items-center justify-center rounded-full bg-[#FBF9F4] shadow-[0_24px_44px_-20px_rgba(24,26,29,.45),inset_0_0_0_1px_rgba(255,255,255,.9)]"
               initial={reduce ? false : { scale: 1.6, opacity: 0, rotate: -16 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 26, delay: 0.12 }}>
               <svg width="112" height="112" viewBox="0 0 112 112" className="absolute inset-0" aria-hidden="true">
                 <motion.circle cx="56" cy="56" r="49" stroke="#A9BC9F" strokeWidth="2.2" fill="none" transform="rotate(-90 56 56)" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ delay: d(0.3), duration: d(0.7), ease: EASE }} />
@@ -6458,7 +6554,7 @@ function SceneHost() {
               <motion.span key={dl} aria-hidden className="absolute inset-0 rounded-full" style={{ border: `2px solid ${i === 1 ? '#C9A962' : '#8FA486'}` }}
                 initial={{ scale: 0.4, opacity: 0.9 }} animate={{ scale: 3.2, opacity: 0 }} transition={{ delay: dl, duration: 1.2, ease: [0.2, 0.7, 0.3, 1] }} />
             ))}
-            <motion.span className="relative flex h-[84px] w-[84px] items-center justify-center rounded-full text-[#181A1D]" style={{ background: 'radial-gradient(circle at 35% 30%, #EADFC8, #C9A962 58%, #8FA486)' }}
+            <motion.span className="relative flex h-[84px] w-[84px] items-center justify-center rounded-full text-[#161618]" style={{ background: 'radial-gradient(circle at 35% 30%, #EADFC8, #C9A962 58%, #8FA486)' }}
               initial={{ scale: reduce ? 1 : 0.5 }} animate={{ scale: reduce ? 1 : [0.5, 1.12, 1] }} transition={{ duration: 0.55, ease: EASE }}><Zap size={34} /></motion.span>
           </div>
           <motion.p className="serif mt-8 text-[34px] leading-[1.08]" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.35), duration: 0.5, ease: EASE }}>Direkter Puls gesendet</motion.p>
@@ -6492,14 +6588,14 @@ function SceneHost() {
         </motion.div>
       )}
       {sc && sc.type === 'glow' && (
-        <motion.div key={sc.k} role="status" aria-live="polite" onClick={close} className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center overflow-hidden px-8 text-center" style={{ background: 'rgba(247,246,242,.72)' }}
+        <motion.div key={sc.k} role="status" aria-live="polite" onClick={close} className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center overflow-hidden px-8 text-center" style={{ background: 'rgba(251,249,244,.72)' }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
-          <motion.span aria-hidden className="absolute inset-x-0 -bottom-[20%] h-[140%]" style={{ background: 'linear-gradient(to top, rgba(211,220,203,.98) 0%, rgba(233,228,218,.9) 45%, rgba(247,246,242,0) 100%)' }}
+          <motion.span aria-hidden className="absolute inset-x-0 -bottom-[20%] h-[140%]" style={{ background: 'linear-gradient(to top, rgba(211,220,203,.98) 0%, rgba(233,228,218,.9) 45%, rgba(251,249,244,0) 100%)' }}
             initial={reduce ? false : { y: '70%' }} animate={{ y: '0%' }} transition={{ duration: 1.4, ease: EASE }} />
           <motion.div className="relative" initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.7, ease: EASE }}>
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/60 text-[#5E7158]"><Zap size={24} /></span>
             <p className="mt-5 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#5E7158]">Afterglow aktiv</p>
-            <p className="tnum serif mt-1 text-[64px] leading-none text-[#181A1D]">{sc.clock}</p>
+            <p className="tnum serif mt-1 text-[64px] leading-none text-[#161618]">{sc.clock}</p>
             <p className="mt-3 text-[15px] text-[#3D4148]">Du steigst im Sweat-Rank nach oben</p>
           </motion.div>
         </motion.div>
@@ -6541,7 +6637,7 @@ function Composer({ id, initialTray = false, draft = '' }) {
       </AnimatePresence>
       <div className="flex items-end gap-2">
         <motion.button type="button" onClick={() => setTray((t) => !t)} aria-expanded={tray} aria-label="Session vorschlagen" animate={{ rotate: tray ? 45 : 0 }} transition={spring}
-          className="mb-[3px] flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[rgba(24,26,29,.07)] text-[#181A1D]">
+          className="mb-[3px] flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[rgba(24,26,29,.07)] text-[#161618]">
           <Plus size={20} />
         </motion.button>
         <div className="flex min-h-[44px] flex-1 items-end rounded-[22px] border border-[rgba(24,26,29,.1)] bg-white pl-3.5 pr-1 transition-colors focus-within:border-[rgba(24,26,29,.32)]">
@@ -6549,7 +6645,7 @@ function Composer({ id, initialTray = false, draft = '' }) {
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             className="max-h-[110px] flex-1 resize-none bg-transparent py-[11px] text-[16px] leading-[1.3] outline-none" />
           <Press scale={0.88} onClick={send} disabled={!text.trim()} aria-label="Senden"
-            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-[#181A1D] text-white' : 'bg-[rgba(24,26,29,.08)] text-[#686C72]'}`}>
+            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-[#161618] text-white' : 'bg-[rgba(24,26,29,.08)] text-[#686C72]'}`}>
             <ArrowUp size={18} className="bold" />
           </Press>
         </div>
@@ -6618,7 +6714,7 @@ function MessagesSheet({ open, chatId, propose = false, pact = false, draft = ''
                             <span className={`truncate text-[16px] ${un ? 'font-bold' : 'font-semibold'}`}>{q.name}</span>
                             <span className="shrink-0 text-[12px] text-[#686C72]">{chatTime(m ? m.ts : chatSince(data, cid))}</span>
                           </div>
-                          <p className={`mt-0.5 line-clamp-2 text-[13.5px] leading-snug ${un ? 'font-medium text-[#181A1D]' : 'text-[#686C72]'}`}>{msgPreview(m, q.name)}</p>
+                          <p className={`mt-0.5 line-clamp-2 text-[13.5px] leading-snug ${un ? 'font-medium text-[#161618]' : 'text-[#686C72]'}`}>{msgPreview(m, q.name)}</p>
                         </div>
                         {un && <span className="h-[10px] w-[10px] shrink-0 rounded-full bg-[#0A84FF]" aria-label="Ungelesen" />}
                       </button>
@@ -6699,7 +6795,7 @@ function dailyProfiles(profile, data, now = Date.now()) {
 function LikeButton({ onClick, label }) {
   return (
     <Press scale={0.86} onClick={onClick} aria-label={label} title={label}
-      className="chrome rim absolute bottom-3.5 right-3.5 z-[2] flex h-[46px] w-[46px] items-center justify-center rounded-full text-[#181A1D]">
+      className="chrome rim absolute bottom-3.5 right-3.5 z-[2] flex h-[46px] w-[46px] items-center justify-center rounded-full text-[#161618]">
       <Heart size={20} />
     </Press>
   );
@@ -6734,6 +6830,7 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
   const like = (item) => (onLike ? () => onLike(item) : undefined);
   const blocks = [
     <PhotoBlock key="h" id={p.photos[0]} name={p.name} tall fit={fit} onLike={like({ kind: 'photo', id: p.photos[0] })}>
+      {!preview && <FxBoundary><VibeVeil id={String(p.id)} /></FxBoundary>}
       <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(24,26,29,0) 45%,rgba(24,26,29,.75) 100%)' }} />
       {c && <span className="absolute left-3.5 top-3.5 flex h-[30px] items-center gap-1.5 rounded-full bg-white/95 px-3 text-[12px] font-semibold shadow-[0_6px_16px_-8px_rgba(24,26,29,.5)]"><Activity size={13} /> {c.score} % Rhythmus-Match</span>}
       {onMore && <button type="button" onClick={onMore} aria-label={`Optionen für ${p.name}: melden oder blockieren`} className="glass-ph tap absolute right-3.5 top-3.5 z-[2] flex h-[32px] w-[32px] items-center justify-center rounded-full"><Ellipsis size={18} /></button>}
@@ -6760,6 +6857,7 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
           <div key={k} className="min-w-0"><span className="block text-[11px] text-[#686C72]">{k}</span><span className="tnum block text-[14px] font-semibold leading-tight [overflow-wrap:anywhere]">{v}</span></div>
         ))}
       </div>
+      {c && <FxBoundary><ResonanceOrb mine={num0(me.pace)} theirs={num0(p.pace)} score={c.score} name={firstName(p.name) || p.name} /></FxBoundary>}
     </div>,
   );
   if (p.photos[1]) blocks.push(<PhotoBlock key="ph1" id={p.photos[1]} onLike={like({ kind: 'photo', id: p.photos[1] })} />);
@@ -6789,7 +6887,7 @@ function CommentSheet({ ctx, onClose, onSend, dating }) {
     <Sheet open={!!ctx} onClose={onClose} size="auto" title={c ? `${dating ? 'Like' : 'Anfrage'} an ${c.profile.name}` : ''}
       left={c ? <Avatar src={c.profile.photos[0]} name={c.profile.name} size={32} /> : null}>
       {c && (
-        <form className="px-4" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
+        <form className="px-4" onSubmit={(e) => { e.preventDefault(); const tk = e.currentTarget.querySelector('.card, .relative'); splitGlass(tk, text.trim() || (c.kind === 'prompt' ? c.p.a : (dating ? 'Like' : 'Anfrage'))); onSend(text.trim()); }}>
           {c.kind === 'prompt' ? (
             <div className="card rounded-[22px] px-4 py-3.5"><p className="text-[12px] text-[#686C72]">{c.p.q}</p><p className="serif mt-1 text-[22px] leading-[1.1]">{c.p.a}</p></div>
           ) : (
@@ -6862,7 +6960,7 @@ function MatchOverlay({ p, onAction, onClose }) {
   if (!layer) return null;
   const c = p ? compat(profile, p) : null;
   const d = (v) => (reduce ? 0 : v);
-  const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#181A1D]';
+  const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#161618]';
   return createPortal(
     <AnimatePresence>
       {p && (
@@ -7018,7 +7116,7 @@ const PULS_TIERS = [
   { id: 'normal', lo: 0, hi: 35, min: 50, max: 70, name: 'Normale Nachfrage', label: 'Normal', bg: '#F3F1EC', fg: '#3D4148' },
   { id: 'gefragt', lo: 35, hi: 60, min: 100, max: 140, name: 'Gefragt', label: '↗ Gefragt', bg: '#D3DCCB', fg: '#3F5239' },
   { id: 'hoch', lo: 60, hi: 85, min: 160, max: 210, name: 'Hohe Nachfrage', label: '⚡ Hohe Nachfrage', bg: '#EADFC8', fg: '#5A4520' },
-  { id: 'top', lo: 85, hi: 120, min: 240, max: 300, name: 'Extrem gefragt', label: '✦ Extrem gefragt', bg: '#181A1D', fg: '#E3CC94' },
+  { id: 'top', lo: 85, hi: 120, min: 240, max: 300, name: 'Extrem gefragt', label: '✦ Extrem gefragt', bg: '#161618', fg: '#E3CC94' },
 ];
 function pulsPrice(p, c, now = Date.now()) {
   const s = sweatOf(p, c, now);
@@ -7176,6 +7274,7 @@ function MatchesTab({ active }) {
           <div className="min-w-0">
             <div className="mb-1.5 flex min-w-0 items-center gap-2 text-[13px] font-medium text-[#686C72]">
               <Press scale={0.95} onClick={toggleMode} aria-label={`Modus wechseln – aktuell ${dating ? 'Sport & Dating' : 'Nur Sport'}`} className="card rim flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold text-[#3D4148]">{dating ? 'Sport & Dating' : 'Nur Sport'} ⇄</Press>
+              {!locked && <VibeSwitch />}
               {glow ? <span className="truncate font-semibold text-[#5E7158]">Live-Energie</span> : todays.length > 0 && !locked ? <span className="tnum truncate">{Math.min(idx + 1, todays.length)} von {todays.length}</span> : null}
             </div>
             <h1 className="truncate text-[34px] font-bold leading-[1.05] tracking-[-0.035em]">{dating ? 'Matches' : 'Trainingspartner'}</h1>
@@ -7190,10 +7289,10 @@ function MatchesTab({ active }) {
               <motion.div key={current.id} custom={dir}
                 variants={{ enter: { opacity: 0, y: 36, scale: 0.98 }, center: { opacity: 1, y: 0, scale: 1 }, exit: (d) => (d === 'like' ? { opacity: 0, y: -46, scale: 1.02 } : { opacity: 0, x: -80, rotate: -2 }) }}
                 initial="enter" animate="center" exit="exit" transition={{ duration: 0.45, ease: EASE }}>
-                <TorqueSwipe onLeft={() => doPass(current)} onRight={() => setComment({ kind: 'photo', id: current.photos[0], profile: current })}>
+                <div className="relative">
                   <SweatRow p={current} me={profile} now={now} />
                   <ProfileFlow p={current} me={profile} mode={profile.mode} fit onLike={(c) => setComment({ ...c, profile: current })} onMore={() => openUserActions(current)} />
-                </TorqueSwipe>
+                </div>
               </motion.div>
             ) : (
               <EmptyDay key="empty" total={todays.length} onFilters={() => setFilters(true)} onFriends={openFriends} />
@@ -7206,12 +7305,12 @@ function MatchesTab({ active }) {
           <motion.div key={burst} className="pointer-events-none absolute inset-0 z-[55] flex items-center justify-center" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.8, delay: 0.25 }}>
             <Shockwave3D />
             <motion.span initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: [0.3, 1.2, 1.05], opacity: [0, 1, 1] }} transition={{ duration: 0.5, ease: EASE }}
-              className="chrome rim flex h-[108px] w-[108px] items-center justify-center rounded-full"><Heart size={44} className="fill-[#181A1D] text-[#181A1D]" /></motion.span>
+              className="chrome rim flex h-[108px] w-[108px] items-center justify-center rounded-full"><Heart size={44} className="fill-[#161618] text-[#161618]" /></motion.span>
           </motion.div>
         )}
       </AnimatePresence>
-      {!current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 96px)', background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.96) 28px, #F7F6F2)' }} />}
-      {current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: `calc(var(--bot) + ${PULS_ON ? 226 : 182}px)`, background: 'linear-gradient(rgba(247,246,242,0), rgba(247,246,242,.97) 30px, #F7F6F2 44px)' }} />}
+      {!current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 96px)', background: 'linear-gradient(rgba(251,249,244,0), rgba(251,249,244,.96) 28px, #FBF9F4)' }} />}
+      {current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: `calc(var(--bot) + ${PULS_ON ? 226 : 182}px)`, background: 'linear-gradient(rgba(251,249,244,0), rgba(251,249,244,.97) 30px, #FBF9F4 44px)' }} />}
       {current && !locked && (
         <div className="pointer-events-none absolute inset-x-0 z-[50] flex items-center justify-between px-6" style={{ bottom: 'calc(var(--bot) + 88px)' }}>
           <Press scale={0.88} onClick={() => doPass(current)} aria-label={`${current.name} überspringen`} className="card rim pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full"><X size={24} /></Press>
@@ -7251,7 +7350,7 @@ async function shareProfile(profile, notify) {
 function AddPass({ profile }) {
   return (
     <div className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(24,26,29,.08),0_24px_50px_-20px_rgba(24,26,29,.35)]">
-      <div className="relative overflow-hidden bg-[#181A1D] px-5 pb-4 pt-4 text-white">
+      <div className="relative overflow-hidden bg-[#161618] px-5 pb-4 pt-4 text-white">
         <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(211,220,203,.28), rgba(211,220,203,0) 70%)' }} />
         <div className="relative flex items-center justify-between">
           <Wordmark height={12} color="#fff" />
@@ -7500,7 +7599,7 @@ function LegalSheet({ doc, onClose }) {
 /* ────────────────────────────────────────────────────────────────────────────
    23 · TAB 4 — PROFIL: Statistik (aus der Watch) & Profil-Editor mit Einstellungen
    ──────────────────────────────────────────────────────────────────────────── */
-const ZONE_RAMP = ['#181A1D', '#3D4148', '#6C7178', '#9DB094', '#C9D5C1'];
+const ZONE_RAMP = ['#161618', '#3D4148', '#6C7178', '#9DB094', '#C9D5C1'];
 function PerformanceChart({ tr }) {
   const [range, setRange] = useState('week');
   const [sel, setSel] = useState(null);
@@ -7521,20 +7620,20 @@ function PerformanceChart({ tr }) {
         <div><p className="text-[15px] font-semibold">Leistung</p><p className="text-[12px] text-[#686C72]">Distanz pro Tag · {range === 'week' ? 'letzte 7 Tage' : 'letzte 30 Tage'}</p></div>
         <Segmented small value={range} onChange={setRange} label="Zeitraum" options={[{ value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }]} className="w-[138px] shrink-0" />
       </div>
-      <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-[28px] font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-[14px] text-[#686C72]">km · {active} Einheiten · <span className="inline-flex items-center gap-1"><svg width="14" height="2" aria-hidden="true"><line x1="0" x2="14" y1="1" y2="1" stroke="#181A1D" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></span></div>
+      <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-[28px] font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-[14px] text-[#686C72]">km · {active} Einheiten · <span className="inline-flex items-center gap-1"><svg width="14" height="2" aria-hidden="true"><line x1="0" x2="14" y1="1" y2="1" stroke="#161618" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></span></div>
       <div ref={ref} className="relative mt-1 w-full" style={{ height: h }}>
         {w > 0 && (
           <svg width={w} height={h} className="absolute inset-0 touch-none" onPointerDown={pick} onPointerMove={(e) => e.buttons && pick(e)} role="img" aria-label={`Distanz pro Tag, insgesamt ${de(total)} Kilometer`}>
-            <line x1="0" x2={w} y1={base + 0.5} y2={base + 0.5} stroke="#181A1D" strokeOpacity=".12" />
-            <line x1="0" x2={w} y1={yOf(avg)} y2={yOf(avg)} stroke="#181A1D" strokeOpacity=".35" strokeDasharray="3 4" />
+            <line x1="0" x2={w} y1={base + 0.5} y2={base + 0.5} stroke="#161618" strokeOpacity=".12" />
+            <line x1="0" x2={w} y1={yOf(avg)} y2={yOf(avg)} stroke="#161618" strokeOpacity=".35" strokeDasharray="3 4" />
             {data.map((v, i) => {
               const x = i * (bw + gap); const y = v > 0 ? yOf(v) : base - 2; const bh = base - y; const on = sel === i; const today = i === n - 1;
-              const fill = on || (sel == null && today) ? '#181A1D' : v > 0 ? '#B9BDB3' : '#E4E1DA';
+              const fill = on || (sel == null && today) ? '#161618' : v > 0 ? '#B9BDB3' : '#E4E1DA';
               return (
                 <g key={`${range}-${i}`}>
                   <motion.rect x={x} width={bw} rx={Math.min(4, bw / 2)} fill={fill} fillOpacity={sel != null && !on ? 0.5 : 1} initial={{ y: base, height: 0 }} animate={{ y, height: bh }} transition={{ duration: 0.8, ease: EASE, delay: i * (range === 'week' ? 0.05 : 0.012) }} />
                   {v > 0 && <rect x={x} y={base - Math.min(4, bh)} width={bw} height={Math.min(4, bh)} fill={fill} fillOpacity={sel != null && !on ? 0.5 : 1} />}
-                  {(range === 'week' || (n - 1 - i) % 7 === 0) && <text x={x + bw / 2} y={h - 5} textAnchor="middle" fontSize="10.5" fill={today ? '#181A1D' : '#686C72'} fontWeight={today ? 600 : 400}>{label(i)}</text>}
+                  {(range === 'week' || (n - 1 - i) % 7 === 0) && <text x={x + bw / 2} y={h - 5} textAnchor="middle" fontSize="10.5" fill={today ? '#161618' : '#686C72'} fontWeight={today ? 600 : 400}>{label(i)}</text>}
                 </g>
               );
             })}
@@ -7583,11 +7682,11 @@ function Badge3D({ b }) {
     <button type="button" onClick={() => b.on && setFlip((f) => !f)} className="flex flex-col items-center gap-2" style={{ perspective: 700 }} aria-label={b.on ? `${b.title}: ${b.back}` : `${b.title}: noch gesperrt – ${b.hint}`}>
       <motion.div className="relative h-[84px] w-[84px]" style={{ transformStyle: 'preserve-3d' }} animate={{ rotateY: flip ? 180 : 0 }} whileTap={{ scale: 0.94 }} transition={{ type: 'spring', stiffness: 180, damping: 18 }}>
         <div className="absolute inset-0 rounded-full" style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', background: b.on ? 'conic-gradient(from 210deg,#D9D3C7,#FFFFFF 18%,#CFC8BA 34%,#F4F1EA 52%,#BDB5A6 68%,#FFFFFF 84%,#D9D3C7)' : '#ECE9E2', boxShadow: b.on ? '0 14px 24px -12px rgba(24,26,29,.45), inset 0 0 0 1px rgba(255,255,255,.8)' : 'inset 0 0 0 1px rgba(24,26,29,.06)' }}>
-          <div className={`absolute inset-[7px] flex items-center justify-center rounded-full ${b.on ? 'bg-[#181A1D] text-white' : 'bg-[#E4E1DA] text-[#686C72]'}`} style={b.on ? { boxShadow: 'inset 0 2px 6px rgba(255,255,255,.18), inset 0 -6px 12px rgba(0,0,0,.5)' } : undefined}>
+          <div className={`absolute inset-[7px] flex items-center justify-center rounded-full ${b.on ? 'bg-[#161618] text-white' : 'bg-[#E4E1DA] text-[#686C72]'}`} style={b.on ? { boxShadow: 'inset 0 2px 6px rgba(255,255,255,.18), inset 0 -6px 12px rgba(0,0,0,.5)' } : undefined}>
             {b.on ? <b.icon size={28} /> : <Lock size={20} />}
           </div>
         </div>
-        <div className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-[#181A1D] px-2.5 text-center text-white" style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}>
+        <div className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-[#161618] px-2.5 text-center text-white" style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}>
           <span className="text-[10.5px] font-semibold leading-tight">{b.back}</span>
         </div>
       </motion.div>
@@ -7677,7 +7776,7 @@ function KudosButton({ on, count, onFire }) {
         onClick={(e) => { if (e.detail === 0) fire(false); }} onContextMenu={(e) => e.preventDefault()}
         className={`relative flex h-[36px] w-[36px] select-none items-center justify-center rounded-full ${on ? 'ink' : 'soft'}`} style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }}>
         <svg viewBox="0 0 40 40" className="kring pointer-events-none absolute -inset-[2px] h-[40px] w-[40px]" aria-hidden="true">
-          <circle ref={ring} cx="20" cy="20" r="17" fill="none" stroke="#181A1D" strokeWidth="1.6" strokeLinecap="round" strokeDasharray={KUDOS_LEN} strokeDashoffset={KUDOS_LEN} />
+          <circle ref={ring} cx="20" cy="20" r="17" fill="none" stroke="#161618" strokeWidth="1.6" strokeLinecap="round" strokeDasharray={KUDOS_LEN} strokeDashoffset={KUDOS_LEN} />
         </svg>
         <HandHeart size={15} />
         <span ref={burst} className="kburst" aria-hidden="true">{[0, 60, 120, 180, 240, 300].map((a) => <i key={a} style={{ '--a': `${a}deg` }} />)}</span>
@@ -7718,7 +7817,7 @@ function RhythmCard({ tr, className = '' }) {
         <span className="text-[12px] text-[#686C72]">{has ? '30 Tage · aus deinen Trainings' : 'Atmet ruhig – bis zum ersten Training'}</span>
       </div>
       <svg viewBox="0 0 340 64" className="mt-1 block h-[64px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden="true">
-        <g className="rsig">{paths.map((d, i) => <path key={i} d={d} fill="none" stroke="#181A1D" strokeOpacity={[1, 0.35, 0.12][i]} strokeWidth={[1.6, 1.2, 1][i]} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}</g>
+        <g className="rsig">{paths.map((d, i) => <path key={i} d={d} fill="none" stroke="#161618" strokeOpacity={[1, 0.35, 0.12][i]} strokeWidth={[1.6, 1.2, 1][i]} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}</g>
       </svg>
     </section>
   );
@@ -7738,7 +7837,7 @@ function PassStamps() {
           const race = c.cat === 'race'; const rot = (hashStr(c.id) % 11) - 5; const m = mon(race ? c.date : at);
           return (
             <button key={c.id} type="button" onClick={() => hub.open(c.id)} aria-label={`${c.name} öffnen`}
-              className={`stamp tap flex shrink-0 flex-col items-center justify-center px-3 text-center text-[#181A1D] ${race ? 'h-[96px] w-[148px] rounded-[30px]' : 'h-[104px] w-[104px] rounded-full'}`}
+              className={`stamp tap flex shrink-0 flex-col items-center justify-center px-3 text-center text-[#161618] ${race ? 'h-[96px] w-[148px] rounded-[30px]' : 'h-[104px] w-[104px] rounded-full'}`}
               style={{ transform: `rotate(${rot}deg)` }}>
               <span className="text-[8.5px] font-bold uppercase tracking-[0.18em] opacity-70">{race ? 'Race' : CLUB_CATS[c.cat] || 'Club'}</span>
               <span className="serif mt-0.5 line-clamp-2 text-[13.5px] leading-[1.05]">{c.name}</span>
@@ -8054,7 +8153,7 @@ function BodyDataForm({ p, set }) {
 /** Prestige-Karte: Quiet-Luxury-Material je Stufe (Satin · Liquid Glass · gebürstetes Titan · Eis-Rauchglas · Sovereign Noir) */
 function PrestigeCard({ idx, tier, score, big = false, details = false }) {
   const t = tier || INDEX_TIERS[0]; const apex = t.id === 'apex';
-  const ink = t.dark ? '#F4F1EA' : '#181A1D';
+  const ink = t.dark ? '#F4F1EA' : '#161618';
   const P4 = idx && idx.pillars ? idx.pillars : { vol: 0, consistency: 0, performance: 0, intensity: 0 };
   const rows = [['Volumen', P4.vol], ['Konstanz', P4.consistency], ['Leistung', P4.performance], ['Intensität', P4.intensity]];
   const sc = clamp(Math.round(num0(Number.isFinite(score) ? score : idx ? idx.score : 0)), 0, 100);
@@ -8179,7 +8278,7 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
         <GlassTiltCard className="rounded-[28px]"><PrestigeCard idx={idx} tier={tier} big /></GlassTiltCard>
         <div className="mt-3 px-1">
           <div className="flex justify-between text-[12.5px] font-semibold"><span>{next ? `Noch ${toNext} bis ${next.name}` : 'Höchste Stufe'}</span><span className="tnum text-[#686C72]">{idx.score}/100</span></div>
-          <div className="mt-1.5 h-[4px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${prog})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+          <div className="mt-1.5 h-[4px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#161618]" style={{ transform: `scaleX(${prog})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(24,26,29,.06)] px-3 py-1.5 text-[12.5px] font-semibold"><ShieldCheck size={14} /> Verifiziert · <span className="tnum">{Math.round(clamp(num0(idx.verifiedRatio), 0, 1) * 100)} %</span></span>
@@ -8189,7 +8288,7 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
           {pillars.map(([k, v, f]) => (
             <div key={k} className="card rim rounded-[20px] px-3.5 py-3">
               <div className="flex items-baseline justify-between gap-2"><span className="text-[12.5px] font-semibold text-[#5E6168]">{k}</span><span className="tnum text-[21px] font-semibold leading-none tracking-[-0.02em]">{clamp(Math.round(num0(v)), 0, 100)}</span></div>
-              <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${clamp(num0(v) / 100, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+              <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#161618]" style={{ transform: `scaleX(${clamp(num0(v) / 100, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
               <p className="mt-1.5 truncate text-[11.5px] text-[#686C72]">{f}</p>
             </div>
           ))}
@@ -8210,7 +8309,7 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
           {ph.zones.map((z, i) => (
             <div key={z.z} className="mt-1.5 flex items-center gap-2.5 text-[12.5px]">
               <span className="w-7 font-semibold">{z.z}</span>
-              <span className="h-[6px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]"><span className="block h-full origin-left rounded-full bg-[#181A1D]" style={{ transform: `scaleX(${0.2 + i * 0.2})`, opacity: 0.35 + i * 0.16 }} /></span>
+              <span className="h-[6px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]"><span className="block h-full origin-left rounded-full bg-[#161618]" style={{ transform: `scaleX(${0.2 + i * 0.2})`, opacity: 0.35 + i * 0.16 }} /></span>
               <span className="w-[86px] text-[#686C72]">{z.label}</span>
               <span className="tnum w-[70px] text-right font-semibold">{z.min}–{z.max}</span>
             </div>
@@ -8222,8 +8321,8 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
             const got = tierRank(t.id) <= unlocked; const cur = t.id === tier.id;
             return got ? (
               <button key={t.id} type="button" data-tier={t.id} onClick={() => { Haptics.tap(); setShow(t.id); }} aria-label={`${t.name} – Aufstieg erneut ansehen`}
-                className={`tap relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left ${cur ? 'ring-2 ring-[#181A1D] ring-offset-2 ring-offset-[#F7F6F2]' : ''}`}
-                style={{ background: t.bg, color: t.dark ? '#F4F1EA' : '#181A1D', boxShadow: `inset 0 0 0 1px ${t.border}` }}>
+                className={`tap relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left ${cur ? 'ring-2 ring-[#161618] ring-offset-2 ring-offset-[#FBF9F4]' : ''}`}
+                style={{ background: t.bg, color: t.dark ? '#F4F1EA' : '#161618', boxShadow: `inset 0 0 0 1px ${t.border}` }}>
                 <span className="block text-[11.5px] font-bold tracking-[0.14em]" style={{ color: t.accent }}>{t.name}</span>
                 <span className="block text-[10.5px] opacity-70">ab {t.min}</span>
                 <span className="absolute bottom-2 left-3 text-[10px] font-semibold opacity-80">{cur ? 'Aktuell' : 'Erreicht'}</span>
@@ -8343,10 +8442,10 @@ function TierUnlockOverlay({ tierId, idx, onClose }) {
       </div>
       <div className={`relative mt-8 flex w-full max-w-[360px] flex-col items-center ${phase >= 2 ? 'tu-rise' : 'pointer-events-none opacity-0'}`} aria-hidden={phase < 2}>
         <p className="text-[11.5px] font-bold uppercase tracking-[0.3em] text-white/55">Freigeschaltet</p>
-        <h2 className="mt-1 text-[40px] font-bold leading-none tracking-[0.16em]" style={{ color: t.dark ? t.accent : '#F7F6F2' }}>{t.name}</h2>
+        <h2 className="mt-1 text-[40px] font-bold leading-none tracking-[0.16em]" style={{ color: t.dark ? t.accent : '#FBF9F4' }}>{t.name}</h2>
         <div className="mt-7 flex w-full flex-col gap-2.5">
           <Press onClick={share} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-white/10 text-[15px] font-semibold text-white" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.22)' }}><Share size={16} /> Als Story teilen</Press>
-          <Press onClick={onClose} className="flex h-[50px] w-full items-center justify-center rounded-full bg-[#F7F6F2] text-[15px] font-semibold text-[#181A1D]">Weiter</Press>
+          <Press onClick={onClose} className="flex h-[50px] w-full items-center justify-center rounded-full bg-[#FBF9F4] text-[15px] font-semibold text-[#161618]">Weiter</Press>
         </div>
       </div>
     </motion.div>,
@@ -8428,7 +8527,7 @@ function PhotoNudge({ className = '' }) {
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10"><Camera size={20} /></span>
       <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold leading-snug">Lade mindestens 1 Foto hoch</span><span className="block text-[12.5px] leading-snug text-white/70">Erst dann bist du im Matching sichtbar.</span></span>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <Press onClick={() => input.current && input.current.click()} disabled={busy} className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[#F7F6F2] px-3.5 text-[13.5px] font-semibold text-[#181A1D]">{busy ? <Loader2 size={15} className="spin" /> : <><Plus size={15} /> Foto</>}</Press>
+      <Press onClick={() => input.current && input.current.click()} disabled={busy} className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[#FBF9F4] px-3.5 text-[13.5px] font-semibold text-[#161618]">{busy ? <Loader2 size={15} className="spin" /> : <><Plus size={15} /> Foto</>}</Press>
     </div>
   );
 }
@@ -8534,9 +8633,9 @@ function ScrubCurve({ curve, bike }) {
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-[96px] w-full select-none" style={{ touchAction: 'pan-y' }} role="img" aria-label={`${bike ? 'Tempo' : 'Pace'}-Verlauf über die Strecke`}
         onPointerDown={(e) => at(e.clientX)} onPointerMove={(e) => at(e.clientX)} onPointerLeave={leave} onPointerCancel={leave}>
         <path d={geo.area} fill="rgba(24,26,29,.06)" />
-        <path d={geo.d} fill="none" stroke="#181A1D" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className={reduce ? '' : 'scrub-draw'} />
+        <path d={geo.d} fill="none" stroke="#161618" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className={reduce ? '' : 'scrub-draw'} />
         <line ref={line} x1="0" x2="0" y1="4" y2={H} stroke="rgba(24,26,29,.35)" strokeWidth="1" style={{ opacity: 0 }} />
-        <circle ref={dot} cx="0" cy="0" r="4.5" fill="#181A1D" stroke="#F7F6F2" strokeWidth="2" style={{ opacity: 0 }} />
+        <circle ref={dot} cx="0" cy="0" r="4.5" fill="#161618" stroke="#FBF9F4" strokeWidth="2" style={{ opacity: 0 }} />
       </svg>
       <div className="mt-1 flex justify-between text-[10.5px] text-[#686C72]"><span>Start</span><span>{de(geo.pts[geo.pts.length - 1][0], 1)} km</span></div>
     </div>
@@ -8549,7 +8648,7 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
   useEffect(() => () => clearTimeout(t.current), []);
   const fire = async () => {
     const el = ref.current; if (!el) return;
-    el.classList.remove('holding'); el.classList.add('signed'); Haptics.success(); setBusy(true);
+    el.classList.remove('holding'); el.classList.add('signed'); Haptics.success(); setBusy(true); sealWax(el);
     try { await onSign(); setTimeout(() => { if (ref.current) ref.current.classList.remove('signed'); }, 1200); } catch { if (ref.current) ref.current.classList.remove('signed'); } finally { if (ref.current) setBusy(false); }
   };
   const down = (e) => {
@@ -8563,10 +8662,10 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
     <button ref={ref} type="button" disabled={disabled || busy} aria-label={`${label} – gedrückt halten`}
       onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
       onClick={(e) => { if (e.detail === 0 && !disabled && !busy) fire(); }}
-      className={`sign relative flex h-[56px] w-full select-none items-center justify-center overflow-hidden rounded-full bg-[rgba(24,26,29,.07)] text-[15.5px] font-semibold text-[#181A1D] disabled:opacity-50 ${className}`}>
+      className={`sign relative flex h-[56px] w-full select-none items-center justify-center overflow-hidden rounded-full bg-[rgba(24,26,29,.07)] text-[15.5px] font-semibold text-[#161618] disabled:opacity-50 ${className}`}>
       <span className="flex items-center gap-2"><Signature size={18} /> {label}</span>
       <svg className="sign-ring" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11.5" fill="none" stroke="rgba(169,188,159,.32)" strokeWidth="2.5" /><circle className="r" pathLength="1" cx="15" cy="15" r="11.5" fill="none" stroke="#A9BC9F" strokeWidth="2.5" strokeLinecap="round" transform="rotate(-90 15 15)" /></svg>
-      <span className="sign-ink absolute inset-0 flex items-center justify-center gap-2 bg-[#181A1D] text-white" aria-hidden="true">
+      <span className="sign-ink absolute inset-0 flex items-center justify-center gap-2 bg-[#161618] text-white" aria-hidden="true">
         {busy ? <Loader2 size={18} className="spin" /> : <Signature size={18} />} {label}
         <svg className="pointer-events-none absolute bottom-[9px] left-1/2 h-[10px] w-[120px] -translate-x-1/2" viewBox="0 0 120 10" fill="none"><path className="sign-path" pathLength="1" d="M2 7c10-8 16 4 24-1s10-5 16 0 12 2 18-2 10 4 18 1 14-4 22-1 10 2 18-1" stroke="rgba(255,255,255,.75)" strokeWidth="1.4" strokeLinecap="round" /></svg>
       </span>
@@ -9014,6 +9113,7 @@ function DayPulseCard({ className = '', compact = false, bar = false }) {
     const next = [...rest.filter((x) => x !== today), today].slice(-120);
     try { localStorage.setItem(restKey(uid), JSON.stringify(next)); } catch { /* privater Modus */ }
     setRest(next); setJust(true); Haptics.success(); XpBus.ping(); Analytics.track(EV.DAY_PULSE, { streak: before + 1 });
+    try { window.dispatchEvent(new CustomEvent('avran:rest')); shockFrom(ref.current, 'obsidian'); } catch { /* alte Browser */ }
   };
   const down = (e) => {
     if (pulsed || capped || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -9118,6 +9218,7 @@ function PactsCard({ className = '' }) {
               </div>
             ))}
             <p className="mt-2 text-[12px] text-[#686C72]">{result || p.stake}</p>
+            {p.status === 'completed' && p.stake && a !== b && !(a >= T && b >= T) && <FxBoundary><Kintsugi uid={uid} id={String(p.id)} /></FxBoundary>}
           </div>
         );
       })}
@@ -9155,7 +9256,7 @@ function PlusPreview() {
   const [on, setOn] = useState(() => { try { return localStorage.getItem('cadence.v2.plus') === '1'; } catch { return false; } });
   const set = (v) => { setOn(v); try { localStorage.setItem('cadence.v2.plus', v ? '1' : '0'); } catch { /* privater Modus */ } };
   return (
-    <section className="metal relative mx-4 mt-6 overflow-hidden rounded-[26px] p-[18px] text-[#181A1D]">
+    <section className="metal relative mx-4 mt-6 overflow-hidden rounded-[26px] p-[18px] text-[#161618]">
       <div className="flex items-center justify-between">
         <p className="text-[17px] font-semibold tracking-[-0.01em]">{APP_NAME}<span className="align-super text-[12px]">+</span></p>
         <span className="rounded-full bg-[rgba(24,26,29,.08)] px-2 py-[2px] text-[10.5px] font-bold uppercase tracking-[0.12em] opacity-70">Vorschau</span>
@@ -9218,9 +9319,9 @@ function usePullRefresh(ref, onRefresh) {
 const MetronomePull = () => (
   <div className="ptr-ind pointer-events-none absolute left-1/2 z-[2] -translate-x-1/2" style={{ top: 'calc(var(--top) + 2px)' }} aria-hidden="true">
     <svg width="26" height="30" viewBox="0 0 26 30" fill="none">
-      <path d="M8 27h10L15 3.5h-4L8 27Z" stroke="#181A1D" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M9.4 20.5h7.2" stroke="#181A1D" strokeWidth="1.2" strokeLinecap="round" opacity=".45" />
-      <g className="met-needle"><path d="M13 22.5V7" stroke="#181A1D" strokeWidth="1.6" strokeLinecap="round" /><circle cx="13" cy="11" r="1.8" fill="#181A1D" /></g>
+      <path d="M8 27h10L15 3.5h-4L8 27Z" stroke="#161618" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M9.4 20.5h7.2" stroke="#161618" strokeWidth="1.2" strokeLinecap="round" opacity=".45" />
+      <g className="met-needle"><path d="M13 22.5V7" stroke="#161618" strokeWidth="1.6" strokeLinecap="round" /><circle cx="13" cy="11" r="1.8" fill="#161618" /></g>
     </svg>
   </div>
 );
@@ -9320,9 +9421,9 @@ async function exportStoryCard(spec, notify) {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('120px "Instrument Serif"').catch(() => null), new Promise((r) => setTimeout(r, 800))]);
     const W = 1080, H = 1920; const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d'); if (!ctx) throw new Error('canvas');
-    const dark = !!spec.dark; const ink = dark ? '#F7F6F2' : '#181A1D'; const sub = dark ? 'rgba(247,246,242,.6)' : 'rgba(24,26,29,.55)';
+    const dark = !!spec.dark; const ink = dark ? '#FBF9F4' : '#161618'; const sub = dark ? 'rgba(251,249,244,.6)' : 'rgba(24,26,29,.55)';
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    (dark ? ['#2B2E33', '#181A1D', '#0E0F11'] : ['#FCFBF8', '#F7F6F2', '#E9E5DC']).forEach((c, i) => bg.addColorStop(i / 2, c));
+    (dark ? ['#2B2E33', '#161618', '#0E0F11'] : ['#FCFBF8', '#FBF9F4', '#E9E5DC']).forEach((c, i) => bg.addColorStop(i / 2, c));
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     const glow = ctx.createRadialGradient(W * 0.78, H * 0.2, 0, W * 0.78, H * 0.2, 700);
     glow.addColorStop(0, dark ? 'rgba(211,220,203,.18)' : 'rgba(255,255,255,.95)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
@@ -9431,7 +9532,7 @@ function GoalCompare({ tr, profile }) {
   const move = (e) => { if (drag.current) fromX(e.clientX); };
   const up = () => { drag.current = null; };
   const side = (dark, label, val, unit, sub, sub2) => (
-    <div className={`absolute inset-0 flex flex-col justify-between p-4 ${dark ? 'ink' : 'bg-[#F3F1EC] text-[#181A1D]'} ${dark ? '' : 'items-end text-right'}`}>
+    <div className={`absolute inset-0 flex flex-col justify-between p-4 ${dark ? 'ink' : 'bg-[#F3F1EC] text-[#161618]'} ${dark ? '' : 'items-end text-right'}`}>
       <span className={`text-[11.5px] font-semibold uppercase tracking-[0.08em] ${dark ? 'text-white/70' : 'text-[#686C72]'}`}>{label}</span>
       <div>
         <span className="tnum block text-[38px] font-semibold leading-none tracking-[-0.04em]">{val}<span className={`ml-1 text-[14px] font-medium ${dark ? 'text-white/70' : 'text-[#686C72]'}`}>{unit}</span></span>
@@ -9458,13 +9559,13 @@ function GoalCompare({ tr, profile }) {
             onKeyDown={(e) => { if (e.key === 'ArrowLeft') setSplit(15, true); if (e.key === 'ArrowRight') setSplit(85, true); }}
             className="pointer-events-auto absolute left-0 top-1/2 flex h-[44px] w-[26px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-white/85 shadow-[0_6px_16px_-6px_rgba(24,26,29,.45)]"
             style={{ touchAction: 'none' }}>
-            <span className="h-[18px] w-[2px] rounded-full bg-[#181A1D]/40" />
+            <span className="h-[18px] w-[2px] rounded-full bg-[#161618]/40" />
           </div>
         </div>
       </div>
       <div className="mt-2 flex justify-between px-1">
-        <button type="button" onClick={() => { Haptics.tap(); setSplit(85, true); }} className="tap rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#181A1D]">← Aktuell</button>
-        <button type="button" onClick={() => { Haptics.tap(); setSplit(15, true); }} className="tap rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#181A1D]">Ziel →</button>
+        <button type="button" onClick={() => { Haptics.tap(); setSplit(85, true); }} className="tap rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#161618]">← Aktuell</button>
+        <button type="button" onClick={() => { Haptics.tap(); setSplit(15, true); }} className="tap rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#161618]">Ziel →</button>
       </div>
     </section>
   );
@@ -9506,6 +9607,7 @@ function StatsView() {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }} className="px-4">
       <RhythmCard tr={tr} className="mt-4" />
+      <FxBoundary><ProfileGlass /></FxBoundary>
       <RivalryCard className="mt-3" />
       <div className="mt-3 grid grid-cols-2 gap-3">
         {kpis.map((k) => (
@@ -9528,7 +9630,7 @@ function StatsView() {
             <div key={r.name} className={`flex items-center gap-3 py-2.5 ${i ? 'border-t hair' : ''}`}>
               <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#F1EEE7]"><r.icon size={16} /></span>
               <span className="flex-1"><span className="block text-[14.5px] font-medium">{r.name}</span><span className="text-[12px] text-[#686C72]">{r.when}</span></span>
-              {r.fresh && <span className="rounded-full bg-[#181A1D] px-2 py-0.5 text-[10.5px] font-bold text-white">NEU</span>}
+              {r.fresh && <span className="rounded-full bg-[#161618] px-2 py-0.5 text-[10.5px] font-bold text-white">NEU</span>}
               <span className="tnum text-[17px] font-semibold">{r.val}</span>
             </div>
           ))}
@@ -9573,7 +9675,7 @@ function PrivacyZoneRow({ uid, notify }) {
         <div className="flex gap-2 px-4 pb-3" role="group" aria-label="Radius der Privatzone">
           {[500, 1000].map((r) => (
             <Press key={r} onClick={() => save({ ...z, r })} aria-pressed={z.r === r}
-              className={`h-[34px] flex-1 rounded-full text-[13px] font-semibold ${z.r === r ? 'bg-[#181A1D] text-white' : 'bg-[#F1EEE7] text-[#3A3D42]'}`}>{r >= 1000 ? '1 km' : `${r} m`}</Press>
+              className={`h-[34px] flex-1 rounded-full text-[13px] font-semibold ${z.r === r ? 'bg-[#161618] text-white' : 'bg-[#F1EEE7] text-[#3A3D42]'}`}>{r >= 1000 ? '1 km' : `${r} m`}</Press>
           ))}
         </div>
       ) : null}
@@ -10323,7 +10425,10 @@ function CadenceApp() {
       fresh.forEach((x) => m.set(x.id, x));
       return { ...d, activities: [...m.values()].filter((x) => x.start >= cut).sort((a, b) => b.start - a.start).slice(0, 500) };
     });
-    if (!opts.silent) { fx.sync(); notify(opts.label || (fresh.length === 1 ? 'Aktivität gespeichert' : `${fresh.length} Aktivitäten gespeichert`), Activity); }
+    if (!opts.silent) {
+      fx.sync(); notify(opts.label || (fresh.length === 1 ? 'Aktivität gespeichert' : `${fresh.length} Aktivitäten gespeichert`), Activity);
+      try { window.dispatchEvent(new CustomEvent('avran:forge', { detail: { ids: fresh.map((x) => String(x.id)), km: fresh.reduce((t, x) => t + Math.max(0, +x.km || 0), 0) } })); } catch { /* alte Browser */ }
+    }
     Analytics.track(EV.ACTIVITY_SAVED, { count: fresh.length, source: String(fresh[0].source || 'manual'), sport: String(fresh[0].sport || 'run') });
     if (CLOUD) {
       try {
@@ -10412,6 +10517,30 @@ function CadenceApp() {
   pulseRef.current = pulse;
   // Pacts: verbindliche 1v1-Wetten (Supabase)
   const pacts = usePacts({ uid, active: phase === 'app', notify });
+  /* AVRAN-Brücke: echte Index-, Pact- und Revier-Daten für das Living Genome (nur lesen) */
+  const [terrWatch, setTerrWatch] = useState(null);
+  useEffect(() => {
+    if (!CLOUD || !uid || phase !== 'app') { setTerrWatch(null); return undefined; }
+    let off = false;
+    const load = () => ds.territoryWatch().then((x) => { if (!off && x) setTerrWatch({ held: num0(x.held), fading: num0(x.fading) }); }).catch(() => {});
+    load(); window.addEventListener('cad:terr', load);
+    return () => { off = true; window.removeEventListener('cad:terr', load); };
+  }, [uid, phase]);
+  const avActs = data && data.activities;
+  const avIdx = useMemo(() => {
+    if (!profile) return null;
+    const x = calcAthleteIndex(avActs, profile); const T = tierOf(x.score); const t30 = Date.now() - 30 * 86400000;
+    const strength30 = (avActs || []).filter((a) => a && (a.sport === 'strength' || a.sport === 'hybrid') && +a.start >= t30).length;
+    return { score: x.score, tier: T.id, label: capName(T.name), pillars: x.pillars, strength30 };
+  }, [avActs, profile]);
+  const pactList = (pacts && pacts.list) || EMPTY_LIST; const pactProg = (pacts && pacts.prog) || EMPTY_OBJ;
+  const avPact = useMemo(() => {
+    const p = pactList.find((x) => x.status === 'active') || pactList.find((x) => x.status === 'pending') || null;
+    if (!p || !uid) return null;
+    const other = p.creator === uid ? p.opponent : p.creator; const pr = pactProg[p.id] || {}; const a = pr[uid] || {}, b = pr[other] || {};
+    return { id: String(p.id), vs: firstName((byId(other) || {}).name) || 'Freund:in', stake: pactStakeShort(p.stake), pending: p.status === 'pending', type: p.type, target: num0(p.target), mine: num0(a[p.type]), theirs: num0(b[p.type]) };
+  }, [pactList, pactProg, uid, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pactWait = pactList.some((p) => p.status === 'pending' && p.opponent === uid);
 
   const ctx = {
     uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, daily, typing, home, origin, setOrigin,
@@ -10421,9 +10550,10 @@ function CadenceApp() {
     signOut, switchTo, replayIntro: () => { flush(); setPhase('replay'); },
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, pulse, pacts, month,
+    openLive: () => gateLive(uid, () => setLiveOpen(true)), openWorkout: setWorkout, pulse, pacts, month,
   };
 
+  const avInput = { app: ctx, Sheet, index: avIdx, pact: avPact, revier: terrWatch, startLive: () => setLiveOpen(true) };
   const depth = stack.length;
   // Hintergrund bei offenem Sheet nur abdunkeln (opacity) – kein Skalieren des ganzen DOMs; folgt beim Ziehen dem Finger
   const sunk = depth > 0;
@@ -10440,6 +10570,7 @@ function CadenceApp() {
       <SheetCtx.Provider value={sheetCtx}>
         <LayerCtx.Provider value={layer}>
           <AppCtx.Provider value={ctx}>
+          <AvranProvider input={avInput}>
             <motion.div className="absolute inset-0 overflow-hidden" style={{ borderRadius: surfaceRadius }}>
               <AnimatePresence mode="wait" initial={false}>
                 {(phase === 'intro' || phase === 'replay') && (
@@ -10461,6 +10592,7 @@ function CadenceApp() {
                 {phase === 'app' && profile && data && (
                   <motion.div key="app" data-warp-root="" className="ambient absolute inset-0" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, ease: EASE }}>
                     <TorqueLayer />
+                    <FxBoundary><Avran5DField /></FxBoundary>
                     <SwipeTabs tab={tab} tabs={TAB_IDS} onTab={setTab} onPeek={peekTabs}>
                       {TAB_IDS.map((t) => visited.has(t) && (
                         <TabPane key={t} id={t} active={tab === t}>
@@ -10471,8 +10603,8 @@ function CadenceApp() {
                         </TabPane>
                       ))}
                     </SwipeTabs>
-                    {tab !== 'community' && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[40]" style={{ height: 'calc(var(--top) + 6px)', background: 'linear-gradient(rgba(247,246,242,.94), rgba(247,246,242,.6) 60%, rgba(247,246,242,0))' }} />}
-                    <TabBar tab={tab} onTab={setTab} unread={unread} onChat={() => openChat(null)} />
+                    {tab !== 'community' && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[40]" style={{ height: 'calc(var(--top) + 6px)', background: 'linear-gradient(rgba(251,249,244,.94), rgba(251,249,244,.6) 60%, rgba(251,249,244,0))' }} />}
+                    <TabBar tab={tab} onTab={setTab} unread={unread} pactWait={pactWait} onChat={() => openChat(null)} />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -10506,18 +10638,20 @@ function CadenceApp() {
                 <ClubSheet />
                 <CreateClubSheet />
                 <LiveSessionSheet open={liveOpen} onClose={() => setLiveOpen(false)} />
+                <FxBoundary><AvranSheets /></FxBoundary>
                 <WorkoutSheet act={workout} onClose={() => setWorkout(null)} />
                 <SceneHost />
                 <BrandSplash />
               </>
             )}
             <Toast toast={toast} depth={depth} />
+          </AvranProvider>
           </AppCtx.Provider>
         </LayerCtx.Provider>
       </SheetCtx.Provider>
       {showStatus && <StatusBar light={depth > 0} />}
       {showStatus && <span aria-hidden className="absolute left-1/2 top-[11px] z-[1201] h-[36px] w-[124px] -translate-x-1/2 rounded-full bg-black" />}
-      {showStatus && <span aria-hidden className={`pointer-events-none absolute bottom-[8px] left-1/2 z-[1201] h-[5px] w-[136px] -translate-x-1/2 rounded-full transition-colors duration-300 ${depth > 0 ? 'bg-black/80' : 'bg-[#181A1D]/85'}`} />}
+      {showStatus && <span aria-hidden className={`pointer-events-none absolute bottom-[8px] left-1/2 z-[1201] h-[5px] w-[136px] -translate-x-1/2 rounded-full transition-colors duration-300 ${depth > 0 ? 'bg-black/80' : 'bg-[#161618]/85'}`} />}
     </PhoneFrame>
   );
 }

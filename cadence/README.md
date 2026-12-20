@@ -18,6 +18,17 @@ mehrschichtigen Schatten, SF-Schrift und Instrument Serif für Headlines.
 | `supabase.sql` | Komplettes Backend-Schema für den Supabase SQL Editor (Tabellen, RLS, Storage, Realtime) |
 | `capacitor.config.json` | iOS-App-Hülle für Capacitor (App Store) |
 
+## 5D-Glas-Schicht (Living Genome)
+
+| Ordner | Inhalt |
+|---|---|
+| `src/components/genome/` | Living Genome: Three.js-PBR-DNA (Studio-PMREM, Gesten, Lupe, Schmelzen, Studio-Sheet mit Simulation, Relic-Export, Atem-Ritual, Schmiede nach dem Lauf) |
+| `src/avran/` | Brücke von echten App-Daten (Aktivitäten, Ruhetage, Index, Pacts, Revier-Wache) zum Genom – liest nur, schreibt nichts ins Backend |
+| `src/components/avran-fx/` | `Avran5DField` (gemeinsames Licht, Wellen, Halten-Telemetrie), `LiquidGlass5D`, `GlassStage` (geteiltes WebGL-Studio mit Aufräumen), Chat-Kugel, Momente (Ticket, Glas-Token, Wachssiegel) |
+| `src/components/profile/` · `community/` · `chat/` · `matches/` · `revier/` · `training/` | Athletic Twin + 52-Wochen-Rückgrat, Stadt-Gefäß, Pact-Wasserwaage + Kintsugi, Vibe-First-Schleier + Resonanz-Kugel, 3D-Revier, Pace-Horizont |
+
+Prüfen: `npm run typecheck && npm run build`.
+
 ## Starten und bauen
 
 - **Live:** https://aeeek111111-cloud.github.io/operation-stage/cadence/ (GitHub Pages).

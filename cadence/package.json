@@ -5,6 +5,7 @@
   "description": "AVRAN (vormals CADENCE) – Mobile-Web-App (Single-File React) mit Supabase-Backend, GitHub Pages & Capacitor",
   "type": "module",
   "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "node build.mjs",
     "build:offline": "node build.mjs --offline-images",
     "cap:www": "node build.mjs && mkdir -p www && cp index.html manifest.webmanifest apple-touch-icon.png icon-512.png www/"
@@ -18,8 +19,12 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/three": "^0.187.0",
     "esbuild": "0.24.0",
     "leaflet": "1.9.4",
-    "tailwindcss": "3.4.17"
+    "tailwindcss": "3.4.17",
+    "typescript": "^5.6.3"
   }
 }
