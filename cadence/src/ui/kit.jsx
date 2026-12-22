@@ -7,7 +7,11 @@ import { X } from 'lucide-react';
 import { APP_NAME, spring, clamp, initials, useKeyboardInset } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
-import { GLAS_CSS, GLAS_FILTER } from './glas.ts';
+import { GLAS_CSS } from './glas.ts';
+import { istGlas, starteDruck } from './druck.ts';
+import { useLinse } from './linse.ts';
+import { bereite, fass, flach, motivVon } from './tropfen.ts';
+export { Switch } from './Schalter.jsx';
 
 export { Slider } from './Regler.jsx';
 
@@ -70,8 +74,7 @@ const CSS = `
 .card{background:#fff;border:.5px solid rgba(17,17,19,.07);box-shadow:0 1px 2px rgba(17,17,19,.03),0 14px 34px -20px rgba(17,17,19,.16)}
 .card .card:not(.rounded-full){background:none;border-color:transparent;box-shadow:none}
 :where(.rim){position:relative}
-.rim::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(150deg,#fff,rgba(255,255,255,.3) 30%,rgba(255,255,255,0) 56%,rgba(255,255,255,.8));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-.sheet{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 160px);box-shadow:0 -1px 0 rgba(255,255,255,.9),0 -24px 70px -24px rgba(17,17,19,.4)}
+.sheet{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 160px);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14),inset 0 2.5px .5px #fff,0 -18px 60px -18px rgba(0,0,0,.3)}
 .hair{border-color:rgba(17,17,19,.08)}
 .photo{filter:saturate(.86) contrast(1.02)}
 .noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
@@ -109,7 +112,7 @@ const CSS = `
 .sign-path{stroke-dasharray:1;stroke-dashoffset:1}
 .sign.signed .sign-path{stroke-dashoffset:0;transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)}
 .seg-pill{transition:transform .6s var(--feder)}
-.seg-pill.seg-drag{--seg-s:1.035;transition:transform .08s linear}
+.seg-pill.seg-drag{transition:transform .08s linear}
 .ptr-ind{opacity:var(--pp,0)}
 .met-needle{transform-origin:13px 22.5px;transform:rotate(calc((var(--pp,0) - .5) * 56deg))}
 .ptr-busy .met-needle{animation:cadMet .46s ease-in-out infinite alternate}
@@ -186,15 +189,12 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad .leaflet-top{top:var(--map-t,0px)}
 .cad .cad-marker{background:none;border:0;outline:0}
 .cad .cad-marker:focus-visible .pin{box-shadow:0 0 0 3px rgba(17,17,19,.55),0 8px 18px -6px rgba(17,17,19,.32)}
-.pin{background:linear-gradient(180deg,#fff,#F3F3F6);color:${C.ink};border:1px solid #fff;box-shadow:0 1px 1px rgba(17,17,19,.1),0 8px 18px -6px rgba(17,17,19,.32),inset 0 -1px 0 rgba(17,17,19,.05)}
-.pin-sel{background:${C.ink};color:#fff;border-color:${C.ink};box-shadow:0 14px 26px -8px rgba(17,17,19,.6)}
 .udot{position:relative;display:block;width:20px;height:20px;border-radius:50%;background:${C.blue};border:3px solid #fff;box-shadow:0 2px 8px rgba(17,17,19,.5),0 0 0 .5px rgba(17,17,19,.08)}
 .udot-halo{position:absolute;display:block;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:rgba(17,17,19,.32)}
 .cad .cad-hidden{visibility:hidden!important;pointer-events:none!important}
 .cad-cluster{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;
   font:600 14px/1 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:${C.ink};
-  background:radial-gradient(120% 120% at 30% 15%,rgba(255,255,255,.97),rgba(251,251,252,.94));
-  box-shadow:0 0 0 5px rgba(255,255,255,.38),0 0 0 5.5px rgba(17,17,19,.06),0 10px 22px -10px rgba(17,17,19,.5),inset 0 0 0 .5px rgba(17,17,19,.08);transition:transform .25s}
+  transition:transform .25s}
 .cad-cluster:active{transform:translate(-50%,-50%) scale(.92)}
 .cad .cad-marker:focus-visible .cad-cluster{box-shadow:0 0 0 3px rgba(17,17,19,.55),0 10px 22px -10px rgba(17,17,19,.5)}
 .cad{--spring-ios:cubic-bezier(.22,1,.36,1);--spring-bounce:cubic-bezier(.34,1.32,.64,1);overscroll-behavior-y:contain;touch-action:manipulation}
@@ -221,7 +221,8 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 `;
 /** Globale Styles. Die Schriften bettet build.mjs ein, nichts wird von fremden Servern geladen. */
 export function GlobalStyles() {
-  return <><style>{CSS + GLAS_CSS + MOMENTE_CSS}</style><span dangerouslySetInnerHTML={{ __html: GLAS_FILTER }} /></>;
+  useEffect(() => { const t = setTimeout(bereite, 2500); const aus = starteDruck(); return () => { clearTimeout(t); aus(); }; }, []);
+  return <style>{CSS + GLAS_CSS + MOMENTE_CSS}</style>;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -245,7 +246,7 @@ export class FxBoundary extends React.Component {
 export const Press = React.forwardRef(function Press({ className = '', children, scale = 0.96, type = 'button', onClick, ...rest }, ref) {
   const click = onClick ? (e) => { Haptics.tap('light'); onClick(e); } : undefined;
   return (
-    <motion.button ref={ref} type={type} whileTap={{ scale }} transition={{ type: 'spring', stiffness: 620, damping: 17, mass: 0.8 }} className={`pfx ${className}`} onClick={click} {...rest}>
+    <motion.button ref={ref} type={type} whileTap={istGlas(className) ? undefined : { scale }} transition={{ type: 'spring', stiffness: 620, damping: 17, mass: 0.8 }} className={`pfx ${className}`} onClick={click} {...rest}>
       {children}
     </motion.button>
   );
@@ -279,48 +280,35 @@ export function Avatar({ src: bild, name = '', size = 36, className = '', ring =
     </span>
   );
 }
-export function Switch({ on, onChange, label, disabled = false }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-gruen' : 'bg-[rgba(118,118,128,.16)]'} ${disabled ? 'opacity-50' : ''}`}>
-      <motion.span className="absolute left-[2px] top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(17,17,19,.15),0_3px_1px_rgba(17,17,19,.06),0_0_0_.5px_rgba(17,17,19,.04)]"
-        animate={{ x: on ? 20 : 0 }} transition={spring} />
-    </button>
-  );
-}
-
-/* Segmented Control: die Auswahl-Pille gleitet per Prozent-Translation (skalierungsfest) */
-export function Segmented({ options, value, onChange, small = false, className = '', label }) {
+/* Segmented Control wie in iOS 26: flache Bahn, weiße Auswahl. Unter dem Finger wird die Auswahl zum Tropfen aus klarem Glas. */
+export function Segmented({ options, value, onChange, small = false, className = '', label, ...rest }) {
   const i = Math.max(0, options.findIndex((o) => o.value === value));
   const n = Math.max(1, options.length);
   const box = useRef(null); const pill = useRef(null); const drag = useRef(null); const raf = useRef(0); const quiet = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => () => { cancelAnimationFrame(raf.current); drag.current?.griff?.weg(); }, []);
   // Magnetisch: Pille folgt dem Finger (Ref-Style, 0 Re-Renders) und rastet mit Feder am nächsten Segment ein
-  const down = (e) => { if (n < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return; drag.current = { x0: e.clientX, id: e.pointerId, on: false }; };
+  const down = (e) => { if (n < 2 || e.button > 0) return; const b = box.current; drag.current?.griff?.weg(); drag.current = { x0: e.clientX, id: e.pointerId, on: false, griff: fass({ bahn: b, pille: pill.current, grund: flach('rgba(118,118,128,.14)'), motiv: motivVon(b), plus: [18, small ? 13 : 15] }) }; };
   const move = (e) => {
-    const d = drag.current; const b = box.current; const pl = pill.current; if (!d || !b || !pl) return;
+    const d = drag.current; const b = box.current; const pl = pill.current; if (!d || !b || !pl || d.los) return;
     if (!d.on) { if (Math.abs(e.clientX - d.x0) < 6) return; d.on = true; try { b.setPointerCapture(d.id); } catch { /* ältere Browser */ } pl.classList.add('seg-drag'); }
     const rc = b.getBoundingClientRect(); const w = Math.max(1, (rc.width - 4) / n);
     const x = clamp(e.clientX - rc.left - 2 - w / 2, -6, (n - 1) * w + 6);
     cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => { if (pill.current) pill.current.style.setProperty('--seg-x', `${x.toFixed(1)}px`); });
   };
+  const frei = () => { const d = drag.current; if (!d || d.los) return null; d.los = true; d.griff?.los(); cancelAnimationFrame(raf.current); const pl = pill.current; if (pl) { pl.classList.remove('seg-drag'); pl.style.removeProperty('--seg-x'); } return d; };
   const up = (e) => {
-    const d = drag.current; drag.current = null; if (!d || !d.on) return;
-    cancelAnimationFrame(raf.current); quiet.current = Date.now();
-    const pl = pill.current; if (pl) { pl.classList.remove('seg-drag'); pl.style.removeProperty('--seg-x'); }
-    const b = box.current; if (!b) return;
+    const d = frei(); const b = box.current; if (!d || !d.on || !b) return; quiet.current = Date.now();
     const rc = b.getBoundingClientRect(); const j = clamp(Math.floor(((e.clientX - rc.left) / Math.max(1, rc.width)) * n), 0, n - 1);
     if (options[j] && options[j].value !== value) { Haptics.tap(); onChange(options[j].value); }
   };
-  const cancel = () => { drag.current = null; const pl = pill.current; if (pl) { pl.classList.remove('seg-drag'); pl.style.removeProperty('--seg-x'); } };
   return (
-    <div ref={box} className={`relative flex seg rounded-full p-[2px] ${className}`} role="radiogroup" aria-label={label} style={{ touchAction: 'pan-y' }}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
+    <div ref={box} className={`relative flex seg rounded-full p-[2px] ${className}`} role="radiogroup" aria-label={label} data-noswipe="" style={{ touchAction: 'pan-y' }} {...rest}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={frei}>
       <span ref={pill} aria-hidden className="seg-pill absolute bottom-[2px] left-[2px] top-[2px] rounded-full tropfen"
-        style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(var(--seg-x, ${i * 100}%)) scale(var(--seg-s, 1))` }} />
+        style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(var(--seg-x, ${i * 100}%))` }} />
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
-          onClick={() => { if (Date.now() - quiet.current < 350) return; if (o.value !== value) onChange(o.value); }}
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} aria-label={o.name} lang={o.lang}
+          onClick={() => { if (Date.now() - quiet.current < 350) return; if (o.value !== value) { Haptics.tap(); onChange(o.value); } }}
           className={`relative z-[1] flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 font-semibold transition-colors duration-200 ${small ? 'h-[28px] text-f12' : 'h-[34px] text-f14'} ${o.value === value ? 'text-obsidian' : 'text-grau'}`}>
           {o.icon && <o.icon size={small ? 13 : 15} />}{o.label}
         </button>
@@ -329,10 +317,10 @@ export function Segmented({ options, value, onChange, small = false, className =
   );
 }
 
-export function Chip({ active, onClick, icon: I, children, className = '', small = false, ...rest }) {
+export function Chip({ active, onClick, icon: I, children, className = '', small = false, glas = 'soft', ...rest }) {
   return (
     <Press scale={0.95} onClick={onClick} aria-pressed={active} {...rest}
-      className={`flex shrink-0 items-center gap-1.5 rounded-full font-medium transition-colors duration-200 ${small ? 'h-[32px] px-3 text-f12' : 'h-[38px] px-3.5 text-f14'} ${active ? 'ink' : 'soft text-graphit'} ${className}`}>
+      className={`flex shrink-0 items-center gap-1.5 rounded-full font-medium transition-colors duration-200 ${small ? 'h-[32px] px-3 text-f12' : 'h-[38px] px-3.5 text-f14'} ${active ? 'ink' : `${glas} text-graphit`} ${className}`}>
       {I && <I size={small ? 13 : 15} />}{children}
     </Press>
   );
@@ -345,12 +333,15 @@ export const LiveDot = ({ size = 8, color = C.green, still = false }) => (
   </span>
 );
 
-export const IconBtn = ({ children, onClick, label, className = '', size = 40, tone = 'chrome', ...rest }) => (
-  <Press scale={0.92} onClick={onClick} aria-label={label} title={label} {...rest}
-    className={`${tone} flex shrink-0 items-center justify-center rounded-full text-obsidian ${className}`} style={{ width: size, height: size }}>
-    {children}
-  </Press>
-);
+export function IconBtn({ children, onClick, label, className = '', size = 40, tone = 'chrome', ...rest }) {
+  const r = useRef(null); useLinse(r, tone === 'chrome');
+  return (
+    <Press ref={r} scale={0.92} onClick={onClick} aria-label={label} title={label} {...rest}
+      className={`${tone} flex shrink-0 items-center justify-center rounded-full text-obsidian ${className}`} style={{ width: size, height: size }}>
+      {children}
+    </Press>
+  );
+}
 
 /** Formularfeld mit Label, Fehlertext und Shake bei Fehlern */
 const SHAKE = { x: [0, -10, 9, -7, 6, -3, 2, 0], transition: { duration: 0.45, ease: 'easeOut' } };

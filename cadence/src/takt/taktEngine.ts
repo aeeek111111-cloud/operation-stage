@@ -10,7 +10,7 @@ import {
   ACESFilmicToneMapping, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PerspectiveCamera, PlaneGeometry,
   BufferGeometry, CylinderGeometry, Float32BufferAttribute, PMREMGenerator, PointLight, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
-import { GLAS_FELD, glas, wandschatten } from './glasMaterial';
+import { GLAS_FELD, NADEL_SCHATTEN, glas, glasNadel, nadelSchatten } from './glasMaterial';
 import { A_GLAS, PIVOT } from './formen';
 import { rivalenLauf } from './pendel';
 import type { Nadel } from './taktMath';
@@ -57,7 +57,7 @@ function verlauf(stops: [number, string][]) {
 /* d = wie schnell der Ausschlag zu seinem Ziel findet (pro Sekunde): klein = schwingt lange nach */
 interface Pendel { d: number; a: number; A: number; p: number; T: number; W: number; off: number; T0: number }
 const pendel = (A: number, T: number, p: number): Pendel => ({ d: 3.2, a: 0, A, p, T, W: T, off: 0, T0: T });
-interface Figur { g: Group; arm: Group; body: Group; schatten: Mesh; halo: Mesh; licht: PointLight }
+interface Figur { g: Group; arm: Group; body: Group; halo: Mesh; licht: PointLight; ns: Mesh }
 
 export class TaktEngine {
   private R: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(26, 1, 0.1, 60);
@@ -77,20 +77,19 @@ export class TaktEngine {
     this.R.setClearColor(0, 0); this.R.toneMapping = ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.studio();
     const gA = new PlaneGeometry(GLAS_FELD.b * S, GLAS_FELD.h * S); const mx = tx(GLAS_FELD.x + GLAS_FELD.b / 2); const my = ty(GLAS_FELD.y + GLAS_FELD.h / 2);
-    const gN = klinge(1.72, 0.115, 0.05); const gR = klinge(1.55, 0.115, 0.035); const gH = new CylinderGeometry(0.108, 0.116, 0.07, 48); gH.rotateX(Math.PI / 2); const gK = new CylinderGeometry(0.066, 0.07, 0.05, 48); gK.rotateX(Math.PI / 2);
+    const gN = klinge(1.72, 0.115, 0.05); const gR = new PlaneGeometry(0.16, 1.55); gR.translate(0, 0.775, 0); const gH = new CylinderGeometry(0.108, 0.116, 0.07, 48); gH.rotateX(Math.PI / 2); const gK = new CylinderGeometry(0.066, 0.07, 0.05, 48); gK.rotateX(Math.PI / 2);
     const schwarz = new MeshPhysicalMaterial({ color: 0x141416, roughness: 0.46, metalness: 0.35, envMapIntensity: 0.9 });
     const titan = new MeshPhysicalMaterial({ color: 0x26272b, roughness: 0.38, metalness: 0.7, envMapIntensity: 0.9 });
     const silber = new MeshPhysicalMaterial({ color: 0x8d9097, metalness: 0.9, roughness: 0.3, envMapIntensity: 1.1 });
-    const glasnadel = new MeshPhysicalMaterial({ color: 0x7f8a9c, transparent: true, opacity: 0.66, roughness: 0.06, metalness: 0.55, clearcoat: 1, envMapIntensity: 1.3, depthWrite: false });
-    this.glas = glas(A_GLAS); const shT = wandschatten(A_GLAS); const naT = verlauf([[0, 'rgba(40,48,64,.5)'], [1, 'rgba(40,48,64,0)']]); const haT = verlauf([[0, 'rgba(150,160,190,.6)'], [0.45, 'rgba(180,188,212,.26)'], [1, 'rgba(210,216,232,0)']]);
+    const glasnadel = glasNadel(0.16, 1.55, 0.115, 1.55);
+    this.glas = glas(A_GLAS); const naT = nadelSchatten(); const haT = verlauf([[0, 'rgba(150,160,190,.6)'], [0.45, 'rgba(180,188,212,.26)'], [1, 'rgba(210,216,232,0)']]);
     const px = tx(PX); const py = ty(PY);
     const figur = (m: Material): Figur => {
       const g = new Group(); const b = new Group(); const kp = new Mesh(gA, this.glas); kp.position.set(mx, my, 0); b.add(kp);
       const arm = new Group(); arm.position.set(px, py, 0.12); const n = new Mesh(gN, m); n.position.z = 0.02; const nabe = new Mesh(gH, titan); const kappe = new Mesh(gK, titan); kappe.position.z = 0.055; n.renderOrder = 6;
-      const ns = new Mesh(new PlaneGeometry(0.34, 2), new MeshBasicMaterial({ map: naT, transparent: true, opacity: 0.55, depthWrite: false })); ns.position.set(0.085, 0.72, -0.06); ns.renderOrder = 4; arm.add(ns, n, nabe, kappe);
-      const schatten = new Mesh(gA, new MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false })); schatten.position.set(mx, my, -0.05); schatten.renderOrder = -1;
+      const ns = new Mesh(new PlaneGeometry(60 * S, 264 * S), new MeshBasicMaterial({ map: naT, transparent: true, depthWrite: false, toneMapped: false })); ns.position.set(9 * S, 99 * S, -0.06); ns.renderOrder = 4; arm.add(ns, n, nabe, kappe);
       const halo = new Mesh(new PlaneGeometry(4.4, 4.4), new MeshBasicMaterial({ map: haT, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); halo.position.set(-0.05, -0.35, -0.3);
-      const licht = new PointLight(0xffffff, 0, 6, 1.4); licht.position.set(-0.05, -0.5, -0.5); g.add(schatten, b, arm, halo, licht); this.scene.add(g); return { g, arm, body: b, schatten, halo, licht };
+      const licht = new PointLight(0xffffff, 0, 6, 1.4); licht.position.set(-0.05, -0.5, -0.5); g.add(b, arm, halo, licht); this.scene.add(g); return { g, arm, body: b, halo, licht, ns };
     };
     this.eins = figur(schwarz); this.zwei = figur(silber);
     this.rauch = new Group(); const rn = new Mesh(gR, glasnadel); rn.renderOrder = 5; this.rauch.position.set(px, py, 0.08); this.rauch.add(rn); this.eins.g.add(this.rauch);
@@ -200,18 +199,20 @@ export class TaktEngine {
   }
   private zeichne(a: number, b: number, c2: number) {
     const c = this.ist; this.platz(); this.eins.arm.rotation.z = a; this.rauch.rotation.z = b; this.rauch.visible = c.pair < 0.5 && this.N[1].a > 0.002; this.zwei.arm.rotation.z = c2;
+    const solo = c.pair < 0.02; this.schatten(solo ? a : null); // in Bewegung liegt der Schatten wirklich hinter dem Glas und bricht sich darin
     this.glas.uniforms.uLicht.value.x = c.tx; this.glas.uniforms.uLicht.value.y = -c.ty;
     [this.eins, this.zwei].forEach((o) => { (o.halo.material as MeshBasicMaterial).opacity = c.glow * 0.6; o.licht.intensity = c.glow * 9; });
     const p = c.dot; const m = this.punkt.material as MeshBasicMaterial; m.opacity = p ? Math.sin(p * Math.PI) : 0; if (p) this.punkt.position.set(0, 0.1 + 1.6 * p, 0.12); // Lichtpunkt läuft die Nadel entlang
     this.R.render(this.scene, this.cam); this.zeigeGl(true);
   }
+  private schatten(a: number | null) { const n = this.glas.uniforms.uNadel.value; n.x = -Math.sin(a || 0); n.y = Math.cos(a || 0); n.z = a === null ? 0 : NADEL_SCHATTEN; this.eins.ns.visible = this.zwei.ns.visible = a === null; }
   private zeigeGl(an: boolean) {
     this.gl.style.display = an ? 'block' : 'none'; const c = this.ist;
     this.lay.forEach((l, i) => { l.style.display = an || (i === 1 && (c.pair > 0.5 || this.N[1].a <= 0.002)) || (i === 3 && c.pair < 0.5) ? 'none' : 'block'; }); this.stage.dataset.takt = an ? '3d' : 'ruhe';
   }
   /** Körper und Nadeln einmal einzeln fotografieren */
   private backe() {
-    this.platz(); const teile: Object3D[][] = [[this.eins.body, this.eins.schatten, this.eins.halo, this.zwei.body, this.zwei.schatten, this.zwei.halo], [this.rauch], [this.eins.arm], [this.zwei.arm]]; const alle = teile.flat();
+    this.platz(); this.schatten(null); const teile: Object3D[][] = [[this.eins.body, this.eins.halo, this.zwei.body, this.zwei.halo], [this.rauch], [this.eins.arm], [this.zwei.arm]]; const alle = teile.flat();
     const rot = [this.eins.arm.rotation.z, this.rauch.rotation.z, this.zwei.arm.rotation.z]; this.eins.arm.rotation.z = this.rauch.rotation.z = this.zwei.arm.rotation.z = 0;
     teile.forEach((set, i) => {
       const war = alle.map((o) => o.visible); alle.forEach((o) => { o.visible = set.includes(o); }); this.R.render(this.scene, this.cam);

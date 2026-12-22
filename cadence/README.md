@@ -49,7 +49,7 @@ Ein Push auf einen anderen Branch ändert dort nichts.
 - **Belegt heißt belegt:** `claimed` zählt nur für dich, erst `timer_only`, `gps_verified`, `health_sync` und `partner_verified` zählen für andere.
 - **Frauen-Räume** prüfen nur `takt_prefs.gender` auf dem Server. Die Angabe ist eine Selbstauskunft und 90 Tage fest.
 - **Tap-In:** Code 30 Sekunden sichtbar, einmal gültig. „Gemeinsam bestätigt“ braucht zusätzlich zwei Server-Stunden mit mindestens 15 Minuten Überschneidung.
-- **Design:** 7 Schriftgrößen, 11 Farben (`tokens.json`), Glas nur aus `src/ui/glas.ts`, Schriften eingebettet. `tests/design.test.ts` prüft das.
+- **Design:** 7 Schriftgrößen, 11 Farben (`tokens.json`), Glas nur aus `src/ui/glas.ts` (an Apples Bildern gemessen), Berührung in `druck.ts`, der Tropfen unter dem Finger in `tropfen.ts`, Lichtbrechung für Chrome in `linse.ts`, Schriften eingebettet. `tests/design.test.ts` prüft das.
 - **Metronom:** 0 3D-Bilder in Ruhe. Die Nadeln schwingen als fertige Ebenen weiter, gerechnet wird nur beim Ziehen und bei Ereignissen.
 
 ## Sprachen

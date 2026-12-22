@@ -34,6 +34,7 @@ export function TabPane({ id, active, children }) {
   return (
     <div data-tab={id} className={`sp-pane${active ? '' : ' sp-off'}`} aria-hidden={!active}>
       <TabActiveCtx.Provider value={active}>{children}</TabActiveCtx.Provider>
+      <span aria-hidden className="rand-unten" />
     </div>
   );
 }

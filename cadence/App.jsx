@@ -53,6 +53,8 @@ import {
   C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, Chip, LiveDot, IconBtn, useShake, Field, SHEET_IN, sheetPull, Sheet, 
   MetronomeA, Wordmark, AppIcon,
 } from './src/ui/kit.jsx';
+import { useLinse } from './src/ui/linse.ts';
+import { fass, leiste, motivVon } from './src/ui/tropfen.ts';
 import { isRun, withAnalysis, trainingFrom } from './src/training/analyse.js';
 import { LiveSessionSheet } from './src/stunde/LiveSheet.jsx';
 import { WorkoutSheet } from './src/training/WorkoutSheet.jsx';
@@ -256,14 +258,14 @@ const TABS = [
   { id: 'post', label: 'Chat', icon: ChatGlyph },
   { id: 'date', label: 'Date', icon: Heart },
 ];
-/** Schwebende Leiste aus klarem Glas.
-    Finger über die Leiste ziehen: die Glas-Kapsel folgt wie flüssiges Quecksilber, Loslassen wechselt den Tab. */
+/** Schwebende Leiste aus klarem Glas, wie in iOS 26.
+    Unter dem Finger hebt sich die Auswahl als Tropfen ab, vergrößert, was darunter liegt, und folgt. Loslassen wechselt den Tab. */
 function TabBar({ tab, onTab, tabs: TABS, punkte }) {
   const i = Math.max(0, TABS.findIndex((t) => t.id === tab));
-  const nav = useRef(null); const scrub = useRef(null);
+  const nav = useRef(null); const scrub = useRef(null); useLinse(nav);
   const frac = (x) => { const r = nav.current.getBoundingClientRect(); return clamp(((x - r.left - 5) / Math.max(1, r.width - 10)) * TABS.length - 0.5, -0.25, TABS.length - 0.75); };
   const end = (e, commit) => {
-    const s = scrub.current; scrub.current = null;
+    const s = scrub.current; scrub.current = null; s?.griff?.los();
     if (!s || !s.on) return;
     driveTabPill(null);
     if (commit) { const k = clamp(Math.round(frac(e.clientX)), 0, TABS.length - 1); onTab(TABS[k].id); }
@@ -271,7 +273,7 @@ function TabBar({ tab, onTab, tabs: TABS, punkte }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 z-[60] flex items-center gap-[10px] px-4" style={{ bottom: 'calc(var(--bot) + 6px)' }}>
       <nav ref={nav} className="glass-nav pointer-events-auto relative flex h-[64px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation" style={{ touchAction: 'pan-y' }}
-        onPointerDown={(e) => { if (e.button > 0) return; scrub.current = { id: e.pointerId, x: e.clientX, on: false, last: Math.round(frac(e.clientX)) }; }}
+        onPointerDown={(e) => { if (e.button > 0) return; const n = nav.current; scrub.current?.griff?.weg(); scrub.current = { id: e.pointerId, x: e.clientX, on: false, last: Math.round(frac(e.clientX)), griff: fass({ bahn: n, pille: n.querySelector('.tropfen'), grund: leiste, motiv: motivVon(n), plus: [20, 18] }) }; }}
         onPointerMove={(e) => {
           const s = scrub.current; if (!s || s.id !== e.pointerId) return;
           if (!s.on) { if (Math.abs(e.clientX - s.x) < 9) return; s.on = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
@@ -287,7 +289,7 @@ function TabBar({ tab, onTab, tabs: TABS, punkte }) {
           return (
             <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={(e) => { if (e.detail === 0) onTab(t.id); }} aria-current={A ? 'page' : undefined} aria-label={punkte[t.id] > 0 ? `${t.label}, Neues` : t.label}
               className="tap relative z-[1] flex h-full flex-1 flex-col items-center justify-center gap-[2px]">
-              <span className="relative"><t.icon size={23} className={A ? 'text-obsidian' : 'text-grau'} />{punkte[t.id] > 0 && <span className="absolute -right-[7px] -top-[3px] h-[9px] w-[9px] rounded-full bg-rot ring-2 ring-white" />}</span>
+              <span className="relative"><t.icon size={23} className={A ? 'text-obsidian' : 'text-grau'} />{punkte[t.id] > 0 && <span data-punkt="" className="absolute -right-[7px] -top-[3px] h-[9px] w-[9px] rounded-full bg-rot ring-2 ring-white" />}</span>
               <span className={`text-f12 font-semibold tracking-[-0.005em] ${A ? 'text-obsidian' : 'text-grau'}`}>{t.label}</span>
             </button>
           );
@@ -297,17 +299,27 @@ function TabBar({ tab, onTab, tabs: TABS, punkte }) {
   );
 }
 
+/** Banner aus Glas: wölbt sich aus einem Punkt auf, der Inhalt wird dabei scharf. Beim Gehen zieht es sich wieder zusammen. */
+function GlasBanner({ von = 0, className, children, ...rest }) {
+  const r = useRef(null); const ruhig = useReducedMotion(); useLinse(r);
+  return (
+    <motion.div ref={r} className={`chrome ${className}`} {...rest} initial={ruhig ? { opacity: 0 } : { y: von, scale: 0.62, opacity: 0 }} animate={ruhig ? { opacity: 1 } : { y: 0, scale: 1, opacity: 1 }} exit={ruhig ? { opacity: 0 } : { y: von * 0.6, scale: 0.78, opacity: 0, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
+      transition={{ type: 'spring', stiffness: 420, damping: 25, mass: 0.9, opacity: { duration: 0.14 } }}>
+      <motion.span className="flex min-w-0 items-center" style={{ gap: 'inherit' }} initial={ruhig ? false : { opacity: 0, filter: 'blur(7px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} transition={{ duration: 0.3, delay: 0.05, ease: EASE }}>{children}</motion.span>
+    </motion.div>
+  );
+}
+
 /** Toast unter der Safe-Area; bei offenem Sheet unterhalb von dessen Kopfzeile (Zurück-Pfeil & Schließen bleiben frei). */
 function Toast({ toast, depth = 0 }) {
   return (
     <div className="pointer-events-none absolute left-1/2 z-[1300] flex w-[calc(100%_-_112px)] -translate-x-1/2 justify-center" style={{ top: depth ? 'calc(var(--top) + 84px)' : 'calc(var(--top) + 12px)' }}>
       <AnimatePresence>
         {toast && (
-          <motion.div key={toast.id} role="status" initial={{ y: -28, opacity: 0, scale: 0.94 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -18, opacity: 0, scale: 0.96 }} transition={spring}
-            className="chrome rim flex max-w-full items-center gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-f14 font-semibold">
-            <span className="ink flex h-7 w-7 shrink-0 items-center justify-center rounded-full">{toast.icon ? <toast.icon size={14} /> : <Check size={14} className="bold" />}</span>
+          <GlasBanner key={toast.id} role="status" von={-26} className="max-w-full gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-f14 font-semibold">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-obsidian text-white">{toast.icon ? <toast.icon size={14} /> : <Check size={14} className="bold" />}</span>
             <span className="line-clamp-2 leading-[1.25]">{toast.text}</span>
-          </motion.div>
+          </GlasBanner>
         )}
       </AnimatePresence>
     </div>
@@ -1035,11 +1047,11 @@ function SceneHost() {
     <AnimatePresence>
       {sc && sc.type === 'drink' && (
         <motion.div key={sc.k} className="pointer-events-none absolute inset-x-0 z-[130] flex justify-center px-6" style={{ bottom: 'calc(var(--bot) + 96px)' }}
-          initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
-          <button type="button" onClick={close} aria-label="Schließen" className="chrome rim pointer-events-auto flex items-center gap-3.5 rounded-[26px] py-3 pl-3.5 pr-5 text-left">
+          exit={{ opacity: 1, transition: { duration: 0.22 } }}>
+          <GlasBanner von={22} role="button" tabIndex={0} onClick={close} aria-label="Schließen" className="pointer-events-auto cursor-pointer gap-3.5 rounded-[26px] py-3 pl-3.5 pr-5 text-left">
             <DrinkFill kind={sc.kind} size={42} />
             <span className="min-w-0"><span className="block text-f16 font-semibold">{(FILL[sc.kind] || FILL.coffee).title}</span><span className="block max-w-[210px] truncate text-f12 text-grau">{sc.text || (FILL[sc.kind] || FILL.coffee).sub}</span></span>
-          </button>
+          </GlasBanner>
         </motion.div>
       )}
       {sc && sc.type === 'gate' && (

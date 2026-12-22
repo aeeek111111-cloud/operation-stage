@@ -83,7 +83,7 @@ export function ProfilSheet({ ansicht, onClose }) {
   return (
     <Sheet open={!!ansicht} onClose={onClose} title="Dein Profil">
       <div className="flex flex-col items-center px-5 pt-1 text-center">
-        <SprachWahl className="mb-4" />
+        <SprachWahl className="mb-4 mt-2" />
         <Avatar src={profile.photos[0]} name={profile.name} size={96} ring />
         <h1 className="serif mt-3 text-f40 leading-[1.1]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
         {profile.username && (

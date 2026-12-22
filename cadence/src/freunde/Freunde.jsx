@@ -61,7 +61,7 @@ export function FriendsSheet({ open, query = '', onClose }) {
   return (
     <Sheet open={open} onClose={onClose} title="Freunde">
       <div className="px-4">
-        <div className="chrome rim searchbox flex h-[46px] items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
+        <div className="soft searchbox flex h-[46px] items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
           <Search size={17} className="shrink-0 text-grau" />
           <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="@benutzername oder Name" aria-label="Personen suchen" enterKeyHint="search"
             autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" />
