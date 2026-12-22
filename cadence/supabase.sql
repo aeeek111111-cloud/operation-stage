@@ -2844,5 +2844,305 @@ end $$;
 revoke all on function public.my_second(), public.seal_second(uuid, text), public.keep_second(uuid), public.ack_second(uuid), public.report_second(uuid, text), public.accept_second(text) from public, anon;
 grant execute on function public.my_second(), public.seal_second(uuid, text), public.keep_second(uuid), public.ack_second(uuid), public.report_second(uuid, text), public.accept_second(text) to authenticated;
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  PHASE B · Schritt 6: Dating hinter der Wand, Tür in drei Stufen, die erste Stunde
+-- ════════════════════════════════════════════════════════════════════════════
+
+-- B6.1) Wer du bist und wen du sehen willst. „seeks“ liest niemand außer dem Server.
+alter table public.dating_profiles add column if not exists gender text;
+alter table public.dating_profiles add column if not exists seeks text[] not null default '{}';
+alter table public.dating_profiles drop constraint if exists dating_gender_check;
+alter table public.dating_profiles add constraint dating_gender_check check (gender in ('w', 'm', 'd') and seeks <@ array['w', 'm', 'd']);
+grant insert (gender, seeks) on table public.dating_profiles to authenticated;
+grant update (gender, seeks) on table public.dating_profiles to authenticated;
+
+-- Die Wand: Auch wer datet, kann die Liste nicht abfragen. Andere Menschen kommen nur über dating_people().
+drop policy if exists "dating_see" on public.dating_profiles;
+create policy "dating_see" on public.dating_profiles for select to authenticated using (user_id = (select auth.uid()));
+-- Stufe 1 der Tür: Eintragen geht erst mit einer belegten Einheit
+grant execute on function private.proven_days(uuid) to authenticated;
+drop policy if exists "dating_join" on public.dating_profiles;
+create policy "dating_join" on public.dating_profiles for insert to authenticated
+  with check (user_id = (select auth.uid()) and private.proven_days((select auth.uid())) >= 1);
+
+create table if not exists public.date_offers (
+  id          uuid primary key default gen_random_uuid(),
+  from_user   uuid not null references public.profiles (id) on delete cascade,
+  to_user     uuid not null references public.profiles (id) on delete cascade,
+  starts_at   timestamptz not null,
+  status      text not null default 'open' check (status in ('open', 'yes', 'no', 'gone')),
+  created_at  timestamptz not null default now(),
+  answered_at timestamptz,
+  here_from   timestamptz, here_to timestamptz,                 -- Start-Ritual: „Ich bin da“
+  hour_from   uuid references public.hours (id) on delete set null,
+  hour_to     uuid references public.hours (id) on delete set null,
+  seen_from   boolean not null default false, seen_to boolean not null default false,  -- gemeinsamer Rückblick angesehen
+  gone_by     uuid, gone_at timestamptz,
+  check (from_user <> to_user)
+);
+create unique index if not exists date_offers_pair on public.date_offers (least(from_user, to_user), greatest(from_user, to_user)) where status in ('open', 'yes');
+create index if not exists date_offers_to_idx on public.date_offers (to_user, created_at desc);
+create index if not exists date_offers_from_idx on public.date_offers (from_user, created_at desc);
+alter table public.date_offers enable row level security;
+revoke all on table public.date_offers from anon, authenticated;   -- nur über die Funktionen unten
+
+-- B6.2) Regeln der Tür
+create or replace function private.offer_live(o public.date_offers)
+returns boolean
+language sql stable set search_path = ''
+as $$ select o.status in ('open', 'no') and o.starts_at > now() and o.created_at > now() - interval '72 hours' $$;   -- ein Angebot gilt 3 Tage
+
+-- Drin ist nur, wer beide Angaben selbst gemacht hat und volljährig ist. Alte Einträge ohne Angaben bleiben unsichtbar, bis der Mensch sie ergänzt.
+create or replace function private.in_dating(uid uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.dating_profiles d join public.profiles p on p.id = d.user_id where d.user_id = uid and not d.paused and d.gender is not null and cardinality(d.seeks) > 0 and p.age >= 18) $$;
+
+create or replace function private.dating_fits(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select private.in_dating(a) and private.in_dating(b) and not private.is_blocked(a, b)
+     and exists (select 1 from public.dating_profiles x, public.dating_profiles y where x.user_id = a and y.user_id = b and y.gender = any (x.seeks) and x.gender = any (y.seeks))
+$$;
+
+create or replace function private.first_name(uid uuid)
+returns text
+language sql stable security definer set search_path = ''
+as $$ select split_part(trim(p.name), ' ', 1) from public.profiles p where p.id = uid $$;
+
+-- Was andere im Date-Bereich sehen: Foto, Vorname, Alter, Stadt, Sport, belegte Zahlen. Kein Prozentwert, keine genaue Entfernung, keine Trainingszeiten.
+create or replace function private.date_card(uid uuid, me uuid)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('id', p.id, 'name', private.first_name(uid), 'age', p.age, 'city', p.city, 'photos', to_jsonb(p.photos), 'sports', to_jsonb(p.sports),
+    'prompts', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (select jsonb_array_elements(d.prompts) x union all select jsonb_array_elements(case when jsonb_typeof(p.prompts) = 'array' then p.prompts else '[]'::jsonb end)) q where char_length(coalesce(x ->> 'a', '')) > 1),
+    'minutes', private.proven_minutes(uid), 'min7', w.minutes, 'units7', w.units, 'word', private.word_of(uid), 'offen', private.proven_days(uid) >= 3,
+    'satz', (select s.body from public.sentences s where s.user_id = uid and s.state = 'worn'),
+    'nah', case when m.lat is null or p.lat is null then null else (case when k.km <= 10 then 10 when k.km <= 25 then 25 when k.km <= 60 then 60 else 100 end) end)
+    from public.profiles p left join public.dating_profiles d on d.user_id = p.id, (select x.lat, x.lng from public.profiles x where x.id = me) m, private.span(uid, now() - interval '7 days', now()) w,
+         lateral (select 111.2 * sqrt(power(p.lat - m.lat, 2) + power((p.lng - m.lng) * cos(radians(m.lat)), 2)) as km) k
+   where p.id = uid
+$$;
+
+create or replace function public.dating_people(p_km integer default 60)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); lt double precision; lg double precision;
+begin
+  if me is null or not private.in_dating(me) or private.proven_days(me) < 1 then return '[]'::jsonb; end if;   -- Stufe 1: Gesichter erst nach einer belegten Einheit
+  select p.lat, p.lng into lt, lg from public.profiles p where p.id = me;
+  return coalesce((select jsonb_agg(private.date_card(q.user_id, me) order by q.r) from (
+    select d.user_id, private.second_fit(me, d.user_id) + case when p.lat is null or lt is null then 2 else least(k.km, 200) / 40.0 end as r
+      from public.dating_profiles d join public.profiles p on p.id = d.user_id,
+           lateral (select 111.2 * sqrt(power(p.lat - lt, 2) + power((p.lng - lg) * cos(radians(lt)), 2)) as km) k
+     where d.user_id <> me and not d.hidden and private.dating_fits(me, d.user_id) and private.proven_days(d.user_id) >= 1
+       and (lt is null or p.lat is null or k.km <= least(greatest(coalesce(p_km, 60), 5), 500))
+       and not exists (select 1 from public.date_offers o where least(o.from_user, o.to_user) = least(me, d.user_id) and greatest(o.from_user, o.to_user) = greatest(me, d.user_id) and (o.status = 'yes' or private.offer_live(o) or (o.status in ('no', 'gone') and o.created_at > now() - interval '60 days')))
+     order by r limit 40) q), '[]'::jsonb);
+end $$;
+
+-- Tag 1: nur eine Zahl, und auch die erst ab 5 Menschen
+create or replace function public.dating_preview()
+returns integer
+language sql stable security definer set search_path = ''
+as $$ select case when (select auth.uid()) is null then null else (select case when count(*) >= 5 then count(*)::int end from public.dating_profiles d where private.in_dating(d.user_id) and not d.hidden and d.user_id <> (select auth.uid()) and private.proven_days(d.user_id) >= 1) end $$;
+
+-- B6.3) Eine Stunde anbieten. Höchstens 3 offene Angebote.
+create or replace function public.offer_date(p_to uuid, p_at timestamptz)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); r uuid; alt public.date_offers;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  if private.proven_days(me) < 3 then raise exception 'door closed' using errcode = 'P0001'; end if;                    -- Stufe 2
+  if p_to is null or p_to = me or not private.dating_fits(me, p_to) or private.proven_days(p_to) < 3 then raise exception 'not possible' using errcode = 'P0001'; end if;
+  if p_at is null or p_at < now() + interval '15 minutes' or p_at > now() + interval '14 days' then raise exception 'bad time' using errcode = 'P0001'; end if;
+  perform pg_advisory_xact_lock(hashtext('cadence.date'));
+  -- abgelaufene Angebote dieses Paars machen Platz
+  update public.date_offers o set status = 'gone' where o.status = 'open' and least(o.from_user, o.to_user) = least(me, p_to) and greatest(o.from_user, o.to_user) = greatest(me, p_to) and not private.offer_live(o);
+  select * into alt from public.date_offers o where o.status in ('open', 'yes') and least(o.from_user, o.to_user) = least(me, p_to) and greatest(o.from_user, o.to_user) = greatest(me, p_to);
+  if alt.status = 'yes' then raise exception 'already dated' using errcode = 'P0001'; end if;
+  if (select count(*) from public.date_offers o where o.from_user = me and private.offer_live(o) and o.id is distinct from alt.id) >= 3 then raise exception 'too many offers' using errcode = 'P0001'; end if;
+  if alt.id is not null then  -- Gegenvorschlag: andere Zeit, jetzt liegt der Ball drüben
+    update public.date_offers set from_user = me, to_user = p_to, starts_at = p_at, created_at = now() where id = alt.id returning id into r;
+  else insert into public.date_offers (from_user, to_user, starts_at) values (me, p_to, p_at) returning id into r; end if;
+  return r;
+end $$;
+
+create or replace function public.answer_date(p_id uuid, p_yes boolean)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); o public.date_offers;
+begin
+  select * into o from public.date_offers where id = p_id and to_user = me and status = 'open' for update;
+  if not found or not private.offer_live(o) then raise exception 'offer gone' using errcode = 'P0002'; end if;
+  if p_yes and (private.proven_days(me) < 3 or not private.dating_fits(me, o.from_user)) then raise exception 'door closed' using errcode = 'P0001'; end if;
+  update public.date_offers set status = case when p_yes then 'yes' else 'no' end, answered_at = now() where id = o.id;
+end $$;
+
+-- Beenden: jederzeit, ohne Grund. Kurz vor der Stunde zählt es als nicht gehaltenes Wort.
+create or replace function public.leave_date(p_id uuid)
+returns void
+language sql security definer set search_path = ''
+as $$ update public.date_offers set status = 'gone', gone_by = (select auth.uid()), gone_at = now() where id = p_id and (select auth.uid()) in (from_user, to_user) and status in ('open', 'yes') $$;
+
+-- B6.4) Die erste Stunde: gemeinsam einchecken, Handy weg, jeder trainiert in seinem Studio, gemeinsamer Rückblick
+create or replace function public.date_here(p_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid());
+begin
+  update public.date_offers set here_from = case when from_user = me then coalesce(here_from, now()) else here_from end, here_to = case when to_user = me then coalesce(here_to, now()) else here_to end
+   where id = p_id and me in (from_user, to_user) and status = 'yes' and starts_at between now() - interval '90 minutes' and now() + interval '30 minutes';
+  if not found then raise exception 'not now' using errcode = 'P0001'; end if;
+end $$;
+create or replace function public.date_go(p_id uuid, p_sport text)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); h jsonb;
+begin
+  if not exists (select 1 from public.date_offers where id = p_id and me in (from_user, to_user) and status = 'yes' and (case when from_user = me then here_from else here_to end) is not null) then raise exception 'not now' using errcode = 'P0001'; end if;
+  h := public.start_hour(p_sport);
+  update public.date_offers set hour_from = case when from_user = me then (h ->> 'id')::uuid else hour_from end, hour_to = case when to_user = me then (h ->> 'id')::uuid else hour_to end where id = p_id;
+  return h;
+end $$;
+create or replace function public.date_seen(p_id uuid)
+returns void
+language sql security definer set search_path = ''
+as $$ update public.date_offers set seen_from = seen_from or from_user = (select auth.uid()), seen_to = seen_to or to_user = (select auth.uid()) where id = p_id and (select auth.uid()) in (from_user, to_user) $$;
+
+create or replace function private.hour_done(h uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.hours x where x.id = h and x.ended_at is not null and x.minutes >= 20) $$;
+-- Der Chat öffnet sich nach der ersten Stunde, spätestens 48 Stunden nach dem beidseitigen Ja. Danach läuft nie wieder eine Uhr.
+create or replace function private.date_chat(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.date_offers o where o.status = 'yes' and ((o.from_user = a and o.to_user = b) or (o.from_user = b and o.to_user = a))
+    and (o.answered_at < now() - interval '48 hours' or (private.hour_done(o.hour_from) and private.hour_done(o.hour_to))))
+$$;
+
+create or replace function private.hour_side(h uuid)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$ select jsonb_build_object('minutes', x.minutes, 'effort', x.effort, 'sport', x.sport, 'laeuft', x.ended_at is null, 'start', x.started_at) from public.hours x where x.id = h $$;
+
+create or replace function public.my_dates()
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); tage integer;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  perform private.tidy(); tage := private.proven_days(me);
+  return jsonb_build_object('tage', tage, 'stufe', case when tage >= 3 then 2 when tage >= 1 then 1 else 0 end, 'drin', private.in_dating(me), 'vorschau', public.dating_preview(),
+    'offene', (select count(*) from public.date_offers o where o.from_user = me and private.offer_live(o)),
+    'ich', (select jsonb_build_object('gender', d.gender, 'seeks', to_jsonb(d.seeks), 'hidden', d.hidden, 'prompts', d.prompts) from public.dating_profiles d where d.user_id = me),
+    -- offene Chats aus Dates bleiben den beiden als Kontakt, auch wenn jemand Dating ausschaltet
+    'kontakte', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'name', private.first_name(x.id), 'at', o.answered_at)) from public.date_offers o, lateral (select case when o.from_user = me then o.to_user else o.from_user end as id) x
+       where me in (o.from_user, o.to_user) and o.status = 'yes' and private.date_chat(me, x.id) and not private.is_blocked(me, x.id)), '[]'::jsonb),
+    'liste', case when not private.in_dating(me) then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'von_mir', o.from_user = me, 'at', o.starts_at,
+        -- Eine Absage zeigen wir nicht als Absage: Das Angebot läuft einfach aus
+        'status', case when o.status = 'no' then 'open' else o.status end, 'mensch', private.date_card(x.id, me),
+        'ja_seit', o.answered_at, 'chat', o.status = 'yes' and private.date_chat(me, x.id), 'chat_ab', case when o.status = 'yes' then o.answered_at + interval '48 hours' end,
+        'ich_da', (case when o.from_user = me then o.here_from else o.here_to end) is not null, 'andere_da', (case when o.from_user = me then o.here_to else o.here_from end) is not null,
+        'meine_stunde', private.hour_side(case when o.from_user = me then o.hour_from else o.hour_to end), 'andere_stunde', private.hour_side(case when o.from_user = me then o.hour_to else o.hour_from end),
+        'gesehen', case when o.from_user = me then o.seen_from else o.seen_to end) order by o.status = 'yes' desc, o.starts_at)
+      from public.date_offers o, lateral (select case when o.from_user = me then o.to_user else o.from_user end as id) x
+     where me in (o.from_user, o.to_user) and not private.is_blocked(me, x.id) and private.in_dating(x.id) and (o.status = 'yes' or (o.status = 'open' and private.offer_live(o)) or (o.status = 'no' and o.from_user = me and private.offer_live(o)))), '[]'::jsonb) end);
+end $$;
+
+-- B6.5) Schreiben: Freund:innen, alte Matches, geteilte Hälfte oder Date nach der ersten Stunde
+create or replace function private.can_message(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select a <> b
+     and not private.is_blocked(a, b)
+     and (exists (select 1 from public.matches m where m.user_a = least(a, b) and m.user_b = greatest(a, b))
+          or private.are_friends(a, b)
+          or private.share_half(a, b)
+          or private.date_chat(a, b));
+$$;
+
+-- Auch ein Date ist ein Wort
+create or replace function private.words(uid uuid)
+returns table (at timestamptz, kept boolean)
+language sql stable security definer set search_path = ''
+as $$
+  with k as (
+    select h.starts_at as at, h.status = 'taken' as gilt from public.halves h
+     where (h.owner_id = uid or h.taker_id = uid) and (h.status = 'taken' or (h.status = 'off' and h.off_by = uid and h.off_at > h.starts_at - interval '2 hours' and h.taken_at is not null))
+    union all
+    select o.starts_at, o.status = 'yes' from public.date_offers o
+     where uid in (o.from_user, o.to_user) and (o.status = 'yes' or (o.status = 'gone' and o.gone_by = uid and o.answered_at is not null and o.gone_at between o.starts_at - interval '2 hours' and o.starts_at))
+  )
+  select k.at, k.gilt and exists (select 1 from public.hours x where x.user_id = uid and x.minutes >= 20 and x.started_at between k.at - interval '30 minutes' and k.at + interval '30 minutes')
+    from k where k.at < now() - interval '45 minutes'
+$$;
+create or replace function private.prove_partner(uid uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  for r in
+    select a.id as a, b.id as b, v.u1, v.u2 from (
+        select h.owner_id as u1, h.taker_id as u2, h.starts_at from public.halves h where h.status = 'taken' and h.taker_id is not null and uid in (h.owner_id, h.taker_id)
+        union all select o.from_user, o.to_user, o.starts_at from public.date_offers o where o.status = 'yes' and uid in (o.from_user, o.to_user)) v
+      join public.hours a on a.user_id = v.u1 and a.minutes >= 20 and a.started_at between v.starts_at - interval '30 minutes' and v.starts_at + interval '30 minutes'
+      join public.hours b on b.user_id = v.u2 and b.minutes >= 20 and b.started_at between v.starts_at - interval '30 minutes' and v.starts_at + interval '30 minutes'
+     where v.starts_at > now() - interval '2 days'
+  loop
+    update public.hours set verification_level = 'partner_verified', partner_id = r.u2 where id = r.a and verification_level <> 'partner_verified';
+    update public.hours set verification_level = 'partner_verified', partner_id = r.u1 where id = r.b and verification_level <> 'partner_verified';
+  end loop;
+end $$;
+
+create or replace function private.tidy()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  -- Vornamen von Gästen ohne Konto verschwinden 7 Tage nach dem Termin
+  update public.halves set guest_name = null, guest_key = null where guest_name is not null and starts_at < now() - interval '7 days';
+  -- Geöffnete Umschläge verschwinden nach 7 Tagen, liegen gebliebene Runden nach 30 Tagen samt Paarung
+  update public.seconds set answer_a = null, answer_b = null where opened_at < now() - interval '7 days' and (answer_a is not null or answer_b is not null);
+  update public.seconds set state = 'gone', answer_a = null, answer_b = null where state = 'live' and ends_at < now() - interval '14 days';
+  delete from public.second_queue where seen_at < now() - interval '7 days';
+  -- Nicht angenommene Angebote verschwinden nach 60 Tagen ganz
+  delete from public.date_offers where status in ('open', 'no', 'gone') and created_at < now() - interval '60 days';
+end $$;
+
+-- Wer Dating ausschaltet, verschwindet sofort: offene Angebote enden, bestehende Chats bleiben den beiden als Kontakt erhalten
+create or replace function private.dating_left()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$ begin
+  update public.date_offers set status = 'gone', gone_by = old.user_id, gone_at = now() where status = 'open' and old.user_id in (from_user, to_user);
+  return old;
+end $$;
+drop trigger if exists dating_left on public.dating_profiles;
+create trigger dating_left after delete on public.dating_profiles for each row execute function private.dating_left();
+
+do $$
+declare f text;
+begin
+  foreach f in array array['tidy()', 'offer_live(public.date_offers)', 'dating_fits(uuid, uuid)', 'first_name(uuid)', 'date_card(uuid, uuid)', 'hour_done(uuid)', 'date_chat(uuid, uuid)', 'hour_side(uuid)', 'words(uuid)', 'prove_partner(uuid)', 'dating_left()'] loop
+    execute format('revoke all on function private.%s from public, anon, authenticated', f);
+  end loop;
+end $$;
+revoke all on function public.dating_people(integer), public.dating_preview(), public.offer_date(uuid, timestamptz), public.answer_date(uuid, boolean), public.leave_date(uuid), public.date_here(uuid), public.date_go(uuid, text), public.date_seen(uuid), public.my_dates() from public, anon;
+grant execute on function public.dating_people(integer), public.dating_preview(), public.offer_date(uuid, timestamptz), public.answer_date(uuid, boolean), public.leave_date(uuid), public.date_here(uuid), public.date_go(uuid, text), public.date_seen(uuid), public.my_dates() to authenticated;
+
 notify pgrst, 'reload schema';
 commit;

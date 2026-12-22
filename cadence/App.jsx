@@ -1,20 +1,9 @@
 /**
- * AVRAN (vormals CADENCE) — Name, Claim & Wortmarke kommen aus brand.js (BRAND).
- * Voll funktionsfähige Web-App als Single-File React-Komponente.
+ * AVRAN (Projektname CADENCE): Hülle der App. Name und Texte der Marke stehen in brand.js.
  *
- * Stack: React 18 · Tailwind CSS · Framer Motion · Lucide Icons · Web Audio API · Leaflet (CDN, lazy)
- *
- * • Backend: gekapselter BackendService. Sind SUPABASE_URL und SUPABASE_ANON_KEY gesetzt, laufen Accounts,
- *   Profile, Fotos (Storage-Bucket „avatars“), Freundschaften, Likes, Matches, Realtime-Chat, Karten-Sessions,
- *   Melden/Blockieren und Account-Löschung über Supabase – geräteübergreifend. Sind beide leer, nutzt die App
- *   den lokalen Demo-Modus (localStorage mit Speicher-Fallback, simulierte Community).
- * • Capacitor-fähig: alle Pfade relativ (Ordner www/), Apple Health über HealthBridge (@capgo/capacitor-health), Haptik über @capacitor/haptics.
- * • Karte: Leaflet + CARTO Voyager (OpenStreetMap-Daten), echter Standort, Nominatim-Stadtsuche.
- *   Sind Kartenkacheln nicht erreichbar (offline, Sandbox), zeichnet die App eine stilisierte Karte.
- * • Sounds: genau vier Signature-Sounds, vollständig mit der Web Audio API synthetisiert.
- * • Fotos: Unsplash-CDN (Unsplash License). Eigene Fotos werden im Browser auf max. 600 px verkleinert.
- *
- * Einbinden: <App /> in ein Projekt mit Tailwind (content muss diese Datei enthalten).
+ * Hier liegen nur noch Anmeldung, Start, Navigation und das, was alle Ansichten gemeinsam brauchen.
+ * Die Ansichten selbst: src/takt (Metronom), src/haus (Stadt, Clubs, Events), src/nachrichten, src/date.
+ * Regeln und Rechte entscheidet immer der Server (supabase.sql), nie diese Datei.
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext } from 'react';
 import { createPortal } from 'react-dom';
@@ -22,51 +11,51 @@ import { motion, AnimatePresence, useReducedMotion, useMotionValue, useTransform
 
 import { BRAND } from './brand.js';
 import { Analytics, EV } from './analytics.js';
-import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, Shockwave3D, driveTabPill } from './src/components/SpatialMotion.jsx';
-import { ChatOrb5D } from './src/components/avran-fx/ChatOrb5D.tsx';
+import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, driveTabPill } from './src/components/SpatialMotion.jsx';
 
 import { TaktTab } from './src/takt/TaktTab.jsx';
 import { TaktStart } from './src/takt/TaktStart.jsx';
-import { ProfilTab } from './src/profil/ProfilTab.jsx';
+import { ProfilSheet } from './src/profil/ProfilTab.jsx';
 import { taktSignal } from './src/takt/Metronom.tsx';
 import { useStunden } from './src/stunde/useStunden.js';
 import { useHaelften } from './src/haelfte/useHaelften.js';
 import { useZweiter } from './src/zweiter/useZweiter.js';
 import { EinladungSheet } from './src/zweiter/Zweiter.jsx';
+import { useDates } from './src/date/useDates.js';
+import { DateTab } from './src/date/DateTab.jsx';
+import { NachrichtenTab } from './src/nachrichten/NachrichtenTab.jsx';
 import { HaelfteSeite } from './src/haelfte/HaelfteSeite.jsx';
 import { linkCode } from './src/haelfte/haelfte.ts';
 import { readLive } from './src/training/liveStore.ts';
 
 import {
-  House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, MapPin, LocateFixed, Clock, CalendarDays, CalendarPlus, 
-  Activity, Heart, Send, Footprints, Dumbbell, Bike, Mountain, Trophy, Zap, Sparkles, Route, Search, Lock, Medal, Target, Coffee, 
-  Leaf, Eye, EyeOff, SlidersHorizontal, Map as MapIcon, List, Ticket, ArrowLeftRight, RotateCcw, Camera, Trash2, Mail, ArrowRight, 
-  Loader2, Info, Navigation, Minus, Hourglass, CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, 
-  QrCode, Flag, Ban, AtSign, UserCheck, Euro, Play, Hexagon, Gift, Swords,
+  House, Users, Watch, Plus, Check, X, ChevronRight, ChevronLeft, MapPin, LocateFixed, CalendarDays, CalendarPlus, Activity, Heart, 
+  Send, Footprints, Dumbbell, Bike, Mountain, Trophy, Route, Search, Lock, Medal, Coffee, Leaf, Eye, EyeOff, Map as MapIcon, List, 
+  Ticket, ArrowLeftRight, RotateCcw, Camera, Trash2, Mail, ArrowRight, Loader2, Info, Navigation, Minus, Hourglass, CircleCheck, 
+  UserPlus, ScanFace, Copy, CalendarCheck, Share, Flag, Ban, AtSign, UserCheck, Euro, Play, Hexagon, Gift, DoorOpen,
 } from 'lucide-react';
 import {
-  APP_NAME, CLOUD, IS_NATIVE, esc, safeUrl, EASE, spring, SPORTS, SPORT_KEYS, raceIn, DEFAULT_CENTER, WD, WDL, MON, clamp, de, int, 
-  pad2, paceStr, hm, timeStr, startOfDay, dayDiff, fullWhen, shortWhen, longWhen, chatTime, countdown, dayKey, newId, initials, 
-  firstName, hashStr, mulberry32, R_EARTH, toRad, haversine, fmtDist, sportOf, useNow, buildICS, downloadFile, copyText, 
-  appleMapsUrl, uuid, appUrl, norm, num0,
+  APP_NAME, CLOUD, IS_NATIVE, esc, safeUrl, EASE, spring, SPORTS, SPORT_KEYS, raceIn, DEFAULT_CENTER, WD, WDL, clamp, de, int, pad2, 
+  paceStr, hm, timeStr, startOfDay, dayDiff, fullWhen, shortWhen, longWhen, countdown, dayKey, newId, firstName, hashStr, mulberry32, 
+  R_EARTH, toRad, haversine, fmtDist, sportOf, useNow, buildICS, downloadFile, copyText, appleMapsUrl, uuid, appUrl, norm, num0,
 } from './src/core/basis.jsx';
 import { capPlugin, SoundEngine, Haptics, fx } from './src/core/fx.js';
 import { SANDBOXED, Geo } from './src/core/geo.js';
 import {
-  P, PROMPTS, isDatingQ, POOL, PEERS, byId, CLUB_CATS, CLUB_SEED, clubStr, SPORT_IMG, EMPTY_DATA, USERNAME_RE, msgFromRow, 
-  applyMessage, ds, goalStr, checkCode,
+  P, PROMPTS, PEERS, byId, CLUB_CATS, CLUB_SEED, clubStr, SPORT_IMG, EMPTY_DATA, USERNAME_RE, msgFromRow, applyMessage, ds, 
+  checkCode,
 } from './src/core/backend.js';
 import {
   C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, IconBtn, SectionTitle, 
-  useShake, Field, Slider, Skeleton, SHEET_IN, sheetPull, Sheet, MetronomeA, Wordmark, AppIcon,
+  useShake, Field, Slider, SHEET_IN, sheetPull, Sheet, MetronomeA, Wordmark, AppIcon,
 } from './src/ui/kit.jsx';
 import { isRun, withAnalysis, trainingFrom, HEX_M, fromMerc } from './src/training/analyse.js';
 import { LiveSessionSheet } from './src/stunde/LiveSheet.jsx';
 import { WorkoutSheet } from './src/training/WorkoutSheet.jsx';
-import {
-  cleanUsername, AppleLogo, ModePicker, CityField, SportPace, PromptEditor, UsernameField, QR, shareProfile, AddPass, LegalSheet, 
-  uploadProfilePhoto, photoErr, SettingRow,
-} from './src/profil/Einstellungen.jsx';
+import { cleanUsername, AppleLogo, ModePicker, CityField, SportPace, PromptEditor, UsernameField, QR, LegalSheet } from './src/profil/Einstellungen.jsx';
+import { FriendsSheet, UserActionsSheet } from './src/freunde/Freunde.jsx';
+import { nextWeekday, MetroIcon, ChatGlyph, lastMsg, chatIds, isUnread, ChatSheet } from './src/nachrichten/Chat.jsx';
+import { DrinkToggle, Scenes } from './src/ui/Szenen.jsx';
 
 
 /** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
@@ -135,11 +124,6 @@ const clubImg = (c) => {
 
 /* Keine erfundenen Gesichter mehr: Hosts & Teilnehmer stammen aus Supabase. */
 const FACES = {};
-const next8 = () => { const now = new Date(); const t = new Date(now); t.setHours(8, 0, 0, 0); if (t <= now) t.setDate(t.getDate() + 1); return t; };
-const nextWeekday = (wd, h, m = 0) => {
-  const now = new Date(); const t = new Date(now); t.setHours(h, m, 0, 0);
-  let add = (wd - now.getDay() + 7) % 7; if (add === 0 && t <= now) add = 7; t.setDate(t.getDate() + add); return t;
-};
 function destination(p, km, bearing) {
   const d = km / R_EARTH, b = toRad(bearing), l1 = toRad(p.lat), g1 = toRad(p.lng);
   const l2 = Math.asin(Math.sin(l1) * Math.cos(d) + Math.cos(l1) * Math.sin(d) * Math.cos(b));
@@ -152,22 +136,6 @@ function bearingName(a, b) {
   const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
   return ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][Math.round(deg / 45) % 8];
 }
-
-/* Rhythmus-Match: Pace-Differenz + gemeinsame Sportarten */
-function compat(me, p) {
-  const diff = Math.abs((me.pace || 330) - p.pace);
-  const pc = Math.max(0, 1 - diff / 150);
-  const shared = p.sports.filter((s) => (me.sports || []).includes(s));
-  const sc = shared.length / Math.max(1, Math.min((me.sports || []).length || 1, p.sports.length));
-  return { score: clamp(Math.round(52 + 40 * pc + 7 * sc), 40, 99), diff, shared };
-}
-const sharedLine = (me, p) => {
-  const c = compat(me, p);
-  const parts = [];
-  if (c.diff <= 20) parts.push('Gleiche Pace'); else parts.push(`${paceStr(c.diff)} /km Pace-Differenz`);
-  if (c.shared.length) parts.push(`Beide ${SPORTS[c.shared[0]].label}`);
-  return parts.join(' · ');
-};
 const msgId = () => (CLOUD ? uuid() : newId('m_'));
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -269,40 +237,7 @@ function loadLeaflet() {
 const snapCoord = (v) => Math.round(v / 0.02) * 0.02;
 function areaKey(p) { return `${snapCoord(p.lat).toFixed(2)},${snapCoord(p.lng).toFixed(2)}`; }
 function genArea() { return { events: [], spots: [] }; }
-
-/* Session-Vorschläge für den Chat (1 Tap), passend zu gemeinsamen Sportarten */
-function sessionIdeas(me, p, taken = []) {
-  const shared = p.sports.filter((s) => (me.sports || []).includes(s));
-  const has = (s) => shared.includes(s) || (!shared.length && p.sports.includes(s));
-  const ideas = [];
-  if (has('run') || has('trail')) {
-    ideas.push({ sport: 'run', title: '6 km + Kaffee/Matcha', start: nextWeekday(6, 9).getTime(), dur: 75, km: 6 });
-    ideas.push({ sport: 'run', title: '8 km Feierabendlauf', start: (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 30, 0, 0); return d.getTime(); })(), dur: 60, km: 8 });
-  }
-  if (has('hybrid') || has('strength')) ideas.push({ sport: has('hybrid') ? 'hybrid' : 'strength', title: has('hybrid') ? 'Hybrid-Session · 45 min' : 'Gym · Push Day', start: nextWeekday(0, 10).getTime(), dur: 60 });
-  if (has('tennis')) ideas.push({ sport: 'tennis', title: 'Tennis-Einzel · 1 Std.', start: nextWeekday(6, 17).getTime(), dur: 60 });
-  if (has('bike')) ideas.push({ sport: 'bike', title: 'Kaffeerunde · 40 km', start: nextWeekday(0, 9).getTime(), dur: 120 });
-  if (has('swim')) ideas.push({ sport: 'swim', title: 'Freiwasser · 1,5 km', start: nextWeekday(6, 8).getTime(), dur: 60 });
-  if (has('run') || has('trail')) ideas.push({ sport: 'run', title: '10 km Sonntagslauf', start: nextWeekday(0, 9, 30).getTime(), dur: 70, km: 10 });
-  if (!ideas.length) ideas.push({ sport: 'run', title: '5 km Kennenlern-Lauf', start: nextWeekday(6, 10).getTime(), dur: 60, km: 5 });
-  const free = (s) => !taken.some((x) => Math.abs(x.start - s.start) < 2 * 3600000);
-  return ideas.filter(free).slice(0, 3);
-}
 const faceSrc = (id) => (P[id] ? P[id] : null);
-/** Doppel-Slider für Bereiche (z. B. Pace von–bis) */
-function RangeSlider({ lo, hi, min, max, step = 5, onChange, label, fmt = (v) => v }) {
-  const pl = ((lo - min) / (max - min)) * 100, pr = ((hi - min) / (max - min)) * 100;
-  return (
-    <div className="dual relative h-[32px]">
-      <span className="absolute inset-x-0 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-[rgba(22,22,24,.12)]" />
-      <span className="absolute top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-obsidian" style={{ left: `${pl}%`, right: `${100 - pr}%` }} />
-      <input type="range" min={min} max={max} step={step} value={lo} aria-label={`${label} von`} aria-valuetext={fmt(lo)}
-        onChange={(e) => onChange([Math.min(Number(e.target.value), hi - step), hi])} />
-      <input type="range" min={min} max={max} step={step} value={hi} aria-label={`${label} bis`} aria-valuetext={fmt(hi)}
-        onChange={(e) => onChange([lo, Math.max(Number(e.target.value), lo + step)])} />
-    </div>
-  );
-}
 /** Launch bei jedem App-Start (1,2 s): Alabaster → schwingendes Metronom-A → Wortmarke → weicher Übergang auf „Heute“. */
 function LaunchIntro({ onDone }) {
   const reduce = useReducedMotion();
@@ -335,19 +270,6 @@ function LaunchIntro({ onDone }) {
     </motion.div>
   );
 }
-/** Metronom-A als Linien-Icon (SF-Symbols-Stil) für die Tab-Bar */
-const MetroIcon = ({ size = 24, className = '' }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} aria-hidden="true">
-    <path d="M4.3 21.2C6.6 15.2 9.1 7.3 11.9 2.8" /><path d="M11.9 2.8L14.1 9.1" /><path d="M16.3 13.4L19.7 21.2" /><path d="M7.6 21.2L19.8 4.6" />
-    <circle cx="15.2" cy="11.15" r="1.45" fill="currentColor" stroke="none" />
-  </svg>
-);
-/** Sprechblase im SF-Symbols-Stil (1,5 px Linie, runde Enden) */
-const ChatGlyph = ({ size = 24, className = '' }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} aria-hidden="true">
-    <path d="M12 4.25c-4.83 0-8.5 3.1-8.5 7.05 0 2.16 1.1 4.07 2.86 5.36-.12 1.07-.6 2.07-1.42 2.88 1.73.08 3.2-.42 4.38-1.38.86.19 1.75.29 2.68.29 4.83 0 8.5-3.1 8.5-7.15S16.83 4.25 12 4.25Z" />
-  </svg>
-);
 
 /* ────────────────────────────────────────────────────────────────────────────
    14 · GERÄTERAHMEN, STATUSLEISTE, TAB-BAR MIT CHAT-BUBBLE, TOAST
@@ -412,16 +334,16 @@ function PhoneFrame({ compact, scale, children }) {
   );
 }
 
+/** Vier Ansichten. Date erscheint nur, wenn es eingeschaltet ist. */
 const TABS = [
-  { id: 'home', label: 'Home', icon: House },
-  { id: 'community', label: 'Community', icon: Users },
-  { id: 'matches', label: 'Matches', icon: MetroIcon },
-  { id: 'profile', label: 'Profil', icon: UserRound },
+  { id: 'takt', label: 'Takt', icon: MetroIcon },
+  { id: 'haus', label: 'Haus', icon: House },
+  { id: 'post', label: 'Nachrichten', icon: ChatGlyph },
+  { id: 'date', label: 'Date', icon: DoorOpen },
 ];
-const TAB_IDS = TABS.map((t) => t.id);
-/** Mini-Leiste: exakt 4 Tabs + separate runde Chat-Bubble (10 px Abstand).
+/** Schwebende Leiste, die einzige Glasfläche der App.
     Finger über die Leiste ziehen: die Glas-Kapsel folgt wie flüssiges Quecksilber, Loslassen wechselt den Tab. */
-function TabBar({ tab, onTab, unread, onChat }) {
+function TabBar({ tab, onTab, tabs: TABS, punkte }) {
   const i = Math.max(0, TABS.findIndex((t) => t.id === tab));
   const nav = useRef(null); const scrub = useRef(null);
   const frac = (x) => { const r = nav.current.getBoundingClientRect(); return clamp(((x - r.left - 5) / Math.max(1, r.width - 10)) * TABS.length - 0.5, -0.25, TABS.length - 0.75); };
@@ -443,29 +365,19 @@ function TabBar({ tab, onTab, unread, onChat }) {
         }}
         onPointerUp={(e) => end(e, true)} onPointerCancel={(e) => end(e, false)}>
         <LiquidPill index={i} className="absolute bottom-[5px] left-[5px] top-[5px] rounded-full"
-          style={{ width: 'calc((100% - 10px) / 4)', background: 'linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78))', boxShadow: '0 1px 1px rgba(22,22,24,.06), 0 6px 16px -6px rgba(22,22,24,.22), inset 0 0 0 .5px rgba(22,22,24,.05), inset 0 1px .5px rgba(255,255,255,.95)' }}
+          style={{ width: `calc((100% - 10px) / ${TABS.length})`, background: 'linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78))', boxShadow: '0 1px 1px rgba(22,22,24,.06), 0 6px 16px -6px rgba(22,22,24,.22), inset 0 0 0 .5px rgba(22,22,24,.05), inset 0 1px .5px rgba(255,255,255,.95)' }}
           />
         {TABS.map((t) => {
           const A = t.id === tab;
           return (
-            <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={(e) => { if (e.detail === 0) onTab(t.id); }} aria-current={A ? 'page' : undefined}
+            <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={(e) => { if (e.detail === 0) onTab(t.id); }} aria-current={A ? 'page' : undefined} aria-label={punkte[t.id] > 0 ? `${t.label}, Neues` : t.label}
               className="tap relative z-[1] flex h-full flex-1 flex-col items-center justify-center gap-[2px]">
-              <t.icon size={23} className={A ? 'text-obsidian' : 'text-nebel'} />
-              <span className={`text-f12 font-semibold tracking-[-0.005em] ${A ? 'text-obsidian' : 'text-nebel'}`}>{t.label}</span>
+              <span className="relative"><t.icon size={23} className={A ? 'text-obsidian' : 'text-grau'} />{punkte[t.id] > 0 && <span className="absolute -right-[7px] -top-[3px] h-[9px] w-[9px] rounded-full bg-gold" />}</span>
+              <span className={`text-f12 font-semibold tracking-[-0.005em] ${A ? 'text-obsidian' : 'text-grau'}`}>{t.label}</span>
             </button>
           );
         })}
       </nav>
-      <ChatOrb5D onOpen={onChat} label={unread ? `Nachrichten, ${unread} ungelesen` : 'Nachrichten'}
-        className="glass-nav rim pointer-events-auto relative flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-obsidian">
-        <ChatGlyph size={26} />
-        <AnimatePresence>
-          {unread > 0 && (
-            <motion.span key="d" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring}
-              className="absolute right-[14px] top-[14px] h-[10px] w-[10px] rounded-full border-2 border-white bg-gold" />
-          )}
-        </AnimatePresence>
-      </ChatOrb5D>
     </div>
   );
 }
@@ -929,7 +841,7 @@ const WIZ = [
   { t: 'Dein Sport.', s: 'Wähl alles aus, was du machst.' },
   { t: 'Zwei Sätze über dich.', s: 'Kuratierte Prompts – ehrlich schlägt perfekt.' },
   { t: 'Verbinde deinen Rhythmus.', s: 'Schritte, Distanz und Läufe aus Apple Health – mit oder ohne Smartwatch.' },
-  { t: `Wie möchtest du ${APP_NAME} nutzen?`, s: 'Sichtbarkeit – du bestimmst, wer dich sieht.' },
+  { t: `Wie möchtest du ${APP_NAME} nutzen?`, s: 'Du kannst es jederzeit im Profil ändern.' },
 ];
 function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const { uid } = useApp() || {};
@@ -1143,7 +1055,7 @@ function PlannedSheet({ open, onClose }) {
             <CalendarDays size={30} className="text-nebel" />
             <p className="serif mt-3 text-f28 leading-[1.05]">Noch nichts geplant.</p>
             <p className="mt-2 text-f14 leading-snug text-grau">Sag bei einem Run in deiner Nähe zu oder schlag im Chat eine Session vor.</p>
-            <Press onClick={() => { onClose(); setTab('community'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><MapIcon size={16} /> Runs entdecken</Press>
+            <Press onClick={() => { onClose(); setTab('haus'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><MapIcon size={16} /> Runs entdecken</Press>
           </div>
         )}
         {past.length > 0 && <p className="mt-3 px-1 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Vergangen</p>}
@@ -1666,25 +1578,6 @@ function QuietCard({ rows }) {
           </div>
         );
       })}
-    </section>
-  );
-}
-
-/* ── Matches gesperrt: Neugier statt Formular ── */
-function MatchTeaser({ onOpen, count = 0 }) {
-  const { profile } = useApp();
-  const live = num0(count) > 0; const city = (profile.city || '').trim();
-  return (
-    <section data-noswipe="" className="relative mt-4 h-[460px] overflow-hidden rounded-[32px] bg-linie" aria-label="Matches freischalten">
-      <div className="absolute -inset-5" style={{ filter: 'blur(8px) saturate(1.08)', transform: 'translateZ(0)' }}><Photo id={typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`} eager pos="50% 40%" className="absolute inset-0" /></div>
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(251,249,244,.05) 25%, rgba(22,22,24,.35) 100%)' }} />
-      <div className="absolute inset-x-4 bottom-4 rounded-[26px] border border-white/60 p-5" style={{ background: '#FBF9F4' }}>
-        {live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-linie px-2.5 py-1 text-f12 font-semibold uppercase tracking-[0.1em] text-salbei"><LiveDot size={6} /> {city || 'In deiner Nähe'} · Aktiv</span>
-          : <span className="inline-flex items-center gap-1.5 rounded-full bg-champagner px-2.5 py-1 text-f12 font-semibold uppercase tracking-[0.1em] text-gold"><Leaf size={11} aria-hidden /> {city ? `${city} · ` : ''}Founding Beta</span>}
-        <h2 className="mt-3 text-f28 font-bold leading-[1.08] tracking-[-0.03em] [text-wrap:balance]">{live ? 'Athlet:innen in deiner Nähe' : 'Sei von Anfang an dabei'}</h2>
-        <p className="mt-1.5 text-f14 leading-snug text-graphit">{live ? '1 Foto + 2 kurze Antworten – in 30 Sek. freischalten.' : `Sichere dir deinen Platz unter den ersten Athlet:innen in ${city || 'deiner Stadt'}.`}</p>
-        <Press onClick={onOpen} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{live ? 'Jetzt freischalten' : 'Platz sichern'} <ArrowRight size={16} /></Press>
-      </div>
     </section>
   );
 }
@@ -2457,141 +2350,6 @@ function CommunityTab({ active }) {
     </div>
   );
 }
-
-/* ────────────────────────────────────────────────────────────────────────────
-   21 · NACHRICHTEN — Mini-Match-Leiste, Liste, iMessage-Chat mit Session-Vorschlägen
-   ──────────────────────────────────────────────────────────────────────────── */
-const lastMsg = (msgs) => (msgs && msgs.length ? msgs[msgs.length - 1] : null);
-const msgPreview = (m, name) => {
-  if (!m) return 'Ihr habt euch gematcht – sag Hallo!';
-  if (m.type === 'proposal') return `${m.from === 'me' ? 'Du' : name}: Session · ${WD[new Date(m.session.start).getDay()]} ${timeStr(m.session.start)}`;
-  if (m.type === 'system') return m.text;
-  return `${m.from === 'me' ? 'Du: ' : ''}${m.text}`;
-};
-/** Chat-Partner:innen = Matches + angenommene Freundschaften (ohne Blockierte). */
-const chatIds = (data) => {
-  const ids = new Set(Object.keys(data.matches || {}));
-  Object.entries(data.friends || {}).forEach(([id, f]) => { if (f.status === 'accepted') ids.add(id); });
-  Object.keys(data.kontakte || {}).forEach((id) => ids.add(id));
-  const bl = data.blocked || {};
-  return [...ids].filter((id) => !bl[id] && byId(id));
-};
-const chatSince = (data, id) => ((data.matches || {})[id] || (data.friends || {})[id] || {}).at || 0;
-const isUnread = (data, id) => { const m = lastMsg(data.chats[id]); return !!m && m.from !== 'me' && m.type !== 'system' && m.ts > ((data.reads || {})[id] || 0); };
-
-function MatchBar({ ids, onOpen }) {
-  return (
-    <div className="noscroll flex gap-3.5 overflow-x-auto px-4 pb-1 pt-1">
-      {ids.map((id) => {
-        const p = byId(id);
-        return (
-          <button key={id} type="button" onClick={() => onOpen(id)} className="tap flex w-[52px] shrink-0 flex-col items-center gap-1.5" aria-label={`Chat mit ${p.name} starten`}>
-            <span className="relative rounded-full p-[3px]" style={{ background: 'linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.5))', boxShadow: '0 6px 14px -6px rgba(22,22,24,.3), inset 0 0 0 .5px rgba(22,22,24,.06)' }}>
-              <Avatar src={p.photos[0]} name={p.name} size={44} />
-              {p.online && <span className="absolute bottom-[2px] right-[2px] h-[11px] w-[11px] rounded-full border-2 border-white bg-salbei" />}
-            </span>
-            <span className="w-full truncate text-center text-f12 font-medium">{p.name}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function ProposalCard({ m, partner, onAccept }) {
-  const s = m.session; const S = SPORTS[s.sport] || SPORTS.run;
-  const mine = m.from === 'me'; const ok = m.status === 'accepted';
-  const d = new Date(s.start);
-  return (
-    <div className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-obsidian text-white' : 'card'}`}>
-      <div className="px-4 pb-3 pt-3.5">
-        <span className={`flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.08em] ${mine ? 'text-white/55' : 'text-grau'}`}><S.icon size={12} /> Session-Vorschlag</span>
-        <p className="serif mt-1 text-f28 leading-[1.02]">{WDL[d.getDay()]} · {timeStr(d)}</p>
-        <p className={`mt-1 text-f14 font-medium ${mine ? 'text-white/85' : 'text-graphit'}`}>{s.title}</p>
-        <p className={`mt-0.5 flex items-center gap-1 truncate text-f12 ${mine ? 'text-white/55' : 'text-grau'}`}><MapPin size={11} /> {s.place}</p>
-      </div>
-      <div className={`border-t px-3 py-2.5 ${mine ? 'border-white/10' : 'hair'}`}>
-        {ok ? (
-          <span className={`flex h-[36px] items-center justify-center gap-1.5 rounded-full text-f14 font-semibold ${mine ? 'bg-white/10 text-sand' : 'bg-sand text-salbei'}`}><CircleCheck size={15} /> Bestätigt</span>
-        ) : mine ? (
-          <span className="flex h-[36px] items-center justify-center gap-1.5 text-f14 font-medium text-white/60"><Hourglass size={14} /> Wartet auf {partner.name}</span>
-        ) : (
-          <Press onClick={onAccept} className="ink flex h-[36px] w-full items-center justify-center gap-1.5 rounded-full text-f14 font-semibold"><Check size={15} className="bold" /> Zusagen</Press>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ── 5D-Brücken: echte App-Daten → Glas-Komponenten ── */
-function ChatView({ id, bodyRef }) {
-  const { data, profile, acceptProposal, typing, openPass, sessions } = useApp();
-  const p = byId(id);
-  const msgs = data.chats[id] || [];
-  const c = compat(profile, p);
-  const isTyping = !!typing[id];
-  useEffect(() => { const el = bodyRef.current; if (el) requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; }); }, [msgs.length, isTyping, bodyRef]);
-  useEffect(() => {
-    const el = bodyRef.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    let h = el.clientHeight;
-    const ro = new ResizeObserver(() => { const nh = el.clientHeight; if (nh < h && el.scrollHeight - el.scrollTop - h < 48) el.scrollTop = el.scrollHeight; h = nh; });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [bodyRef]);
-  let lastDay = null;
-  return (
-    <div className="px-3 pb-3 pt-2">
-      <div className="mb-4 flex flex-col items-center pt-2 text-center">
-        <Avatar src={p.photos[0]} name={p.name} size={64} />
-        <p className="mt-2 flex items-center gap-1.5 text-f16 font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}</p>
-        <p className="text-f12 text-grau">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
-      </div>
-      {!msgs.length && <ActionFirst id={id} p={p} />}
-      {msgs.map((m, i) => {
-        const dk = new Date(m.ts).toDateString();
-        const sep = dk !== lastDay; lastDay = dk;
-        const mine = m.from === 'me';
-        const next = msgs[i + 1]; const tail = !next || next.from !== m.from;
-        const session = m.type === 'proposal' && m.status === 'accepted' ? sessions.find((s) => s.ref === `${id}:${m.id}`) : null;
-        return (
-          <React.Fragment key={m.id}>
-            {sep && <p className="my-3 text-center text-f12 font-medium text-grau">{dayDiff(m.ts) === 0 ? 'Heute' : dayDiff(m.ts) === -1 ? 'Gestern' : `${WDL[new Date(m.ts).getDay()]}, ${new Date(m.ts).getDate()}. ${MON[new Date(m.ts).getMonth()]}`} {timeStr(m.ts)}</p>}
-            {m.type === 'system' ? (
-              <p className="my-2 text-center text-f12 text-grau">{m.text}</p>
-            ) : (
-              <motion.div className={`flex ${mine ? 'justify-end' : 'justify-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
-                {m.type === 'proposal' ? (
-                  <div className="flex flex-col items-end gap-1.5" style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                    <ProposalCard m={m} partner={p} onAccept={() => acceptProposal(id, m.id)} />
-                    {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-f12 font-semibold text-gold"><Ticket size={13} /> Event-Pass öffnen</button>}
-                  </div>
-                ) : (
-                  <span data-torque="" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-f16 leading-[1.3] ${mine ? 'bg-obsidian text-white' : 'chrome text-obsidian'}`}
-                    style={{ borderRadius: 20, borderBottomRightRadius: mine && tail ? 6 : 20, borderBottomLeftRadius: !mine && tail ? 6 : 20 }}>
-                    {m.context && <span className={`mb-1 block border-l-2 pl-2 text-f12 ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(22,22,24,.2)] text-grau'}`}>{m.context}</span>}
-                    {m.text}
-                  </span>
-                )}
-              </motion.div>
-            )}
-          </React.Fragment>
-        );
-      })}
-      <AnimatePresence>
-        {typing[id] && (
-          <motion.div key="t" className="mb-2 flex" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <span className="chrome flex h-[34px] items-center gap-1 rounded-[18px] rounded-bl-[6px] px-3.5" aria-label={`${p.name} schreibt`}>
-              <span className="dot1 h-[6px] w-[6px] rounded-full bg-nebel" /><span className="dot2 h-[6px] w-[6px] rounded-full bg-nebel" /><span className="dot3 h-[6px] w-[6px] rounded-full bg-nebel" />
-            </span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/* Action-First: leere Match-Chats starten mit einem Plan statt mit „Hey, wie geht's?" */
-const DRINKS = { coffee: { label: 'Coffee', de: 'Kaffee' }, matcha: { label: 'Matcha', de: 'Matcha' } };
 const FILL = {
   coffee: { title: 'Kaffee', sub: 'Frisch gebrüht' },
   matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F1EEE7', bot: '#5E7158', foam: '#F1EEE7', straw: '#5E7158', ice: true },
@@ -2599,52 +2357,6 @@ const FILL = {
   breakfast: { title: 'Frühstück', sub: 'Frisch aus dem Ofen' },
   route: { title: 'Route', sub: 'Gewinner:in wählt die Strecke' },
 };
-const sundayIdea = (drink) => ({ sport: 'run', title: `Sunday Run + ${(DRINKS[drink] || DRINKS.coffee).label}`, start: nextWeekday(0, 9, 30).getTime(), dur: 90, km: 6 });
-const duelText = (name) => `Revier-Duell, ${name || 'du'}: Wer holt diese Woche mehr Zonen in unserem Viertel? Wer verliert, gibt Kaffee oder Matcha aus.`;
-function DrinkToggle({ value, onChange, text = '', className = '' }) {
-  return (
-    <span role="radiogroup" aria-label="Danach: Kaffee oder Matcha" className={`flex shrink-0 rounded-full bg-sand p-[3px] ${className}`}>
-      {['coffee', 'matcha'].map((k) => (
-        <button key={k} type="button" role="radio" aria-checked={value === k}
-          onClick={(e) => { e.stopPropagation(); if (value === k) return; onChange(k); Scenes.play({ type: 'drink', kind: k, text }); }}
-          className={`tap h-[28px] rounded-full px-2.5 text-f12 font-semibold ${value === k ? 'bg-white text-obsidian shadow-[0_1px_3px_rgba(22,22,24,.12)]' : 'text-grau'}`}>{DRINKS[k].label}</button>
-      ))}
-    </span>
-  );
-}
-function ActionFirst({ id, p }) {
-  const { sendText, proposeSession } = useApp();
-  const [drink, setDrink] = useState('coffee');
-  const last = useRef(0);
-  const once = (kind, fn) => () => { if (Date.now() - last.current < 800) return; last.current = Date.now(); Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind, drink }); fn(); };
-  const name = firstName(p.name) || 'du';
-  const D = DRINKS[drink];
-  const row = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sand text-obsidian';
-  return (
-    <div className="mb-4 px-1">
-      <p className="text-center text-f12 font-semibold uppercase tracking-[0.12em] text-grau">Weniger schreiben. Mehr erleben.</p>
-      <div className="mt-3 flex flex-col gap-2">
-        <div className="card flex items-center gap-2 rounded-[22px] p-3.5">
-          <Press scale={0.97} onClick={once('sunday_run', () => { proposeSession(id, sundayIdea(drink)); Scenes.play({ type: 'drink', kind: drink, text: `Sunday Run + ${D.label} vorgeschlagen` }); })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            <span className={row}>{drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}</span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-f14 font-semibold leading-snug">Sunday Run + {D.label}</span><span className="block truncate text-f12 text-grau">So · 9:30 · 6 km, danach {D.de}</span></span>
-          </Press>
-          <DrinkToggle value={drink} onChange={setDrink} text="Für den Sunday Run" />
-        </div>
-        {[[Swords, 'Revier-Duell herausfordern', 'Wer holt diese Woche mehr Zonen?', once('revier_duel', () => sendText(id, duelText(name)))]].map(([I, t, sub, fn]) => (
-          <Press key={t} scale={0.97} onClick={fn} className="card flex items-center gap-3 rounded-[22px] p-3.5 text-left">
-            <span className={row}><I size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-f14 font-semibold leading-snug">{t}</span><span className="block truncate text-f12 text-grau">{sub}</span></span>
-            <ArrowRight size={16} className="shrink-0 text-nebel" />
-          </Press>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ── Signature-Szenen: Türsteher · Kaffee/Matcha-Füllung (tap to dismiss, reduced motion) ── */
-const Scenes = (() => { const l = new Set(); return { play: (x) => l.forEach((f) => f(x)), on: (f) => { l.add(f); return () => { l.delete(f); }; } }; })();
 let sceneSeq = 0;
 function DrinkFill({ kind = 'coffee', size = 44 }) {
   const reduce = useReducedMotion(); const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -2828,714 +2540,6 @@ function SceneHost() {
     layer,
   );
 }
-
-function Composer({ id, initialTray = false, draft = '' }) {
-  const { profile, sendText, proposeSession, sessions } = useApp();
-  const [text, setText] = useState('');
-  const [tray, setTray] = useState(initialTray);
-  const ta = useRef(null);
-  const p = byId(id);
-  const ideas = useMemo(() => sessionIdeas(profile, p, sessions), [profile, p, sessions]);
-  useEffect(() => { setText(draft || ''); setTray(!!initialTray); }, [id, initialTray, draft]);
-  useEffect(() => { const el = ta.current; if (el) { el.style.height = '0px'; el.style.height = `${Math.min(110, el.scrollHeight)}px`; } }, [text]);
-  const sentAt = useRef(0);
-  const send = () => { const t = text.trim(); if (!t || Date.now() - sentAt.current < 400) return; sentAt.current = Date.now(); sendText(id, t); setText(''); };
-  return (
-    <div className="border-t hair bg-[rgba(251,249,244,.92)] px-3 pt-2">
-      <AnimatePresence initial={false}>
-        {tray && (
-          <motion.div key="tray" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.28, ease: EASE }} className="noscroll -mx-3 mb-2 flex gap-2.5 overflow-x-auto px-3 pb-1">
-            {!ideas.length && <p className="px-1 py-3 text-f14 text-grau">Alle Vorschläge sind schon in deinem Kalender.</p>}
-            {ideas.map((s) => {
-              const S = SPORTS[s.sport] || SPORTS.run; const d = new Date(s.start);
-              return (
-                <Press key={s.title + s.start} scale={0.97} onClick={() => { proposeSession(id, s); setTray(false); }} className="card flex w-[210px] shrink-0 flex-col rounded-[20px] p-3 text-left">
-                  <span className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.08em] text-grau"><S.icon size={12} /> Session vorschlagen</span>
-                  <span className="mt-1 text-f16 font-semibold tracking-[-0.01em]">{WDL[d.getDay()]} · {timeStr(d)}</span>
-                  <span className="truncate text-f14 text-grau">{s.title}</span>
-                </Press>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <div className="flex items-end gap-2">
-        <motion.button type="button" onClick={() => setTray((t) => !t)} aria-expanded={tray} aria-label="Session vorschlagen" animate={{ rotate: tray ? 45 : 0 }} transition={spring}
-          className="mb-[3px] flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[rgba(22,22,24,.07)] text-obsidian">
-          <Plus size={20} />
-        </motion.button>
-        <div className="flex min-h-[44px] flex-1 items-end rounded-[22px] border border-[rgba(22,22,24,.1)] bg-white pl-3.5 pr-1 transition-colors focus-within:border-[rgba(22,22,24,.32)]">
-          <textarea ref={ta} value={text} rows={1} onChange={(e) => setText(e.target.value.slice(0, 600))} placeholder={`Nachricht an ${p.name}`} aria-label="Nachricht"
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
-            className="max-h-[110px] flex-1 resize-none bg-transparent py-[11px] text-f16 leading-[1.3] outline-none" />
-          <Press scale={0.88} onClick={send} disabled={!text.trim()} aria-label="Senden"
-            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-obsidian text-white' : 'bg-[rgba(22,22,24,.08)] text-grau'}`}>
-            <ArrowUp size={18} className="bold" />
-          </Press>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onChat }) {
-  const { data, profile, setTab, markRead, openFriends, openUserActions, friendReqs } = useApp();
-  const body = useRef(null);
-  const ids = useMemo(() => chatIds(data).sort((a, b) => {
-    const la = lastMsg(data.chats[a]), lb = lastMsg(data.chats[b]);
-    return (lb ? lb.ts : chatSince(data, b)) - (la ? la.ts : chatSince(data, a));
-  }), [data]);
-  const hasFriends = ids.some((x) => ((data.friends || {})[x] || {}).status === 'accepted');
-  const last = useRef(chatId); if (open) last.current = chatId; const id = open ? chatId : last.current;
-  useEffect(() => { if (open && id) markRead(id); }, [open, id, data.chats, markRead]);
-  const p = id ? byId(id) : null;
-  const dating = profile.mode === 'dating';
-  return (
-    <Sheet open={open} onClose={onClose} label={p ? `Chat mit ${p.name}` : 'Nachrichten'} bodyRef={body}
-      header={p ? (
-        <div className="flex items-center gap-2 px-3 pb-2">
-          <IconBtn label="Zurück zu allen Nachrichten" onClick={() => onChat(null)} size={36} tone="soft"><ChevronLeft size={19} /></IconBtn>
-          <Avatar src={p.photos[0]} name={p.name} size={36} />
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className="flex items-center gap-1.5 truncate text-f16 font-semibold">{p.name}</p>
-            <p className="flex items-center gap-1 truncate text-f12 text-grau">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>
-          </div>
-          <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={34} tone="soft"><Ellipsis size={18} /></IconBtn>
-          <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
-        </div>
-      ) : (
-        <div className="flex items-center justify-between gap-2 px-4 pb-2">
-          <h2 className="flex-1 text-f28 font-bold tracking-[-0.03em]">Nachrichten</h2>
-          <IconBtn label={friendReqs ? `Freunde finden · ${friendReqs} neue Anfragen` : 'Freunde finden'} onClick={() => openFriends()} size={34} tone="soft" className="relative">
-            <UserPlus size={17} />
-            {friendReqs > 0 && <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-white bg-gold px-1 text-f12 font-bold text-white">{friendReqs}</span>}
-          </IconBtn>
-          <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
-        </div>
-      )}
-      footer={p ? <Composer id={id} initialTray={propose} draft={draft} /> : undefined}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        {p ? (
-          <motion.div key={`c-${id}`} initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
-            <ChatView id={id} bodyRef={body} />
-          </motion.div>
-        ) : (
-          <motion.div key="list" initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
-            {ids.length ? (
-              <>
-                <p className="px-4 pb-2 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{dating ? 'Matches' : 'Trainingspartner'}{hasFriends ? ' & Freund:innen' : ''}</p>
-                <MatchBar ids={ids} onOpen={onChat} />
-                <div className="mt-3 px-2">
-                  {ids.map((cid) => {
-                    const q = byId(cid); const m = lastMsg(data.chats[cid]); const un = isUnread(data, cid);
-                    return (
-                      <button key={cid} type="button" onClick={() => onChat(cid)} className="tap flex w-full items-center gap-3 rounded-[20px] px-2 py-2.5 text-left">
-                        <Avatar src={q.photos[0]} name={q.name} size={52} />
-                        <div className="min-w-0 flex-1 border-b hair pb-2.5">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className={`truncate text-f16 ${un ? 'font-bold' : 'font-semibold'}`}>{q.name}</span>
-                            <span className="shrink-0 text-f12 text-grau">{chatTime(m ? m.ts : chatSince(data, cid))}</span>
-                          </div>
-                          <p className={`mt-0.5 line-clamp-2 text-f14 leading-snug ${un ? 'font-medium text-obsidian' : 'text-grau'}`}>{msgPreview(m, q.name)}</p>
-                        </div>
-                        {un && <span className="h-[10px] w-[10px] shrink-0 rounded-full bg-gold" aria-label="Ungelesen" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <div className="mx-4 mt-6 flex flex-col items-center rounded-[28px] px-6 py-10 text-center card">
-                <ChatGlyph size={34} className="text-nebel" />
-                <p className="serif mt-3 text-f28 leading-[1.05]">Noch keine Matches.</p>
-                <p className="mt-2 text-f14 text-grau">Sobald jemand deinen Rhythmus teilt, könnt ihr hier schreiben und Sessions planen.</p>
-                <Press onClick={() => { onClose(); setTab('matches'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><MetroIcon size={17} /> Profile entdecken</Press>
-                <Press onClick={() => openFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><UserPlus size={16} /> Freunde per @Name finden</Press>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </Sheet>
-  );
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
-   22 · TAB 3 — MATCHES: 4 kuratierte Profile pro Tag, Filter, Rhythmus-Match, Match-Moment
-   ──────────────────────────────────────────────────────────────────────────── */
-const DEFAULT_FILTERS = { radius: 10, sport: 'all', pace: [210, 480] };
-/** Ende der letzten eigenen Aktivität (ms) – Basis für Afterglow & 48-h-Hinweis */
-function lastActivityEnd(acts) {
-  return (acts || []).reduce((m, a) => { const st = +(a && a.start); if (!Number.isFinite(st)) return m; const e = st + Math.max(0, num0(a.min)) * 60000; return e > m ? e : m; }, 0);
-}
-
-/** Sweat-Rank: echte Aktivität (48 h) + Athlete-Index + Pace-Match. Kein Pay-to-Win, kein Boost-Kauf. */
-function sweatOf(p, c, now = Date.now()) {
-  const at = num0(p.activeAt); const age = at > 0 ? now - at : Infinity;
-  const live = age >= 0 && age < 30 * 60000; const fresh = age >= 0 && age < 48 * 3600000;
-  const km = Math.max(0, p.weekKm != null ? num0(p.weekKm) : num0(parseFloat(String(p.weekly || '').replace(',', '.'))));
-  const score = (live ? 15 : 0) + (fresh ? (km > 0 ? 35 : 10) : 0) + Math.min(20, km) + num0(c) * 0.3;
-  return { score: Number.isFinite(score) ? score : 0, live, fresh, km };
-}
-function SweatRow({ p, me, now }) {
-  const c = compat(me, p).score; const s = sweatOf(p, c, now);
-  const chip = 'flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold';
-  return (
-    <div className="mb-4 flex max-h-[30px] flex-wrap gap-1.5 overflow-hidden" aria-label="Sweat-Rank">
-      {s.live && <span className={`${chip} bg-linie text-salbei`}><Zap size={13} /> Live-Energie</span>}
-      {s.fresh && !s.live && <span className={`${chip} bg-linie text-salbei`}>Aktiv in 48 h</span>}
-      {s.km > 0 && <span className={`${chip} tnum bg-sand text-grau`}>{de(s.km)} km/W</span>}
-      <span className={`${chip} tnum bg-sand text-grau`}>{num0(c)} % Match</span>
-    </div>
-  );
-}
-
-function dailyProfiles(profile, data, now = Date.now()) {
-  const key = dayKey(now);
-  const f = { ...DEFAULT_FILTERS, ...(data.filters || {}) };
-  const likes = data.likes || {}, passes = data.passes || {}, matches = data.matches || {}, blocked = data.blocked || {};
-  // Cloud: echte Profile aus Supabase · Demo-Modus: kuratierte Demo-Community
-  const base = CLOUD ? [...PEERS.values()].filter((p) => p.candidate) : POOL;
-  const pool = base.filter((p) => !blocked[p.id] && Array.isArray(p.photos) && p.photos.some(Boolean)) // Matching nur mit mind. 1 Profilfoto
-    .filter((p) => (profile.mode === 'dating' ? p.dating : true)) // Dating-Modus: nur Menschen, die selbst daten
-    .filter((p) => { const m = matches[p.id]; return !m || (m.day === key && m.via !== 'seed'); })
-    .filter((p) => { const l = likes[p.id]; return !l || l.day === key; })
-    .filter((p) => { const s = passes[p.id]; return !s || s.day === key || now - s.at > 3 * 86400000; });
-  const fits = pool.filter((p) => p.dist <= f.radius && (f.sport === 'all' || p.sports.includes(f.sport)) && p.pace >= f.pace[0] && p.pace <= f.pace[1])
-    .map((p) => { const c = compat(profile, p).score; return { p, c, s: sweatOf(p, c, now).score }; })
-    .sort((a, b) => b.s - a.s || b.c - a.c || num0(a.p.dist) - num0(b.p.dist)).map((x) => x.p); // Sweat-Rank statt Pay-to-Win
-  let todays = fits.slice(0, 4);
-  const mutual = fits.find((p) => p.pulseYou) || fits.find((p) => p.likesYou); // Puls zuerst
-  if (mutual && !todays.includes(mutual)) todays = [todays[0], mutual, ...todays.slice(1, 3)].filter(Boolean);
-  const done = (p) => (likes[p.id] && likes[p.id].day === key) || (passes[p.id] && passes[p.id].day === key);
-  return { todays, remaining: todays.filter((p) => !done(p)), total: fits.length, filters: f };
-}
-
-function LikeButton({ onClick, label }) {
-  return (
-    <Press scale={0.86} onClick={onClick} aria-label={label} title={label}
-      className="chrome rim absolute bottom-3.5 right-3.5 z-[2] flex h-[46px] w-[46px] items-center justify-center rounded-full text-obsidian">
-      <Heart size={20} />
-    </Press>
-  );
-}
-function PromptCard({ p, onLike }) {
-  return (
-    <div className="card rim relative rounded-[28px] px-5 pb-6 pt-5">
-      <p className="pr-12 text-f14 font-medium text-grau">{p.q}</p>
-      <p className="serif mt-2 pr-10 text-f28 leading-[1.08]">{p.a}</p>
-      {onLike && <LikeButton onClick={onLike} label="Diesen Prompt liken" />}
-    </div>
-  );
-}
-/** fit: Höhe aus dem Größen-Container (Matches-Scroller), damit das Titelbild nie unter den Aktionsbuttons endet */
-function PhotoBlock({ id, onLike, children, tall = false, fit = false, pos = '50% 30%', name }) {
-  return (
-    <div className={`relative overflow-hidden rounded-[30px] bg-linie shadow-[0_18px_36px_-24px_rgba(22,22,24,.5)] ${fit ? '' : tall ? 'aspect-[4/5]' : 'aspect-[5/6]'}`}
-      style={fit ? { height: 'min(125cqw, max(300px, calc(100cqh - 46px)))' } : undefined}>
-      {id ? <Photo id={id} className="absolute inset-0" pos={pos} /> : (
-        <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(150deg,#DFD9CD,#DFD9CD)' }}><span className="serif text-f40 text-grau/70">{initials(name)}</span></div>
-      )}
-      {children}
-      {onLike && <LikeButton onClick={onLike} label="Dieses Foto liken" />}
-    </div>
-  );
-}
-/** Hinge-artiger Profil-Flow: Fotos, Prompts, verifizierte Daten */
-function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false }) {
-  const prompts = p.prompts.filter((x) => mode === 'dating' || !(x.dating || isDatingQ(x.q)));
-  const c = preview ? null : compat(me, p);
-  const shared = p.sports.filter((s) => (me.sports || []).includes(s));
-  const like = (item) => (onLike ? () => onLike(item) : undefined);
-  const blocks = [
-    <PhotoBlock key="h" id={p.photos[0]} name={p.name} tall fit={fit} onLike={like({ kind: 'photo', id: p.photos[0] })}>
-      <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(22,22,24,0) 45%,rgba(22,22,24,.75) 100%)' }} />
-      {c && <span className="absolute left-3.5 top-3.5 flex h-[30px] items-center gap-1.5 rounded-full bg-white/95 px-3 text-f12 font-semibold shadow-[0_6px_16px_-8px_rgba(22,22,24,.5)]"><Activity size={13} /> {c.score} % Rhythmus-Match</span>}
-      {onMore && <button type="button" onClick={onMore} aria-label={`Optionen für ${p.name}: melden oder blockieren`} className="glass-ph tap absolute right-3.5 top-3.5 z-[2] flex h-[32px] w-[32px] items-center justify-center rounded-full"><Ellipsis size={18} /></button>}
-      <div className="glass-ph absolute bottom-3.5 left-3.5 right-[70px] rounded-[22px] px-3.5 py-3">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate text-f28 font-semibold leading-none tracking-[-0.02em]">{p.name}{p.age ? `, ${p.age}` : ''}</span>
-          
-        </div>
-        <p className="mt-1 truncate text-f14 text-white/80">{p.label}{p.dist != null ? ` · ${fmtDist(p.dist)} entfernt` : p.city ? ` · ${p.city}` : ''}</p>
-        {c && <p className="mt-1.5 flex items-center gap-1.5 text-f12 font-medium"><Activity size={12} className="shrink-0" /><span className="truncate">{sharedLine(me, p)}</span></p>}
-      </div>
-    </PhotoBlock>,
-  ];
-  if (prompts[0]) blocks.push(<PromptCard key="p0" p={prompts[0]} onLike={like({ kind: 'prompt', p: prompts[0] })} />);
-  blocks.push(
-    <div key="st" className="card rim rounded-[26px] px-4 py-3.5">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-f12 font-semibold text-grau"><Activity size={14} /> {p.watch === null ? 'Selbst angegeben' : 'Aus Apple Health gelesen'}</span>
-        <span className="text-f12 text-grau">letzte 4 Wochen</span>
-      </div>
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {[['Woche', p.weekly], ['Ø-Pace', `${paceStr(p.pace)} /km`], ['Ziel', p.goal]].map(([k, v]) => (
-          <div key={k} className="min-w-0"><span className="block text-f12 text-grau">{k}</span><span className="tnum block text-f14 font-semibold leading-tight [overflow-wrap:anywhere]">{v}</span></div>
-        ))}
-      </div>
-    </div>,
-  );
-  if (p.photos[1]) blocks.push(<PhotoBlock key="ph1" id={p.photos[1]} onLike={like({ kind: 'photo', id: p.photos[1] })} />);
-  if (prompts[1]) blocks.push(<PromptCard key="p1" p={prompts[1]} onLike={like({ kind: 'prompt', p: prompts[1] })} />);
-  blocks.push(
-    <div key="b" className="flex flex-wrap gap-2 px-1">
-      {p.basics.map(([I, t]) => <span key={t} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3 text-f14 text-graphit"><I size={14} /> {t}</span>)}
-      {p.sports.map((s) => (
-        <span key={s} className={`flex h-[34px] items-center gap-1.5 rounded-full px-3 text-f14 ${shared.includes(s) && !preview ? 'ink font-semibold' : 'card text-graphit'}`}>{shared.includes(s) && !preview && <Sparkles size={12} />}{SPORTS[s].label}</span>
-      ))}
-    </div>,
-  );
-  if (p.photos[2]) blocks.push(<PhotoBlock key="ph2" id={p.photos[2]} onLike={like({ kind: 'photo', id: p.photos[2] })} />);
-  if (prompts[2]) blocks.push(<PromptCard key="p2" p={prompts[2]} onLike={like({ kind: 'prompt', p: prompts[2] })} />);
-  return (
-    <div className="flex flex-col gap-3.5">
-      {blocks.map((b, i) => <motion.div key={b.key} initial={{ opacity: 0, y: 22 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.12 }} transition={{ duration: 0.7, ease: EASE, delay: i < 2 ? i * 0.08 : 0 }}>{b}</motion.div>)}
-    </div>
-  );
-}
-
-function CommentSheet({ ctx, onClose, onSend, dating }) {
-  const last = useRef(ctx); if (ctx) last.current = ctx; const c = ctx || last.current;
-  const [text, setText] = useState('');
-  useEffect(() => { if (ctx) setText(''); }, [ctx]);
-  return (
-    <Sheet open={!!ctx} onClose={onClose} size="auto" title={c ? `${dating ? 'Like' : 'Anfrage'} an ${c.profile.name}` : ''}
-      left={c ? <Avatar src={c.profile.photos[0]} name={c.profile.name} size={32} /> : null}>
-      {c && (
-        <form className="px-4" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
-          {c.kind === 'prompt' ? (
-            <div className="card rounded-[22px] px-4 py-3.5"><p className="text-f12 text-grau">{c.p.q}</p><p className="serif mt-1 text-f20 leading-[1.1]">{c.p.a}</p></div>
-          ) : (
-            <div className="relative h-[150px] overflow-hidden rounded-[22px] bg-linie"><Photo id={c.id} className="absolute inset-0" pos="50% 30%" /></div>
-          )}
-          <div className="noscroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
-            {(c.kind === 'prompt' ? ['Erzähl mir mehr!', 'Klingt nach meinem Sonntag.', 'Wann ist der nächste Lauf?'] : ['Wo ist das?', 'Starkes Bild!', 'Lust auf eine Session?']).map((q) => <Chip key={q} small onClick={() => setText(q)}>{q}</Chip>)}
-          </div>
-          <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 300))} rows={2} aria-label="Kommentar" placeholder="Kommentar hinzufügen (optional)" className="field mt-3" />
-          <Press type="submit" className="ink mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
-            {dating ? <Heart size={17} /> : <Send size={17} />} {text.trim() ? 'Mit Kommentar senden' : dating ? 'Like senden' : 'Anfrage senden'}
-          </Press>
-        </form>
-      )}
-    </Sheet>
-  );
-}
-
-function FilterSheet({ open, onClose }) {
-  const { data, setData, profile } = useApp();
-  const f = { ...DEFAULT_FILTERS, ...(data.filters || {}) };
-  const set = (patch) => setData((d) => ({ ...d, filters: { ...DEFAULT_FILTERS, ...(d.filters || {}), ...patch } }));
-  const { total } = dailyProfiles(profile, data);
-  return (
-    <Sheet open={open} onClose={onClose} size="auto" title="Filter" subtitle={`${total} ${total === 1 ? 'Profil passt' : 'Profile passen'}`}
-      right={<button type="button" onClick={() => setData((d) => ({ ...d, filters: null }))} className="tap px-2 text-f14 font-semibold text-gold">Zurücksetzen</button>}>
-      <div className="flex flex-col gap-3 px-4">
-        <div className="card rounded-[22px] p-4">
-          <div className="flex items-baseline justify-between"><span className="text-f14 font-semibold text-grau">Umkreis</span><span className="tnum text-f16 font-semibold">{f.radius} km</span></div>
-          <Slider value={f.radius} min={1} max={25} step={1} onChange={(v) => set({ radius: v })} label="Umkreis" valueText={`${f.radius} Kilometer`} />
-        </div>
-        <div className="card rounded-[22px] p-4">
-          <p className="mb-2.5 text-f14 font-semibold text-grau">Sportart</p>
-          <div className="flex flex-wrap gap-2">
-            <Chip small active={f.sport === 'all'} onClick={() => set({ sport: 'all' })}>Alle</Chip>
-            {SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k })}>{SPORTS[k].short}</Chip>)}
-          </div>
-        </div>
-        <div className="card rounded-[22px] p-4">
-          <div className="flex items-baseline justify-between"><span className="text-f14 font-semibold text-grau">Pace</span><span className="tnum text-f16 font-semibold">{paceStr(f.pace[0])} – {paceStr(f.pace[1])} /km</span></div>
-          <RangeSlider lo={f.pace[0]} hi={f.pace[1]} min={210} max={480} step={5} label="Pace" fmt={(v) => `${paceStr(v)} pro Kilometer`} onChange={(v) => set({ pace: v })} />
-          <div className="flex justify-between text-f12 text-grau"><span>3:30</span><span>8:00</span></div>
-        </div>
-        <Press onClick={onClose} className="ink mt-1 flex h-[52px] w-full items-center justify-center rounded-full text-f16 font-semibold">{total ? `${Math.min(4, total)} Profile für heute zeigen` : 'Fertig'}</Press>
-      </div>
-    </Sheet>
-  );
-}
-
-/** Match-Moment: zwei geneigte Porträtkarten im weißen Glasrahmen, verbunden durch eine feine Rhythmus-Welle. */
-function MatchCard({ src, name, side }) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.span className="relative block rounded-[28px] bg-white/80 p-[5px] shadow-[0_30px_50px_-24px_rgba(22,22,24,.55),0_2px_8px_rgba(22,22,24,.08)] ring-1 ring-white"
-      initial={{ x: side * 130, opacity: 0, rotate: side * 12 }} animate={{ x: 0, opacity: 1, rotate: side * 6 }} transition={reduce ? { duration: 0 } : { duration: 0.95, ease: EASE, delay: 0.1 }}>
-      <span className="relative block h-[172px] w-[126px] overflow-hidden rounded-[23px] bg-linie">
-        {src ? <Photo id={src} className="absolute inset-0" pos="50% 30%" eager /> : (
-          <span className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(150deg,#DFD9CD,#DFD9CD)' }}><span className="serif text-f40 text-grau/70">{initials(name)}</span></span>
-        )}
-      </span>
-    </motion.span>
-  );
-}
-function MatchOverlay({ p, onAction, onClose }) {
-  const { profile } = useApp();
-  const layer = useContext(LayerCtx);
-  const reduce = useReducedMotion();
-  const [drink, setDrink] = useState('coffee');
-  useEffect(() => { if (!p) return undefined; setDrink('coffee'); const t = setTimeout(() => Haptics.success(), reduce ? 0 : 1500); return () => clearTimeout(t); }, [p, reduce]);
-  if (!layer) return null;
-  const c = p ? compat(profile, p) : null;
-  const d = (v) => (reduce ? 0 : v);
-  const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sand text-obsidian';
-  return createPortal(
-    <AnimatePresence>
-      {p && (
-        <motion.div key="mo" role="dialog" aria-modal="true" aria-label="Rhythmus-Match" className="ambient pointer-events-auto absolute inset-0 z-[90] flex flex-col items-center justify-center overflow-y-auto px-7 text-center"
-          style={{ paddingTop: 'var(--top)', paddingBottom: 'calc(var(--bot) + 8px)' }}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
-          <motion.span aria-hidden className="pointer-events-none absolute left-1/2 top-[30%] -ml-[170px] -mt-[170px] h-[340px] w-[340px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(241,238,231,.5), rgba(223,217,205,0) 66%)' }}
-            initial={{ opacity: 0, scale: reduce ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: d(1.0), duration: d(0.8), ease: EASE }} />
-          <div className="relative flex shrink-0 items-center justify-center gap-[38px]">
-            <svg aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-[1] -ml-[170px] -mt-[22px]" width="340" height="44" viewBox="0 0 340 44" fill="none">
-              <motion.path d="M2 22 C 30 10, 50 34, 78 22 S 126 10, 146 22 L 156 22 L 162 9 L 170 37 L 177 4 L 184 33 L 190 22 L 196 22 C 216 10, 238 34, 262 22 S 310 10, 338 22"
-                stroke="#5E7158" strokeOpacity=".85" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"
-                initial={{ pathLength: reduce ? 1 : 0, opacity: reduce ? 1 : 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ delay: d(0.6), duration: d(0.95), ease: EASE }} />
-            </svg>
-            <MatchCard src={profile.photos[0]} name={profile.name} side={-1} />
-            <MatchCard src={p.photos[0]} name={p.name} side={1} />
-          </div>
-          <motion.p className="tnum mt-8 text-f12 font-semibold uppercase tracking-[0.14em] text-salbei" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.15) }}>{c.score} % · {sharedLine(profile, p)}</motion.p>
-          <motion.h3 className="serif mt-2 text-f40 leading-none" initial={{ opacity: 0, y: reduce ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(1.2), duration: 0.7, ease: EASE }}>Rhythmus-Match.</motion.h3>
-          <motion.p className="mt-2.5 text-f14 leading-snug text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.35) }}>Du und {firstName(p.name) || p.name} habt euch gegenseitig ausgewählt.</motion.p>
-          <motion.div className="mt-6 flex w-full flex-col gap-2" initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(1.8), duration: 0.5, ease: EASE }}>
-            <div className="card flex items-center gap-2 rounded-[22px] p-3">
-              <Press scale={0.97} onClick={() => onAction('sunday_run', drink)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <span className={icon}>{drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}</span>
-                <span className="min-w-0 truncate text-f14 font-semibold">Sunday Run + {DRINKS[drink].label}</span>
-              </Press>
-              <DrinkToggle value={drink} onChange={setDrink} text="Für den Sunday Run" />
-            </div>
-            {[[Swords, 'Revier-Duell herausfordern', 'revier_duel']].map(([I, t, k]) => (
-              <Press key={k} scale={0.97} onClick={() => onAction(k)} className="card flex items-center gap-3 rounded-[22px] p-3 text-left">
-                <span className={icon}><I size={18} /></span>
-                <span className="min-w-0 flex-1 truncate text-f14 font-semibold">{t}</span>
-                <ArrowRight size={16} className="shrink-0 text-nebel" />
-              </Press>
-            ))}
-            <button type="button" onClick={onClose} className="tap mt-1 h-[42px] w-full text-center text-f14 font-semibold text-grau">Weiter entdecken</button>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>,
-    layer,
-  );
-}
-
-function EmptyDay({ total, onFilters, onFriends }) {
-  const now = useNow(1000);
-  const ms = Math.max(0, next8().getTime() - now);
-  const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
-  return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }} className="card rim mt-4 flex flex-col items-center rounded-[32px] px-6 py-10 text-center">
-      <MetronomeA size={64} swing={1} />
-      {total ? (
-        <>
-          <p className="serif mt-6 text-f28 leading-[1.05]">Dein Rhythmus für heute ist komplett.</p>
-          <p className="mt-3 text-f14 leading-relaxed text-grau">Neue Profile um 08:00 Uhr – kuratiert nach Pace, Zielen und Sportarten.</p>
-          <div className="mt-6 flex items-end gap-1.5" aria-label={`Noch ${h} Stunden, ${m} Minuten`}>
-            {[[h, 'Std.'], [m, 'Min.'], [s, 'Sek.']].map(([v, l], i) => (
-              <React.Fragment key={l}>
-                {i > 0 && <span className="pb-6 text-f28 font-light text-grau">:</span>}
-                <span className="flex flex-col items-center"><span className="tnum flex h-[58px] w-[62px] items-center justify-center rounded-[18px] bg-sand text-f28 font-semibold tracking-[-0.02em]">{pad2(v)}</span><span className="mt-1.5 text-f12 font-medium text-grau">{l}</span></span>
-              </React.Fragment>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="serif mt-6 text-f28 leading-[1.05]">{CLOUD ? 'Noch niemand in deinem Rhythmus.' : 'Keine Profile für diese Filter.'}</p>
-          <p className="mt-3 text-f14 leading-relaxed text-grau">{CLOUD ? 'Erweitere Umkreis oder Pace-Bereich – oder lade Freund:innen per @Name ein. Neue Profile erscheinen hier automatisch.' : `Erweitere Umkreis oder Pace-Bereich – ${APP_NAME} kuratiert dann sofort neu.`}</p>
-          <Press onClick={onFilters} className="ink mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><SlidersHorizontal size={16} /> Filter anpassen</Press>
-          {CLOUD && onFriends && <Press onClick={() => onFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><UserPlus size={16} /> Freunde finden</Press>}
-        </>
-      )}
-    </motion.div>
-  );
-}
-const PULS_ON = false;
-function FeedInfo({ stale, onClose }) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.div role="dialog" aria-label="So funktioniert der Feed" initial={{ opacity: 0, y: reduce ? 0 : -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}
-      className="card rim relative mt-3 rounded-[22px] p-4 pr-11 text-f14 leading-snug text-graphit">
-      <button type="button" onClick={onClose} aria-label="Schließen" className="tap absolute right-2 top-2 h-8 w-8 rounded-full text-nebel"><X size={15} className="mx-auto" /></button>
-      <p className="flex items-center gap-1.5 font-semibold"><Footprints size={14} /> Kein Pay-to-Win</p>
-      <p className="mt-0.5 text-grau">{stale ? 'Dein letztes Training ist über 48 h her. ' : ''}Der Feed sortiert nach echter Bewegung. Geh 15 Min raus, um wieder nach oben zu steigen.</p>
-      {PULS_ON && <p className="mt-3 flex items-center gap-1.5 font-semibold"><Zap size={14} /> Puls mit Scout-XP</p>}
-      {PULS_ON && <p className="mt-0.5 text-grau">Ein Puls setzt dich in den Anfragen nach oben – der Preis hängt von Aktivität & Rang des Profils ab, nicht von Likes.</p>}
-      <p className="mt-3 flex items-center gap-1.5 font-semibold"><Heart size={14} /> Connect</p>
-      <p className="mt-0.5 text-grau">Ein Like pro Profil. Wenn ihr euch beide wollt, öffnet sich der Chat.</p>
-    </motion.div>
-  );
-}
-
-function MatchesTab({ active }) {
-  const { profile, data, daily, like, pass, focusId, clearFocus, openUserActions, openFriends, openLive, setTab, setProfile, notify } = useApp();
-  const [filters, setFilters] = useState(false);
-  const [info, setInfo] = useState(false);
-  const [unlockOpen, setUnlockOpen] = useState(false);
-  const actList = data && data.activities;
-  const lastEnd = useMemo(() => lastActivityEnd(actList), [actList]);
-  const [now, setNow] = useState(() => Date.now());
-  const since = now - lastEnd;
-  const glow = lastEnd > 0 && since > -3600000 && since < 30 * 60000; // Afterglow: 30 Min nach dem Training
-  const stale = !lastEnd || since > 48 * 3600000;
-  useEffect(() => {
-    if (!active) return undefined;
-    setNow(Date.now());
-    if (!glow) return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [active, glow, lastEnd]);
-  const left = clamp(30 * 60000 - Math.max(0, since), 0, 30 * 60000);
-  const glowClock = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-  const [comment, setComment] = useState(null);
-  const [dir, setDir] = useState('skip');
-  const [burst, setBurst] = useState(0);
-  const scroller = useRef(null);
-  const { todays, remaining } = daily;
-  const [focus, setFocus] = useState(null);
-  useEffect(() => {
-    if (!focusId) return;
-    if (remaining.some((p) => p.id === focusId)) setFocus(focusId);
-    clearFocus();
-    if (scroller.current) scroller.current.scrollTop = 0;
-  }, [focusId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const current = remaining.find((p) => p.id === focus) || remaining[0] || null;
-  const idx = current ? todays.findIndex((p) => p.id === current.id) : todays.length;
-  const dating = profile.mode === 'dating';
-  const locked = !(profile.photos || []).some(Boolean) || (profile.prompts || []).filter((x) => x && typeof x.a === 'string' && x.a.trim().length >= 3).length < 2; // Freischalt-Card sichtbar
-  const wasLocked = useRef(locked);
-  useEffect(() => { if (wasLocked.current && !locked) Analytics.track(EV.MATCHES_UNLOCKED, { mode: dating ? 'dating' : 'sport' }); wasLocked.current = locked; }, [locked]); // eslint-disable-line react-hooks/exhaustive-deps
-  const toggleMode = () => { const m = dating ? 'sport' : 'dating'; setProfile({ mode: m }); Haptics.tap(); notify(m === 'dating' ? 'Modus: Sport & Dating' : 'Modus: Nur Sport', Users); };
-  const after = (d) => { setDir(d); setFocus(null); requestAnimationFrame(() => scroller.current && scroller.current.scrollTo({ top: 0, behavior: 'smooth' })); };
-  const doLike = (p, note, ctx) => { setBurst((b) => b + 1); like(p, note, ctx); after('like'); };
-  const doPass = (p) => { Haptics.tap(); pass(p); after('skip'); };
-  return (
-    <>
-      <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 300px)' }}>
-        <div className="flex items-end justify-between gap-3 px-1">
-          <div className="min-w-0">
-            <div className="mb-1.5 flex min-w-0 items-center gap-2 text-f14 font-medium text-grau">
-              <Press scale={0.95} onClick={toggleMode} aria-label={`Modus wechseln – aktuell ${dating ? 'Sport & Dating' : 'Nur Sport'}`} className="card rim flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold text-graphit">{dating ? 'Sport & Dating' : 'Nur Sport'} ⇄</Press>
-              {glow ? <span className="truncate font-semibold text-salbei">Live-Energie</span> : todays.length > 0 && !locked ? <span className="tnum truncate">{Math.min(idx + 1, todays.length)} von {todays.length}</span> : null}
-            </div>
-            <h1 className="truncate text-f40 font-bold leading-[1.05] tracking-[-0.035em]">{dating ? 'Matches' : 'Trainingspartner'}</h1>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 pb-0.5"><IconBtn label="So funktioniert der Feed" onClick={() => setInfo((o) => !o)} tone="card"><Info size={18} /></IconBtn><IconBtn label="Filter" onClick={() => setFilters(true)} tone="card"><SlidersHorizontal size={18} /></IconBtn></div>
-        </div>
-        <AnimatePresence>{info && <FeedInfo key="info" stale={stale} onClose={() => setInfo(false)} />}</AnimatePresence>
-        {locked && <MatchTeaser count={todays.length} onOpen={() => setUnlockOpen(true)} />}
-        <div className="mt-4">
-          <AnimatePresence mode="wait" custom={dir} initial={false}>
-            {locked ? null : current ? (
-              <motion.div key={current.id} custom={dir}
-                variants={{ enter: { opacity: 0, y: 36, scale: 0.98 }, center: { opacity: 1, y: 0, scale: 1 }, exit: (d) => (d === 'like' ? { opacity: 0, y: -46, scale: 1.02 } : { opacity: 0, x: -80, rotate: -2 }) }}
-                initial="enter" animate="center" exit="exit" transition={{ duration: 0.45, ease: EASE }}>
-                <div className="relative">
-                  <SweatRow p={current} me={profile} now={now} />
-                  <ProfileFlow p={current} me={profile} mode={profile.mode} fit onLike={(c) => setComment({ ...c, profile: current })} onMore={() => openUserActions(current)} />
-                </div>
-              </motion.div>
-            ) : (
-              <EmptyDay key="empty" total={todays.length} onFilters={() => setFilters(true)} onFriends={openFriends} />
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-      <AnimatePresence>
-        {burst > 0 && active && (
-          <motion.div key={burst} className="pointer-events-none absolute inset-0 z-[55] flex items-center justify-center" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.8, delay: 0.25 }}>
-            <Shockwave3D />
-            <motion.span initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: [0.3, 1.2, 1.05], opacity: [0, 1, 1] }} transition={{ duration: 0.5, ease: EASE }}
-              className="chrome rim flex h-[108px] w-[108px] items-center justify-center rounded-full"><Heart size={44} className="fill-obsidian text-obsidian" /></motion.span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {!current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: 'calc(var(--bot) + 96px)', background: 'linear-gradient(rgba(251,249,244,0), rgba(251,249,244,.96) 28px, #FBF9F4)' }} />}
-      {current && !locked && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[49]" style={{ height: `calc(var(--bot) + 182px)`, background: 'linear-gradient(rgba(251,249,244,0), rgba(251,249,244,.97) 30px, #FBF9F4 44px)' }} />}
-      {current && !locked && (
-        <div className="pointer-events-none absolute inset-x-0 z-[50] flex items-center justify-between px-6" style={{ bottom: 'calc(var(--bot) + 88px)' }}>
-          <Press scale={0.88} onClick={() => doPass(current)} aria-label={`${current.name} überspringen`} className="card rim pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full"><X size={24} /></Press>
-          <Press scale={0.94} onClick={() => doLike(current)} className="ink pointer-events-auto flex h-[60px] items-center gap-2 rounded-full px-7 text-f16 font-semibold tracking-[0.06em]">
-            {dating ? <>CONNECT <Heart size={18} /></> : <>TRAINIEREN <MetroIcon size={18} /></>}
-          </Press>
-        </div>
-      )}
-      <Sheet open={unlockOpen && locked} onClose={() => setUnlockOpen(false)} title="Matches freischalten" subtitle="1 Foto + 2 kurze Antworten">
-        <div className="px-4 pb-4"><UnlockCard /></div>
-      </Sheet>
-      <FilterSheet open={filters} onClose={() => setFilters(false)} />
-      <CommentSheet ctx={comment} dating={dating} onClose={() => setComment(null)} onSend={(text) => { const c = comment; setComment(null); doLike(c.profile, text, c); }} />
-    </>
-  );
-}
-
-function PersonRow({ p, children, onOpen }) {
-  return (
-    <div className="flex items-center gap-3 px-4 py-2.5">
-      <button type="button" onClick={onOpen} disabled={!onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <Avatar src={p.photos[0]} name={p.name} size={46} />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 truncate text-f16 font-semibold">{p.name}</span>
-          <span className="block truncate text-f12 text-grau">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
-        </span>
-      </button>
-      {children}
-    </div>
-  );
-}
-
-/** „Freunde finden“: Live-Suche nach @username oder Name, Anfragen, Freundesliste, eigener Pass. */
-function FriendsSheet({ open, query = '', onClose }) {
-  const { uid, profile, data, requestFriend, respondFriend, openChat, openUserActions, notify } = useApp();
-  const [q, setQ] = useState('');
-  const [res, setRes] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [pass, setPass] = useState(false);
-  useEffect(() => { if (open) { setQ(query || ''); setPass(false); } }, [open, query]);
-  const blocked = data.blocked || {};
-  useEffect(() => {
-    const t = q.trim();
-    if (t.replace(/^@/, '').length < 2) { setRes(null); setBusy(false); return undefined; }
-    let off = false; setBusy(true);
-    const tm = setTimeout(() => {
-      ds.searchProfiles(uid, t, profile)
-        .then((list) => { if (!off) { setRes(list.filter((p) => p.id !== uid)); setBusy(false); } })
-        .catch(() => { if (!off) { setRes([]); setBusy(false); } });
-    }, 250);
-    return () => { off = true; clearTimeout(tm); };
-  }, [q, uid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const friends = data.friends || {};
-  const ids = (pred) => Object.keys(friends).filter((id) => pred(friends[id]) && !blocked[id] && byId(id));
-  const incoming = ids((f) => f.status === 'pending' && f.dir === 'in');
-  const accepted = ids((f) => f.status === 'accepted');
-  const chatWith = (id) => { onClose(); setTimeout(() => openChat(id), 260); };
-  const action = (p) => {
-    const f = friends[p.id];
-    if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Send size={14} /> Chat</Press>;
-    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>;
-    if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(22,22,24,.06)] px-3.5 text-f14 font-semibold text-grau"><Clock size={13} /> Angefragt</span>;
-    return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><UserPlus size={14} /> Adden</Press>;
-  };
-  const more = (p) => <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={32} tone="soft"><Ellipsis size={17} /></IconBtn>;
-  const list = (res || []).filter((p) => !blocked[p.id]);
-  return (
-    <Sheet open={open} onClose={onClose} title="Freunde finden" subtitle="Per @Benutzername oder Name">
-      <div className="px-4">
-        <div className="chrome rim searchbox flex h-[46px] items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
-          <Search size={17} className="shrink-0 text-grau" />
-          <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="@benutzername oder Name" aria-label="Personen suchen" enterKeyHint="search"
-            autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" />
-          {busy ? <Loader2 size={16} className="spin mr-2.5 shrink-0 text-nebel" /> : q && <button type="button" onClick={() => setQ('')} aria-label="Suche leeren" className="tap flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-grau"><X size={16} /></button>}
-        </div>
-      </div>
-      {res !== null ? (
-        <div className="card mx-4 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
-          {list.map((p) => <PersonRow key={p.id} p={p}>{action(p)}{more(p)}</PersonRow>)}
-          {!list.length && !busy && <p className="px-4 py-6 text-center text-f14 text-grau">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
-          {!list.length && busy && <div className="flex items-center gap-3 px-4 py-3"><Skeleton className="h-[46px] w-[46px] rounded-full" /><Skeleton className="h-[14px] w-[50%] rounded-full" /></div>}
-        </div>
-      ) : (
-        <>
-          {incoming.length > 0 && (
-            <section className="mt-5">
-              <p className="mb-2 flex items-center gap-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Anfragen <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-f12 font-bold text-white">{incoming.length}</span></p>
-              <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
-                {incoming.map((id) => {
-                  const p = byId(id);
-                  return (
-                    <PersonRow key={id} p={p}>
-                      <Press onClick={() => respondFriend(id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>
-                      <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-f14 font-semibold text-grau">Ablehnen</Press>
-                    </PersonRow>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-          <section className="mt-5">
-            <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Deine Freund:innen{accepted.length ? ` · ${accepted.length}` : ''}</p>
-            <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
-              {accepted.map((id) => { const p = byId(id); return <PersonRow key={id} p={p} onOpen={() => chatWith(id)}>{action(p)}{more(p)}</PersonRow>; })}
-              {!accepted.length && <p className="px-4 py-5 text-f14 leading-snug text-grau">Noch keine Freund:innen. Suche nach einem @Namen oder teile deinen Pass – angenommene Freund:innen erscheinen sofort in deinen Chats.</p>}
-            </div>
-          </section>
-          <section className="mt-5 px-4">
-            {profile.username ? (
-              <>
-                <div className="flex gap-2.5">
-                  <Press onClick={() => shareProfile(profile, notify)} className="ink flex h-[48px] flex-1 items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Share size={16} /> @{profile.username} teilen</Press>
-                  <Press onClick={() => setPass((v) => !v)} aria-expanded={pass} className="card flex h-[48px] items-center justify-center gap-2 rounded-full px-4 text-f14 font-semibold"><QrCode size={16} /> Pass</Press>
-                </div>
-                <AnimatePresence initial={false}>
-                  {pass && <motion.div key="pass" className="mt-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35, ease: EASE }}><AddPass profile={profile} /></motion.div>}
-                </AnimatePresence>
-              </>
-            ) : <p className="px-1 text-f14 text-grau">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
-          </section>
-        </>
-      )}
-    </Sheet>
-  );
-}
-
-const REPORT_REASONS = [
-  { id: 'fake', label: 'Fake-Profil', sub: 'Gibt sich als jemand anderes aus', icon: UserRound },
-  { id: 'spam', label: 'Spam', sub: 'Werbung, Links oder Massennachrichten', icon: Mail },
-  { id: 'abuse', label: 'Unangemessenes Verhalten', sub: 'Belästigung, Beleidigung oder anstößige Inhalte', icon: Flag },
-];
-/** iOS-Aktionsmenü „•••“ für fremde Profile: Melden (→ reports) und Blockieren (→ blocks). */
-function UserActionsSheet({ target, onClose }) {
-  const { reportUser, blockUser } = useApp();
-  const last = useRef(target); if (target) last.current = target; const p = target || last.current;
-  const [view, setView] = useState('menu');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { if (target) { setView('menu'); setBusy(false); } }, [target]);
-  if (!p) return <Sheet open={false} onClose={onClose} />;
-  const report = async (reason) => { setBusy(true); const ok = await reportUser(p, reason); setBusy(false); if (ok) setView('reported'); };
-  const block = async () => { setBusy(true); const ok = await blockUser(p); setBusy(false); if (ok) onClose(); };
-  const title = { menu: p.name, report: `${p.name} melden`, block: `${p.name} blockieren?`, reported: 'Danke für deine Meldung' }[view];
-  return (
-    <Sheet open={!!target} onClose={onClose} size="auto" title={title} subtitle={view === 'menu' && p.username ? `@${p.username}` : undefined}
-      left={<Avatar src={p.photos[0]} name={p.name} size={32} />}>
-      <div className="px-4">
-        {view === 'menu' && (
-          <>
-            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
-              <SettingRow icon={Flag} title="Nutzer melden" sub="Fake-Profil, Spam oder unangemessenes Verhalten" onClick={() => setView('report')} />
-              <SettingRow icon={Ban} title="Nutzer blockieren" sub="Verschwindet überall: Matches, Suche, Karte, Chat" danger onClick={() => setView('block')} />
-            </div>
-            <Press onClick={onClose} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
-          </>
-        )}
-        {view === 'report' && (
-          <>
-            <p className="mb-3 px-1 text-f14 leading-snug text-grau">Warum meldest du dieses Profil? Meldungen sind anonym und werden innerhalb von 24 Stunden geprüft.</p>
-            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
-              {REPORT_REASONS.map((r) => <SettingRow key={r.id} icon={r.icon} title={r.label} sub={r.sub} onClick={busy ? undefined : () => report(r.id)} />)}
-            </div>
-            <Press onClick={() => setView('menu')} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={17} className="spin" /> : 'Zurück'}</Press>
-          </>
-        )}
-        {view === 'reported' && (
-          <>
-            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">Wir prüfen die Meldung innerhalb von 24 Stunden und entfernen Inhalte, die gegen unsere Richtlinien verstoßen. Möchtest du {p.name} zusätzlich blockieren?</p>
-            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Auch blockieren</>}</Press>
-            <Press onClick={onClose} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press>
-          </>
-        )}
-        {view === 'block' && (
-          <>
-            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Matches, Suche, Karte und Chats. Die Person wird nicht benachrichtigt.</p>
-            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Blockieren</>}</Press>
-            <Press onClick={() => setView('menu')} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
-          </>
-        )}
-      </div>
-    </Sheet>
-  );
-}
 /* ── Signature-Bausteine: Liquid-Glass-Tilt, Zahlen-Roller, Hold-to-Kudos, Rhythmus-Signatur, Pass-Stempel, Story-Card ─────────────── */
 /** Lichtreflex + max. ±3° Tilt über CSS-Variablen (--mx/--my/--rx/--ry) – 0 React-Re-Renders bei Pointer-Move */
 function GlassTiltCard({ children, className = '', touch = 'pan-y' }) {
@@ -3574,54 +2578,6 @@ const hexPolygon = (q, r) => {
 
 /* Gym-PRs: geschätztes 1RM (Epley) */
 const PR_LIFTS = ['Bankdrücken', 'Kniebeuge', 'Kreuzheben', 'Schulterdrücken', 'Klimmzüge', 'Rudern'];
-/* Freischalt-Card: Foto + 2 Prompts erst im Matching – Aufwand ist der Türsteher */
-function UnlockCard({ className = '' }) {
-  const { uid, profile, setProfile, notify } = useApp();
-  const dating = profile.mode === 'dating';
-  const input = useRef(null); const [busy, setBusy] = useState(false);
-  const hasPhoto = (profile.photos || []).some(Boolean);
-  const done = (profile.prompts || []).filter((x) => x && typeof x.a === 'string' && x.a.trim().length >= 3);
-  const [prompts, setPrompts] = useState(() => {
-    const base = done.slice(0, 2).map((x) => ({ q: x.q, a: x.a }));
-    const defs = (dating ? [PROMPTS[8], PROMPTS[9], PROMPTS[0]] : [PROMPTS[0], PROMPTS[7], PROMPTS[1]]).map((x) => x.q);
-    defs.forEach((q) => { if (base.length < 2 && !base.some((b) => b.q === q)) base.push({ q, a: '' }); });
-    return base;
-  });
-  const [err, setErr] = useState('');
-  if (hasPhoto && done.length >= 2) return null;
-  const onFile = async (e) => {
-    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f || busy) return;
-    setBusy(true);
-    try { const url = await uploadProfilePhoto(f, uid); setProfile({ photos: [url] }); Analytics.track(EV.PHOTO_UPLOADED, { where: 'unlock' }); notify('Foto gespeichert', CircleCheck); } catch (x) { notify(photoErr(x), Camera); } finally { setBusy(false); }
-  };
-  const ready = prompts.every((x) => x.a.trim().length >= 3);
-  const save = () => {
-    if (!ready) { setErr('Beantworte beide Prompts mit mindestens 3 Zeichen.'); return; }
-    setErr(''); setProfile({ prompts: prompts.map((x) => ({ q: x.q, a: x.a.trim().slice(0, 140) })) });
-    Analytics.track(EV.PROFILE_UNLOCKED, { photo: hasPhoto, mode: dating ? 'dating' : 'sport' });
-    notify(hasPhoto ? 'Profil freigeschaltet – du bist im Matching' : 'Prompts gespeichert – fehlt nur noch ein Foto', CircleCheck);
-  };
-  return (
-    <section className={`card rim rounded-[30px] p-[18px] ${className}`} aria-label="Profil freischalten">
-      <p className="text-f12 font-semibold uppercase tracking-[0.12em] text-grau">Profil freischalten · {(hasPhoto ? 1 : 0) + Math.min(2, done.length)} von 3</p>
-      <h2 className="mt-1.5 text-f28 font-bold leading-[1.1] tracking-[-0.03em]">1 Foto + 2 kurze Antworten → Matches freischalten</h2>
-      <p className="mt-1.5 text-f14 leading-snug text-grau">Dauert eine Minute. Erst dann siehst du Profile – und andere sehen dich.</p>
-      {!hasPhoto && (
-        <Press onClick={() => input.current && input.current.click()} disabled={busy} className="soft mt-4 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold">
-          {busy ? <Loader2 size={17} className="spin" /> : <Camera size={17} />} Foto hinzufügen
-        </Press>
-      )}
-      <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      {done.length < 2 && (
-        <div className="mt-3 flex flex-col gap-2.5">
-          {prompts.map((x, i) => <PromptEditor key={i} idx={i} value={x} exclude={prompts[1 - i].q} onChange={(v) => setPrompts((ps) => ps.map((o, j) => (j === i ? { q: v.q, a: String(v.a || '').slice(0, 140) } : o)))} />)}
-          {err && <p role="alert" className="px-1 text-f14 font-medium text-rot">{err}</p>}
-          <Press onClick={save} className="ink flex h-[48px] items-center justify-center gap-2 rounded-full text-f14 font-semibold">Antworten speichern <ArrowRight size={17} /></Press>
-        </div>
-      )}
-    </section>
-  );
-}
 const DUEL_KEY = 'cadence.v2.duel';
 function TerritoryLegend({ hexes }) {
   const { openLive } = useApp();
@@ -3640,19 +2596,6 @@ function TerritoryLegend({ hexes }) {
       </div>
     </motion.div>
   );
-}
-
-const selfView = (profile, tr) => ({
-  id: 'me', name: profile.name || 'Du', age: profile.age, label: profile.sports.map((s) => SPORTS[s].label).slice(0, 2).join(' & ') || 'Sportler:in', sports: profile.sports, pace: profile.pace,
-  dist: null, city: profile.city, photos: profile.photos.length ? profile.photos : [null], prompts: profile.prompts, watch: profile.watch,
-  weekly: `${de(tr.weekKm)} km`, goal: profile.goal.type === 'km' ? `${profile.goal.value} km/Woche` : `${profile.goal.value}×/Woche`,
-  basics: [[Activity, `Pace ${paceStr(profile.pace)} /km`], [Target, goalStr(profile.goal)], [MapPin, profile.city || '—']],
-});
-
-/** So sehen dich andere */
-function ProfilVorschau() {
-  const { profile, training } = useApp(); const self = useMemo(() => selfView(profile, training), [profile, training]);
-  return <div className="px-4 pt-1"><ProfileFlow p={self} me={profile} mode={profile.mode} preview /></div>;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -3733,8 +2676,9 @@ function CadenceApp() {
   const [profile, setProfileState] = useState(boot.profile);
   const [data, setDataState] = useState(boot.data);
   const [events, setEvents] = useState(boot.events);
-  const [tab, setTabState] = useState('home');
-  const [visited, setVisited] = useState(() => new Set(['home']));
+  const [tab, setTabState] = useState('takt');
+  const [visited, setVisited] = useState(() => new Set(['takt']));
+  const [profilAuf, setProfilAuf] = useState(null); // Profil hinter dem Bild oben rechts
   const [toast, setToast] = useState(null);
   const [stack, setStack] = useState([]);
   const [layer, setLayer] = useState(null);
@@ -3745,7 +2689,6 @@ function CadenceApp() {
   const [eventSheet, setEventSheet] = useState(null);
   const [planned, setPlanned] = useState(false);
   const [watchSheet, setWatchSheet] = useState(false);
-  const [match, setMatch] = useState(null);
   const [hCode, setHCode] = useState(() => linkCode.nimm()); // Link ?haelfte=…
   const hZu = () => { linkCode.weg(); setHCode(null); };
   useEffect(() => {
@@ -3755,7 +2698,6 @@ function CadenceApp() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (uid) Analytics.identify(uid); }, [uid]);
   const [typing, setTyping] = useState({});
-  const [focusId, setFocusId] = useState(null);
   const [friendsSheet, setFriendsSheet] = useState({ open: false, q: '' });
   const [userActions, setUserActions] = useState(null);
   const [peersVer, setPeersVer] = useState(0);
@@ -3784,7 +2726,6 @@ function CadenceApp() {
   const onStoreError = useCallback((e) => {
     if (!e) return;
     if (e.code === 'quota') notify('Speicher voll – entferne ein Foto', Camera);
-    else if (e.code === 'dating') { const p = profileRef.current; if (p) { const back = p.mode === 'dating' ? 'sport' : 'dating'; profileRef.current = { ...p, mode: back }; setProfileState(profileRef.current); } notify('Dating konnte gerade nicht geändert werden', Heart); }
     else if (e.code === 'username') { if (phaseRef.current === 'app') notify('Dieser @Benutzername ist bereits vergeben', AtSign); }
     else if (e.code === 'network' && Date.now() - netT.current > 30000) { netT.current = Date.now(); notify('Offline – Änderungen werden synchronisiert, sobald du wieder online bist', Info); }
   }, [notify]);
@@ -3856,7 +2797,7 @@ function CadenceApp() {
     uidRef.current = b.uid; profileRef.current = b.profile; dataRef.current = b.data;
     setUid(b.uid); setProfileState(b.profile); setDataState(b.data);
     setEvents(ds.snapshot().events);
-    setTabState('home'); setVisited(new Set(['home'])); setChat({ open: false, id: null }); setOriginState({ pos: null, approx: true, asked: false });
+    setTabState('takt'); setVisited(new Set(['takt'])); setChat({ open: false, id: null }); setOriginState({ pos: null, approx: true, asked: false });
     setPhase(b.profile.onboarded ? 'app' : 'wizard');
   }, []);
   const signOut = useCallback(async () => {
@@ -3865,7 +2806,7 @@ function CadenceApp() {
     // Profil & Daten bleiben bis zur nächsten Anmeldung im Speicher, damit der ausblendende App-Screen
     // sauber weiterrendert; ohne uid wird nichts mehr gespeichert.
     uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
+    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth');
   }, [flush]);
   /** Account & alle Daten löschen (Cloud: Storage-Dateien + RPC delete_own_account) – danach abgemeldet. */
@@ -3874,7 +2815,7 @@ function CadenceApp() {
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
     try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen – bitte erneut versuchen', Trash2); return false; }
     clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setMatch(null); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
+    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
     return true;
   }, [notify]);
@@ -3890,7 +2831,7 @@ function CadenceApp() {
     setProfile({ onboarded: true, step: 5, goal: { ...(p.goal || { type: 'km', value: 10 }), wort } });
     if (st && Array.isArray(st.vorab)) { setData((d) => ({ ...d, vorab: st.vorab.filter((x) => x && Number.isFinite(x.start) && Number.isFinite(x.min)).slice(0, 7) })); ds.setDevice({ start: null }); }
     if (!dataRef.current.seeded && !CLOUD) setData(() => seedData(p)); // Cloud: echte Community statt Demo-Daten
-    setTabState('home'); setPhase('app');
+    setTabState('takt'); setPhase('app');
   };
 
   /* ── Navigation & Sheets ─────────────────────────────────────────────── */
@@ -3899,7 +2840,10 @@ function CadenceApp() {
     setVisited((v) => (v.has(t) ? v : new Set([...v, t])));
   }, []);
   const peekTabs = useCallback((ids) => setVisited((v) => (ids.every((t) => v.has(t)) ? v : new Set([...v, ...ids]))), []);
-  const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose, draft: typeof opts.draft === 'string' ? opts.draft.slice(0, 300) : '' }), []);
+  const openChat = useCallback((id = null, opts = {}) => {
+    if (!id) { setTab('post'); return; }
+    setChat({ open: true, id, propose: !!opts.propose, draft: typeof opts.draft === 'string' ? opts.draft.slice(0, 300) : '' });
+  }, [setTab]);
   const markRead = useCallback((id) => setData((d) => { const m = lastMsg(d.chats[id]); if (!m || ((d.reads || {})[id] || 0) >= m.ts) return d; return { ...d, reads: { ...d.reads, [id]: m.ts } }; }), [setData]);
 
   /* ── Sessions & Events ───────────────────────────────────────────────── */
@@ -4016,34 +2960,6 @@ function CadenceApp() {
     const p = byId(fid); fx.tick(); notify(`Einladung an ${p ? p.name : 'deine Freund:in'} gesendet`, Send);
   }, [sendProposal, notify]);
 
-  /* ── Matches ─────────────────────────────────────────────────────────── */
-  const like = useCallback((p, note, ctx) => {
-    const day = dayKey(); const now = Date.now();
-    const context = ctx && ctx.kind === 'prompt' ? ctx.p.a : ctx && ctx.kind === 'photo' ? 'Zu deinem Foto' : null;
-    setData((d) => ({ ...d, likes: { ...d.likes, [p.id]: { at: now, day, note: note || null } } }));
-    if (CLOUD) { // Like in Supabase; ein Trigger legt bei Gegenseitigkeit das Match an
-      ds.like(uidRef.current, p.id, note, context).then((r) => {
-        if (r.matched) { setData((d) => ({ ...d, matches: { ...d.matches, [p.id]: { at: r.at || Date.now(), day, via: 'like' } } })); fx.match(); setMatch(p); socialLoad.current(false); }
-        else notify(profileRef.current.mode === 'dating' ? `Like an ${p.name} gesendet` : `Trainingsanfrage an ${p.name} gesendet`, profileRef.current.mode === 'dating' ? Heart : Send);
-      }).catch(() => notify('Keine Verbindung – Like nicht gesendet', Heart));
-      return;
-    }
-    const first = note ? [{ id: newId('m_'), from: 'me', type: 'text', text: note, context, ts: now }] : [];
-    const makeMatch = () => setData((d) => ({ ...d, matches: { ...d.matches, [p.id]: { at: Date.now(), day, via: 'like' } }, chats: { ...d.chats, [p.id]: d.chats[p.id] || first } }));
-    if (p.likesYou) {
-      later(() => { makeMatch(); fx.match(); setMatch(p); }, 420);
-    } else {
-      notify(profileRef.current.mode === 'dating' ? `Like an ${p.name} gesendet` : `Trainingsanfrage an ${p.name} gesendet`, profileRef.current.mode === 'dating' ? Heart : Send);
-      if (hashStr(`${p.id}:${uidRef.current}`) % 2 === 0) {
-        later(() => {
-          makeMatch();
-          commitMessage(p.id, { id: newId('m_'), from: p.id, type: 'text', text: `Hey! Danke für ${note ? 'deine Nachricht' : 'dein Like'} – wie wär’s mit einer gemeinsamen Session?`, ts: Date.now() });
-          fx.match(); notify(`Neues Match mit ${p.name}`, Heart);
-        }, 9000);
-      }
-    }
-  }, [later, notify, setData, commitMessage]);
-  const pass = useCallback((p) => setData((d) => ({ ...d, passes: { ...d.passes, [p.id]: { at: Date.now(), day: dayKey() } } })), [setData]);
 
   /* ── Freunde, Melden, Blockieren ─────────────────────────────────────── */
   const respondFriend = useCallback(async (pid, accept) => {
@@ -4084,7 +3000,6 @@ function CadenceApp() {
     try { await ds.block(uidRef.current, p.id); } catch { notify('Blockieren fehlgeschlagen – keine Verbindung', Ban); return false; }
     setData((d) => { const f = { ...(d.friends || {}) }; delete f[p.id]; return { ...d, blocked: { ...(d.blocked || {}), [p.id]: true }, friends: f }; });
     setChat((c) => (c.id === p.id ? { open: false, id: null } : c));
-    setMatch((m) => (m && m.id === p.id ? null : m));
     notify(`${p.name} ist blockiert`, Ban);
     return true;
   }, [notify, setData]);
@@ -4098,11 +3013,9 @@ function CadenceApp() {
       if (uidRef.current !== id || !dataRef.current) return;
       const before = dataRef.current;
       if (announce) {
-        const newMatch = Object.keys(s.matches).find((pid) => !(before.matches || {})[pid]);
         const newReq = Object.keys(s.friends).find((pid) => s.friends[pid].dir === 'in' && s.friends[pid].status === 'pending' && !(before.friends || {})[pid]);
         const accepted = Object.keys(s.friends).find((pid) => s.friends[pid].status === 'accepted' && (before.friends || {})[pid] && before.friends[pid].status !== 'accepted');
-        if (newMatch && byId(newMatch)) { fx.match(); setMatch(byId(newMatch)); }
-        else if (newReq && byId(newReq)) notify(`Freundschaftsanfrage von ${byId(newReq).name}`, UserPlus);
+        if (newReq && byId(newReq)) notify(`Freundschaftsanfrage von ${byId(newReq).name}`, UserPlus);
         else if (accepted && byId(accepted)) notify(`${byId(accepted).name} hat deine Anfrage angenommen`, UserCheck);
       }
       setData((d) => {
@@ -4111,7 +3024,7 @@ function CadenceApp() {
           const extra = (list || []).filter((m) => m.pending && !(chats[cid] || []).some((r) => r.id === m.id));
           if (extra.length) chats[cid] = [...(chats[cid] || []), ...extra].sort((a, b) => a.ts - b.ts);
         });
-        return { ...d, matches: s.matches, friends: s.friends, blocked: s.blocked, likes: { ...d.likes, ...s.likes }, chats, sessions: [...(d.sessions || []).filter((x) => x.kind !== 'chat'), ...s.chatSessions] };
+        return { ...d, matches: s.matches, friends: s.friends, blocked: s.blocked, chats, sessions: [...(d.sessions || []).filter((x) => x.kind !== 'chat'), ...s.chatSessions] };
       });
       setPeersVer((v) => v + 1);
     } catch { /* offline: Cache bleibt */ }
@@ -4284,30 +3197,35 @@ function CadenceApp() {
   const training = useMemo(() => (profile ? trainingFrom(profile, data && data.activities, IS_NATIVE && profile.watch ? hk : null) : null), [profile && profile.pace, profile && profile.goal, profile && profile.watch, data && data.activities, hk, now - (now % 3600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const sessions = useMemo(() => (data ? [...(data.sessions || [])].sort((a, b) => a.start - b.start) : []), [data]);
   const upcoming = useMemo(() => sessions.find((s) => s.start + (s.dur || 60) * 60000 > now) || null, [sessions, now]);
-  const daily = useMemo(() => (profile && data ? dailyProfiles(profile, data, now) : { todays: [], remaining: [], total: 0 }), [profile, data, now, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const unread = useMemo(() => (data ? chatIds(data).filter((id) => isUnread(data, id)).length : 0), [data, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendIds = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'accepted' && !(data.blocked || {})[id] && byId(id)) : []), [data, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendReqs = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'pending' && data.friends[id].dir === 'in' && !(data.blocked || {})[id]).length : 0), [data]);
   // Belegte Stunden: Anfang und Ende stempelt der Server
   const stunden = useStunden({ uid, active: phase === 'app', setData, notify });
   const haelften = useHaelften({ uid, active: phase === 'app', notify });
-  // Menschen, mit denen ihr eine Hälfte teilt, dürfen euch schreiben (Treffpunkt klären)
+  const dateAn = !!profile && profile.mode === 'dating';
+  const dates = useDates({ uid, active: phase === 'app', an: dateAn, notify, stunden });
+  // Wer dir außer Freund:innen schreiben darf: deine zweite Hälfte (Training) und Dates nach der ersten Stunde
   useEffect(() => {
-    const k = {}; haelften.liste.forEach((h) => { const id = h.meine ? h.mitId : h.dabei ? h.vonId : null; if (id && h.status === 'taken') k[id] = { art: 'training', at: h.start }; });
+    const k = {}; haelften.liste.forEach((h) => { const id = h.meine ? h.mitId : h.dabei ? h.vonId : null; if (id && h.status === 'taken') k[id] = { art: 'training', at: h.start }; }); dates.kontakte.forEach((c) => { k[c.id] = { art: 'date', at: c.at }; });
     const ids = Object.keys(k); if (JSON.stringify((dataRef.current || {}).kontakte || {}) !== JSON.stringify(k)) setData((d) => ({ ...d, kontakte: k }));
     const fehlt = [...new Set([...ids, ...haelften.liste.map((h) => h.vonId).filter(Boolean)])].filter((id) => id !== uid && !PEERS.has(id)); if (fehlt.length && ds.cloud) ds.fetchPeers(fehlt, profileRef.current).then(() => setPeersVer((v) => v + 1)).catch(() => {});
-  }, [haelften.liste]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [haelften.liste, dates.kontakte]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Deine belegten letzten 7 Tage, Vergleichsmaß im Date-Bereich
+  const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 20 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tabs = useMemo(() => TABS.filter((t) => t.id !== 'date' || dateAn), [dateAn]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
+  useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
+  const punkte = { post: unread, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, haus: 0 };
   const zweiter = useZweiter({ uid, active: phase === 'app', notify, stunden });
 
   const ctx = {
-    uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, daily, typing, home, origin, setOrigin,
+    uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin,
     tab, setTab, openChat, markRead, openPass: setTicket, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet(true),
-    focusId, clearFocus: () => setFocusId(null), focusMatch: (id) => { setFocusId(id); setTab('matches'); },
-    joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, like, pass,
+    joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter,
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, takt, openProfil: (v = 'stunden') => setProfilAuf(v),
   };
 
   const depth = stack.length;
@@ -4346,18 +3264,18 @@ function CadenceApp() {
                 {phase === 'app' && profile && data && (
                   <motion.div key="app" data-warp-root="" className="ambient absolute inset-0" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, ease: EASE }}>
                     <TorqueLayer />
-                    <SwipeTabs tab={tab} tabs={TAB_IDS} onTab={setTab} onPeek={peekTabs}>
-                      {TAB_IDS.map((t) => visited.has(t) && (
+                    <SwipeTabs tab={tab} tabs={tabIds} onTab={setTab} onPeek={peekTabs}>
+                      {tabIds.map((t) => visited.has(t) && (
                         <TabPane key={t} id={t} active={tab === t}>
-                          {t === 'home' && <HomeTab />}
-                          {t === 'community' && <CommunityTab active={tab === 'community'} />}
-                          {t === 'matches' && <MatchesTab active={tab === 'matches'} />}
-                          {t === 'profile' && <ProfilTab Vorschau={ProfilVorschau} />}
+                          {t === 'takt' && <HomeTab />}
+                          {t === 'haus' && <CommunityTab active={tab === 'haus'} />}
+                          {t === 'post' && <NachrichtenTab />}
+                          {t === 'date' && <DateTab />}
                         </TabPane>
                       ))}
                     </SwipeTabs>
-                    {tab !== 'community' && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[40]" style={{ height: 'calc(var(--top) + 6px)', background: 'linear-gradient(rgba(251,249,244,.94), rgba(251,249,244,.6) 60%, rgba(251,249,244,0))' }} />}
-                    <TabBar tab={tab} onTab={setTab} unread={unread} onChat={() => openChat(null)} />
+                    {tab !== 'haus' && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[40]" style={{ height: 'calc(var(--top) + 6px)', background: 'linear-gradient(rgba(251,249,244,.94), rgba(251,249,244,.6) 60%, rgba(251,249,244,0))' }} />}
+                    <TabBar tab={tab} onTab={setTab} tabs={tabs} punkte={punkte} />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -4372,7 +3290,8 @@ function CadenceApp() {
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             {phase === 'app' && profile && data && (
               <>
-                <MessagesSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
+                <ChatSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} />
+                <ProfilSheet ansicht={profilAuf} onClose={() => setProfilAuf(null)} />
                 <EventSheet ev={eventSheet} onClose={() => setEventSheet(null)} />
                 <PlannedSheet open={planned} onClose={() => setPlanned(false)} />
                 <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
@@ -4383,13 +3302,6 @@ function CadenceApp() {
                     <ActivityLogger />
                   </div>
                 </Sheet>
-                <MatchOverlay p={match} onClose={() => setMatch(null)} onAction={(kind, drink) => {
-                  const p = match; setMatch(null); if (!p) return;
-                  Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind, where: 'match', drink: drink || 'none' });
-                  if (kind === 'sunday_run') { proposeSession(p.id, sundayIdea(drink)); Scenes.play({ type: 'drink', kind: drink, text: `Sunday Run + ${(DRINKS[drink] || DRINKS.coffee).label} vorgeschlagen` }); }
-                  if (kind === 'revier_duel') sendText(p.id, duelText(firstName(p.name)));
-                  setTimeout(() => openChat(p.id), 280);
-                }} />
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
                 <EinladungSheet duel={duel} onClose={closeDuel} />
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />

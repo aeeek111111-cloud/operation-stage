@@ -2,12 +2,13 @@
 import { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import qrcode from 'qrcode-generator';
-import { BRAND } from '../../brand.js';
+
 import { Analytics, EV } from '../../analytics.js';
 import {
-  Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Heart, Lock, ShieldCheck, Eye, LogOut, 
-  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, Info, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Mail } from 'lucide-react';
-import { APP_NAME, CLOUD, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, paceStr, copyText, appUrl } from '../core/basis.jsx';
+  Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
+  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, Info, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Mail, DoorOpen,
+} from 'lucide-react';
+import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, paceStr, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
 import { PROMPTS, isDatingQ, USERNAME_RE, ds, goalStr } from '../core/backend.js';
@@ -41,8 +42,8 @@ export const AppleLogo = ({ size = 18, color = 'currentColor' }) => (
 
 /** Akt 4 / Wizard-Schritt 5: Sichtbarkeit */
 const MODES = [
-  { id: 'sport', title: 'Nur Sport & Community', sub: 'Trainingspartner, Runs und Events in deiner Nähe.', icon: Users },
-  { id: 'dating', title: 'Sport & Dating', sub: 'Zusätzlich Menschen kennenlernen – im gleichen Rhythmus.', icon: Heart },
+  { id: 'sport', title: 'Nur Sport', sub: 'Trainieren, Clubs, Events und Stunden zu zweit.', icon: Users },
+  { id: 'dating', title: 'Sport und Date', sub: 'Dazu eine eigene Ansicht. Die Tür öffnet sich nach deiner ersten Einheit.', icon: DoorOpen },
 ];
 export function ModePicker({ value, onChange }) {
   return (
@@ -202,7 +203,7 @@ export function SportPace({ p, set, kurz = false }) {
 }
 
 export function PromptEditor({ value, onChange, idx, exclude, error }) {
-  const options = PROMPTS.filter((p) => p.q !== exclude);
+  const options = PROMPTS.filter((p) => !p.dating && p.q !== exclude);
   return (
     <div className="card rounded-[24px] p-3.5">
       <div className="relative rounded-[14px] bg-sand focus-within:ring-2 focus-within:ring-[rgba(22,22,24,.18)]">
@@ -346,7 +347,7 @@ function BodyDataForm({ p, set }) {
 }
 
 /* Foto-Pflicht: max. 900 px Breite, JPEG 0.82 → Bucket avatars/<uid>/<zeit>.jpg */
-export async function uploadProfilePhoto(file, uid) {
+async function uploadProfilePhoto(file, uid) {
   if (!file) throw new Error('type');
   if (!/^image\/(jpeg|png|webp|heic|heif|gif|avif)$/i.test(file.type || '') && !/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(file.name || '')) throw new Error('type');
   if (file.size > 10 * 1024 * 1024) throw new Error('size');
@@ -355,7 +356,7 @@ export async function uploadProfilePhoto(file, uid) {
   Analytics.track(EV.PHOTO_UPLOADED, { kind: 'profile' });
   return url;
 }
-export const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && x.code ? 'Upload fehlgeschlagen – bitte erneut versuchen' : 'Dieses Bild konnte nicht gelesen werden');
+const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && x.code ? 'Upload fehlgeschlagen – bitte erneut versuchen' : 'Dieses Bild konnte nicht gelesen werden');
 
 /** Opt-in für anonyme Nutzungsstatistik (PostHog EU) – standardmäßig aus */
 function AnalyticsConsentRow() {
@@ -398,7 +399,7 @@ export const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
   const inner = (
     <>
       <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${danger ? 'bg-sand text-rot' : 'bg-sand'}`}><I size={17} /></span>
-      <span className="min-w-0 flex-1 text-left"><span className={`block text-f16 font-medium ${danger ? 'text-rot' : ''}`}>{title}</span>{sub && <span className="block truncate text-f12 text-grau">{sub}</span>}</span>
+      <span className="min-w-0 flex-1 text-left"><span className={`block text-f16 font-medium ${danger ? 'text-rot' : ''}`}>{title}</span>{sub && <span className="mt-0.5 block text-f12 leading-snug text-grau">{sub}</span>}</span>
       {right !== undefined ? right : onClick ? <ChevronRight size={17} className="text-nebel" /> : null}
     </>
   );
@@ -451,7 +452,7 @@ export function AccountsSheet({ open, onClose }) {
 }
 
 export function MyProfileView({ onPreview, onAccounts }) {
-  const { uid, profile, setProfile, notify, openWatch, signOut, deleteAccount, stunden } = useApp();
+  const { uid, profile, setProfile, notify, openWatch, signOut, deleteAccount, stunden, dates } = useApp();
   const [editing, setEditing] = useState(null);
   const [legal, setLegal] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -463,7 +464,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
       <div className="px-4 pt-4">
         <PhotoPicker photos={profile.photos} onChange={(photos) => setProfile({ photos })} notify={notify} />
-        <Press onClick={onPreview} className="card mt-3 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Eye size={17} /> So sehen dich andere</Press>
+        {onPreview && <Press onClick={onPreview} className="card mt-3 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Eye size={17} /> So sieht dich jemand im Date-Bereich</Press>}
       </div>
       <Group title="Basics">
         <div className="flex flex-col gap-3 p-4">
@@ -480,13 +481,13 @@ export function MyProfileView({ onPreview, onAccounts }) {
           {prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} onChange={(v) => setPrompt(i, v)} />)}
         </div>
       </Group>
-      <Group title="Watch & Sichtbarkeit">
+      <Group title="Watch & Privatzone">
         <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Health verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-nebel" /></span> : undefined} />
         <PrivacyZoneRow uid={uid} notify={notify} />
-        <div className="p-4">
-          <ModePicker value={profile.mode} onChange={(m) => { setProfile({ mode: m }); notify(m === 'dating' ? 'Sport & Dating aktiv' : 'Nur Sport & Community aktiv', m === 'dating' ? Heart : Users); }} />
-        </div>
+      </Group>
+      <Group title="Date">
+        <SettingRow icon={DoorOpen} title="Date" sub={profile.mode === 'dating' ? 'Eigene Ansicht unten rechts. Dass du hier bist, sieht nur, wer auch hier ist' : 'Aus. Schaltet eine eigene Ansicht zum Kennenlernen ein'} right={<Switch on={profile.mode === 'dating'} label="Date einschalten" onChange={(v) => { if (v) { setProfile({ mode: 'dating' }); notify('Date ist jetzt eine eigene Ansicht', DoorOpen); } else if (dates.drin) setEditing('date'); else setProfile({ mode: 'sport' }); }} />} />
       </Group>
       <Group title="Stiller Zweiter">
         <SettingRow icon={Mail} title="Stiller Zweiter" sub="Ein echter Mensch als zweite Nadel, sieben Tage lang" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Stiller Zweiter" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
@@ -508,11 +509,17 @@ export function MyProfileView({ onPreview, onAccounts }) {
       </div>
       <p className="mt-4 px-6 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
-      <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Chats, Matches, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
+      <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Stunden, Chats, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
         <div className="flex flex-col gap-2.5 px-4">
           <Press disabled={deleting} onClick={async () => { setDeleting(true); const ok = await deleteAccount(); setDeleting(false); if (ok) setEditing(null); }}
             className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{deleting ? <Loader2 size={18} className="spin" /> : <><Trash2 size={17} /> Endgültig löschen</>}</Press>
           <Press disabled={deleting} onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
+        </div>
+      </Sheet>
+      <Sheet open={editing === 'date'} onClose={() => setEditing(null)} size="auto" title="Date ausschalten?" subtitle="Dein Eintrag wird sofort gelöscht. Offene Angebote enden, bestehende Chats bleiben.">
+        <div className="flex flex-col gap-2.5 px-4">
+          <Press onClick={async () => { setEditing(null); if (await dates.raus()) { setProfile({ mode: 'sport' }); notify('Date ist aus, dein Eintrag ist gelöscht'); } }} className="ink h-[52px] w-full rounded-full text-f16 font-semibold">Ausschalten und löschen</Press>
+          <Press onClick={() => setEditing(null)} className="card h-[50px] w-full rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>
       </Sheet>
       <Sheet open={editing === 'logout'} onClose={() => setEditing(null)} size="auto" title="Abmelden?" subtitle={ds.cloud ? `Deine Daten bleiben in deinem ${APP_NAME}-Konto gespeichert.` : 'Deine Daten bleiben auf diesem Gerät gespeichert.'}>

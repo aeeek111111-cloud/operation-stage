@@ -35,7 +35,7 @@ const trkPush = (s, p, t) => { if (!s.trk || s.trk.length >= 20000) return; cons
 const liveSteps = (s) => (NO_STRIDE.has(s.sport) ? 0 : s.m.on && (s.sport === 'hybrid' || s.dist < 50) ? s.m.n : Math.round(s.distSteps));
 
 /** Wie hart war es? 1 bis 10, freiwillig */
-function Anstrengung({ value, onChange }) {
+export function Anstrengung({ value, onChange }) {
   return (
     <div>
       <div className="grid grid-cols-10 gap-1" role="radiogroup" aria-label="Anstrengung von 1 bis 10">

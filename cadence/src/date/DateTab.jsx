@@ -1,0 +1,76 @@
+/* Ansicht 4 · Date: nur da, wenn du sie eingeschaltet hast */
+import React, { useState } from 'react';
+import { ChevronRight, EyeOff, Loader2, SlidersHorizontal } from 'lucide-react';
+import { useNow } from '../core/basis.jsx';
+import { fx } from '../core/fx.js';
+import { Kopf } from '../ui/Kopf.jsx';
+import { Chip, IconBtn, Press, Segmented, Sheet, Switch, useApp } from '../ui/kit.jsx';
+import { DATE_FRAGE, phaseVon, wannDate } from './dates.ts';
+import { ErsteStunde } from './ErsteStunde.jsx';
+import { Bild, MenschKarte, MenschSheet, StundeAnbieten } from './Mensch.jsx';
+import { Tuer } from './Tuer.jsx';
+
+const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { value: 'd', label: 'Divers' }]; const ANDERE = [['w', 'Frauen'], ['m', 'Männer'], ['d', 'Diverse']];
+
+function Angaben({ onFertig, alt = null }) {
+  const { dates, profile, openProfil } = useApp(); const [g, setG] = useState((alt && alt.gender) || ''); const [seeks, setSeeks] = useState((alt && alt.seeks) || []); const [satz, setSatz] = useState((alt && alt.satz) || ''); const [busy, setBusy] = useState(false); const foto = (profile.photos || []).some(Boolean);
+  return (
+    <div>
+      <p className="mb-2 text-f14 font-medium text-graphit">Ich bin</p><Segmented value={g} onChange={setG} label="Ich bin" options={ICH} />
+      <p className="mb-2 mt-5 text-f14 font-medium text-graphit">Ich möchte sehen</p><div className="flex flex-wrap gap-2">{ANDERE.map(([k, t]) => <Chip key={k} active={seeks.includes(k)} onClick={() => setSeeks((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]))}>{t}</Chip>)}</div>
+      <label className="mt-5 block"><span className="mb-2 block text-f14 font-medium text-graphit">{DATE_FRAGE} <span className="font-normal text-grau">(freiwillig)</span></span><textarea value={satz} onChange={(e) => setSatz(e.target.value.slice(0, 140))} rows={2} placeholder="z. B. Pommes am Kanal, in Laufschuhen" className="w-full resize-none rounded-[18px] border border-linie bg-weiss px-4 py-3 text-f16 leading-snug outline-none focus:border-graphit" /></label>
+      <p className="mt-4 text-f12 leading-snug text-grau">Wen du sehen möchtest, nutzt nur der Server zum Zuordnen. Niemand bekommt es angezeigt. Dass du hier bist, sehen nur Menschen, die auch hier sind.</p>
+      {foto ? <Press disabled={busy || !g || !seeks.length} onClick={async () => { setBusy(true); const ok = await (alt ? dates.aendere : dates.rein)({ gender: g, seeks, satz }); setBusy(false); if (ok) { fx.sync(); if (onFertig) onFertig(); } }} className="ink mt-4 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : alt ? 'Speichern' : 'Einverstanden und eintreten'}</Press>
+        : <Press onClick={() => openProfil('ich')} className="ink mt-4 h-[54px] w-full rounded-full text-f16 font-semibold">Zuerst ein Foto hinzufügen</Press>}
+    </div>
+  );
+}
+
+function Angebot({ v }) {
+  const { dates, notify } = useApp(); const [zeit, setZeit] = useState(false); const [busy, setBusy] = useState(false); const m = v.mensch;
+  const antworte = async (ja) => { setBusy(true); const ok = await dates.antworte(v.id, ja); setBusy(false); if (ok && ja) { fx.match(); notify(`Verabredet: ${wannDate(v.at)}`); } };
+  return (
+    <div className="card rim rounded-[26px] p-4">
+      <div className="flex items-center gap-4"><Bild src={m.photos[0]} name={m.name} className="h-[76px] w-[62px] shrink-0 rounded-[16px]" /><span className="min-w-0 flex-1"><span className="block text-f16 font-semibold">{m.name}{v.vonMir ? '' : ' bietet dir eine Stunde an'}</span><span className="tnum mt-0.5 block text-f16">{wannDate(v.at)}</span><span className="block text-f12 text-grau">{v.vonMir ? 'Wartet auf Antwort' : 'Jeder für sich, zur selben Zeit'}</span></span></div>
+      {!v.vonMir && !zeit && <><div className="mt-4 grid grid-cols-2 gap-2"><Press disabled={busy} onClick={() => antworte(true)} className="ink h-[48px] rounded-full text-f16 font-semibold">Ich bin dabei</Press><Press disabled={busy} onClick={() => setZeit(true)} className="soft h-[48px] rounded-full text-f16 font-semibold">Andere Zeit</Press></div><button type="button" onClick={() => antworte(false)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Passt nicht</button></>}
+      {zeit && <div className="mt-4"><StundeAnbieten m={m} alt={v.at + 86400000} text="vorschlagen" onFertig={() => { setZeit(false); notify('Neue Zeit vorgeschlagen'); }} /><button type="button" onClick={() => setZeit(false)} className="tap h-[44px] w-full text-f14 font-medium text-grau">Zurück</button></div>}
+      {v.vonMir && <button type="button" onClick={() => dates.beende(v.id)} className="tap mt-1 h-[40px] w-full text-f14 font-medium text-grau">Zurückziehen</button>}
+    </div>
+  );
+}
+
+const STAND = { vorher: 'Verabredet', tuer: 'Jetzt einchecken', da: 'Ihr trefft euch gerade', laeuft: 'Eure Stunde läuft', warten: 'Fast fertig', rueckblick: 'Euer Rückblick ist da', vorbei: 'Neue Zeit finden' };
+export function DateTab() {
+  const { dates, takt, openLive } = useApp(); const now = useNow(15000); const [mensch, setMensch] = useState(null); const [stunde, setStunde] = useState(null); const [sheet, setSheet] = useState(false);
+  const offen = dates.liste.filter((v) => !v.ja); const ja = dates.liste.filter((v) => v.ja && !(v.gesehen && v.chat)); const fehlt = Math.max(0, 3 - dates.tage);
+  return (
+    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 116px)' }}>
+      <Kopf titel="Date">{dates.drin && <IconBtn label="Date einstellen" onClick={() => setSheet(true)}><SlidersHorizontal size={18} /></IconBtn>}</Kopf>
+      {!dates.bereit ? <div className="flex h-[50vh] items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : !dates.drin ? (
+        <div className="px-6 pt-4">
+          <Tuer stufe={dates.stufe ? 1 : 0} className="w-[min(58%,230px)]" />
+          <h2 className="serif mt-9 text-center text-f40 leading-[1.02]">{dates.stufe ? 'Die Tür ist offen.' : dates.vorschau ? `Dahinter sind gerade ${dates.vorschau} Menschen.` : 'Hinter dieser Tür wird es langsam voll.'}</h2>
+          <p className="mx-auto mt-3 max-w-[310px] text-center text-f16 leading-snug text-grau">{dates.stufe ? 'Zwei Angaben, dann siehst du die Menschen dahinter.' : `${dates.vorschau ? '' : 'Unter fünf Menschen nennen wir keine Zahl. '}Sie öffnet sich nach deiner ersten belegten Einheit. So ist jeder hier ein Mensch, der wirklich trainiert.`}</p>
+          {dates.stufe ? <div className="card rim mt-7 rounded-[28px] p-5"><Angaben /></div> : <Press onClick={openLive} className="ink mt-7 h-[56px] w-full rounded-full text-f16 font-semibold">Training starten</Press>}
+        </div>
+      ) : (
+        <div className="px-5 pt-2">
+          {dates.ich && dates.ich.hidden && <p className="mb-4 flex items-center gap-2 rounded-[18px] bg-sand px-4 py-3 text-f14 leading-snug text-graphit"><EyeOff size={16} className="shrink-0" /> Du bist unsichtbar. Dich sieht nur, wem du eine Stunde anbietest.</p>}
+          {dates.stufe < 2 && <div className="card rim mb-5 flex items-center gap-4 rounded-[26px] p-4"><Tuer stufe={dates.stufe} className="w-[58px]" /><p className="min-w-0 flex-1 text-f14 leading-snug text-grau"><span className="block text-f16 font-semibold text-obsidian">{fehlt === 1 ? 'Noch ein Tag' : `Noch ${fehlt} Tage`}</span>mit einer belegten Einheit, dann kannst du Stunden anbieten und angeboten bekommen.</p></div>}
+          {ja.length > 0 && <div className="mb-6 flex flex-col gap-3">{ja.map((v) => { const p = phaseVon(v, now); return <button key={v.id} type="button" onClick={() => setStunde(v.id)} className="tap flex w-full items-center gap-4 rounded-[26px] bg-obsidian p-4 text-left text-papier" aria-label={`${STAND[p]}: ${v.mensch.name}, ${wannDate(v.at)}`}><Bild src={v.mensch.photos[0]} name={v.mensch.name} className="h-[64px] w-[54px] shrink-0 rounded-[14px]" /><span className="min-w-0 flex-1"><span className="block text-f12 text-champagner">{STAND[p]}</span><span className="block truncate text-f20 font-semibold tracking-[-0.02em]">{v.mensch.name}</span><span className="tnum block text-f14 text-nebel">{wannDate(v.at)}</span></span><ChevronRight size={18} className="text-nebel" /></button>; })}</div>}
+          {offen.length > 0 && <div className="mb-6 flex flex-col gap-3">{offen.map((v) => <Angebot key={v.id} v={v} />)}</div>}
+          {dates.menschen.length ? <><div className="flex flex-col gap-5">{dates.menschen.map((m) => <MenschKarte key={m.id} m={m} ich={takt} onClick={() => setMensch(m)} />)}</div><p className="mx-auto mt-6 max-w-[300px] text-center text-f14 leading-snug text-grau">Der Takt zeigt, wie ähnlich ihr lebt. Nicht, ob ihr euch verliebt.</p></>
+            : !offen.length && !ja.length && <div className="px-2 pt-10 text-center"><p className="serif text-f28 leading-[1.08]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">Wir zeigen nur echte Menschen mit belegten Einheiten in deiner Nähe. Sobald jemand eintritt, steht er hier.</p></div>}
+        </div>
+      )}
+      <MenschSheet m={mensch} onClose={() => setMensch(null)} />
+      <ErsteStunde v={dates.liste.find((v) => v.id === stunde) || null} onClose={() => setStunde(null)} />
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Date einstellen">
+        <div className="px-5 pb-5 pt-1">
+          <div className="mb-6 flex items-center justify-between gap-4 rounded-[20px] bg-sand px-4 py-3.5"><span className="min-w-0"><span className="block text-f16 font-medium">Unsichtbar</span><span className="block text-f12 leading-snug text-grau">Dich sieht nur, wem du eine Stunde anbietest</span></span><Switch on={!!(dates.ich && dates.ich.hidden)} label="Unsichtbar" onChange={(x) => dates.versteckt(x)} /></div>
+          <Angaben alt={dates.ich} onFertig={() => setSheet(false)} />
+        </div>
+      </Sheet>
+    </div>
+  );
+}

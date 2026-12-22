@@ -227,8 +227,3 @@ export function TorqueLayer() {
   }, []);
   return null;
 }
-
-// ── 4d · 3D-Schockwelle (Matcha + Gold) beim Like/Match ─────────────────────────────
-export function Shockwave3D() {
-  return <span className="sp-shock" aria-hidden="true"><b /><i /><i /><i /></span>;
-}

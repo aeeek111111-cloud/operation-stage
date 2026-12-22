@@ -119,7 +119,7 @@ export const countdown = (ms) => {
   const h = Math.floor(m / 60); if (h < 24) return `in ${h} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`;
   const d = Math.round(h / 24); return d === 1 ? 'in 1 Tag' : `in ${d} Tagen`;
 };
-/* Tages-Matches wechseln um 08:00 Uhr */
+/* Der Tag wechselt um 08:00 Uhr */
 export const dayKey = (t = Date.now()) => { const d = new Date(t - 8 * 3600000); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 export const newId = (p = '') => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 export const initials = (name = '') => name.trim().split(/\s+/).map((s) => s[0]).join('').slice(0, 2).toUpperCase() || '·';

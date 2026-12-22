@@ -1,0 +1,175 @@
+/* Freunde finden, Freundes-Pass, Melden und Blockieren */
+import { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { UserRound, X, Clock, Send, Search, Mail, Loader2, UserPlus, Ellipsis, Share, QrCode, Flag, Ban } from 'lucide-react';
+import { EASE } from '../core/basis.jsx';
+import { byId, ds } from '../core/backend.js';
+import { useApp, Press, Avatar, IconBtn, Skeleton, Sheet } from '../ui/kit.jsx';
+import { shareProfile, AddPass, SettingRow } from '../profil/Einstellungen.jsx';
+
+
+function PersonRow({ p, children, onOpen }) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5">
+      <button type="button" onClick={onOpen} disabled={!onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <Avatar src={p.photos[0]} name={p.name} size={46} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 truncate text-f16 font-semibold">{p.name}</span>
+          <span className="block truncate text-f12 text-grau">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
+        </span>
+      </button>
+      {children}
+    </div>
+  );
+}
+
+/** „Freunde finden“: Live-Suche nach @username oder Name, Anfragen, Freundesliste, eigener Pass. */
+export function FriendsSheet({ open, query = '', onClose }) {
+  const { uid, profile, data, requestFriend, respondFriend, openChat, openUserActions, notify } = useApp();
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [pass, setPass] = useState(false);
+  useEffect(() => { if (open) { setQ(query || ''); setPass(false); } }, [open, query]);
+  const blocked = data.blocked || {};
+  useEffect(() => {
+    const t = q.trim();
+    if (t.replace(/^@/, '').length < 2) { setRes(null); setBusy(false); return undefined; }
+    let off = false; setBusy(true);
+    const tm = setTimeout(() => {
+      ds.searchProfiles(uid, t, profile)
+        .then((list) => { if (!off) { setRes(list.filter((p) => p.id !== uid)); setBusy(false); } })
+        .catch(() => { if (!off) { setRes([]); setBusy(false); } });
+    }, 250);
+    return () => { off = true; clearTimeout(tm); };
+  }, [q, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const friends = data.friends || {};
+  const ids = (pred) => Object.keys(friends).filter((id) => pred(friends[id]) && !blocked[id] && byId(id));
+  const incoming = ids((f) => f.status === 'pending' && f.dir === 'in');
+  const accepted = ids((f) => f.status === 'accepted');
+  const chatWith = (id) => { onClose(); setTimeout(() => openChat(id), 260); };
+  const action = (p) => {
+    const f = friends[p.id];
+    if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Send size={14} /> Chat</Press>;
+    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>;
+    if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(22,22,24,.06)] px-3.5 text-f14 font-semibold text-grau"><Clock size={13} /> Angefragt</span>;
+    return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><UserPlus size={14} /> Adden</Press>;
+  };
+  const more = (p) => <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={32} tone="soft"><Ellipsis size={17} /></IconBtn>;
+  const list = (res || []).filter((p) => !blocked[p.id]);
+  return (
+    <Sheet open={open} onClose={onClose} title="Freunde finden" subtitle="Per @Benutzername oder Name">
+      <div className="px-4">
+        <div className="chrome rim searchbox flex h-[46px] items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
+          <Search size={17} className="shrink-0 text-grau" />
+          <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="@benutzername oder Name" aria-label="Personen suchen" enterKeyHint="search"
+            autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" />
+          {busy ? <Loader2 size={16} className="spin mr-2.5 shrink-0 text-nebel" /> : q && <button type="button" onClick={() => setQ('')} aria-label="Suche leeren" className="tap flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-grau"><X size={16} /></button>}
+        </div>
+      </div>
+      {res !== null ? (
+        <div className="card mx-4 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
+          {list.map((p) => <PersonRow key={p.id} p={p}>{action(p)}{more(p)}</PersonRow>)}
+          {!list.length && !busy && <p className="px-4 py-6 text-center text-f14 text-grau">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
+          {!list.length && busy && <div className="flex items-center gap-3 px-4 py-3"><Skeleton className="h-[46px] w-[46px] rounded-full" /><Skeleton className="h-[14px] w-[50%] rounded-full" /></div>}
+        </div>
+      ) : (
+        <>
+          {incoming.length > 0 && (
+            <section className="mt-5">
+              <p className="mb-2 flex items-center gap-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Anfragen <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-f12 font-bold text-white">{incoming.length}</span></p>
+              <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
+                {incoming.map((id) => {
+                  const p = byId(id);
+                  return (
+                    <PersonRow key={id} p={p}>
+                      <Press onClick={() => respondFriend(id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>
+                      <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-f14 font-semibold text-grau">Ablehnen</Press>
+                    </PersonRow>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+          <section className="mt-5">
+            <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Deine Freund:innen{accepted.length ? ` · ${accepted.length}` : ''}</p>
+            <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
+              {accepted.map((id) => { const p = byId(id); return <PersonRow key={id} p={p} onOpen={() => chatWith(id)}>{action(p)}{more(p)}</PersonRow>; })}
+              {!accepted.length && <p className="px-4 py-5 text-f14 leading-snug text-grau">Noch keine Freund:innen. Suche nach einem @Namen oder teile deinen Pass – angenommene Freund:innen erscheinen sofort in deinen Chats.</p>}
+            </div>
+          </section>
+          <section className="mt-5 px-4">
+            {profile.username ? (
+              <>
+                <div className="flex gap-2.5">
+                  <Press onClick={() => shareProfile(profile, notify)} className="ink flex h-[48px] flex-1 items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Share size={16} /> @{profile.username} teilen</Press>
+                  <Press onClick={() => setPass((v) => !v)} aria-expanded={pass} className="card flex h-[48px] items-center justify-center gap-2 rounded-full px-4 text-f14 font-semibold"><QrCode size={16} /> Pass</Press>
+                </div>
+                <AnimatePresence initial={false}>
+                  {pass && <motion.div key="pass" className="mt-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35, ease: EASE }}><AddPass profile={profile} /></motion.div>}
+                </AnimatePresence>
+              </>
+            ) : <p className="px-1 text-f14 text-grau">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
+          </section>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+const REPORT_REASONS = [
+  { id: 'fake', label: 'Fake-Profil', sub: 'Gibt sich als jemand anderes aus', icon: UserRound },
+  { id: 'spam', label: 'Spam', sub: 'Werbung, Links oder Massennachrichten', icon: Mail },
+  { id: 'abuse', label: 'Unangemessenes Verhalten', sub: 'Belästigung, Beleidigung oder anstößige Inhalte', icon: Flag },
+];
+/** iOS-Aktionsmenü „•••“ für fremde Profile: Melden (→ reports) und Blockieren (→ blocks). */
+export function UserActionsSheet({ target, onClose }) {
+  const { reportUser, blockUser } = useApp();
+  const last = useRef(target); if (target) last.current = target; const p = target || last.current;
+  const [view, setView] = useState('menu');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (target) { setView('menu'); setBusy(false); } }, [target]);
+  if (!p) return <Sheet open={false} onClose={onClose} />;
+  const report = async (reason) => { setBusy(true); const ok = await reportUser(p, reason); setBusy(false); if (ok) setView('reported'); };
+  const block = async () => { setBusy(true); const ok = await blockUser(p); setBusy(false); if (ok) onClose(); };
+  const title = { menu: p.name, report: `${p.name} melden`, block: `${p.name} blockieren?`, reported: 'Danke für deine Meldung' }[view];
+  return (
+    <Sheet open={!!target} onClose={onClose} size="auto" title={title} subtitle={view === 'menu' && p.username ? `@${p.username}` : undefined}
+      left={<Avatar src={p.photos[0]} name={p.name} size={32} />}>
+      <div className="px-4">
+        {view === 'menu' && (
+          <>
+            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
+              <SettingRow icon={Flag} title="Nutzer melden" sub="Fake-Profil, Spam oder unangemessenes Verhalten" onClick={() => setView('report')} />
+              <SettingRow icon={Ban} title="Nutzer blockieren" sub="Verschwindet überall: Suche, Haus, Date und Chat" danger onClick={() => setView('block')} />
+            </div>
+            <Press onClick={onClose} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
+          </>
+        )}
+        {view === 'report' && (
+          <>
+            <p className="mb-3 px-1 text-f14 leading-snug text-grau">Warum meldest du dieses Profil? Meldungen sind anonym und werden innerhalb von 24 Stunden geprüft.</p>
+            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
+              {REPORT_REASONS.map((r) => <SettingRow key={r.id} icon={r.icon} title={r.label} sub={r.sub} onClick={busy ? undefined : () => report(r.id)} />)}
+            </div>
+            <Press onClick={() => setView('menu')} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={17} className="spin" /> : 'Zurück'}</Press>
+          </>
+        )}
+        {view === 'reported' && (
+          <>
+            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">Wir prüfen die Meldung innerhalb von 24 Stunden und entfernen Inhalte, die gegen unsere Richtlinien verstoßen. Möchtest du {p.name} zusätzlich blockieren?</p>
+            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Auch blockieren</>}</Press>
+            <Press onClick={onClose} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press>
+          </>
+        )}
+        {view === 'block' && (
+          <>
+            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Suche, Haus, Date und Chats. Die Person wird nicht benachrichtigt.</p>
+            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Blockieren</>}</Press>
+            <Press onClick={() => setView('menu')} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}

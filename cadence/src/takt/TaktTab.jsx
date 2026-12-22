@@ -4,6 +4,7 @@ import { CalendarDays, Play } from 'lucide-react';
 import { firstName, longDate, sportOf, useNow } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
 import { SoundEngine, Haptics, fx } from '../core/fx.js';
+import { Kopf } from '../ui/Kopf.jsx';
 import { Avatar, IconBtn, Press, Sheet, SheetCtx, useApp } from '../ui/kit.jsx';
 import { useTabActive } from '../components/SpatialMotion.jsx';
 import { Metronom } from './Metronom.tsx';
@@ -48,7 +49,7 @@ function Gerade() {
 }
 
 export function TaktTab({ termin = null, children = null }) {
-  const { profile, data, setProfile, setTab, sessions, openPlanned, openLive, stunden, haelften, zweiter } = useApp(); const z2 = zweiter.jetzt;
+  const { profile, data, setProfile, sessions, openPlanned, openLive, stunden, haelften, zweiter } = useApp(); const z2 = zweiter.jetzt;
   const { stack } = useContext(SheetCtx); const vorn = useTabActive(); const now = useNow(15000);
   const [sheet, setSheet] = useState(null); const [zieht, setZieht] = useState(false);
   const einheiten = useMemo(() => einheitenAus(data), [data.activities, data.vorab, data.stunden]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,11 +62,9 @@ export function TaktTab({ termin = null, children = null }) {
   const geplant = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > now).length; const wochen = wocheText(takt.stunden7);
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 116px)' }}>
-      <div className="flex items-center gap-2 px-5">
-        <p className="min-w-0 flex-1 truncate text-f14 font-medium text-grau">{longDate()}</p>
+      <Kopf klein={longDate()}>
         <IconBtn label={geplant ? `Geplant: ${geplant}` : 'Geplant'} onClick={openPlanned} className="relative"><CalendarDays size={19} />{geplant > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-bold text-white">{geplant}</span>}</IconBtn>
-        <Press scale={0.92} onClick={() => setTab('profile')} aria-label="Zum Profil" className="rounded-full"><Avatar src={profile.photos[0]} name={profile.name} size={40} ring /></Press>
-      </div>
+      </Kopf>
       {termin}
       <Metronom greifbar hoert aktiv={vorn && !stack.length} zustand={zustand} hoehe="min(46vh, 380px)" className="mt-1"
         label={`Metronom: ${wochen} in den letzten 7 Tagen, ${takt.einheiten7} Einheiten. ${z2 ? `Zweite Nadel: ${z2.name || 'dein stiller Zweiter'}, ${z2.andere.units7} Einheiten.` : `Dein Wort: ${wort} Einheiten pro Woche.`}`}

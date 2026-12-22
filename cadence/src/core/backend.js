@@ -48,7 +48,7 @@ export const PROMPTS = [
 export const isDatingQ = (q) => !!PROMPTS.find((x) => x.q === q && x.dating);
 
 /* Kein Demo-Pool mehr: Personen kommen ausschließlich aus Supabase (PEERS). */
-export const POOL = [];
+const POOL = [];
 /** Echte Profile aus Supabase im selben Format wie POOL; byId löst zuerst dort auf. */
 export const PEERS = new Map();
 POOL.forEach((p) => { p.username = `${p.id}.${p.sports[0]}`; });
@@ -181,7 +181,7 @@ async function hashPassword(pw, saltB64, algo) {
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
-   6 · DATASERVICE — Accounts, Profile, Likes, Matches, Chats & Events
+   6 · DATASERVICE — Accounts, Profile, Chats & Events
    Lokal im localStorage (mit Speicher-Fallback). Alle öffentlichen Methoden sind async
    und bilden die spätere Backend-Schnittstelle (z. B. Supabase) ab.
    ──────────────────────────────────────────────────────────────────────────── */
@@ -354,10 +354,7 @@ const profileToRow = (uid, p) => ({
   photos: (p.photos || []).filter((x) => /^https:/.test(x || '')), sports: p.sports || [], pace: p.pace || 330, goal: p.goal || null,
   prompts: (p.prompts || []).filter((x) => !isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a })), watch: p.watch || null,
   onboarded: !!p.onboarded,
-}); // week_km, month_*, highest_tier & last_workout_at rechnet nur der Server (Trigger auf activities)
-/** Dating-Fragen liegen hinter der Wand (Tabelle dating_profiles) */
-const datingPrompts = (p) => ((p && p.prompts) || []).filter((x) => isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a }));
-const cleanPrompts = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) }));
+});
 /** Körperdaten → profile_body (RLS: nur die eigene Person) */
 const bodyToRow = (uid, b) => {
   if (!b || typeof b !== 'object' || !Object.keys(b).length) return null;
@@ -490,12 +487,9 @@ class CloudBackend extends DataService {
       if (!ins.error) this.s.remove(`cloud.dirty.${uid}`);
     }
     this.lastRow = JSON.stringify(profileToRow(uid, profile));
-    const dq = await sb.from('dating_profiles').select('user_id,paused,prompts').eq('user_id', uid).maybeSingle();
-    if (!dq.error) {
-      profile.mode = dq.data && !dq.data.paused ? 'dating' : 'sport';
-      if (dq.data) profile.prompts = [...profile.prompts.filter((x) => !isDatingQ(x.q)), ...cleanPrompts(dq.data.prompts)];
-    }
-    this.lastDating = this._datingKey(profile);
+    const dq = await sb.from('dating_profiles').select('user_id,paused').eq('user_id', uid).maybeSingle();
+    // Eingeschaltet ist Date, wenn es den Eintrag gibt oder du es auf diesem Gerät gewählt hast. Im normalen Profil steht es nie.
+    profile.mode = !dq.error && dq.data && !dq.data.paused ? 'dating' : cached.mode === 'dating' ? 'dating' : 'sport';
     if (!dirty) { const bq = await sb.from('profile_body').select('height_cm,weight_kg,sex,resting_hr,goal_focus').eq('user_id', uid).maybeSingle(); const bd = !bq.error && bodyFromRow(bq.data); if (bd) profile.body = bd; }
     this.lastBody = JSON.stringify(bodyToRow(uid, profile.body));
     this.s.set(`profile.${uid}`, profile);
@@ -553,7 +547,6 @@ class CloudBackend extends DataService {
     const row = profileToRow(uid, profile); const key = JSON.stringify(row);
     const bRow = bodyToRow(uid, profile.body); const bKey = JSON.stringify(bRow);
     if (bRow && bKey !== this.lastBody) { try { const sb0 = await this.client(); const { error: be } = await sb0.from('profile_body').upsert(bRow); if (!be) this.lastBody = bKey; } catch { /* offline – nächster Versuch beim nächsten Speichern */ } }
-    await this._syncDating(uid, profile);
     if (key === this.lastRow) return profile;
     let sb; try { sb = await this.client(); } catch { this.s.set(`cloud.dirty.${uid}`, true); throw new AuthError('network'); }
     const { error } = await sb.from('profiles').upsert(row);
@@ -564,18 +557,6 @@ class CloudBackend extends DataService {
     }
     if (error) { this.s.set(`cloud.dirty.${uid}`, true); throw this._err(error); }
     this.s.remove(`cloud.dirty.${uid}`); this.lastRow = key; return profile;
-  }
-  _datingKey(p) { return p && p.mode === 'dating' ? JSON.stringify(datingPrompts(p)) : ''; }
-  /** Dating ein/aus: eigene Zeile hinter der Wand. „Nur Sport“ löscht sie, es bleibt keine Spur. */
-  async _syncDating(uid, profile) {
-    const key = this._datingKey(profile); if (key === this.lastDating) return;
-    const sb = await this.client(); let error = null;
-    if (profile.mode === 'dating') {
-      const u = await sb.from('dating_profiles').update({ paused: false, prompts: datingPrompts(profile) }).eq('user_id', uid).select('user_id'); error = u.error;
-      if (!error && !(u.data || []).length) error = (await sb.from('dating_profiles').insert({ user_id: uid, prompts: datingPrompts(profile) })).error;
-    } else if (this.lastDating !== undefined) error = (await sb.from('dating_profiles').delete().eq('user_id', uid)).error;
-    if (error) throw new AuthError('dating');
-    this.lastDating = key;
   }
   /** Server-Funktion aufrufen. code 'update' = die Migration lief noch nicht, 'netz' = offline */
   async rpc(name, args = {}) {
@@ -607,35 +588,27 @@ class CloudBackend extends DataService {
     if (error) throw this._err(error);
     return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
   }
-  /** Lädt Matches, Freundschaften, Likes, Chats, Blockliste und Kandidat:innen in einem Durchgang. */
+  /** Lädt Freundschaften, alte Matches, Chats, Blockliste und Menschen in der Nähe in einem Durchgang. */
   async loadSocial(uid, me) {
     const sb = await this.client();
     const pair = `user_a.eq.${uid},user_b.eq.${uid}`;
-    const [m, f, l, inc, msgs, bl, cand, dat] = await Promise.all([
+    const [m, f, msgs, bl, cand] = await Promise.all([
       sb.from('matches').select('*').or(pair),
       sb.from('friendships').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`),
-      sb.from('likes').select('liked_id,created_at').eq('liker_id', uid),
-      sb.from('likes').select('liker_id,note').eq('liked_id', uid),
       sb.from('messages').select('*').or(`sender_id.eq.${uid},receiver_id.eq.${uid}`).order('created_at', { ascending: false }).limit(800),
       sb.rpc('my_block_list'),
       sb.rpc('people_near', { p_limit: 150 }).then((r) => (r.error ? sb.from('profiles').select('*').eq('onboarded', true).neq('id', uid).order('updated_at', { ascending: false }).limit(150) : r)),
-      sb.from('dating_profiles').select('user_id,prompts').neq('user_id', uid).limit(300),
     ]);
-    const fail = [m, f, l, inc, msgs, bl, cand].find((x) => x.error); if (fail) throw this._err(fail.error);
+    const fail = [m, f, msgs, bl, cand].find((x) => x.error); if (fail) throw this._err(fail.error);
     const blocked = {}; (bl.data || []).forEach((x) => { blocked[typeof x === 'string' ? x : x.my_block_list || x.id] = true; });
     const matches = {}; m.data.forEach((x) => { const peer = x.user_a === uid ? x.user_b : x.user_a; const at = Date.parse(x.created_at); matches[peer] = { at, day: dayKey(at), via: 'like' }; });
     const friends = {}; f.data.forEach((x) => { const out = x.requester_id === uid; friends[out ? x.addressee_id : x.requester_id] = { status: x.status, dir: out ? 'out' : 'in', at: Date.parse(x.created_at) }; });
-    const likes = {}; l.data.forEach((x) => { const at = Date.parse(x.created_at); likes[x.liked_id] = { at, day: dayKey(at) }; });
-    const likedBy = new Set(inc.data.map((x) => x.liker_id));
-    const pulsedBy = new Set(inc.data.filter((x) => typeof x.note === 'string' && x.note.startsWith('⚡ Puls')).map((x) => x.liker_id));
     let d = { chats: {}, sessions: [] };
     msgs.data.slice().reverse().forEach((r) => { const peer = r.sender_id === uid ? r.receiver_id : r.sender_id; d = applyMessage(d, uid, peer, msgFromRow(r, uid)); });
     cand.data.forEach((r) => { PEERS.set(r.id, { ...peerFromRow(r, me), candidate: true }); });
     const missing = [...Object.keys(matches), ...Object.keys(friends), ...Object.keys(d.chats)].filter((id) => !PEERS.has(id));
     if (missing.length) await this.fetchPeers(missing, me);
-    const daters = new Map((dat.error ? [] : dat.data || []).map((x) => [x.user_id, cleanPrompts(x.prompts)])); // leer, wenn man selbst nicht datet
-    PEERS.forEach((p, id) => { p.likesYou = likedBy.has(id); p.pulseYou = pulsedBy.has(id); p.dating = daters.has(id); if (p.dating) p.prompts = [...p.prompts.filter((x) => !isDatingQ(x.q)), ...daters.get(id)]; });
-    return { matches, friends, likes, blocked, chats: d.chats, chatSessions: d.sessions };
+    return { matches, friends, blocked, chats: d.chats, chatSessions: d.sessions };
   }
   subscribe(uid, h) {
     let ch = null; let sbRef = null; let off = false;
@@ -666,18 +639,6 @@ class CloudBackend extends DataService {
     const { data, error } = await sb.from('profiles').select('*').or(`username.ilike.${t.replace(/ /g, '')}%,name.ilike.%${t.replace(/ /g, '%')}%`).neq('id', uid).limit(20);
     if (error) throw this._err(error);
     return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
-  }
-  async like(uid, peer, note, context) {
-    const sb = await this.client();
-    const row = { liker_id: uid, liked_id: peer, note: note ? note.slice(0, 500) : null, context: note && context ? String(context).slice(0, 140) : null };
-    const { error } = await sb.from('likes').upsert(row, { onConflict: 'liker_id,liked_id', ignoreDuplicates: true });
-    if (error) throw this._err(error);
-    if (row.note && row.note.startsWith('⚡ Puls')) { // bestehendes Like auf Priorität hochstufen statt die Notiz zu verlieren
-      const { error: ue } = await sb.rpc('upgrade_like_note', { peer, note: row.note });
-      if (ue) throw this._err(ue);
-    }
-    const { data } = await sb.from('matches').select('created_at').or(`and(user_a.eq.${uid},user_b.eq.${peer}),and(user_a.eq.${peer},user_b.eq.${uid})`).maybeSingle();
-    return { matched: !!data, at: data ? Date.parse(data.created_at) : null };
   }
   async requestFriend(uid, peer) {
     const sb = await this.client();

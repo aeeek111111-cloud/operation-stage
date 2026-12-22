@@ -13,7 +13,7 @@ const tagText = (ms, jetzt = Date.now()) => { const n = Math.round((startOfDay(m
 export const wannText = (ms) => { const d = new Date(ms); return `${tagText(ms)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 
 /** Tag und Uhrzeit wählen. value = Zeitpunkt in ms */
-function WannWahl({ value, onChange, tage = 7 }) {
+export function WannWahl({ value, onChange, tage = 7 }) {
   const d = new Date(value); const min = d.getHours() * 60 + d.getMinutes(); const tag0 = startOfDay(Date.now());
   const setze = (tag, m) => { const x = new Date(tag); x.setHours(0, m, 0, 0); onChange(x.getTime()); };
   return (

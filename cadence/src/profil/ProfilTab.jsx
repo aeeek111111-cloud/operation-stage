@@ -1,8 +1,10 @@
 /* Dein Profil: belegte Stunden, dein Satz, vier Wochen als Taktband, jede Einheit einzeln. Kein Rang, keine Punkte. */
-import { useMemo, useState } from 'react';
-import { ChevronRight, ClipboardPen, Eye, MapPin, QrCode, Settings, Share, TrendingUp } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronRight, ClipboardPen, MapPin, QrCode, Settings, Share, TrendingUp } from 'lucide-react';
 import { MON } from '../core/basis.jsx';
 import { Avatar, IconBtn, Press, Segmented, Sheet, useApp } from '../ui/kit.jsx';
+import { DATE_FRAGE } from '../date/dates.ts';
+import { MenschSheet } from '../date/Mensch.jsx';
 import { SatzFuss, StundenZeile } from '../stunde/Satz.jsx';
 import { tage } from '../stunde/stunden.ts';
 import { einheitenAus } from '../takt/einheiten.ts';
@@ -71,11 +73,14 @@ function Einheiten() {
   );
 }
 
-export function ProfilTab({ Vorschau }) {
-  const { profile, notify } = useApp(); const [view, setView] = useState('stunden'); const [sheet, setSheet] = useState(null);
+export function ProfilSheet({ ansicht, onClose }) {
+  const { profile, notify, dates, stunden, takt } = useApp(); const [view, setView] = useState('stunden'); const [sheet, setSheet] = useState(null);
+  useEffect(() => { if (ansicht) setView(ansicht); }, [ansicht]);
+  const w = (stunden.summe && stunden.summe.word) || {}; const satz = stunden.satz && stunden.satz.getragen;
+  const ich = sheet === 'vorschau' ? { id: 'ich', name: profile.name, age: Number(profile.age) || 0, city: profile.city, photos: (profile.photos || []).filter(Boolean), sports: profile.sports || [], prompts: [...(dates.ich && dates.ich.satz ? [{ q: DATE_FRAGE, a: dates.ich.satz }] : []), ...(profile.prompts || []).filter((x) => x.a)], minutes: stunden.summe ? stunden.summe.minutes : 0, ...takt, kept: w.kept || 0, von: w.of || 0, offen: true, satz: satz ? satz.body : '', nah: null } : null;
   return (
-    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 12px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
-      <div className="flex flex-col items-center px-5 text-center">
+    <Sheet open={!!ansicht} onClose={onClose} title="Dein Profil">
+      <div className="flex flex-col items-center px-5 pt-1 text-center">
         <Avatar src={profile.photos[0]} name={profile.name} size={96} ring />
         <h1 className="mt-3 text-f28 font-bold tracking-[-0.03em]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
         {profile.username && (
@@ -85,16 +90,16 @@ export function ProfilTab({ Vorschau }) {
             <IconBtn label="Freundes-Pass mit QR-Code" onClick={() => setSheet('pass')} size={32} tone="soft"><QrCode size={14} /></IconBtn>
           </div>
         )}
-        <p className="mt-1 flex items-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {profile.city || 'Ort fehlt'}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {profile.city || 'Ort fehlt'}{w.of ? ` · hält ${w.kept} von ${w.of}` : ''}</p>
         <div className="mt-3"><SatzFuss nurGetragen /></div>
       </div>
       <div className="mt-2 px-5"><Segmented value={view} onChange={setView} label="Profilbereich" options={[{ value: 'stunden', label: 'Stunden', icon: TrendingUp }, { value: 'ich', label: 'Einstellungen', icon: Settings }]} /></div>
-      {view === 'stunden' ? <Einheiten /> : <MyProfileView onPreview={() => setSheet('vorschau')} onAccounts={() => setSheet('konten')} />}
-      <Sheet open={sheet === 'vorschau'} onClose={() => setSheet(null)} title="So sehen dich andere" right={undefined} left={<Eye size={18} className="text-grau" />}>{Vorschau && <Vorschau />}</Sheet>
+      {view === 'stunden' ? <Einheiten /> : <MyProfileView onPreview={dates.drin ? () => setSheet('vorschau') : null} onAccounts={() => setSheet('konten')} />}
+      <MenschSheet m={ich} nurSehen onClose={() => setSheet(null)} />
       <AccountsSheet open={sheet === 'konten'} onClose={() => setSheet(null)} />
       <Sheet open={sheet === 'pass'} onClose={() => setSheet(null)} size="auto" title="Freundes-Pass" subtitle="Zum schnellen Hinzufügen scannen lassen">
         {profile.username && <div className="px-5"><AddPass profile={profile} /><Press onClick={() => shareProfile(profile, notify)} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={16} /> Link teilen</Press></div>}
       </Sheet>
-    </div>
+    </Sheet>
   );
 }

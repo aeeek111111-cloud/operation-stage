@@ -44,11 +44,6 @@ export class Spring1D extends SpringBody {
   get x() { return this.p[0]; }
   get vel() { return this.v[0]; }
 }
-export class Spring2D extends SpringBody {
-  constructor(x = 0, y = 0, o) { super([x, y], o); }
-  get x() { return this.p[0]; }
-  get y() { return this.p[1]; }
-}
 
 // Geschwindigkeit aus den letzten ~90 ms (Einheiten/s), echte Übergabe an Federn
 export class VelocityTracker {
