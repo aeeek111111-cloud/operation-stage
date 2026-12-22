@@ -30,6 +30,9 @@ import { TaktStart } from './src/takt/TaktStart.jsx';
 import { ProfilTab } from './src/profil/ProfilTab.jsx';
 import { taktSignal } from './src/takt/Metronom.tsx';
 import { useStunden } from './src/stunde/useStunden.js';
+import { useHaelften } from './src/haelfte/useHaelften.js';
+import { HaelfteSeite } from './src/haelfte/HaelfteSeite.jsx';
+import { linkCode } from './src/haelfte/haelfte.ts';
 import { readLive } from './src/training/liveStore.ts';
 import { sealWax } from './src/ui/momente.ts';
 import {
@@ -801,7 +804,7 @@ function AppleSheet({ open, onClose, onDone }) {
 
 /** true, wenn die Person über einen persönlichen Link hier ist (Freundes-Pass, Club, Duell, offene Hälfte) */
 const cameByInvite = () => {
-  try { return /[?&](add|club|duel|haelfte)=[^&]{3,}/.test(location.search) || !!localStorage.getItem(DUEL_KEY); } catch { return false; }
+  try { return /[?&](add|club|duel|haelfte)=[^&]{3,}/.test(location.search) || !!localStorage.getItem(DUEL_KEY) || linkCode.da(); } catch { return false; }
 };
 function AuthScreen({ onAuthed, restoring = false }) {
   const [needCode] = useState(() => REQUIRE_INVITE_CODE && !cameByInvite());
@@ -2467,6 +2470,7 @@ const msgPreview = (m, name) => {
 const chatIds = (data) => {
   const ids = new Set(Object.keys(data.matches || {}));
   Object.entries(data.friends || {}).forEach(([id, f]) => { if (f.status === 'accepted') ids.add(id); });
+  Object.keys(data.kontakte || {}).forEach((id) => ids.add(id));
   const bl = data.blocked || {};
   return [...ids].filter((id) => !bl[id] && byId(id));
 };
@@ -3974,6 +3978,8 @@ function CadenceApp() {
   const [planned, setPlanned] = useState(false);
   const [watchSheet, setWatchSheet] = useState(false);
   const [match, setMatch] = useState(null);
+  const [hCode, setHCode] = useState(() => linkCode.nimm()); // Link ?haelfte=…
+  const hZu = () => { linkCode.weg(); setHCode(null); };
   useEffect(() => {
     let standalone = false; try { standalone = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch { /* alte Browser */ }
     Analytics.register({ native: IS_NATIVE, standalone, brand: BRAND.KEY });
@@ -4516,6 +4522,13 @@ function CadenceApp() {
   const friendReqs = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'pending' && data.friends[id].dir === 'in' && !(data.blocked || {})[id]).length : 0), [data]);
   // Belegte Stunden: Anfang und Ende stempelt der Server
   const stunden = useStunden({ uid, active: phase === 'app', setData, notify });
+  const haelften = useHaelften({ uid, active: phase === 'app', notify });
+  // Menschen, mit denen ihr eine Hälfte teilt, dürfen euch schreiben (Treffpunkt klären)
+  useEffect(() => {
+    const k = {}; haelften.liste.forEach((h) => { const id = h.meine ? h.mitId : h.dabei ? h.vonId : null; if (id && h.status === 'taken') k[id] = { art: 'training', at: h.start }; });
+    const ids = Object.keys(k); if (JSON.stringify((dataRef.current || {}).kontakte || {}) !== JSON.stringify(k)) setData((d) => ({ ...d, kontakte: k }));
+    const fehlt = [...new Set([...ids, ...haelften.liste.map((h) => h.vonId).filter(Boolean)])].filter((id) => id !== uid && !PEERS.has(id)); if (fehlt.length && ds.cloud) ds.fetchPeers(fehlt, profileRef.current).then(() => setPeersVer((v) => v + 1)).catch(() => {});
+  }, [haelften.liste]); // eslint-disable-line react-hooks/exhaustive-deps
   // Pacts: verbindliche 1v1-Wetten (Supabase)
   const pacts = usePacts({ uid, active: phase === 'app', notify });
   const pactWait = ((pacts && pacts.list) || EMPTY_LIST).some((p) => p.status === 'pending' && p.opponent === uid);
@@ -4528,7 +4541,7 @@ function CadenceApp() {
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, pacts,
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, pacts,
   };
 
   const depth = stack.length;
@@ -4585,6 +4598,11 @@ function CadenceApp() {
               <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-[70] bg-black" style={{ opacity: rootDim }} />
               <AnimatePresence>{launch && phase !== 'intro' && <LaunchIntro key="launch" onDone={() => setLaunch(false)} />}</AnimatePresence>
             </motion.div>
+            <AnimatePresence>{hCode && phase !== 'wizard' && !(launch && phase === 'app') && (
+              <motion.div key="haelfte" className="absolute inset-0 z-[990]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
+                <HaelfteSeite key={phase === 'app' ? 'app' : 'gast'} code={hCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? hZu : null} onKonto={hZu} onFertig={() => haelften.lade()} />
+              </motion.div>
+            )}</AnimatePresence>
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             {phase === 'app' && profile && data && (
               <>

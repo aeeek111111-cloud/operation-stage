@@ -7,6 +7,8 @@ import { SoundEngine, Haptics, fx } from '../core/fx.js';
 import { Avatar, IconBtn, Press, Sheet, SheetCtx, useApp } from '../ui/kit.jsx';
 import { useTabActive } from '../components/SpatialMotion.jsx';
 import { Metronom } from './Metronom.tsx';
+import { Haelften } from '../haelfte/Haelften.jsx';
+import { sportText } from '../haelfte/haelfte.ts';
 import { SatzFuss, SatzKarte } from '../stunde/Satz.jsx';
 import { NaechsteStunde, wannText } from './NaechsteStunde.jsx';
 import { einheitenAus, wortVon } from './einheiten.ts';
@@ -45,12 +47,14 @@ function Gerade() {
 }
 
 export function TaktTab({ termin = null, children = null }) {
-  const { profile, data, setProfile, setTab, sessions, openPlanned, openLive, stunden } = useApp();
+  const { profile, data, setProfile, setTab, sessions, openPlanned, openLive, stunden, haelften } = useApp();
   const { stack } = useContext(SheetCtx); const vorn = useTabActive(); const now = useNow(15000);
   const [sheet, setSheet] = useState(null); const [zieht, setZieht] = useState(false);
   const einheiten = useMemo(() => einheitenAus(data), [data.activities, data.vorab, data.stunden]); // eslint-disable-line react-hooks/exhaustive-deps
   const takt = useMemo(() => taktAus(einheiten, now), [einheiten, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const wort = wortVon(profile); const v = data.versprechen && data.versprechen.start > now - 45 * 60000 ? data.versprechen : null;
+  const wort = wortVon(profile);
+  // Nächste versprochene Stunde: allein oder als Ticket, was zuerst kommt
+  const v = [data.versprechen, ...haelften.liste.filter((h) => (h.meine || h.dabei) && h.status !== 'off').map((h) => ({ start: h.start, sport: h.sport, text: h.status === 'taken' ? `mit ${h.meine ? h.mit : h.von}` : sportText(h) }))].filter((x) => x && x.start > now - 45 * 60000).sort((a, b) => a.start - b.start)[0] || null;
   const inMin = v ? (v.start - now) / 60000 : null; const bald = inMin != null && inMin <= 10 && inMin > -5;
   const zustand = useMemo(() => ({ eigene: nadelVon(takt.stunden7, takt.proWoche), zweite: wortNadel(wort), bald }), [takt, wort, bald]);
   const geplant = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > now).length; const wochen = wocheText(takt.stunden7);
@@ -78,8 +82,9 @@ export function TaktTab({ termin = null, children = null }) {
       </div>
       <div className="px-5">
         <Press onClick={openLive} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={17} className="fill-current" /> {stunden.offen ? 'Zur laufenden Einheit' : 'Training starten'}</Press>
-        <button type="button" onClick={() => setSheet('stunde')} className="tap mt-2 flex min-h-[44px] w-full items-center justify-center text-f14 font-medium text-grau">{v ? <>Versprochen:&nbsp;<span className="tnum font-semibold text-obsidian">{wannText(v.start)}</span></> : 'Nächste Stunde versprechen'}</button>
+        <button type="button" onClick={() => setSheet('stunde')} className="tap mt-2 flex min-h-[44px] w-full items-center justify-center text-f14 font-medium text-grau">{v ? <>Versprochen:&nbsp;<span className="tnum font-semibold text-obsidian">{wannText(v.start)}{v.text ? ` ${v.text}` : ''}</span></> : 'Nächste Stunde versprechen'}</button>
       </div>
+      <Haelften />
       {children}
       <NaechsteStunde open={sheet === 'stunde'} onClose={() => setSheet(null)} einheiten={einheiten} />
       <Sheet open={sheet === 'wort'} onClose={() => setSheet(null)} title="Dein Wort" subtitle="So oft willst du pro Woche trainieren" size="auto">

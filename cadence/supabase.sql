@@ -2306,5 +2306,274 @@ begin
   end loop;
 end $$;
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  PHASE B · Schritt 4: Die offene Hälfte (Ticket als Link)
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.halves (
+  id         uuid primary key default gen_random_uuid(),
+  code       text not null unique check (code ~ '^[a-z0-9]{12}$'),
+  owner_id   uuid not null references public.profiles (id) on delete cascade,
+  sport      text not null check (char_length(sport) between 1 and 24),
+  title      text not null default '' check (char_length(title) <= 60),
+  place      text not null default '' check (char_length(place) <= 80),   -- sieht erst, wer zugesagt hat
+  starts_at  timestamptz not null,
+  audience   text not null default 'link' check (audience in ('link', 'circle', 'women', 'city')),
+  status     text not null default 'open' check (status in ('open', 'taken', 'off')),
+  taker_id   uuid references public.profiles (id) on delete set null,
+  guest_name text check (char_length(guest_name) between 1 and 24),
+  guest_key  text,                                                          -- Prüfsumme, damit nur der Gast selbst absagen kann
+  taken_at   timestamptz,
+  off_at     timestamptz,
+  off_by     uuid,
+  takes      integer not null default 0,
+  created_at timestamptz not null default now(),
+  check (taker_id is null or taker_id <> owner_id)
+);
+create index if not exists halves_owner_idx on public.halves (owner_id, starts_at desc);
+create index if not exists halves_taker_idx on public.halves (taker_id, starts_at desc) where taker_id is not null;
+create index if not exists halves_open_idx on public.halves (starts_at) where status = 'open';
+alter table public.halves enable row level security;
+revoke all on table public.halves from anon, authenticated;   -- nur über die Funktionen unten
+
+-- Menschen mit mindestens einer belegten Einheit in 4 Wochen im Umkreis (Grundlage für „ab 30 Aktiven“)
+create or replace function private.active_near(uid uuid, km double precision default 15)
+returns integer
+language sql stable security definer set search_path = ''
+as $$
+  select count(distinct h.user_id)::int from public.hours h join public.profiles p on p.id = h.user_id, (select m.lat, m.lng from public.profiles m where m.id = uid) me
+   where h.minutes >= 20 and h.started_at > now() - interval '28 days' and me.lat is not null and p.lat is not null
+     and 111.2 * sqrt(power(p.lat - me.lat, 2) + power((p.lng - me.lng) * cos(radians(me.lat)), 2)) <= km
+$$;
+
+create or replace function private.key_hash(k text)
+returns text
+language sql immutable set search_path = ''
+as $$ select encode(sha256(convert_to(k, 'UTF8')), 'hex') $$;
+
+-- Darf diese Person die offene Hälfte sehen und annehmen?
+create or replace function private.half_for(h public.halves, me uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select case
+    when me is null then h.audience in ('link', 'city')
+    when h.owner_id = me or h.taker_id = me then true
+    when private.is_blocked(h.owner_id, me) then false
+    when h.audience = 'circle' then private.are_friends(h.owner_id, me)
+    when h.audience = 'women' then private.is_woman(me)
+    else true end
+$$;
+
+create or replace function private.half_json(h public.halves, me uuid)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('id', h.id, 'code', h.code, 'sport', h.sport, 'title', h.title, 'starts_at', h.starts_at, 'audience', h.audience, 'status', h.status,
+    'mine', h.owner_id = me, 'dabei', coalesce(h.taker_id = me, false),
+    'von', (select split_part(trim(p.name), ' ', 1) from public.profiles p where p.id = h.owner_id), 'von_id', case when me is not null then h.owner_id end,
+    'stadt', (select p.city from public.profiles p where p.id = h.owner_id),
+    -- Ort und zweiter Name nur für die beiden selbst
+    'place', case when me in (h.owner_id, h.taker_id) then h.place end,
+    'mit', case when me in (h.owner_id, h.taker_id) then coalesce((select split_part(trim(p.name), ' ', 1) from public.profiles p where p.id = h.taker_id), h.guest_name) end,
+    'mit_id', case when me in (h.owner_id, h.taker_id) then h.taker_id end)
+$$;
+
+create or replace function public.create_half(p jsonb)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); h public.halves; a text := coalesce(p ->> 'audience', 'link'); w timestamptz := (p ->> 'starts_at')::timestamptz;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  if w is null or w < now() + interval '5 minutes' or w > now() + interval '60 days' then raise exception 'bad time' using errcode = 'P0001'; end if;
+  if (select count(*) from public.halves x where x.owner_id = me and x.status = 'open' and x.starts_at > now()) >= 5 then raise exception 'too many halves' using errcode = 'P0001'; end if;
+  if a = 'women' and not private.is_woman(me) then raise exception 'women only' using errcode = 'P0001'; end if;
+  if a = 'city' and private.active_near(me) < 30 then raise exception 'city too small' using errcode = 'P0001'; end if;
+  insert into public.halves (code, owner_id, sport, title, place, starts_at, audience)
+    values (substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), me,
+            left(coalesce(nullif(trim(p ->> 'sport'), ''), 'other'), 24), left(trim(coalesce(p ->> 'title', '')), 60), left(trim(coalesce(p ->> 'place', '')), 80), w, a)
+    returning * into h;
+  return private.half_json(h, me);
+end $$;
+
+-- Vorschau für jeden mit dem Link, auch ohne Konto: Vorname, Sport, Zeit, Stadt. Sonst nichts.
+create or replace function public.half_preview(p_code text)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); h public.halves;
+begin
+  select * into h from public.halves where code = lower(coalesce(p_code, ''));
+  if not found or h.starts_at < now() - interval '6 hours' then return null; end if;
+  if me is not null and not private.half_for(h, me) and private.is_blocked(h.owner_id, me) then return null; end if;
+  return private.half_json(h, me) || jsonb_build_object('darf', private.half_for(h, me) and h.status = 'open' and h.starts_at > now());
+end $$;
+
+create or replace function public.take_half(p_code text, p_name text default null, p_key text default null)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); h public.halves; n text := left(regexp_replace(trim(coalesce(p_name, '')), '[<>@/\\0-9[:cntrl:]]', '', 'g'), 24);
+begin
+  select * into h from public.halves where code = lower(coalesce(p_code, '')) for update;
+  if not found or h.starts_at < now() then raise exception 'half gone' using errcode = 'P0002'; end if;
+  if h.owner_id = me then raise exception 'own half' using errcode = 'P0001'; end if;
+  if h.status = 'taken' and h.taker_id = me then return private.half_json(h, me); end if;
+  if h.status <> 'open' or h.takes >= 20 then raise exception 'half taken' using errcode = 'P0001'; end if;
+  if not private.half_for(h, me) then raise exception 'half not for you' using errcode = 'P0001'; end if;
+  if me is null then -- ohne Konto: Vorname und ein Schlüssel, der nur auf dem Handy des Gasts liegt
+    if char_length(n) < 2 or char_length(coalesce(p_key, '')) < 16 then raise exception 'name missing' using errcode = 'P0001'; end if;
+    if h.audience = 'city' then raise exception 'half needs account' using errcode = 'P0001'; end if;
+    update public.halves set status = 'taken', guest_name = n, guest_key = private.key_hash(p_key), taker_id = null, taken_at = now(), takes = takes + 1 where id = h.id returning * into h;
+  else
+    -- Fremde aus der Stadtsuche brauchen mindestens eine belegte Einheit
+    if h.audience = 'city' and not private.are_friends(h.owner_id, me) and private.proven_days(me) < 1 then raise exception 'half needs proof' using errcode = 'P0001'; end if;
+    update public.halves set status = 'taken', taker_id = me, guest_name = null, guest_key = null, taken_at = now(), takes = takes + 1 where id = h.id returning * into h;
+  end if;
+  return private.half_json(h, me);
+end $$;
+
+-- Absagen: Gast (mit Schlüssel), zweite Hälfte oder Besitzer:in. Bis 2 Stunden vorher wird die Hälfte wieder frei.
+create or replace function public.leave_half(p_code text, p_key text default null)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); h public.halves;
+begin
+  select * into h from public.halves where code = lower(coalesce(p_code, '')) for update;
+  if not found or h.status = 'off' then return; end if;
+  if h.owner_id = me then
+    if h.status = 'open' then delete from public.halves where id = h.id;
+    else update public.halves set status = 'off', off_at = now(), off_by = me where id = h.id; end if;
+  elsif (me is not null and h.taker_id = me) or (h.guest_key is not null and p_key is not null and h.guest_key = private.key_hash(p_key)) then
+    if h.starts_at > now() + interval '2 hours' then
+      update public.halves set status = 'open', taker_id = null, guest_name = null, guest_key = null, taken_at = null where id = h.id;
+    else update public.halves set status = 'off', off_at = now(), off_by = me where id = h.id; end if;
+  else raise exception 'not yours' using errcode = '42501'; end if;
+end $$;
+
+-- Wer als Gast zugesagt hat und danach ein Konto anlegt, nimmt die Hälfte mit
+create or replace function public.claim_half(p_code text, p_key text)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); h public.halves;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  update public.halves set taker_id = me, guest_name = null, guest_key = null
+   where code = lower(coalesce(p_code, '')) and status = 'taken' and taker_id is null and owner_id <> me
+     and guest_key = private.key_hash(coalesce(p_key, '')) and not private.is_blocked(owner_id, me) returning * into h;
+  return case when h.id is null then null else private.half_json(h, me) end;
+end $$;
+
+-- Aufräumen: läuft nebenbei mit, sobald irgendwer die App öffnet
+create or replace function private.tidy()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  -- Vornamen von Gästen ohne Konto verschwinden 7 Tage nach dem Termin
+  update public.halves set guest_name = null, guest_key = null where guest_name is not null and starts_at < now() - interval '7 days';
+end $$;
+revoke all on function private.tidy() from public, anon, authenticated;
+
+-- Meine Hälften, dazu offene von Freund:innen, für Frauen und ab 30 Aktiven aus der Stadt
+create or replace function public.my_halves()
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.tidy();
+  return (with me as (select (select auth.uid()) as id), stadt as (select private.active_near((select id from me)) as n)
+  select jsonb_build_object('aktiv', case when (select n from stadt) >= 5 then (select n from stadt) end, 'stadt_offen', (select n from stadt) >= 30,
+    'liste', coalesce((select jsonb_agg(private.half_json(h, (select id from me)) order by h.starts_at) from public.halves h, me
+       where me.id is not null and h.starts_at > now() - interval '3 hours' and (
+         ((h.owner_id = me.id or h.taker_id = me.id) and (h.status <> 'off' or h.off_at > now() - interval '1 day'))
+         or (h.status = 'open' and h.starts_at > now() and h.starts_at < now() + interval '14 days' and not private.is_blocked(h.owner_id, me.id) and (
+              (h.audience in ('circle', 'link', 'city') and private.are_friends(h.owner_id, me.id))
+              or (h.audience = 'women' and private.is_woman(me.id) and private.are_friends(h.owner_id, me.id))
+              or (h.audience in ('city', 'women') and (h.audience = 'city' or private.is_woman(me.id)) and (select n from stadt) >= 30
+                  and exists (select 1 from public.profiles a, public.profiles b where a.id = h.owner_id and b.id = me.id
+                    and 111.2 * sqrt(power(a.lat - b.lat, 2) + power((a.lng - b.lng) * cos(radians(b.lat)), 2)) <= 15)))))), '[]'::jsonb)));
+end $$;
+
+-- Beide starten ihre Uhr höchstens 30 Minuten um die verabredete Zeit → „zu zweit belegt“
+create or replace function private.prove_partner(uid uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  for r in
+    select a.id as a, b.id as b, h.owner_id, h.taker_id from public.halves h
+      join public.hours a on a.user_id = h.owner_id and a.minutes >= 20 and a.started_at between h.starts_at - interval '30 minutes' and h.starts_at + interval '30 minutes'
+      join public.hours b on b.user_id = h.taker_id and b.minutes >= 20 and b.started_at between h.starts_at - interval '30 minutes' and h.starts_at + interval '30 minutes'
+     where h.status = 'taken' and h.taker_id is not null and uid in (h.owner_id, h.taker_id) and h.starts_at > now() - interval '2 days'
+  loop
+    update public.hours set verification_level = 'partner_verified', partner_id = r.taker_id where id = r.a and verification_level <> 'partner_verified';
+    update public.hours set verification_level = 'partner_verified', partner_id = r.owner_id where id = r.b and verification_level <> 'partner_verified';
+  end loop;
+end $$;
+create or replace function private.hours_partner()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$ begin perform private.prove_partner(new.user_id); return null; end $$;
+drop trigger if exists hours_partner on public.hours;
+create trigger hours_partner after update of minutes on public.hours
+  for each row when (new.minutes >= 20 and pg_trigger_depth() = 0) execute function private.hours_partner();
+
+-- „hält 9 von 10“: die letzten 10 Zusagen. Gehalten = Uhr rund um die verabredete Zeit gestartet und durchgezogen.
+-- Kurz vorher selbst abgesagt zählt als nicht gehalten, abgesagt werden dagegen nicht.
+create or replace function private.words(uid uuid)
+returns table (at timestamptz, kept boolean)
+language sql stable security definer set search_path = ''
+as $$
+  select h.starts_at, h.status = 'taken' and exists (select 1 from public.hours x where x.user_id = uid and x.minutes >= 20 and x.started_at between h.starts_at - interval '30 minutes' and h.starts_at + interval '30 minutes')
+    from public.halves h
+   where (h.owner_id = uid or h.taker_id = uid) and h.starts_at < now() - interval '45 minutes'
+     and (h.status = 'taken' or (h.status = 'off' and h.off_by = uid and h.off_at > h.starts_at - interval '2 hours' and h.taken_at is not null))
+$$;
+create or replace function private.word_of(uid uuid)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$ select jsonb_build_object('kept', count(*) filter (where w.kept), 'of', count(*)) from (select * from private.words(uid) order by at desc limit 10) w $$;
+
+create or replace function public.my_takt()
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('minutes', private.proven_minutes((select auth.uid())), 'days', private.proven_days((select auth.uid())), 'word', private.word_of((select auth.uid())),
+    'units', (select count(*) from public.hours h where h.user_id = (select auth.uid()) and h.minutes >= 20),
+    'since', (select min(h.started_at) from public.hours h where h.user_id = (select auth.uid()) and h.minutes >= 20))
+$$;
+
+-- Wer eine Hälfte teilt, darf sich schreiben (Treffpunkt klären): ab Zusage bis 14 Tage danach
+create or replace function private.share_half(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.halves h where h.taker_id is not null and h.taken_at is not null and h.starts_at > now() - interval '14 days'
+                       and ((h.owner_id = a and h.taker_id = b) or (h.owner_id = b and h.taker_id = a))) $$;
+create or replace function private.can_message(a uuid, b uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select a <> b
+     and not private.is_blocked(a, b)
+     and (exists (select 1 from public.matches m where m.user_a = least(a, b) and m.user_b = greatest(a, b))
+          or private.are_friends(a, b)
+          or private.share_half(a, b));
+$$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['active_near(uuid, double precision)', 'key_hash(text)', 'half_for(public.halves, uuid)', 'half_json(public.halves, uuid)', 'prove_partner(uuid)', 'hours_partner()', 'words(uuid)', 'word_of(uuid)', 'share_half(uuid, uuid)'] loop
+    execute format('revoke all on function private.%s from public, anon, authenticated', f);
+  end loop;
+end $$;
+revoke all on function public.create_half(jsonb), public.half_preview(text), public.take_half(text, text, text), public.leave_half(text, text), public.claim_half(text, text), public.my_halves() from public, anon;
+grant execute on function public.create_half(jsonb), public.claim_half(text, text), public.my_halves() to authenticated;
+grant execute on function public.half_preview(text), public.take_half(text, text, text), public.leave_half(text, text) to anon, authenticated;
+
 notify pgrst, 'reload schema';
 commit;

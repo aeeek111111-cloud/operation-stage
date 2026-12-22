@@ -225,7 +225,7 @@ function withDefaults(base, src) {
 export const EMPTY_DATA = () => ({
   communities: [], people: [], joined: {}, likes: {}, passes: {}, matches: {}, chats: {}, reads: {}, sessions: [],
   filters: null, hosted: 0, seeded: false, friends: {}, blocked: {}, activities: [],
-  stunden: [], vorab: [], versprechen: null, // Takt: beim Start angetippte Trainings und die nächste versprochene Stunde (nur auf diesem Gerät)
+  stunden: [], kontakte: {}, vorab: [], versprechen: null, // Takt: beim Start angetippte Trainings und die nächste versprochene Stunde (nur auf diesem Gerät)
 });
 class DataService {
   constructor(store) { this.s = store; }
