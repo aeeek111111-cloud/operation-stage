@@ -11,8 +11,8 @@ export function EventZeile({ e, onOpen }) {
   const d = tagMonatKurz(e); const S = sportOf(e.sport);
   return (
     <button type="button" onClick={() => onOpen(e)} className="tap flex w-full items-center gap-4 border-t hair py-3.5 text-left first:border-t-0">
-      <span className="w-[44px] shrink-0 text-center">{e.spot ? <MapPin size={21} className="mx-auto text-graphit" /> : <><span className="serif tnum block text-f28 leading-none">{e.tbc ? '–' : d.tag}</span><span className="mt-0.5 block text-f12 text-grau">{d.monat}</span></>}</span>
-      <span className="min-w-0 flex-1"><span className="serif block truncate text-f20 leading-tight" translate="no">{e.title}</span><span className="mt-0.5 flex items-center gap-1.5 text-f14 text-grau"><S.icon size={13} className="shrink-0" /><span className="truncate">{e.weg != null && e.weg < 400 ? `${t(e.stadt)} · ${fmtDist(e.weg)}` : ort(e)}</span></span></span>
+      <span className="w-[44px] shrink-0 text-center">{e.spot ? <MapPin size={21} className="mx-auto text-graphit" /> : <><span className="serif tnum block text-f24 leading-none">{e.tbc ? '–' : d.tag}</span><span className="mt-0.5 block text-f12 text-grau">{d.monat}</span></>}</span>
+      <span className="min-w-0 flex-1"><span className="serif block truncate text-f18 leading-tight" translate="no">{e.title}</span><span className="mt-0.5 flex items-center gap-1.5 text-f14 text-grau"><S.icon size={13} className="shrink-0" /><span className="truncate">{e.weg != null && e.weg < 400 ? `${t(e.stadt)} · ${fmtDist(e.weg)}` : ort(e)}</span></span></span>
       {e.dabei ? <span className="flex shrink-0 items-center gap-1 text-f12 font-semibold text-gruen"><Check size={14} /> Dabei</span> : e.n > 0 && <span className="tnum shrink-0 text-f12 text-grau">{e.n} dabei</span>}
     </button>
   );
@@ -25,7 +25,7 @@ export function EventsTeil({ ev, onOpen, onKarte, onImport }) {
   const rest = l.termine.length - mehr; const setze = (b) => { setBereich(b); setMehr(5); };
   return (
     <section className="mt-10 px-4" aria-label="Sport-Events">
-      <div className="flex items-end justify-between px-1 pb-3"><h2 className="serif text-f28 leading-none">Events</h2><span className="flex gap-2"><IconBtn label="Events auf der Karte" onClick={() => onKarte(bereich)}><MapIcon size={18} /></IconBtn><IconBtn label="Event oder Post eintragen" onClick={onImport}><Plus size={20} /></IconBtn></span></div>
+      <div className="flex items-end justify-between px-1 pb-3"><h2 className="serif text-f24 leading-none">Events</h2><span className="flex gap-2"><IconBtn label="Events auf der Karte" onClick={() => onKarte(bereich)}><MapIcon size={18} /></IconBtn><IconBtn label="Event oder Post eintragen" onClick={onImport}><Plus size={20} /></IconBtn></span></div>
       <Segmented small value={bereich} onChange={setze} label="Wo?" options={[{ value: 'nah', label: 'In deiner Nähe' }, { value: 'land', label: landName(ev.land) }, { value: 'welt', label: 'Weltweit' }]} />
       {arten.length > 1 && <div className="noscroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">{['all', ...arten].map((a) => <Chip key={a} small active={(arten.includes(sport) ? sport : 'all') === a} onClick={() => { setSport(a); setMehr(5); }}>{a === 'all' ? 'Alle' : a === 'hybrid' ? 'HYROX' : sportOf(a).short}</Chip>)}</div>}
       {!ev.bereit ? <div className="grid h-[180px] place-items-center text-grau"><Loader2 size={20} className="spin" /></div> : ev.fehlt ? <p className="px-1 py-6 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p> : (

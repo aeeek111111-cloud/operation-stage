@@ -32,14 +32,14 @@ export function HaelfteSeite({ code, angemeldet = false, onZu, onKonto, onFertig
       <div className="flex h-[40px] shrink-0 items-center justify-between px-5"><Wordmark height={14} />{onZu && <IconBtn label="Schließen" onClick={onZu} size={36} tone="card"><X size={17} /></IconBtn>}</div>
       {h === undefined ? <div className="flex flex-1 items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : h === null || (h.status !== 'open' && !da) ? (
         <div className="flex flex-1 flex-col justify-center px-6 text-center">
-          <h1 className="serif text-f40 leading-[1.02]">{h ? 'Dieser Platz ist schon weg.' : 'Diesen Link gibt es nicht mehr.'}</h1><p className="mx-auto mt-3 max-w-[290px] text-f16 leading-snug text-grau">{err || 'Frag nach einem neuen Link.'}</p>
+          <h1 className="serif text-f34 leading-[1.02]">{h ? 'Dieser Platz ist schon weg.' : 'Diesen Link gibt es nicht mehr.'}</h1><p className="mx-auto mt-3 max-w-[290px] text-f16 leading-snug text-grau">{err || 'Frag nach einem neuen Link.'}</p>
           <Press onClick={onKonto || onZu} className="ink mx-auto mt-8 h-[52px] rounded-full px-8 text-f16 font-semibold">{angemeldet ? 'Zu Heute' : `${APP_NAME} ansehen`}</Press>
         </div>
       ) : (
         <motion.div className="flex flex-1 flex-col px-6" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
           <div className="mx-auto mt-[4vh] w-full max-w-[340px]"><Glas zu={da} links={{ oben: sportText(h), name: h.von }} rechts={{ oben: da ? 'dabei' : 'frei', name: ich }} /></div>
-          <h1 className="serif mt-7 text-center text-f40 leading-[1.02]">{da ? 'Abgemacht.' : `${h.von} will mit dir trainieren.`}</h1>
-          <p className="mt-3 text-center text-f20 font-semibold tracking-[-0.02em]">{zeitText(h.start)}</p>
+          <h1 className="serif mt-7 text-center text-f34 leading-[1.02]">{da ? 'Abgemacht.' : `${h.von} will mit dir trainieren.`}</h1>
+          <p className="mt-3 text-center text-f18 font-semibold tracking-[-0.02em]">{zeitText(h.start)}</p>
           <p className="mt-1 text-center text-f14 text-grau">{[datumText(h.start), sportText(h), da && h.ort ? h.ort : h.stadt].filter(Boolean).join(' · ')}</p>
           <div className="mt-auto pt-8">
             {da ? (

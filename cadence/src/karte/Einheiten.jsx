@@ -65,7 +65,7 @@ export function EventPassSheet({ s, onClose }) {
                 <Wordmark height={13} color="#fff" />
                 <span className="text-f12 font-semibold uppercase tracking-[0.14em] text-white/60">Event-Pass</span>
               </div>
-              <p className="serif relative mt-5 text-f28 leading-[1.02]">{p.title}</p>
+              <p className="serif relative mt-5 text-f24 leading-[1.02]">{p.title}</p>
               <p className="relative mt-1.5 text-f14 text-white/70">{fullWhen(p.start)}</p>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 px-5 pb-4 pt-4">
@@ -129,7 +129,7 @@ export function PlannedSheet({ open, onClose }) {
         {!up.length && (
           <div className="card flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
             <CalendarDays size={30} className="text-nebel" />
-            <p className="serif mt-3 text-f28 leading-[1.05]">Noch nichts geplant.</p>
+            <p className="serif mt-3 text-f24 leading-[1.05]">Noch nichts geplant.</p>
             <p className="mt-2 text-f14 leading-snug text-grau">Sag bei einem Run in deiner Nähe zu oder schlag im Chat eine Session vor.</p>
             <Press onClick={() => { onClose(); setTab('haus'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><MapIcon size={16} /> Runs entdecken</Press>
           </div>
@@ -162,7 +162,7 @@ export function LiveActivity({ s }) {
             <div className="flex items-end justify-between gap-3 pt-1">
               <div className="min-w-0">
                 <p className="text-f12 font-medium text-white/55">{running ? 'Gerade aktiv' : 'Beginnt'}</p>
-                <p className="tnum text-f28 font-semibold leading-none tracking-[-0.03em]">{running ? 'Jetzt' : countdown(s.start - now)}</p>
+                <p className="tnum text-f24 font-semibold leading-none tracking-[-0.03em]">{running ? 'Jetzt' : countdown(s.start - now)}</p>
               </div>
               <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={30} className="ring-2 ring-obsidian" />)}</div>
             </div>
@@ -226,7 +226,7 @@ export function EventSheet({ ev, onClose }) {
           <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(17,17,19,0) 40%,rgba(17,17,19,.65))' }} />
           <div className="absolute bottom-3 left-4 right-4 text-white">
             <p className="text-f12 font-medium text-white/80">{fullWhen(e.start)}</p>
-            <p className="serif text-f28 leading-[1.02]">{e.title}</p>
+            <p className="serif text-f24 leading-[1.02]">{e.title}</p>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">

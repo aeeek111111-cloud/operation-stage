@@ -14,7 +14,7 @@ export function StundenZeile({ h, stufe, note }) {
       <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-dunst text-graphit"><S.icon size={17} /></span>
       <span className="min-w-0 flex-1"><span className="block truncate text-f16 font-medium">{S.label}</span><span className="tnum block truncate text-f12 text-grau">{tagZeit(h.start)} · {stufe || STUFEN[h.level] || ''}</span></span>
       <span className="tnum shrink-0 text-right text-f16 font-semibold">{h.min} <span className="text-f12 font-medium text-grau">Min.</span></span>
-      {note > 0 && <span className="serif tnum w-9 shrink-0 text-right text-f20" aria-label={`Note ${de(note)}`}>{de(note)}</span>}
+      {note > 0 && <span className="serif tnum w-9 shrink-0 text-right text-f18" aria-label={`Note ${de(note)}`}>{de(note)}</span>}
     </div>
   );
 }
@@ -33,7 +33,7 @@ export function SatzFuss({ nurGetragen = false }) {
       <Sheet open={auf} onClose={() => setAuf(false)} title="Dein Satz" subtitle={neu ? 'Behalten oder wegwerfen' : 'Das steckt dahinter'} size="auto"
         footer={neu ? <div className="grid grid-cols-2 gap-2 px-5 pt-2"><Press onClick={() => waehle(true)} className="ink h-[52px] rounded-full text-f16 font-semibold">Behalten</Press><Press onClick={() => waehle(false)} className="soft h-[52px] rounded-full text-f16 font-semibold">Wegwerfen</Press></div> : undefined}>
         <div className="px-5 pb-3">
-          <p className="serif text-f28 leading-[1.1]">{zeig.body}</p>
+          <p className="serif text-f24 leading-[1.1]">{zeig.body}</p>
           <p className="mt-5 text-f12 text-grau">Diese Workouts</p>
           <div>{list.map((h) => <StundenZeile key={h.id} h={h} />)}{!list.length && <p className="mt-1 text-f14 text-grau">Älter als vier Monate.</p>}</div>
         </div>

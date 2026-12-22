@@ -48,7 +48,7 @@ export function Haelften() {
     <>
       {list.length > 0 && (
         <section className="mt-8" aria-label="Zu zweit">
-          <h2 className="px-5 serif text-f28">Zu zweit</h2>
+          <h2 className="px-5 serif text-f24">Zu zweit</h2>
           <div className="noscroll flex snap-x gap-3 overflow-x-auto px-5 pb-8 pt-4" data-noswipe="">
             {list.map((h) => (
               <button key={h.id} type="button" onClick={() => setAuf(h.id)} className="tap w-[280px] shrink-0 snap-center text-left" aria-label={`${zeitText(h.start)}, ${sportText(h)}, ${h.status === 'taken' ? 'vergeben' : 'offen'}`}>

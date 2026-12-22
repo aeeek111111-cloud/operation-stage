@@ -21,7 +21,7 @@ export function WannWahl({ value, onChange, tage = 7 }) {
       <div className="noscroll -mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Tag">
         {Array.from({ length: tage }, (_, i) => { const x = new Date(tag0); x.setDate(x.getDate() + i); const t = +startOfDay(x.getTime()); return <Chip key={i} active={+startOfDay(value) === t} onClick={() => setze(t, min)}>{tagText(t)}</Chip>; })}
       </div>
-      <div className="mt-5 flex items-baseline justify-between"><span className="text-f14 text-grau">Uhrzeit</span><span className="tnum serif text-f40 leading-none">{uhr(min)}</span></div>
+      <div className="mt-5 flex items-baseline justify-between"><span className="text-f14 text-grau">Uhrzeit</span><span className="tnum serif text-f34 leading-none">{uhr(min)}</span></div>
       <Slider value={min} min={5 * 60} max={23 * 60} step={15} label="Uhrzeit" valueText={uhr(min)} onChange={(m) => setze(startOfDay(value), m)} />
     </div>
   );

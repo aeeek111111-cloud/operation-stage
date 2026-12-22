@@ -12,7 +12,7 @@ const RECHTS = `M318 0H172L${zick}V176H318Q340 176 340 154V22Q340 0 318 0Z`;
 export function Glas({ links, rechts, zu = false, klein = false, className = '' }) {
   const id = useId().replace(/:/g, ''); const reduce = useReducedMotion(); const t = { type: 'spring', stiffness: 170, damping: 19, mass: 0.9 };
   const Text = ({ oben, name, r }) => (
-    <foreignObject x={r ? 190 : 0} y="0" width="150" height="176"><div className={`flex h-full flex-col justify-between p-5 text-papier ${r ? 'items-end text-right' : ''}`}><span className={`text-silber ${klein ? 'text-f16' : 'text-f12'}`}>{oben}</span><span className="serif text-f28 leading-[1.02]" style={{ overflowWrap: 'anywhere' }}>{name}</span></div></foreignObject>
+    <foreignObject x={r ? 190 : 0} y="0" width="150" height="176"><div className={`flex h-full flex-col justify-between p-5 text-papier ${r ? 'items-end text-right' : ''}`}><span className={`text-silber ${klein ? 'text-f16' : 'text-f12'}`}>{oben}</span><span className="serif text-f24 leading-[1.02]" style={{ overflowWrap: 'anywhere' }}>{name}</span></div></foreignObject>
   );
   const stueck = (d, r, s) => (
     <motion.g initial={false} animate={reduce || zu ? { x: 0, y: 0, rotate: 0 } : { x: r ? 9 : -9, y: r ? 5 : -2, rotate: r ? 2.4 : -1.4 }} transition={t} style={{ transformBox: 'fill-box', transformOrigin: r ? '0% 100%' : '100% 100%' }}>

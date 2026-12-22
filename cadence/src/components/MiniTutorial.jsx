@@ -15,7 +15,7 @@ const Pille = ({ children, className = '' }) => <span className={`flex h-[58px] 
 const Wer = () => <div className="flex items-center gap-3" aria-hidden="true"><Pille className="soft"><Dumbbell size={23} /></Pille><Pille className="soft"><Footprints size={23} /></Pille><Pille className="ink"><Zap size={23} /></Pille><Pille className="soft"><Swords size={23} /></Pille><Pille className="soft"><Watch size={23} /></Pille></div>;
 const Was = () => (
   <div className="flex items-end gap-5" aria-hidden="true">
-    <p className="serif tnum text-f56 leading-none">{de(6.4)}<span className="text-f28 text-nebel"> / 10</span></p>
+    <p className="serif tnum text-f48 leading-none">{de(6.4)}<span className="text-f24 text-nebel"> / 10</span></p>
     <span className="ink mb-1 flex h-[38px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><MapPin size={16} /> HYROX</span>
   </div>
 );
@@ -26,7 +26,7 @@ function Anders() {
 }
 function Dating() {
   const [an, setAn] = useState(false);
-  return <div className="card rim flex w-full max-w-[300px] items-center justify-between rounded-[24px] px-5 py-4"><span><span className="serif block text-f28 leading-none">Date</span><span className="mt-1 block text-f12 text-grau">{an ? 'an, wenn du willst' : 'aus'}</span></span><Switch on={an} onChange={(v) => { Haptics.tap(); setAn(v); }} label="Date ausprobieren" /></div>;
+  return <div className="card rim flex w-full max-w-[300px] items-center justify-between rounded-[24px] px-5 py-4"><span><span className="serif block text-f24 leading-none">Date</span><span className="mt-1 block text-f12 text-grau">{an ? 'an, wenn du willst' : 'aus'}</span></span><Switch on={an} onChange={(v) => { Haptics.tap(); setAn(v); }} label="Date ausprobieren" /></div>;
 }
 const KARTEN = [
   { bild: Wer, titel: 'Für alle, die wirklich durchziehen.', text: 'Gym, Laufen, HYROX, Tennis und mehr. Mit oder ohne Sportuhr.' },
@@ -40,7 +40,7 @@ function Karte({ k, i, x, w, aktiv }) {
   return (
     <section className="flex h-full shrink-0 flex-col justify-end px-6" style={{ width: w || '100%' }} aria-hidden={!aktiv} inert={aktiv ? undefined : ''}>
       <motion.div className="flex min-h-0 flex-1 items-center justify-center" style={{ x: bildX, opacity: op }}><Bild /></motion.div>
-      <motion.div style={{ opacity: op }}><h2 className="serif min-h-[84px] text-f40 leading-[1.04]">{k.titel}</h2><p className="mt-3 min-h-[92px] text-f16 leading-snug text-graphit">{k.text}</p></motion.div>
+      <motion.div style={{ opacity: op }}><h2 className="serif min-h-[84px] text-f34 leading-[1.04]">{k.titel}</h2><p className="mt-3 min-h-[92px] text-f16 leading-snug text-graphit">{k.text}</p></motion.div>
     </section>
   );
 }

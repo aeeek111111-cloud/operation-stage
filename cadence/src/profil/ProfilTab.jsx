@@ -42,11 +42,11 @@ function Einheiten() {
   return (
     <div className="px-5">
       <div className="mt-7 flex items-end justify-between">
-        <div><p className="serif text-f56 leading-none">{stundenText((stunden.summe ? stunden.summe.minutes : 0) / 60)}</p><p className="mt-1.5 text-f14 text-grau">{seit ? `seit ${MON[seit.getMonth()]} ${seit.getFullYear()}` : 'insgesamt'}</p></div>
+        <div><p className="serif text-f48 leading-none">{stundenText((stunden.summe ? stunden.summe.minutes : 0) / 60)}</p><p className="mt-1.5 text-f14 text-grau">{seit ? `seit ${MON[seit.getMonth()]} ${seit.getFullYear()}` : 'insgesamt'}</p></div>
         <Press onClick={() => setZahlen(true)} className="soft flex h-[40px] items-center gap-1.5 rounded-full px-4 text-f14 font-semibold"><TrendingUp size={15} /> Mehr Zahlen</Press>
       </div>
       <div className="mt-6"><Taktband einheiten={einheiten} /></div>
-      <h2 className="mt-8 serif text-f28">Workouts</h2>
+      <h2 className="mt-8 serif text-f24">Workouts</h2>
       {list.length ? (
         <div className="mt-1">
           {list.slice(0, alle ? 200 : 6).map((x) => { const a = training(x); const h = roh.get(x.id) || { sport: x.sport, start: x.start, min: Math.round(x.min) }; const zeile = <StundenZeile h={h} note={a && a.score} stufe={x.quelle === 'belegt' ? undefined : x.min < 20 ? 'unter 20 Min., nur Log' : 'nur Log'} />;
@@ -85,7 +85,7 @@ export function ProfilSheet({ ansicht, onClose }) {
       <div className="flex flex-col items-center px-5 pt-1 text-center">
         <SprachWahl className="mb-4 mt-2" />
         <Avatar src={profile.photos[0]} name={profile.name} size={96} ring />
-        <h1 className="serif mt-3 text-f40 leading-[1.1]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
+        <h1 className="serif mt-3 text-f34 leading-[1.1]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
         {profile.username && (
           <div className="mt-1 flex items-center gap-1.5">
             <span className="text-f16 font-semibold text-graphit">@{profile.username}</span>

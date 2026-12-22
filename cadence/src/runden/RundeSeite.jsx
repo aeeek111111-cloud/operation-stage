@@ -18,12 +18,12 @@ export function RundeSeite({ code, angemeldet, onZu, onKonto, onFertig }) {
     <div className="ambient absolute inset-0 flex flex-col overflow-y-auto" style={{ paddingTop: 'calc(var(--top) + 8px)', paddingBottom: 'calc(var(--bot) + 18px)' }}>
       <div className="flex h-[40px] shrink-0 items-center justify-between px-5"><Wordmark height={14} />{onZu && <IconBtn label="Schließen" onClick={onZu} size={36}><X size={17} /></IconBtn>}</div>
       {r === undefined ? <div className="grid flex-1 place-items-center text-grau"><Loader2 size={22} className="spin" /></div> : r === null || (!r.dabei && !r.frei) ? (
-        <div className="flex flex-1 flex-col justify-center px-6 text-center"><h1 className="serif text-f40 leading-[1.04]">{r ? 'Dieser Platz ist schon weg.' : 'Diese Runde gibt es nicht mehr.'}</h1>{err && <p className="mt-3 text-f14 text-grau">{err}</p>}<Press onClick={onZu || onKonto} className="ink mt-8 h-[54px] w-full rounded-full text-f16 font-semibold">{onZu ? 'Schließen' : 'Eigene Runde finden'}</Press></div>
+        <div className="flex flex-1 flex-col justify-center px-6 text-center"><h1 className="serif text-f34 leading-[1.04]">{r ? 'Dieser Platz ist schon weg.' : 'Diese Runde gibt es nicht mehr.'}</h1>{err && <p className="mt-3 text-f14 text-grau">{err}</p>}<Press onClick={onZu || onKonto} className="ink mt-8 h-[54px] w-full rounded-full text-f16 font-semibold">{onZu ? 'Schließen' : 'Eigene Runde finden'}</Press></div>
       ) : (
         <div className="flex flex-1 flex-col px-6 pt-[10vh]">
           <S.icon size={26} /><p className="mt-5 text-f16 text-grau">{r.dabei ? 'Du bist dabei.' : `${r.von} nimmt dich mit.`}</p>
-          <h1 className="serif tnum mt-1 text-f56 leading-[.98]">{tagText(r.start)}<span className="block text-grau">{uhrVon(r)}</span></h1>
-          <p className="mt-4 text-f20">{r.title}</p><p className="mt-1 flex items-center gap-1.5 text-f16 text-grau"><MapPin size={16} /> {r.ort || (r.dabei ? `${r.stadt}, Treffpunkt folgt hier` : r.stadt)}</p>
+          <h1 className="serif tnum mt-1 text-f48 leading-[.98]">{tagText(r.start)}<span className="block text-grau">{uhrVon(r)}</span></h1>
+          <p className="mt-4 text-f18">{r.title}</p><p className="mt-1 flex items-center gap-1.5 text-f16 text-grau"><MapPin size={16} /> {r.ort || (r.dabei ? `${r.stadt}, Treffpunkt folgt hier` : r.stadt)}</p>
           <div className="mt-auto pt-10">
             {r.dabei ? (
               <>

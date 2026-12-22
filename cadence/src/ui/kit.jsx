@@ -466,7 +466,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
                 <div className="flex min-h-[48px] items-center gap-2 px-4 pb-2 pt-1">
                   {left}
                   <div className="min-w-0 flex-1">
-                    {title && <h2 className="serif line-clamp-2 pb-0.5 text-f28 leading-[1.12]">{title}</h2>}
+                    {title && <h2 className="serif line-clamp-2 pb-0.5 text-f24 leading-[1.12]">{title}</h2>}
                     {subtitle && <p className="truncate text-f12 text-grau">{subtitle}</p>}
                   </div>
                   {right !== undefined ? right : <IconBtn label={closeLabel} onClick={() => closeRef.current()} size={34} tone="soft"><X size={17} /></IconBtn>}

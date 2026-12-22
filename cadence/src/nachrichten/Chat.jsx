@@ -75,7 +75,7 @@ function ProposalCard({ m, partner, onAccept }) {
     <div className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-obsidian text-white' : 'card'}`}>
       <div className="px-4 pb-3 pt-3.5">
         <span className={`flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.08em] ${mine ? 'text-white/55' : 'text-grau'}`}><S.icon size={12} /> Session-Vorschlag</span>
-        <p className="serif mt-1 text-f28 leading-[1.02]">{WDL[d.getDay()]} · {timeStr(d)}</p>
+        <p className="serif mt-1 text-f24 leading-[1.02]">{WDL[d.getDay()]} · {timeStr(d)}</p>
         <p className={`mt-1 text-f14 font-medium ${mine ? 'text-white/85' : 'text-graphit'}`}>{s.title}</p>
         <p className={`mt-0.5 flex items-center gap-1 truncate text-f12 ${mine ? 'text-white/55' : 'text-grau'}`}><MapPin size={11} /> {s.place}</p>
       </div>
@@ -114,7 +114,7 @@ function ChatView({ id, bodyRef }) {
         <p className="mt-2 flex items-center gap-1.5 text-f16 font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}</p>
         <p className="mt-0.5 text-f14 text-grau">{ART[artVon(data, id)]}{p.city ? ` · ${p.city}` : ''}</p>
       </div>
-      {!msgs.length && <p className="serif mx-auto mb-6 max-w-[280px] text-center text-f20 leading-snug text-graphit">{artVon(data, id) === 'date' ? `Ihr habt schon eine Stunde gemeinsam. Schreib ${firstName(p.name) || p.name}, wie sie für dich war.` : `Schreib ${firstName(p.name) || p.name}, wann es passt. Mit dem Plus schlägst du eine Stunde vor.`}</p>}
+      {!msgs.length && <p className="serif mx-auto mb-6 max-w-[280px] text-center text-f18 leading-snug text-graphit">{artVon(data, id) === 'date' ? `Ihr habt schon eine Stunde gemeinsam. Schreib ${firstName(p.name) || p.name}, wie sie für dich war.` : `Schreib ${firstName(p.name) || p.name}, wann es passt. Mit dem Plus schlägst du eine Stunde vor.`}</p>}
       {msgs.map((m, i) => {
         const dk = new Date(m.ts).toDateString();
         const sep = dk !== lastDay; lastDay = dk;

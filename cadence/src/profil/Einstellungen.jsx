@@ -193,7 +193,7 @@ export function PromptEditor({ value, onChange, idx, exclude, error }) {
         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-nebel" />
       </div>
       <textarea value={value.a} onChange={(e) => onChange({ ...value, a: e.target.value.slice(0, 140) })} rows={3} maxLength={140} aria-label={`Antwort auf: ${value.q}`}
-        placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent px-1 text-f20 leading-[1.15] outline-none ${error ? 'placeholder:text-rot/60' : ''}`} />
+        placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent px-1 text-f18 leading-[1.15] outline-none ${error ? 'placeholder:text-rot/60' : ''}`} />
       <div className="flex justify-between px-1 text-f12 text-grau"><span>Für alle sichtbar</span><span className="tnum">{value.a.length}/140</span></div>
     </div>
   );
@@ -268,7 +268,7 @@ export function AddPass({ profile }) {
         <div className="relative mt-4 flex items-center gap-3">
           <Avatar src={profile.photos[0]} name={profile.name} size={46} />
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate text-f20 font-semibold">{profile.name || 'Du'}</p>
+            <p className="flex items-center gap-1.5 truncate text-f18 font-semibold">{profile.name || 'Du'}</p>
             <p className="truncate text-f14 text-white/65">@{profile.username}</p>
           </div>
         </div>

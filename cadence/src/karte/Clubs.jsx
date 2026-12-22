@@ -192,7 +192,7 @@ export function ClubHub() {
     <>
       <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
         <div className="min-w-0">
-          <h2 className="serif text-f28 leading-tight">Clubs</h2>
+          <h2 className="serif text-f24 leading-tight">Clubs</h2>
           <p className="mt-0.5 truncate text-f14 text-grau">{profile.city ? `Rund um ${profile.city}` : 'In deiner Nähe'}</p>
         </div>
         <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Club</Press>

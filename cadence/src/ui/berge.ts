@@ -36,7 +36,7 @@ export function male(c: HTMLCanvasElement, { breite, hoehe, basis, saat }: Lands
   for (let y = 0; y < hoehe; y += 1) {
     const v = y / hoehe; while (s < HIMMEL.length - 2 && v > HIMMEL[s + 1][0]) s += 1;
     const [v0, g0] = HIMMEL[s]; const [v1, g1] = HIMMEL[s + 1]; const grund = g0 + (g1 - g0) * glatt(Math.min(1, Math.max(0, (v - v0) / (v1 - v0))));
-    const w = v * gy; const r = Math.min(gy - 1, w | 0); const f = glatt(w - r); const a = r * (gx + 1); const b = a + gx + 1; const dichte = 30 * Math.exp(-(((v - basis * 0.62) / 0.24) ** 2));
+    const w = v * gy; const r = Math.min(gy - 1, w | 0); const f = glatt(w - r); const a = r * (gx + 1); const b = a + gx + 1; const dichte = 14 * Math.exp(-(((v - basis * 0.62) / 0.24) ** 2));
     for (let x = 0; x < breite; x += 1, p += 1) {
       let i = KETTEN - 1; while (i >= 0 && v < k[i][x]) i -= 1;
       let h: number;

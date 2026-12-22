@@ -23,7 +23,7 @@ function OffeneRunde({ r }) {
   const nimm = async () => { setBusy(true); const ok = await runden.nimm(r.id); setBusy(false); if (ok) { SoundEngine.impact(); Haptics.impact(); } };
   return (
     <motion.article layout="position" className="card rounded-[30px] p-5" aria-label={`${tagText(r.start)}, ${uhrText(r.start)}: ${r.title}`}>
-      <h3 className="serif tnum text-f40 leading-none">{tagText(r.start)}<span className="ml-2 text-grau">{uhrText(r.start)}</span></h3>
+      <h3 className="serif tnum text-f34 leading-none">{tagText(r.start)}<span className="ml-2 text-grau">{uhrText(r.start)}</span></h3>
       <p className="mt-2.5 flex items-center gap-2 text-f16"><S.icon size={18} className="shrink-0 text-graphit" /> {r.title}</p>
       <div className="mt-5 flex items-center justify-between gap-3"><Plaetze r={r} /><span className="text-right text-f14 leading-tight text-grau"><span className="block font-medium text-obsidian">{standText(r)}</span>{r.level == null ? '' : r.level === runden.level ? 'Dein Level' : LEVEL[r.level]}</span></div>
       <Press disabled={busy} onClick={nimm} className="ink mt-5 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Platz sichern'}</Press>
@@ -35,7 +35,7 @@ export function MeineRunde({ r, onClick }) {
   const wahl = r.stand === 'vorbei';
   return (
     <button type="button" onClick={onClick} className="tap card flex w-full items-center gap-4 rounded-[28px] p-5 text-left" aria-label={`${wannRunde(r)}: ${r.title}`}>
-      <span className="min-w-0 flex-1"><span className="serif tnum block truncate text-f28 leading-tight">{wahl ? 'Wen willst du wiedersehen?' : <>{tagText(r.start)} <span className="text-grau">{uhrVon(r)}</span></>}</span><span className="mt-0.5 block truncate text-f14 text-grau">{r.fragen ? <span className="font-medium text-obsidian">Kommst du? Bitte bestätigen</span> : wahl ? `${r.title}, ${tagText(r.start)}` : !r.dabei ? 'Platz verfallen, nicht bestätigt' : `${r.title} · ${standText(r)}`}</span></span>
+      <span className="min-w-0 flex-1"><span className="serif tnum block truncate text-f24 leading-tight">{wahl ? 'Wen willst du wiedersehen?' : <>{tagText(r.start)} <span className="text-grau">{uhrVon(r)}</span></>}</span><span className="mt-0.5 block truncate text-f14 text-grau">{r.fragen ? <span className="font-medium text-obsidian">Kommst du? Bitte bestätigen</span> : wahl ? `${r.title}, ${tagText(r.start)}` : !r.dabei ? 'Platz verfallen, nicht bestätigt' : `${r.title} · ${standText(r)}`}</span></span>
       {r.fragen ? <span className="h-[10px] w-[10px] rounded-full bg-rot" /> : <ChevronRight size={18} className="shrink-0 text-nebel" />}
     </button>
   );
@@ -54,12 +54,12 @@ export function RundenTab({ active }) {
         {meine.length > 0 && <section className="mt-5 flex flex-col gap-3 px-4" aria-label="Deine Runden">{meine.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</section>}
         <section className="mt-5 flex flex-col gap-3 px-4" aria-label="Offene Runden">
           {!runden.bereit ? <div className="grid h-[40vh] place-items-center text-grau"><Loader2 size={22} className="spin" /></div>
-            : runden.fehlt ? <div className="card rounded-[28px] p-6"><p className="serif text-f28 leading-tight">Gleich geht es los.</p><p className="mt-2 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p></div>
+            : runden.fehlt ? <div className="card rounded-[28px] p-6"><p className="serif text-f24 leading-tight">Gleich geht es los.</p><p className="mt-2 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p></div>
               : runden.ortFehlt ? <button type="button" onClick={() => openProfil('ich')} className="tap card flex items-center gap-4 rounded-[28px] p-5 text-left"><MapPin size={20} /><span className="flex-1 text-f16 font-medium">Trag deine Stadt ein, dann siehst du deine Runden</span><ChevronRight size={18} className="text-nebel" /></button>
                 : <AnimatePresence initial={false}>{runden.offen.map((r) => <OffeneRunde key={r.id} r={r} />)}</AnimatePresence>}
         </section>
         <EventsTeil ev={ev} onOpen={(e) => setOffen(e.id)} onKarte={(bereich) => setKarte({ bereich })} onImport={() => setImp(true)} />
-        {nah.length > 0 && <section className="mt-9 px-4"><h2 className="serif px-1 pb-3 text-f28">Offene Treffen</h2><div className="flex flex-col gap-2.5">{nah.slice(0, 5).map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}</div></section>}
+        {nah.length > 0 && <section className="mt-9 px-4"><h2 className="serif px-1 pb-3 text-f24">Offene Treffen</h2><div className="flex flex-col gap-2.5">{nah.slice(0, 5).map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}</div></section>}
         <ClubHub />
         <Press onClick={() => setKarte({})} className="soft mx-auto mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><Users size={16} /> Clubs auf der Karte</Press>
       </div>

@@ -382,7 +382,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
   };
   const head = !bare && (
     <div className="mb-5 px-1">
-      <h2 className="serif text-f40 leading-[1.02]">Verbinde deinen Rhythmus.</h2>
+      <h2 className="serif text-f34 leading-[1.02]">Verbinde deinen Rhythmus.</h2>
       <p className="mt-2 text-f14 leading-snug text-grau">{APP_NAME} liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr.</p>
     </div>
   );
@@ -546,7 +546,7 @@ function ActivityLogger() {
                   <span className="text-f12 text-grau">{new Date(x.start).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
                 </span>
                 <span className="tnum text-f14 text-grau">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
-                {x.score > 0 && <span className="serif tnum w-9 text-right text-f20" aria-label={`Note ${de(x.score)}`}>{de(x.score)}</span>}
+                {x.score > 0 && <span className="serif tnum w-9 text-right text-f18" aria-label={`Note ${de(x.score)}`}>{de(x.score)}</span>}
                 <ChevronRight size={16} className="shrink-0 text-nebel" />
               </button>
             );
@@ -707,7 +707,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
       <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
         <AppIcon size={78} />
         <Wordmark height={22} className="mt-6" />
-        <p className="serif mt-3 text-f28 leading-[1.08] text-graphit">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
+        <p className="serif mt-3 text-f24 leading-[1.08] text-graphit">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
       </motion.div>
       <div className="min-h-[24px] flex-1" />
       <motion.div layout animate={cardCtl} transition={{ layout: { duration: 0.45, ease: EASE } }} className="card rim rounded-[32px] p-5">
@@ -730,7 +730,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
           ) : view === 'confirm' ? (
             <motion.div key="confirm" className="text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <span className="ink mx-auto flex h-12 w-12 items-center justify-center rounded-full"><Mail size={20} /></span>
-              <p className="serif mt-3 text-f28 leading-[1.05]">Fast geschafft.</p>
+              <p className="serif mt-3 text-f24 leading-[1.05]">Fast geschafft.</p>
               <p className="mt-2 text-f14 leading-relaxed text-grau">Wir haben dir einen Bestätigungslink an <b className="font-semibold text-obsidian">{email.trim()}</b> geschickt. Tippe darauf und melde dich danach hier an.</p>
               <Press onClick={() => go('login')} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Zur Anmeldung <ArrowRight size={18} /></Press>
             </motion.div>
@@ -738,7 +738,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
             <motion.form key={view} onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <div className="mb-4 flex items-center gap-2">
                 <IconBtn label="Zurück" onClick={() => go('start')} size={34} tone="soft"><ChevronLeft size={18} /></IconBtn>
-                <h2 className="text-f20 font-semibold tracking-[-0.02em]">{view === 'register' ? 'Account erstellen' : 'Willkommen zurück'}</h2>
+                <h2 className="text-f18 font-semibold tracking-[-0.02em]">{view === 'register' ? 'Account erstellen' : 'Willkommen zurück'}</h2>
               </div>
               <Field label="E-Mail" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@beispiel.de"
                 value={email} onChange={(e) => { setEmail(e.target.value); setErr({}); }} error={err.email} />
@@ -839,7 +839,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       <div ref={body} className="noscroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6">
         <AnimatePresence mode="popLayout" initial={false} custom={dir}>
           <motion.div key={step} custom={dir} initial={{ opacity: 0, x: dir * 36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -36 }} transition={{ duration: 0.26, ease: EASE }}>
-            <h1 className="serif mt-6 text-f40 leading-[1.02]">{W.t}</h1>
+            <h1 className="serif mt-6 text-f34 leading-[1.02]">{W.t}</h1>
             <p className="mb-6 mt-2 text-f14 leading-snug text-grau">{W.s}</p>
             {step === 1 && (
               <div className="flex flex-col gap-4">
@@ -876,36 +876,26 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   );
 }
 
-/* ── Signature-Intro: 0,8 s Alabaster-Ruhe (1× pro App-Start, Tap überspringt). Marke & Claim ausschließlich aus brand.js ── */
-const SPLASH_KEY = 'cadence.v2.splash';
+/* ── Öffnen: zarte Berge, das Zeichen, dann löst sich alles in die weiße Seite auf. Auch wenn du nach einer Weile zurückkommst. Hält nie auf. ── */
 const SPRING_EASE = [0.22, 1, 0.36, 1];
 function BrandSplash() {
-  const layer = useContext(LayerCtx); const reduce = useReducedMotion();
-  const [on, setOn] = useState(() => { try { if (sessionStorage.getItem(SPLASH_KEY)) return false; sessionStorage.setItem(SPLASH_KEY, '1'); return true; } catch { return false; } });
-  useEffect(() => { if (!on) return undefined; const t = setTimeout(() => setOn(false), reduce ? 500 : 800); return () => clearTimeout(t); }, [on, reduce]);
-  if (!layer) return null;
-  return createPortal(
+  const reduce = useReducedMotion(); const [on, setOn] = useState('start');
+  useEffect(() => { if (!on) return undefined; let t = 0; let r = requestAnimationFrame(() => { r = requestAnimationFrame(() => { t = setTimeout(() => setOn(false), reduce ? 400 : on === 'start' ? 1150 : 450); }); }); const not = setTimeout(() => setOn(false), 4000); return () => { cancelAnimationFrame(r); clearTimeout(t); clearTimeout(not); }; }, [on, reduce]);
+  useEffect(() => {
+    let weg = 0;
+    const f = () => { if (document.hidden) weg = Date.now(); else if (weg && Date.now() - weg > 30000 && !document.querySelector('[role="dialog"]')) setOn('zurueck'); };
+    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+  return (
     <AnimatePresence>
       {on && (
-        <motion.div key="splash" role="presentation" onClick={() => setOn(false)} className="pointer-events-auto absolute inset-0 z-[140] flex items-center justify-center overflow-hidden"
-          style={{ background: '#FBFBFC' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.38, ease: SPRING_EASE } }}>
-          <motion.span aria-hidden className="absolute h-[340px] w-[340px] rounded-full"
-            style={{ background: 'radial-gradient(circle, rgba(228,228,233,.55) 0%, rgba(201,202,207,.35) 42%, rgba(251,251,252,0) 70%)', willChange: 'transform, opacity' }}
-            initial={{ scale: reduce ? 1 : 0.9, opacity: 0 }} animate={reduce ? { opacity: 0.8 } : { scale: [0.9, 1.04, 1], opacity: [0, 0.9, 0.75] }} transition={{ duration: 0.8, ease: SPRING_EASE }} />
-          <Berge />
-          <div className="relative flex flex-col items-center">
-            <motion.div initial={{ opacity: 0, y: reduce ? 0 : 10, scale: reduce ? 1 : 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: reduce ? 0.2 : 0.6, ease: SPRING_EASE }}>
-              <Wordmark height={40} />
-            </motion.div>
-            <motion.p className="serif mt-4 max-w-[260px] text-center text-f20 leading-snug text-graphit" initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: reduce ? 0.05 : 0.16, duration: reduce ? 0.2 : 0.55, ease: SPRING_EASE }}>
-              {(BRAND.TAGLINE_LINES || [BRAND.TAGLINE]).map((l) => <span key={l} className="block">{l}</span>)}
-            </motion.p>
-          </div>
+        <motion.div key="splash" role="presentation" data-splash="" className="pointer-events-none absolute inset-0 z-[1195] flex items-center justify-center overflow-hidden"
+          style={{ background: '#FBFBFC' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.9, ease: [0.4, 0, 0.2, 1] } }}>
+          <motion.div aria-hidden className="absolute inset-0" initial={{ opacity: 0, y: reduce ? 0 : 18 }} animate={{ opacity: 1, y: 0 }} exit={{ y: reduce ? 0 : 26, transition: { duration: 0.9, ease: [0.4, 0, 0.2, 1] } }} transition={{ duration: reduce ? 0.2 : 0.9, ease: SPRING_EASE }}><Berge /></motion.div>
+          <motion.div className="relative" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }} transition={{ duration: reduce ? 0.2 : 0.6, ease: SPRING_EASE }}><Wordmark height={26} /></motion.div>
         </motion.div>
       )}
-    </AnimatePresence>,
-    layer,
+    </AnimatePresence>
   );
 }
 
@@ -1062,7 +1052,7 @@ function SceneHost() {
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
           <GateBarrier ok={sc.ok} reduce={reduce} />
           <motion.p className={`mt-6 text-f12 font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-gruen' : 'text-grau'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
-          <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok ? 'text-f40' : 'text-f28'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
+          <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok ? 'text-f34' : 'text-f24'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
           <motion.p className="mt-2 text-f16 text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.7) }}>{sc.ok ? (sc.ask ? 'Deine Anfrage geht jetzt an den Club' : 'Willkommen im Club') : sc.meta}</motion.p>
           {!sc.ok && (
             <motion.div className="mt-5 w-full max-w-[290px]" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.8), duration: 0.5, ease: EASE }}>
@@ -1134,10 +1124,10 @@ class ErrorBoundary extends React.Component {
   render() {
     if (!this.state.error) return this.props.children;
     const msg = String((this.state.error && this.state.error.message) || this.state.error).slice(0, 160);
-    const btn = { height: 50, borderRadius: 999, border: 0, fontSize: 16, fontWeight: 600, width: '100%', cursor: 'pointer' };
+    const btn = { height: 50, borderRadius: 999, border: 0, fontSize: 16, fontWeight: 500, width: '100%', cursor: 'pointer' };
     return (
       <div role="alert" style={{ position: 'fixed', inset: 0, background: C.bg, color: C.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 28px', textAlign: 'center', fontFamily: '-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif' }}>
-        <p style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>Kurz gestolpert.</p>
+        <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: '-0.02em', margin: 0 }}>Kurz gestolpert.</p>
         <p style={{ fontSize: 14, color: '#66666C', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
         <p style={{ fontSize: 12, color: '#66666C', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
         <div style={{ marginTop: 22, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1820,9 +1810,9 @@ function CadenceApp() {
                 <LiveSessionSheet open={liveOpen} onClose={() => setLiveOpen(false)} />
                 <WorkoutSheet act={workout} onClose={() => setWorkout(null)} />
                 <SceneHost />
-                <BrandSplash />
               </>
             )}
+            <BrandSplash />
             <Toast toast={toast} depth={depth} />
           </AppCtx.Provider>
         </LayerCtx.Provider>

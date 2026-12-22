@@ -19,7 +19,7 @@ export function Mitglied({ p, children = null }) {
   return (
     <div className="flex items-center gap-3 py-3">
       <Avatar src={p.foto} name={p.name} size={48} />
-      <span className="min-w-0 flex-1"><span className="serif block truncate text-f20 leading-tight">{p.ich ? 'Du' : p.name}</span><span className="tnum block truncate text-f14 text-grau">{p.gast ? `Begleitung${p.mit ? ` von ${p.mit}` : ''}` : ruf(p.min, p.kept, p.von)}</span>{p.buergen > 0 && <span className="mt-0.5 flex items-center gap-1 text-f12 text-graphit"><ShieldCheck size={13} /> {buergText(p.buergen)}</span>}</span>
+      <span className="min-w-0 flex-1"><span className="serif block truncate text-f18 leading-tight">{p.ich ? 'Du' : p.name}</span><span className="tnum block truncate text-f14 text-grau">{p.gast ? `Begleitung${p.mit ? ` von ${p.mit}` : ''}` : ruf(p.min, p.kept, p.von)}</span>{p.buergen > 0 && <span className="mt-0.5 flex items-center gap-1 text-f12 text-graphit"><ShieldCheck size={13} /> {buergText(p.buergen)}</span>}</span>
       {children}
     </div>
   );

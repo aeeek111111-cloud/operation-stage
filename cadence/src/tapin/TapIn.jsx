@@ -31,14 +31,14 @@ export function TapInSheet({ open, onClose }) {
           {fertig ? (
             <motion.div key="ok" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={spring} className="py-6 text-center">
               <span className="ink mx-auto grid h-[84px] w-[84px] place-items-center rounded-full"><Check size={34} /></span>
-              <p className="serif mt-6 text-f40 leading-[1.04]">{stand.mit || 'Dabei'}</p>
+              <p className="serif mt-6 text-f34 leading-[1.04]">{stand.mit || 'Dabei'}</p>
               <p className="mt-2 text-f16 leading-snug text-grau">{stand.bestaetigt ? 'Gemeinsam bestätigt.' : stand.gast ? 'War als Gast dabei.' : 'Zählt als gemeinsam, sobald ihr beide mindestens 20 Minuten gespeichert habt.'}</p>
               {p && p.n > 0 && !p.buerge && <Press onClick={() => kreis.buerge(p.id, true)} className="soft mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><ShieldCheck size={18} /> Für {stand.mit} bürgen</Press>}
               <Press onClick={neu} className="ink mt-2 h-[52px] w-full rounded-full text-f16 font-semibold">Noch jemand</Press>
             </motion.div>
           ) : (
             <motion.div key="qr" exit={{ opacity: 0, scale: 0.94 }} className="text-center">
-              <div className="card mx-auto grid aspect-square w-full max-w-[290px] place-items-center rounded-[34px] p-6">{err ? <p className="px-4 text-f16 text-grau">{err}</p> : !code ? <Loader2 size={24} className="spin text-nebel" /> : stand && stand.stand === 'scan' ? <p className="serif text-f28 leading-tight">Gescannt.<span className="block text-grau">Gleich da …</span></p> : <QR text={`${appUrl()}?tap=${code}`} size={232} label="QR-Code für den Tap-In" />}</div>
+              <div className="card mx-auto grid aspect-square w-full max-w-[290px] place-items-center rounded-[34px] p-6">{err ? <p className="px-4 text-f16 text-grau">{err}</p> : !code ? <Loader2 size={24} className="spin text-nebel" /> : stand && stand.stand === 'scan' ? <p className="serif text-f24 leading-tight">Gescannt.<span className="block text-grau">Gleich da …</span></p> : <QR text={`${appUrl()}?tap=${code}`} size={232} label="QR-Code für den Tap-In" />}</div>
               <div className="mx-auto mt-5 h-[5px] w-full max-w-[240px] overflow-hidden rounded-full bg-linie" aria-hidden><div className="h-full rounded-full bg-obsidian" style={{ transform: `scaleX(${rest / 30})`, transformOrigin: '0 50%', transition: 'transform .3s linear' }} /></div>
               <p className="tnum mt-3 text-f14 text-grau">{err ? <button type="button" onClick={neu} className="tap h-[40px] px-3 font-medium text-obsidian">Nochmal versuchen</button> : `Neu in ${rest} Sekunden · geht auch ohne Konto`}</p>
             </motion.div>

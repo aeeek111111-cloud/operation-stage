@@ -14,10 +14,10 @@ export function Note({ act, laedt = false }) {
   const f = feedback(act, sprache());
   return (
     <div className="text-center">
-      <motion.p initial={{ opacity: 0, y: 10, scale: 0.94 }} animate={{ opacity: laedt ? 0.25 : 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 170, damping: 22 }} className="serif tnum text-f56 leading-none" aria-label={`Note ${de(act.score)} von 10`}>
-        {de(act.score)}<span className="text-f28 text-nebel"> / 10</span>
+      <motion.p initial={{ opacity: 0, y: 10, scale: 0.94 }} animate={{ opacity: laedt ? 0.25 : 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 170, damping: 22 }} className="serif tnum text-f48 leading-none" aria-label={`Note ${de(act.score)} von 10`}>
+        {de(act.score)}<span className="text-f24 text-nebel"> / 10</span>
       </motion.p>
-      <p className="serif mt-2 text-f20 text-graphit" aria-live="polite">{laedt ? 'Coach rechnet …' : <span translate="no">{f.wort}</span>}</p>
+      <p className="serif mt-2 text-f18 text-graphit" aria-live="polite">{laedt ? 'Coach rechnet …' : <span translate="no">{f.wort}</span>}</p>
       <motion.p key={laedt ? 'l' : f.coach} initial={{ opacity: 0 }} animate={{ opacity: laedt ? 0 : 1 }} transition={{ duration: 0.45, ease: EASE }} className="mx-auto mt-5 min-h-[72px] max-w-[310px] text-f16 leading-snug text-graphit" data-coach="1" translate="no">{f.coach}</motion.p>
     </div>
   );
@@ -33,7 +33,7 @@ export function Kennzahlen({ act }) {
   ];
   return (
     <dl className="mt-8 grid grid-cols-2 gap-x-6">
-      {z.map(([k, v]) => <div key={k} className="border-t hair py-3 text-left"><dt className="text-f12 text-grau">{k}</dt><dd className="tnum mt-0.5 truncate text-f20 font-semibold tracking-[-0.02em]">{v}</dd></div>)}
+      {z.map(([k, v]) => <div key={k} className="border-t hair py-3 text-left"><dt className="text-f12 text-grau">{k}</dt><dd className="tnum mt-0.5 truncate text-f18 font-semibold tracking-[-0.02em]">{v}</dd></div>)}
     </dl>
   );
 }

@@ -43,7 +43,7 @@ export function WorkoutSheet({ act, onClose }) {
           <div className="flex items-end justify-between gap-3">
             <div className="leading-tight">
               <span className="block text-f12 text-grau">Anstrengung</span>
-              <span className="tnum text-f40 font-semibold leading-none tracking-[-0.04em]">{de(r.effort)}<span className="text-f16 font-medium text-grau"> / 10</span></span>
+              <span className="tnum text-f34 font-semibold leading-none tracking-[-0.04em]">{de(r.effort)}<span className="text-f16 font-medium text-grau"> / 10</span></span>
             </div>
             <span className="mb-1 rounded-full px-2.5 py-1 text-f12 font-semibold" style={{ background: `${r.zone.tone}1F`, color: r.zone.tone }}>{r.zone.name}</span>
           </div>
@@ -59,7 +59,7 @@ export function WorkoutSheet({ act, onClose }) {
           {tiles.map((x) => (
             <div key={x.k} className="card rim rounded-[20px] px-3 py-2.5">
               <span className="block truncate text-f12 text-grau">{x.k}</span>
-              <span className="tnum block truncate text-f20 font-semibold tracking-[-0.02em]">{x.v}{x.u && <span className="ml-0.5 text-f12 font-medium text-grau">{x.u}</span>}</span>
+              <span className="tnum block truncate text-f18 font-semibold tracking-[-0.02em]">{x.v}{x.u && <span className="ml-0.5 text-f12 font-medium text-grau">{x.u}</span>}</span>
             </div>
           ))}
         </div>

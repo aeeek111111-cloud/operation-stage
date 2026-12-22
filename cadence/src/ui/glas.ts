@@ -41,7 +41,6 @@ export const GLAS_CSS = `
 .chrome.gross::before{background:rgba(255,255,255,.76);box-shadow:${HAAR},inset 0 2.6px .5px #fff,inset 0 -2px .5px #fff;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
 .lg-svg .chrome:not(.gross)::before,.lg-svg .glass-nav::before{backdrop-filter:var(--linse,blur(11px) saturate(185%))}
 .glass-nav{box-shadow:0 8px 24px rgba(0,0,0,.04)}
-.glass-nav::before{background:${KOERPER},rgba(255,255,255,calc(.66 + .24*var(--berg,0)))}
 .glass-ph{color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1)}
 .glass-ph::before{background:rgba(0,0,0,.3);box-shadow:inset 0 .9px .3px rgba(255,255,255,.62),inset 0 -.9px .3px rgba(255,255,255,.42),inset 0 0 0 .5px rgba(255,255,255,.2);-webkit-backdrop-filter:blur(9px) saturate(170%);backdrop-filter:blur(9px) saturate(170%)}
 /* In Ruhe liegt nur die Auswahl flach in der Bahn. Zu Glas wird sie erst unter dem Finger (tropfen.ts). */
@@ -54,10 +53,6 @@ export const GLAS_CSS = `
 .glass-nav button:active,.seg button:active{scale:none}
 .glut{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;overflow:hidden;background:radial-gradient(circle calc(44px + 60px*var(--hub,0)) at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.85),rgba(255,255,255,.34) 42%,rgba(255,255,255,0) 78%)}
 .ink:not(button)>.glut,.ink[aria-pressed]>.glut,.ink[aria-checked]>.glut,.glass-ph>.glut{background:radial-gradient(circle calc(36px + 50px*var(--hub,0)) at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.4),rgba(255,255,255,.12) 50%,rgba(255,255,255,0) 82%)}
-/* Unten sind die Berge schwarz: Karten tauchen dort ins Dunkel ein statt unter der Leiste abzureißen */
-.rand-berg{position:absolute;left:0;right:0;bottom:0;z-index:2;height:calc(var(--bot,8px) + 64px);pointer-events:none;opacity:var(--berg,0);background:linear-gradient(0deg,#111113 24%,rgba(17,17,19,0))}
-/* Über den Bergen: mehr Weiß im Glas, damit die Schrift auch vor Schwarz klar bleibt. Der helle Rand unten entfällt dort */
-.auf-bergen .soft,.auf-bergen ${KNOPF}{background:${KOERPER},rgba(255,255,255,.72);-webkit-backdrop-filter:blur(9px) saturate(150%);backdrop-filter:blur(9px) saturate(150%)}
 /* Wo Inhalt unter schwebendes Glas läuft, löst er sich vorher auf */
 .rand-unten{position:absolute;left:0;right:0;bottom:0;z-index:2;height:calc(var(--bot,8px) + 92px);pointer-events:none;background:linear-gradient(0deg,rgba(252,252,253,.94),rgba(252,252,253,.8) 38%,rgba(252,252,253,0));-webkit-mask:linear-gradient(0deg,#000 46%,transparent);mask:linear-gradient(0deg,#000 46%,transparent);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .regler{position:relative;height:44px;touch-action:none;cursor:grab;outline:none}

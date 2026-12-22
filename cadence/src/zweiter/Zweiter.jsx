@@ -39,11 +39,11 @@ function RundeSheet({ open, onClose }) {
   return (
     <Sheet open={open} onClose={onClose} title={r.name ? `${r.name} und du` : 'Dein Rivale'} subtitle={tagVon(r.seit, r.bis)}>
       <div className="px-5 pb-6">
-        <p className="serif mt-1 text-f28 leading-[1.08]">{standSatz(r)}</p>
+        <p className="serif mt-1 text-f24 leading-[1.08]">{standSatz(r)}</p>
         <Balken name="Du" s={r.ich} gold /><Balken name={wer} s={r.andere} />
         <div className="card rim mt-6 rounded-[28px] p-5">
           <div className="mx-auto w-[62%]"><Umschlag siegel={(r.ich.sealed ? 1 : 0) + (r.andere.sealed ? 1 : 0)} /></div>
-          <p className="serif mt-5 text-center text-f20 leading-snug">{r.frage}</p>
+          <p className="serif mt-5 text-center text-f18 leading-snug">{r.frage}</p>
           {r.ich.sealed ? (
             <div className="mt-4 text-center">
               <p className="text-f14 text-grau">Deine Antwort ist versiegelt. {r.andere.sealed ? `${wer} hat auch geantwortet.` : `${wer} hat noch nicht geantwortet.`}</p>
@@ -77,14 +77,14 @@ function ErgebnisSheet({ open, onClose }) {
   return (
     <Sheet open={open} onClose={onClose} title={l.offen ? 'Reveal' : 'Kein Reveal'} >
       <div className="flex min-h-full flex-col px-5 pb-4">
-        <div className={`mx-auto w-[74%] ${l.offen ? 'mt-[24%]' : 'mt-6'}`}><Umschlag offen={l.offen && auf} siegel={l.offen ? 2 : 1}>{l.offen && <span className="serif text-f28 leading-none">{l.name}</span>}</Umschlag></div>
+        <div className={`mx-auto w-[74%] ${l.offen ? 'mt-[24%]' : 'mt-6'}`}><Umschlag offen={l.offen && auf} siegel={l.offen ? 2 : 1}>{l.offen && <span className="serif text-f24 leading-none">{l.name}</span>}</Umschlag></div>
         {l.offen ? (
           <motion.div className="mt-7" initial={false} animate={{ opacity: auf ? 1 : 0, y: auf ? 0 : 14 }} transition={{ duration: 0.7, delay: auf ? 1.1 : 0, ease: EASE }} aria-hidden={!auf}>
             <p className="text-center text-f14 text-grau">{l.frage}</p>
-            <p className="serif mt-4 text-center text-f28 leading-[1.12] [overflow-wrap:anywhere]" translate={l.andereAntwort ? 'no' : undefined}>„{l.andereAntwort || 'Zurückgezogen.'}“</p><p className="mt-2 text-center text-f14 text-grau">{l.name}</p>
+            <p className="serif mt-4 text-center text-f24 leading-[1.12] [overflow-wrap:anywhere]" translate={l.andereAntwort ? 'no' : undefined}>„{l.andereAntwort || 'Zurückgezogen.'}“</p><p className="mt-2 text-center text-f14 text-grau">{l.name}</p>
             {l.antwort && <p className="mt-6 rounded-[18px] bg-dunst px-4 py-3 text-f14 leading-snug text-graphit [overflow-wrap:anywhere]"><span className="text-grau">Du: </span><span translate="no">{l.antwort}</span></p>}
           </motion.div>
-        ) : <><p className="serif mt-8 text-center text-f28 leading-[1.1]">{l.gehalten ? 'Du hast dein Ziel geschafft.' : 'Diese Woche hat es nicht ganz gereicht.'}</p><p className="mt-3 text-center text-f14 leading-snug text-grau">{l.gehalten ? 'Für den Reveal braucht es beide. Neue Woche, neuer Rivale.' : 'Neue Woche, neuer Rivale.'}</p></>}
+        ) : <><p className="serif mt-8 text-center text-f24 leading-[1.1]">{l.gehalten ? 'Du hast dein Ziel geschafft.' : 'Diese Woche hat es nicht ganz gereicht.'}</p><p className="mt-3 text-center text-f14 leading-snug text-grau">{l.gehalten ? 'Für den Reveal braucht es beide. Neue Woche, neuer Rivale.' : 'Neue Woche, neuer Rivale.'}</p></>}
         <div className="mt-auto pt-8">
           {l.offen && (l.peer ? <Press onClick={() => { onClose(); setTimeout(() => openChat(l.peer), 320); }} className="ink h-[54px] w-full rounded-full text-f16 font-semibold">{l.name} schreiben</Press>
             : <Press disabled={busy || l.gefragt} onClick={async () => { setBusy(true); await zweiter.kontakt(l.id); setBusy(false); }} className="ink flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : l.gefragt ? `Wartet auf ${l.name}` : 'In Kontakt bleiben'}</Press>)}
@@ -109,11 +109,11 @@ export function ZweiterKarte() {
       {r ? (
         <button type="button" onClick={() => setAuf('runde')} className={box} aria-label={`${r.name || 'Dein Rivale'}, ${tagVon(r.seit, r.bis)}. ${standSatz(r)}`}>
           <span className="w-[92px] shrink-0"><Umschlag siegel={(r.ich.sealed ? 1 : 0) + (r.andere.sealed ? 1 : 0)} /></span>
-          <span className="min-w-0 flex-1"><span className="serif block truncate text-f28 leading-tight">{r.name || 'Dein Rivale'}</span><span className="block text-f14 text-grau">{tagVon(r.seit, r.bis)}</span><span className="mt-1.5 block text-f14 font-medium">{r.laeuft ? 'Trainiert gerade' : !r.ich.sealed ? 'Eine Frage wartet auf dich' : standSatz(r)}</span></span><ChevronRight size={18} className="text-nebel" />
+          <span className="min-w-0 flex-1"><span className="serif block truncate text-f24 leading-tight">{r.name || 'Dein Rivale'}</span><span className="block text-f14 text-grau">{tagVon(r.seit, r.bis)}</span><span className="mt-1.5 block text-f14 font-medium">{r.laeuft ? 'Trainiert gerade' : !r.ich.sealed ? 'Eine Frage wartet auf dich' : standSatz(r)}</span></span><ChevronRight size={18} className="text-nebel" />
         </button>
       ) : !l && (
         <div className="card rounded-[28px] p-5">
-          <p className="serif text-f28 leading-tight">Dein Rivale</p>
+          <p className="serif text-f24 leading-tight">Dein Rivale</p>
           <p className="mt-1 text-f14 leading-snug text-grau">{zweiter.grund === 'erst_trainieren' ? 'Startet nach deinem ersten Workout.' : 'Gerade ist niemand frei.'}</p>
           <button type="button" onClick={() => bringeMit(profile, notify)} className="tap mt-2 flex h-[44px] items-center gap-2 text-f14 font-semibold"><UserPlus size={16} /> Jemanden herausfordern</button>
         </div>

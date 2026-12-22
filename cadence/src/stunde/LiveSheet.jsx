@@ -42,7 +42,7 @@ export function Anstrengung({ value, onChange }) {
   const da = useRef(value); da.current = value;
   return (
     <div onPointerUp={() => { if (da.current == null) onChange(5); }}>
-      <p className="flex items-baseline justify-between"><span className="serif tnum text-f40 leading-none">{value || '–'}</span><span className="text-f14 text-grau">{value ? RPE[value - 1] : 'Schieb den Regler'}</span></p>
+      <p className="flex items-baseline justify-between"><span className="serif tnum text-f34 leading-none">{value || '–'}</span><span className="text-f14 text-grau">{value ? RPE[value - 1] : 'Schieb den Regler'}</span></p>
       <div className="-mx-3 mt-3"><Slider value={value || 5} min={1} max={10} onChange={(v) => { da.current = v; onChange(v); }} label="Anstrengung" valueText={value ? `${value} von 10` : 'keine Angabe'} /></div>
     </div>
   );
@@ -175,7 +175,7 @@ export function LiveSessionSheet({ open, onClose }) {
         <div className="px-5 pt-2" data-recover="1">
           <div className="card rim rounded-[24px] p-4">
             <p className="text-f14 font-semibold">{sportOf(saved.sport).label} · {shortWhen(saved.state.t0)}</p>
-            <p className="tnum mt-1 text-f40 font-semibold leading-none tracking-[-0.03em]">{clockStr(saved.state.active / 1000)}</p>
+            <p className="tnum mt-1 text-f34 font-semibold leading-none tracking-[-0.03em]">{clockStr(saved.state.active / 1000)}</p>
             {saved.state.dist > 10 && <p className="tnum mt-1 text-f14 text-grau">{de(saved.state.dist / 1000, 2)} km aufgezeichnet</p>}
           </div>
           <Press onClick={() => start(saved)} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={18} /> Weiter trainieren</Press>
@@ -201,14 +201,14 @@ export function LiveSessionSheet({ open, onClose }) {
         <div className="relative px-5 pt-1">
           {strecke && <FxBoundary><PaceHorizon pace={!bike && cur > 0.5 && 1000 / cur < 1200 ? 1000 / cur : 0} target={num0(profile.pace)} paused={paused} spm={!bike && secs > 20 ? liveSteps(s) / (secs / 60) : 0} /></FxBoundary>}
           <div className={strecke ? '' : 'pb-4 pt-14 text-center'}>
-            <p className="serif tnum text-f56 leading-none" aria-live="off">{clockStr(secs)}</p>
+            <p className="serif tnum text-f48 leading-none" aria-live="off">{clockStr(secs)}</p>
             <p className={`mt-1.5 flex items-center gap-1.5 text-f12 text-grau ${strecke ? '' : 'justify-center'}`}>{paused ? <><Pause size={12} /> {s.auto ? 'Auto-Pause' : 'Pausiert'}</> : <><LiveDot size={6} /> Aktive Zeit</>}{ruhe >= 5 && <span className="tnum"> · Pause {clockStr(ruhe)}</span>}</p>
-            {!strecke && <p className="serif mx-auto mt-6 max-w-[260px] text-f20 leading-snug text-graphit">{secs < 1200 ? `Noch ${Math.max(1, Math.ceil(20 - secs / 60))} Minuten, dann zählt es voll.` : 'Zählt voll.'}</p>}
+            {!strecke && <p className="serif mx-auto mt-6 max-w-[260px] text-f18 leading-snug text-graphit">{secs < 1200 ? `Noch ${Math.max(1, Math.ceil(20 - secs / 60))} Minuten, dann zählt es voll.` : 'Zählt voll.'}</p>}
           </div>
           {!strecke && zaehler && !stop && (
             <div className="flex items-center justify-center gap-3">
               <Press scale={0.94} onClick={() => zaehle(-1)} disabled={!s.saetze} aria-label={`${zaehler} zurücknehmen`} className="soft flex h-[44px] w-[44px] items-center justify-center rounded-full disabled:opacity-40"><Minus size={18} /></Press>
-              <Press scale={0.95} onClick={() => zaehle(1)} aria-label={`${zaehler} fertig`} className="soft flex h-[60px] min-w-[176px] items-center justify-center gap-2.5 rounded-full px-6 text-f16 font-semibold"><Plus size={18} /> {zaehler} <span className="serif tnum text-f28 leading-none">{s.saetze}</span></Press>
+              <Press scale={0.95} onClick={() => zaehle(1)} aria-label={`${zaehler} fertig`} className="soft flex h-[60px] min-w-[176px] items-center justify-center gap-2.5 rounded-full px-6 text-f16 font-semibold"><Plus size={18} /> {zaehler} <span className="serif tnum text-f24 leading-none">{s.saetze}</span></Press>
               <span className="w-[44px]" />
             </div>
           )}
@@ -217,7 +217,7 @@ export function LiveSessionSheet({ open, onClose }) {
               {tiles.map((x) => (
                 <div key={x.k} className="card rim rounded-[22px] px-3.5 py-3">
                   <span className="block text-f12 text-grau">{x.k}</span>
-                  <span className="tnum block text-f28 font-semibold leading-tight tracking-[-0.03em]">{x.k === 'Kilometer' ? <RollingNumber value={x.v} /> : x.v}{x.u && <span className="ml-1 text-f14 font-medium text-grau">{x.u}</span>}</span>
+                  <span className="tnum block text-f24 font-semibold leading-tight tracking-[-0.03em]">{x.k === 'Kilometer' ? <RollingNumber value={x.v} /> : x.v}{x.u && <span className="ml-1 text-f14 font-medium text-grau">{x.u}</span>}</span>
                 </div>
               ))}
             </div>
