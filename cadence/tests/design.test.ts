@@ -6,8 +6,6 @@ import path from 'node:path';
 /* Wächter für die Design-Regeln: 6 Schriftgrößen, 12 Farben, Glas nur in der Navigation. */
 const root = path.join(import.meta.dirname, '..');
 const tokens = JSON.parse(fs.readFileSync(path.join(root, 'src/design/tokens.json'), 'utf8')) as { farben: Record<string, string>; groessen: Record<string, number> };
-/** Alte Module, die in den nächsten Schritten verschwinden. Am Ende von Phase B ist diese Liste leer. */
-const ALT = ['src/components/genome', 'src/avran', 'src/components/AthleticTwin5D.jsx', 'src/components/SpatialHome3D.jsx', 'src/components/avran-fx', 'src/components/community', 'src/components/profile', 'src/components/chat', 'src/components/matches', 'src/components/revier'];
 /** 3D-Materialien sind keine Oberflächen-Farben. */
 const MATERIAL = ['src/takt/taktEngine.ts'];
 
@@ -16,7 +14,7 @@ const files = (function walk(dir: string): string[] {
     const p = `${dir}/${e.name}`;
     return e.isDirectory() ? walk(p) : /\.(jsx?|tsx?)$/.test(e.name) ? [p] : [];
   });
-})('src').concat('App.jsx').filter((f) => !ALT.some((a) => f.startsWith(a)) && !MATERIAL.includes(f));
+})('src').concat('App.jsx').filter((f) => !MATERIAL.includes(f));
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('genau 12 Farben und 6 Größen', () => {
