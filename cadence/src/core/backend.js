@@ -45,7 +45,7 @@ export const PROMPTS = [
   { q: 'Du hast mich sofort überzeugt, wenn deine Pace …', dating: true },
   { q: 'Mein perfektes Date nach einem langen Lauf …', dating: true },
 ];
-export const isDatingQ = (q) => !!PROMPTS.find((x) => x.q === q && x.dating);
+const isDatingQ = (q) => !!PROMPTS.find((x) => x.q === q && x.dating);
 
 /* Kein Demo-Pool mehr: Personen kommen ausschließlich aus Supabase (PEERS). */
 const POOL = [];

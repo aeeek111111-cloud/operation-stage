@@ -66,7 +66,7 @@ export function TaktTab({ termin = null, children = null }) {
         <IconBtn label={geplant ? `Geplant: ${geplant}` : 'Geplant'} onClick={openPlanned} className="relative"><CalendarDays size={19} />{geplant > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-bold text-white">{geplant}</span>}</IconBtn>
       </Kopf>
       {termin}
-      <Metronom greifbar hoert aktiv={vorn && !stack.length} zustand={zustand} hoehe="min(46vh, 380px)" className="mt-1"
+      <Metronom greifbar hoert aktiv={vorn && !stack.length} zustand={zustand} hoehe="max(200px, min(80vh - 302px, 380px))" className="mt-1"
         label={`Metronom: ${wochen} in den letzten 7 Tagen, ${takt.einheiten7} Einheiten. ${z2 ? `Zweite Nadel: ${z2.name || 'dein stiller Zweiter'}, ${z2.andere.units7} Einheiten.` : `Dein Wort: ${wort} Einheiten pro Woche.`}`}
         onZug={setZieht} onKlick={() => { SoundEngine.impact(); Haptics.impact(); }} onVersprochen={() => setSheet('stunde')} />
       <SatzFuss />

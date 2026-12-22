@@ -11,7 +11,7 @@ import { House,
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, paceStr, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
-import { PROMPTS, isDatingQ, USERNAME_RE, ds, goalStr } from '../core/backend.js';
+import { PROMPTS, USERNAME_RE, ds, goalStr } from '../core/backend.js';
 import { ph, C, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, Field, Slider, Skeleton, Sheet, Wordmark } from '../ui/kit.jsx';
 import { calcPhysiology, BODY_FOCI } from '../training/analyse.js';
 import { LEGAL } from './recht.js';
@@ -210,13 +210,13 @@ export function PromptEditor({ value, onChange, idx, exclude, error }) {
         <p aria-hidden="true" className="min-h-[42px] py-[11px] pl-3.5 pr-9 text-f14 font-semibold leading-[1.35]">{value.q}</p>
         <select value={value.q} onChange={(e) => onChange({ ...value, q: e.target.value })} aria-label={`Prompt ${idx + 1} auswählen`}
           className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-[14px] opacity-0">
-          {options.map((p) => <option key={p.q} value={p.q}>{p.q}{p.dating ? ' (nur Dating)' : ''}</option>)}
+          {options.map((p) => <option key={p.q} value={p.q}>{p.q}</option>)}
         </select>
         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-nebel" />
       </div>
       <textarea value={value.a} onChange={(e) => onChange({ ...value, a: e.target.value.slice(0, 140) })} rows={3} maxLength={140} aria-label={`Antwort auf: ${value.q}`}
         placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent px-1 text-f20 leading-[1.15] outline-none ${error ? 'placeholder:text-rot/60' : ''}`} />
-      <div className="flex justify-between px-1 text-f12 text-grau"><span>{isDatingQ(value.q) ? 'Nur im Dating-Modus sichtbar' : 'Für alle sichtbar'}</span><span className="tnum">{value.a.length}/140</span></div>
+      <div className="flex justify-between px-1 text-f12 text-grau"><span>Für alle sichtbar</span><span className="tnum">{value.a.length}/140</span></div>
     </div>
   );
 }

@@ -1769,7 +1769,8 @@ grant execute on function public.confirm_human_selfie() to authenticated;
 -- ════════════════════════════════════════════════════════════════════════════
 --  CADENCE / AVRAN · Migration Phase A + B (Schritte 1–7)
 --
---  Vorher:    Supabase Dashboard → Database → Backups: Backup ziehen.
+--  Vorher:    Supabase Dashboard → Database → Backups: Backup ziehen (gibt es nur im Pro-Plan).
+--             Zur Sicherheit legt diese Datei zuerst selbst eine Kopie aller Tabellen an (Schema backup_ab, verschwindet nach 30 Tagen).
 --  Ausführen: Supabase Dashboard → SQL Editor → komplett einfügen → Run (einmal reicht).
 --
 --  · Läuft als EINE Transaktion: Geht etwas schief, ändert sich gar nichts.
@@ -1782,11 +1783,22 @@ begin;
 do $$
 declare t text;
 begin
-  foreach t in array array['profiles', 'friendships', 'likes', 'matches', 'messages', 'sessions', 'blocks', 'activities', 'clubs', 'club_members', 'status_pings', 'territory_claim_log'] loop
+  foreach t in array array['profiles', 'friendships', 'likes', 'matches', 'messages', 'sessions', 'blocks', 'activities', 'clubs', 'club_members', 'status_pings', 'territories', 'territory_claim_log'] loop
     if to_regclass('public.' || t) is null then
       raise exception 'Tabelle public.% fehlt. Bitte zuerst supabase.sql komplett ausführen. Es wurde nichts geändert.', t;
     end if;
   end loop;
+end $$;
+
+-- 0b) Sicherung: beim ersten Lauf eine Kopie jeder Tabelle, nicht über die App erreichbar. Ein zweiter Lauf überschreibt sie nicht.
+do $$
+declare t record;
+begin
+  if to_regnamespace('backup_ab') is null then
+    create schema backup_ab; revoke all on schema backup_ab from public, anon, authenticated;
+    for t in select tablename as n from pg_tables where schemaname = 'public' loop execute format('create table backup_ab.%I as table public.%I', t.n, t.n); end loop;
+    create table backup_ab.stand as select now() as at;
+  end if;
 end $$;
 
 -- ════════════════════════════════════════════════════════════════════════════
@@ -3123,6 +3135,7 @@ create or replace function private.tidy()
 returns void
 language plpgsql security definer set search_path = ''
 as $$
+declare alt boolean;
 begin
   -- Vornamen von Gästen ohne Konto verschwinden 7 Tage nach dem Termin
   update public.halves set guest_name = null, guest_key = null where guest_name is not null and starts_at < now() - interval '7 days';
@@ -3132,6 +3145,11 @@ begin
   delete from public.second_queue where seen_at < now() - interval '7 days';
   -- Nicht angenommene Angebote verschwinden nach 60 Tagen ganz
   delete from public.date_offers where status in ('open', 'no', 'gone') and created_at < now() - interval '60 days';
+  -- Die Sicherung der Migration enthält persönliche Daten und verschwindet nach 30 Tagen
+  if to_regclass('backup_ab.stand') is not null then
+    execute 'select exists (select 1 from backup_ab.stand where at < now() - interval ''30 days'')' into alt;
+    if alt then drop schema backup_ab cascade; end if;
+  end if;
 end $$;
 
 -- Wer Dating ausschaltet, verschwindet sofort: offene Angebote enden, bestehende Chats bleiben den beiden als Kontakt erhalten
@@ -3148,7 +3166,7 @@ create trigger dating_left after delete on public.dating_profiles for each row e
 do $$
 declare f text;
 begin
-  foreach f in array array['tidy()', 'offer_live(public.date_offers)', 'dating_fits(uuid, uuid)', 'first_name(uuid)', 'date_card(uuid, uuid)', 'hour_done(uuid)', 'date_chat(uuid, uuid)', 'hour_side(uuid)', 'words(uuid)', 'prove_partner(uuid)', 'dating_left()'] loop
+  foreach f in array array['tidy()', 'offer_live(public.date_offers)', 'dating_fits(uuid, uuid)', 'first_name(uuid)', 'date_card(uuid, uuid)', 'hour_done(uuid)', 'date_chat(uuid, uuid)', 'hour_side(uuid)', 'words(uuid)', 'prove_partner(uuid)', 'dating_left()', 'in_dating(uuid)'] loop
     execute format('revoke all on function private.%s from public, anon, authenticated', f);
   end loop;
 end $$;
@@ -3299,16 +3317,19 @@ language plpgsql security definer set search_path = ''
 as $$
 declare r record;
 begin
-  perform pg_advisory_xact_lock(hashtext('cadence.haus'), hashtext(k));
   insert into public.founders (house, win, user_id, founded_at)
     select k, w.win, uid, (select min(h.started_at) from public.hours h where h.user_id = uid and h.minutes >= 20 and h.started_at > now() - interval '37 days' and private.win_of(h.started_at) = w.win)
       from private.my_wins(uid) w where w.genau > 0
     on conflict do nothing;
-  delete from public.seats s where s.user_id = uid and (private.win_n(uid, s.win) < 4
-     or (s.house <> k and (select count(*) from public.seats x where x.house = k and x.win = s.win) >= 12));   -- umgezogen, aber dort ist voll
-  update public.seats s set house = k where s.user_id = uid and s.house <> k;
+  delete from public.seats s where s.user_id = uid and private.win_n(uid, s.win) < 4;
+  if exists (select 1 from public.seats s where s.user_id = uid and s.house <> k) then   -- umgezogen: Der Platz kommt mit, wenn dort noch einer frei ist
+    perform pg_advisory_xact_lock(hashtext('cadence.haus'), hashtext(k));
+    delete from public.seats s where s.user_id = uid and s.house <> k and (select count(*) from public.seats x where x.house = k and x.win = s.win) >= 12;
+    update public.seats s set house = k where s.user_id = uid and s.house <> k;
+  end if;
   for r in select w.win from private.my_wins(uid) w where w.n >= 4 and w.genau > 0 order by w.genau desc, w.win desc loop
     continue when exists (select 1 from public.seats s where s.user_id = uid and s.win in (r.win, (r.win + 1) % 168, (r.win + 167) % 168));   -- ein Training, ein Platz
+    perform pg_advisory_xact_lock(hashtext('cadence.haus'), hashtext(k));                 -- damit nie ein 13. dazukommt
     if (select count(*) from public.seats s where s.house = k and s.win = r.win) >= 12 then
       delete from public.seats s where s.house = k and s.win = r.win and private.win_n(s.user_id, s.win) < 4;
       continue when (select count(*) from public.seats s where s.house = k and s.win = r.win) >= 12;
