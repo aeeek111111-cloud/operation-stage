@@ -22,7 +22,7 @@ export interface TaktZustand {
   bald?: boolean;
 }
 export type TaktEreignis = 'freundin' | 'nachricht' | 'stammplatz' | 'stunde' | 'rivale';
-export interface TaktRueckrufe {
+interface TaktRueckrufe {
   /** Finger an der Nadel */
   zug?: (an: boolean) => void;
   /** Nadel über den Klickpunkt gezogen */

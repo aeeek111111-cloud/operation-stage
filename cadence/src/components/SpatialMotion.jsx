@@ -1,8 +1,9 @@
 // Spatial Motion: physikbasierte Interaktionen (Tab-Swipe in 3D, Liquid-Dock, Drehmoment-Karten,
 // Scroll-Masse, Warp, mechanischer Halte-Ring, Schwerpunkt-Swipe, Schockwelle).
 // Alles läuft über src/physics/spatialPhysics.js: unterbrechbar, echte Geschwindigkeitsübergabe, Auto-Sleep.
-import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useRef } from 'react';
-import { Spring1D, Spring2D, TorquePlane, VelocityTracker, runLoop, reducedMotion, clamp, num } from '../physics/spatialPhysics.js';
+import { createContext, useContext, useEffect, useRef } from 'react';
+import { Spring1D, TorquePlane, VelocityTracker, runLoop, reducedMotion, clamp, num } from '../physics/spatialPhysics.js';
+
 
 const CSS = `.sp-pane{position:absolute;inset:0;transform-origin:50% 50%;backface-visibility:hidden}
 .sp-off{visibility:hidden;pointer-events:none}
@@ -27,7 +28,7 @@ const suppressClick = (el) => {
 };
 
 // ── Tab-Kontext: genau ein WebGL-Renderer pro sichtbarem Tab ───────────────────────────
-export const TabActiveCtx = createContext(true);
+const TabActiveCtx = createContext(true);
 export const useTabActive = () => useContext(TabActiveCtx);
 export function TabPane({ id, active, children }) {
   return (
@@ -164,9 +165,6 @@ export function LiquidPill({ index, className, style }) {
   useEffect(() => { st.current?.(index); }, [index]);
   return <span ref={ref} aria-hidden className={className} style={style} />;
 }
-
-// ── 3 · Drehmoment-Karten + Scroll-Masse-Stagger (delegiert für alle [data-torque]) ──
-export function TorqueCard3D({ as: C = 'div', ...p }) { return <C data-torque="" {...p} />; }
 export function TorqueLayer() {
   useEffect(() => {
     if (reducedMotion() || typeof document === 'undefined') return undefined;
@@ -228,158 +226,6 @@ export function TorqueLayer() {
     };
   }, []);
   return null;
-}
-
-// ── 4a · 3D-Warp: 0,35 s Beschleunigung durch Gold-/Salbei-Ringe, dann cb() ───────────
-export function warp(el, cb) {
-  const go = () => { try { cb?.(); } catch (e) { setTimeout(() => { throw e; }); } };
-  if (!el || typeof document === 'undefined' || reducedMotion()) { go(); return; }
-  const root = el.closest('[data-warp-root]') || document.body;
-  const R = root.getBoundingClientRect(), b = el.getBoundingClientRect();
-  const cx = b.left + b.width / 2 - R.left, cy = b.top + b.height / 2 - R.top;
-  const ov = document.createElement('div'); ov.setAttribute('aria-hidden', 'true');
-  ov.style.cssText = `position:absolute;inset:0;z-index:400;pointer-events:none;overflow:hidden;border-radius:inherit;perspective:520px;perspective-origin:${cx}px ${cy}px`;
-  const rings = [];
-  for (let i = 0; i < 9; i++) {
-    const d = document.createElement('i');
-    d.style.cssText = `position:absolute;left:${cx - 70}px;top:${cy - 70}px;width:140px;height:140px;border-radius:50%;border:${i % 3 === 2 ? 1 : 1.6}px solid ${i % 2 ? '#5E7158' : '#EADFC8'};opacity:0`;
-    ov.appendChild(d); rings.push(d);
-  }
-  const glow = document.createElement('b');
-  glow.style.cssText = `position:absolute;inset:0;opacity:0;background:radial-gradient(circle at ${cx}px ${cy}px,rgba(251,249,244,.97),rgba(251,249,244,.62) 42%,rgba(251,249,244,0) 76%)`;
-  ov.appendChild(glow); root.appendChild(ov);
-  const T = 350, t0 = performance.now();
-  const f = (now) => {
-    const t = Math.min((now - t0) / T, 1), e = t * t; // gleichmäßig beschleunigt
-    rings.forEach((d, i) => {
-      const z = -1500 + i * 170 + e * 1900;
-      d.style.transform = `translateZ(${Math.min(z, 480).toFixed(1)}px)`;
-      d.style.opacity = z < 480 ? String(clamp((z + 1500) / 600, 0, 1) * clamp(1 - (z - 260) / 220, 0, 1)) : '0';
-    });
-    glow.style.opacity = String(e * 0.92);
-    if (t < 1) { requestAnimationFrame(f); return; }
-    go();
-    const t1 = performance.now();
-    const out = (n) => { const k = Math.min((n - t1) / 260, 1); ov.style.opacity = String(1 - k); if (k < 1) requestAnimationFrame(out); else ov.remove(); };
-    requestAnimationFrame(out);
-  };
-  requestAnimationFrame(f);
-}
-
-// ── 4b · Mechanischer Halte-Ring: Spannung, Zittern vor 100 %, Titan-Snap + Gold-Puls ──
-export const HoldDial = forwardRef(function HoldDial({ done }, ref) {
-  const svg = useRef(null), ring = useRef(null), arc = useRef(null), gold = useRef(null);
-  const st = useRef(null);
-  const d0 = useRef(done);
-  useImperativeHandle(ref, () => ({
-    charge: (ms) => st.current?.charge(ms), release: () => st.current?.release(), snap: () => st.current?.snap(),
-  }), []);
-  useEffect(() => {
-    const red = reducedMotion();
-    const p = new Spring1D(d0.current ? 1 : 0, { k: 200, c: 21 });
-    const sc = new Spring1D(1, { k: 520, c: 13 });
-    let mode = d0.current ? 'done' : 'idle', t0 = 0, T = 1000, val = 0, gp = -1;
-    const paint = (now) => {
-      const v = mode === 'charge' ? val : clamp(p.x, 0, 1);
-      if (arc.current) { arc.current.style.strokeDashoffset = String(1 - v); arc.current.style.strokeWidth = String(2.6 + v * 1.1); }
-      if (ring.current) ring.current.setAttribute('transform', `translate(37 37) scale(${sc.x.toFixed(4)}) translate(-37 -37)`);
-      if (svg.current) {
-        const a = mode === 'charge' && v > 0.82 ? ((v - 0.82) / 0.18) * 1.3 : 0;
-        svg.current.style.transform = a ? `rotate(${f2(Math.sin(now / 13) * a)}deg) translate(${f2(Math.sin(now / 8) * a * 0.35)}px,0)` : '';
-      }
-      if (gold.current) { const k = gp < 0 ? 1 : gp / 0.7; gold.current.setAttribute('r', (34 + k * 16).toFixed(2)); gold.current.style.opacity = String(gp < 0 ? 0 : (1 - k) * 0.95); }
-    };
-    const loop = runLoop((dt) => {
-      const now = performance.now(); let on = false;
-      if (mode === 'charge') { val = Math.pow(clamp((now - t0) / T, 0, 1), 1.35); on = true; } else on = p.step(dt);
-      on = sc.step(dt) || on;
-      if (gp >= 0) { gp += dt; if (gp > 0.7) gp = -1; else on = true; }
-      paint(now); return on;
-    });
-    st.current = {
-      charge(ms) { if (red) return; T = num(ms, 1000) || 1000; t0 = performance.now(); val = 0; mode = 'charge'; loop.wake(); },
-      release() { if (mode !== 'charge') return; mode = 'idle'; p.p[0] = val; p.v[0] = 0; p.to(0); loop.wake(); },
-      snap() { mode = 'done'; p.set(1); if (red) { paint(0); return; } sc.impulse(2.6); gp = 0; tick(12); loop.wake(); },
-      reset() { mode = 'idle'; p.set(0); p.awake = false; paint(0); },
-    };
-    paint(0);
-    return () => { loop.stop(); st.current = null; };
-  }, []);
-  useEffect(() => { if (!done && d0.current) st.current?.reset(); d0.current = done; }, [done]);
-  return (
-    <svg ref={svg} viewBox="0 0 74 74" aria-hidden="true" style={{ position: 'absolute', left: -5, top: -5, width: 'calc(100% + 10px)', height: 'calc(100% + 10px)', pointerEvents: 'none', overflow: 'visible' }}>
-      <circle ref={gold} cx="37" cy="37" r="34" fill="none" stroke="#EADFC8" strokeWidth="2" style={{ opacity: 0 }} />
-      <g ref={ring}>
-        <circle cx="37" cy="37" r="34" fill="none" stroke="rgba(223,217,205,.55)" strokeWidth="2.6" />
-        <circle ref={arc} pathLength="1" cx="37" cy="37" r="34" fill="none" stroke="#8E9298" strokeWidth="2.6" strokeLinecap="round" strokeDasharray="1" strokeDashoffset={done ? 0 : 1} transform="rotate(-90 37 37)" />
-      </g>
-    </svg>
-  );
-});
-
-// ── 4c · Schwerpunkt-Swipe für Match-Karten (oben gegriffen ↻, unten ↺) ─────────────
-export function TorqueSwipe({ onLeft, onRight, children, className = '' }) {
-  const ref = useRef(null);
-  const cbs = useRef(null);
-  cbs.current = { onLeft, onRight };
-  useEffect(() => {
-    const el = ref.current; if (!el) return undefined;
-    const red = reducedMotion();
-    const pos = new Spring2D(0, 0, { k: 190, c: 22 }), rot = new Spring1D(0, { k: 190, c: 20 });
-    const vt = new VelocityTracker();
-    let g = null, gone = 0, fired = false;
-    const W = () => el.clientWidth || 360;
-    const paint = () => {
-      const x = pos.x, y = pos.y, r = rot.x;
-      el.style.transform = x || y || r ? `translate3d(${f2(x)}px,${f2(y)}px,0) rotate(${r.toFixed(3)}deg)` : '';
-      if (gone && !fired && Math.abs(x) > W() * 0.98) { fired = true; cbs.current.onLeft?.(); }
-    };
-    const loop = runLoop((dt) => { const a = pos.step(dt), b = rot.step(dt); paint(); return a || b; });
-    const down = (e) => {
-      if (gone || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      const r = el.getBoundingClientRect(), top = Math.max(r.top, 0), bot = Math.min(r.bottom, window.innerHeight);
-      const lever = clamp((e.clientY - (top + bot) / 2) / Math.max((bot - top) / 2, 1), -1, 1);
-      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lock: 0, lever, ox: e.clientX - r.left, oy: e.clientY - r.top };
-    };
-    const move = (e) => {
-      if (!g || e.pointerId !== g.id) return;
-      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
-      if (!g.lock) {
-        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          g.lock = 1; g.x0 = e.clientX; g.bx = pos.x; g.by = pos.y; g.br = rot.x; pos.grab(); rot.grab(); vt.reset();
-          if (!pos.x && !rot.x) el.style.transformOrigin = `${g.ox}px ${g.oy}px`;
-          try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-        } else if (Math.abs(dy) > 10) { g = null; return; } else return;
-      }
-      const x = g.bx + e.clientX - g.x0, y = g.by + (e.clientY - g.y0) * 0.12;
-      pos.move(x, y); rot.move(red ? 0 : clamp(g.br - g.lever * ((x - g.bx) / W()) * 18, -16, 16)); vt.add(e.timeStamp, x, y); paint();
-    };
-    const up = (e) => {
-      if (!g || e.pointerId !== g.id) return;
-      const was = g.lock === 1, lever = g.lever; g = null; if (!was) return;
-      suppressClick(el);
-      const vx = vt.get(0, e.timeStamp), vy = vt.get(1, e.timeStamp), x = pos.x, w = W();
-      const wr = red ? 0 : -lever * (vx / w) * 18; // Winkelgeschwindigkeit aus dem Hebelarm
-      const dir = vx > 520 || (x > 0.32 * w && vx > -200) ? 1 : vx < -520 || (x < -0.32 * w && vx < 200) ? -1 : 0;
-      if (dir < 0) {
-        gone = -1; tick(8);
-        if (red) { fired = true; cbs.current.onLeft?.(); return; }
-        pos.release(Math.min(vx, -900), vy); pos.to(-w * 1.5, pos.y + 50); rot.release(wr); rot.to(rot.x + 10 * (lever < 0 ? -1 : 1));
-      } else {
-        pos.release(vx, vy); pos.to(0, 0); rot.release(wr); rot.to(0);
-        if (dir > 0) { tick(8); cbs.current.onRight?.(); }
-      }
-      loop.wake();
-    };
-    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    return () => {
-      loop.stop();
-      el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
-    };
-  }, []);
-  return <div ref={ref} data-noswipe="" className={className} style={{ touchAction: 'pan-y' }}>{children}</div>;
 }
 
 // ── 4d · 3D-Schockwelle (Matcha + Gold) beim Like/Match ─────────────────────────────

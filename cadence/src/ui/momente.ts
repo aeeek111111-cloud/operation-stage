@@ -26,25 +26,6 @@ function ebene(): HTMLElement {
   return host;
 }
 
-/** Das Ticket über dem Knopf reißt in zwei Hälften. */
-export function reissTicket(el: Element | null | undefined, text = '') {
-  if (!el || typeof document === 'undefined' || reduced()) return;
-  const r = el.getBoundingClientRect();
-  if (r.width < 20) return;
-  const host = ebene();
-  const [a, b] = (['l', 'r'] as const).map((side) => {
-    const d = document.createElement('div');
-    d.className = `mom-haelfte is-${side}`;
-    Object.assign(d.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
-    d.textContent = text;
-    host.appendChild(d);
-    return d;
-  });
-  const o = { duration: 900, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' as FillMode };
-  a.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-26px,18px) rotate(-7deg)', opacity: 0 }], o).onfinish = () => a.remove();
-  b.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(30px,-10px) rotate(6deg)', opacity: 0 }], o).onfinish = () => b.remove();
-}
-
 /** Das Siegel stempelt in die Mitte des Knopfs. */
 export function sealWax(el: Element | null | undefined) {
   if (!el || typeof document === 'undefined' || reduced()) return;

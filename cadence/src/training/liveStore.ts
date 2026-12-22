@@ -1,7 +1,7 @@
 /* Laufendes Training sichern. Der Rekorder ruft saveLive() alle paar Sekunden und beim Verlassen der App auf.
    So überlebt ein Training Absturz, Anruf und Neuladen. Alles bleibt auf dem Gerät. */
 
-export interface LiveState {
+interface LiveState {
   t0: number;
   active: number;
   runFrom: number | null;
@@ -14,7 +14,7 @@ export interface LiveState {
   trk: number[][];
   m: { n: number; avg: number; armed: boolean; last: number; on: boolean };
 }
-export interface SavedLive {
+interface SavedLive {
   sport: string;
   at: number;
   state: LiveState;

@@ -33,7 +33,7 @@ export const spring = { type: 'spring', stiffness: 420, damping: 36 };
 /* ────────────────────────────────────────────────────────────────────────────
    3 · INHALTE (Sportarten, Uhren, Prompts, Profile, Communities, Event-Vorlagen)
    ──────────────────────────────────────────────────────────────────────────── */
-export const TennisIcon = ({ size = 24, className = '' }) => (
+const TennisIcon = ({ size = 24, className = '' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className={`lucide ${className}`} aria-hidden="true">
     <circle cx="12" cy="12" r="9" />
     <path d="M5.2 5.8c3.4 3.4 3.4 9 0 12.4M18.8 5.8c-3.4 3.4-3.4 9 0 12.4" />
@@ -139,7 +139,7 @@ export function haversine(a, b) {
 }
 export const fmtDist = (km) => (km < 1 ? `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m` : `${de(km, km < 10 ? 1 : 0)} km`);
 /* Live-Training, Workout-Analyse & Monats-Rivalität: deterministische Engine direkt im Code (keine API, keine erfundenen Werte). */
-export const WALK_SPORT = { label: 'Gehen', short: 'Gehen', icon: PersonStanding };
+const WALK_SPORT = { label: 'Gehen', short: 'Gehen', icon: PersonStanding };
 export const sportOf = (k) => SPORTS[k] || (k === 'walk' ? WALK_SPORT : SPORTS.hybrid);
 export const clockStr = (sec) => { const s = Math.max(0, Math.floor(sec)); const h = Math.floor(s / 3600); return h ? `${h}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}` : `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
 
@@ -226,7 +226,6 @@ export const appUrl = () => (typeof location !== 'undefined' ? `${location.origi
    8 · ORT & KARTE: Geolocation, Nominatim (OpenStreetMap), Leaflet-Loader
    ──────────────────────────────────────────────────────────────────────────── */
 export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-export const agoStr = (ts, now = Date.now()) => { const m = Math.max(0, Math.round((now - ts) / 60000)); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : 'gestern'; };
 
 /* ── Trainings-Säulen als Image-Accordion: reines Flex-Grow per CSS-Transition, keine layout-Projektion ─────────────── */
 export const num0 = (v) => (Number.isFinite(+v) ? +v : 0);

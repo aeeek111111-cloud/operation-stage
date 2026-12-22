@@ -1,0 +1,46 @@
+/* AGB und Datenschutz. Jede Änderung an gespeicherten Daten gehört auch hierher. */
+import { BRAND } from '../../brand.js';
+import { APP_NAME, CLOUD } from '../core/basis.jsx';
+
+
+/* AGB & Datenschutz (App Store Guideline 1.2 & 5.1) – formatierte Info-Sheets */
+const LEGAL_WHO = BRAND.LEGAL_RESPONSIBLE ? BRAND.LEGAL_RESPONSIBLE : `Betreiber von ${APP_NAME} – Name und ladungsfähige Anschrift werden vor dem öffentlichen Start ergänzt.`;
+const LEGAL_MAIL = BRAND.SUPPORT_EMAIL ? `Kontakt: ${BRAND.SUPPORT_EMAIL}.` : 'Eine Kontakt-E-Mail wird vor dem öffentlichen Start ergänzt.';
+export const LEGAL = {
+  agb: {
+    title: 'AGB', subtitle: 'Nutzungsbedingungen · Stand Dezember 2026',
+    sections: [
+      ['Anbieter', `${LEGAL_WHO} ${LEGAL_MAIL}`],
+      ['Geltungsbereich', `${APP_NAME} hilft dir, Trainingspartner:innen, Sessions und Communitys in deinem Tempo zu finden. Mit der Registrierung akzeptierst du diese Bedingungen.`],
+      ['Konto & Mindestalter', 'Die Nutzung ist ab 18 Jahren erlaubt. Mach wahrheitsgemäße Angaben, nutze nur ein Konto und halte deine Zugangsdaten geheim.'],
+      ['Null Toleranz', 'Belästigende, diskriminierende, sexuell explizite, gewaltverherrlichende oder illegale Inhalte sind verboten – ebenso Fake-Profile, Spam und Werbung. Verstöße führen zur Entfernung der Inhalte und zum dauerhaften Ausschluss.'],
+      ['Melden & Blockieren', 'Über „•••“ kannst du jedes Profil melden oder blockieren. Wir prüfen Meldungen innerhalb von 24 Stunden, entfernen beanstandete Inhalte und sperren verantwortliche Konten.'],
+      ['Sessions & Sicherheit', `Gemeinsame Trainings finden eigenverantwortlich statt. Triff dich an öffentlichen Orten und achte auf deine Gesundheit – ${APP_NAME} ersetzt keine ärztliche Beratung.`],
+      ['Deine Inhalte', `Du bist für deine Fotos und Texte verantwortlich und erlaubst ${APP_NAME}, sie zum Betrieb der App anzuzeigen. Lade nur Fotos hoch, an denen du die Rechte hast.`],
+      ['Kündigung', 'Du kannst dein Konto jederzeit unter Profil → Einstellungen → „Account & alle Daten löschen“ entfernen.'],
+      ['Haftung & Recht', 'Wir haften nur für Vorsatz und grobe Fahrlässigkeit, soweit gesetzlich zulässig. Es gilt deutsches Recht.'],
+    ],
+  },
+  privacy: {
+    title: 'Datenschutz', subtitle: 'Datenschutzerklärung · Stand Dezember 2026',
+    sections: [
+      ['Verantwortlich', `${LEGAL_WHO} ${LEGAL_MAIL}${BRAND.LEGAL_CONTACT_NOTE ? ` ${BRAND.LEGAL_CONTACT_NOTE}` : ''}`],
+      ['Welche Daten', 'Konto (E-Mail-Adresse oder Apple-ID), Profil (Vorname, @Benutzername, Alter, Stadt, Fotos, Sportarten, Pace, Wochenziel, Prompts, Sichtbarkeit), Aktivität (Likes, Matches, Freundschaften, Nachrichten, Sessions) sowie Meldungen und Blockierungen.'],
+      ['Zweck & Rechtsgrundlage', 'Bereitstellung der App und Vermittlung von Trainingspartner:innen (Art. 6 Abs. 1 lit. b DSGVO); Sicherheit der Community und Bearbeitung von Meldungen (Art. 6 Abs. 1 lit. f DSGVO).'],
+      ['Standort', 'Dein genauer Standort wird nur auf deinem Gerät für die Karte genutzt. In deinem Profil speichern wir höchstens deine Stadt und einen auf rund 1 km gerundeten Punkt.'],
+      ['Reviere', 'Nach einer GPS-Einheit speichern wir nur die Mittelpunkte der 350-m-Felder, die du gesichert hast – nie die Spur. Die ersten und letzten 400 m sowie deine Privatzone (nur auf deinem Gerät gespeichert) werden nie beansprucht. Deinen Namen an einem Revier sehen nur du und deine Freund:innen.'],
+      ['Dating', 'Ob du datest, sehen nur Menschen, die selbst im Dating-Bereich sind. Für alle anderen sieht dein Profil gleich aus. Schaltest du Dating aus, wird dein Eintrag dort gelöscht.'],
+      ['Fotos', 'Profilfotos speichern wir verkleinert im Cloud-Speicher; sie sind für angemeldete Nutzer:innen sichtbar. Trainingsfotos aus früheren Versionen sehen nur du und bestätigte Freund:innen. Löschst du dein Konto, werden alle Fotos mitgelöscht.'],
+      ['Belegte Stunden', 'Startest du ein Training, stempelt unser Server Anfang und Ende. Wir speichern Sportart, Dauer und deine Anstrengung von 1 bis 10. Diese Liste siehst nur du. Bestätigte Freund:innen sehen, wenn deine Stunde gerade läuft; das kannst du in den Einstellungen abschalten. Aus den Stunden bildet der Server nach festen Vorlagen deinen wahren Satz, ohne KI und nie über deinen Körper.'],
+      ['Aktivitäts- & Gesundheitsdaten', 'Trainings (Sportart, Distanz, Dauer, Pace, Herzfrequenz-Zonen, falls vorhanden) speichern wir, um deinen Takt, Rekorde, Reviere und Pacts zu berechnen. Daten aus Apple Health liest die App nur nach deiner ausdrücklichen Freigabe (Art. 9 Abs. 2 lit. a DSGVO); du kannst sie jederzeit in iOS widerrufen.'],
+      ['Sport & Dating', 'Im Modus „Sport & Dating“ zeigen wir dein Profil auch Menschen, die Dating-Kontakte suchen. Den Modus wählst du selbst und kannst ihn jederzeit auf „Nur Sport“ stellen. Likes, Matches und Nachrichten sehen nur die Beteiligten.'],
+      ['Analyse (optional)', 'Nur mit deiner Zustimmung in den Einstellungen senden wir pseudonyme Nutzungsereignisse (ohne Namen, E-Mail, Koordinaten oder Texte) an PostHog (EU-Server). Widerruf jederzeit.'],
+      ['Hosting & Empfänger', CLOUD
+        ? 'Konto, Profile, Fotos und Nachrichten werden bei Supabase (Datenbank, Authentifizierung, Speicher) verarbeitet. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation). Keine Werbung, kein Verkauf von Daten.'
+        : 'Im Demo-Modus bleiben alle Daten im Speicher deines Browsers. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation).'],
+      ['Sichtbarkeit', 'Dein Profil (ohne E-Mail-Adresse) ist für angemeldete Nutzer:innen sichtbar. Nachrichten sehen nur die Beteiligten. Blockierte Personen sehen dich nicht mehr.'],
+      ['Speicherdauer & Löschung', '„Account & alle Daten löschen“ entfernt Konto, Profil, Fotos, Nachrichten, Likes, Matches, Freundschaften und Sessions sofort und endgültig.'],
+      ['Deine Rechte', 'Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch sowie Beschwerde bei einer Datenschutz-Aufsichtsbehörde.'],
+    ],
+  },
+};

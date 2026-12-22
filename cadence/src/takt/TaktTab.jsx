@@ -1,11 +1,13 @@
 /* Ansicht 1 · Takt: das Metronom, ein Satz, ein Knopf. */
 import React, { useContext, useMemo, useState } from 'react';
 import { CalendarDays, Play } from 'lucide-react';
-import { longDate, useNow } from '../core/basis.jsx';
+import { firstName, longDate, sportOf, useNow } from '../core/basis.jsx';
+import { byId } from '../core/backend.js';
 import { SoundEngine, Haptics, fx } from '../core/fx.js';
 import { Avatar, IconBtn, Press, Sheet, SheetCtx, useApp } from '../ui/kit.jsx';
 import { useTabActive } from '../components/SpatialMotion.jsx';
 import { Metronom } from './Metronom.tsx';
+import { SatzFuss, SatzKarte } from '../stunde/Satz.jsx';
 import { NaechsteStunde, wannText } from './NaechsteStunde.jsx';
 import { einheitenAus, wortVon } from './einheiten.ts';
 import { nadelVon, taktAus, taktSatz, wocheText, wortNadel } from './taktMath.ts';
@@ -30,8 +32,20 @@ const Legende = ({ hell, titel, wert, onClick, label }) => {
   );
 };
 
+/** Freund:innen, deren Stunde gerade wirklich läuft */
+function Gerade() {
+  const { stunden } = useApp(); const list = stunden.live.map((x) => ({ ...x, p: byId(x.uid) })).filter((x) => x.p); if (!list.length) return null;
+  const n = list.slice(0, 2).map((x) => firstName(x.p.name)); const mehr = list.length - n.length;
+  return (
+    <div className="mx-auto mt-3 flex w-fit max-w-[90%] items-center gap-2 text-f14 text-graphit">
+      <span className="flex -space-x-2">{list.slice(0, 3).map((x) => <Avatar key={x.uid} src={x.p.photos && x.p.photos[0]} name={x.p.name} size={26} ring />)}</span>
+      <span className="truncate">{n.join(' und ')}{mehr > 0 ? ` und ${mehr} weitere` : ''} {list.length === 1 ? `trainiert gerade: ${sportOf(list[0].sport).short}` : 'trainieren gerade'}</span>
+    </div>
+  );
+}
+
 export function TaktTab({ termin = null, children = null }) {
-  const { profile, data, setProfile, setTab, sessions, openPlanned, openLive } = useApp();
+  const { profile, data, setProfile, setTab, sessions, openPlanned, openLive, stunden } = useApp();
   const { stack } = useContext(SheetCtx); const vorn = useTabActive(); const now = useNow(15000);
   const [sheet, setSheet] = useState(null); const [zieht, setZieht] = useState(false);
   const einheiten = useMemo(() => einheitenAus(data), [data.activities, data.vorab, data.stunden]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -51,16 +65,19 @@ export function TaktTab({ termin = null, children = null }) {
       <Metronom greifbar hoert aktiv={vorn && !stack.length} zustand={zustand} hoehe="min(46vh, 380px)" className="mt-1"
         label={`Metronom: ${wochen} in den letzten 7 Tagen, ${takt.einheiten7} Einheiten. Dein Wort: ${wort} Einheiten pro Woche.`}
         onZug={setZieht} onKlick={() => { SoundEngine.impact(); Haptics.impact(); }} onVersprochen={() => setSheet('stunde')} />
+      <SatzFuss />
       <div className="px-6 text-center">
         <p className="tnum text-f40 font-bold leading-none tracking-[-0.04em]">{wochen}</p>
-        <p className="mx-auto mt-2 max-w-[300px] text-f16 leading-snug text-grau" aria-live="polite">{zieht ? 'Zieh weiter, bis es klickt: Damit versprichst du deine nächste Stunde.' : taktSatz({ ...takt, wort, inMin })}</p>
+        <p className="mx-auto mt-2 max-w-[300px] text-f16 leading-snug text-grau" aria-live="polite">{zieht ? 'Zieh weiter, bis es klickt: Damit versprichst du deine nächste Stunde.' : taktSatz({ ...takt, wort, inMin, laeuft: !!stunden.offen })}</p>
+        <Gerade />
       </div>
+      <SatzKarte />
       <div className="mx-5 mt-5 flex gap-4 border-t hair pt-4">
         <Legende titel="Du, letzte 7 Tage" wert={`${takt.einheiten7} ${takt.einheiten7 === 1 ? 'Einheit' : 'Einheiten'}`} />
         <Legende hell titel="Zweite Nadel: dein Wort" wert={`${wort}-mal pro Woche`} onClick={() => setSheet('wort')} label={`Dein Wort: ${wort} Einheiten pro Woche. Ändern`} />
       </div>
       <div className="px-5">
-        <Press onClick={openLive} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={17} className="fill-current" /> Training starten</Press>
+        <Press onClick={openLive} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={17} className="fill-current" /> {stunden.offen ? 'Zur laufenden Einheit' : 'Training starten'}</Press>
         <button type="button" onClick={() => setSheet('stunde')} className="tap mt-2 flex min-h-[44px] w-full items-center justify-center text-f14 font-medium text-grau">{v ? <>Versprochen:&nbsp;<span className="tnum font-semibold text-obsidian">{wannText(v.start)}</span></> : 'Nächste Stunde versprechen'}</button>
       </div>
       {children}

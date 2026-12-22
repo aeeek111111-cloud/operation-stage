@@ -1,7 +1,7 @@
 /* Töne und Haptik */
 import { IS_NATIVE } from './basis.jsx';
 
-export const capPlugins = {};
+const capPlugins = {};
 export function capPlugin(name) {
   if (!IS_NATIVE) return null;
   if (capPlugins[name]) return capPlugins[name];
@@ -13,7 +13,7 @@ export function capPlugin(name) {
   } catch { return null; }
 }
 /** Native Haptik (Capacitor Haptics): 'light' | 'medium' | 'success'. Im Web → false, der Aufrufer nutzt seinen Fallback. */
-export function triggerHaptic(type = 'light') {
+function triggerHaptic(type = 'light') {
   const H = capPlugin('Haptics'); if (!H) return false;
   try {
     const r = type === 'success' ? H.notification({ type: 'SUCCESS' }) : type === 'error' ? H.notification({ type: 'ERROR' }) : H.impact({ style: type === 'medium' ? 'MEDIUM' : 'LIGHT' });

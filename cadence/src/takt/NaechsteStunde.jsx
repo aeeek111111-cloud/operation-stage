@@ -1,5 +1,5 @@
 /* Die nächste Stunde versprechen: per Nadel oder per Knopf. Bleibt auf dem Gerät, niemand bekommt sie ungefragt zu sehen. */
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { SPORTS, WD, pad2, startOfDay } from '../core/basis.jsx';
 import { Chip, Press, Sheet, Slider, useApp } from '../ui/kit.jsx';
@@ -7,11 +7,11 @@ import { vorschlag } from './einheiten.ts';
 
 const TAG = 86400000;
 const uhr = (min) => `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
-export const tagText = (ms, jetzt = Date.now()) => { const n = Math.round((startOfDay(ms) - startOfDay(jetzt)) / TAG); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${WD[new Date(ms).getDay()]}, ${new Date(ms).getDate()}.`; };
+const tagText = (ms, jetzt = Date.now()) => { const n = Math.round((startOfDay(ms) - startOfDay(jetzt)) / TAG); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${WD[new Date(ms).getDay()]}, ${new Date(ms).getDate()}.`; };
 export const wannText = (ms) => { const d = new Date(ms); return `${tagText(ms)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 
 /** Tag und Uhrzeit wählen. value = Zeitpunkt in ms */
-export function WannWahl({ value, onChange, tage = 7 }) {
+function WannWahl({ value, onChange, tage = 7 }) {
   const d = new Date(value); const min = d.getHours() * 60 + d.getMinutes(); const tag0 = startOfDay(Date.now());
   const setze = (tag, m) => { const x = new Date(tag); x.setHours(0, m, 0, 0); onChange(x.getTime()); };
   return (

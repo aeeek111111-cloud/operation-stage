@@ -2,14 +2,14 @@
    Überschneidet sich etwas zu mehr als der Hälfte, zählt es nur einmal. */
 import type { Einheit } from './taktMath';
 
-export type Quelle = 'belegt' | 'training' | 'vorab';
+type Quelle = 'belegt' | 'training' | 'vorab';
 export interface Stunde extends Einheit {
   id: string;
   sport: string;
   quelle: Quelle;
 }
 interface Roh { id?: string; start?: number; min?: number; minuten?: number; ende?: number | null; sport?: string }
-export interface Daten { activities?: Roh[]; vorab?: Roh[]; stunden?: Roh[] }
+interface Daten { activities?: Roh[]; vorab?: Roh[]; stunden?: Roh[] }
 
 const zahl = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 

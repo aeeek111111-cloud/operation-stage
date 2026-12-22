@@ -1,10 +1,10 @@
 /* Standort und Städtesuche */
 import { CITIES, haversine, norm } from './basis.jsx';
 
-export const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
+const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
 /* In der Claude-Vorschau (Offline-Build im iframe) sind externe Hosts gesperrt: dort gar nicht erst anfragen. */
 export const SANDBOXED = inFrame && typeof window !== 'undefined' && !!window.CADENCE_LOCAL_IMAGES;
-export const geoAllowed = () => {
+const geoAllowed = () => {
   if (typeof navigator === 'undefined' || !navigator.geolocation) return false;
   try { const fp = document.permissionsPolicy || document.featurePolicy; return !fp || fp.allowsFeature('geolocation'); } catch { return true; }
 };

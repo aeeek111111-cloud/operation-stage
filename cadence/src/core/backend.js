@@ -1,8 +1,8 @@
 /* Datenzugriff: lokaler Speicher und Supabase hinter derselben Schnittstelle */
 import { MapPin, Activity, Target } from 'lucide-react';
 import {
-  SUPABASE_URL, SUPABASE_ANON_KEY, APP_NAME, CLOUD, SUPABASE_ESM, safeUrl, SPORTS, clamp, de, paceStr, dayKey, newId, hashStr,
-  haversine, uuid, appUrl, norm, num0,
+  SUPABASE_URL, SUPABASE_ANON_KEY, APP_NAME, CLOUD, SUPABASE_ESM, safeUrl, SPORTS, clamp, de, paceStr, dayKey, newId, hashStr, 
+  haversine, appUrl, norm, num0,
 } from './basis.jsx';
 
 
@@ -57,7 +57,7 @@ export const byId = (id) => (id && PEERS.get(id)) || POOL.find((p) => p.id === i
 /* Sport-Hub: echte Run Clubs, Races 2026/27 und HYROX-/FitX-Gyms – Spiegel von supabase.sql §10.
    Offline-/Demo-Fallback, bis die Clubs aus Supabase geladen sind (keine erfundenen Platzhalter). */
 export const CLUB_CATS = { run_club: 'Run Club', race: 'Race', gym: 'Gym & Kurs', community: 'Verein' };
-export const CLUB_MODES = ['open', 'request', 'external'];
+const CLUB_MODES = ['open', 'request', 'external'];
 export const CLUB_SEED = [
   ["oace-club-koeln", "OACE Club Köln", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Iron&Soul", "Köln", 50.9205, 6.929, "oace.club", ""],
   ["oace-club-duesseldorf", "OACE Club Düsseldorf", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Café DAILYDOSE", "Düsseldorf", 51.221, 6.779, "oace.club", ""],
@@ -122,7 +122,7 @@ export const CLUB_SEED = [
 }));
 export const clubStr = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 /** Supabase-Zeile → Club (jedes Feld geprüft; Links nur https) */
-export function clubFromRow(r) {
+function clubFromRow(r) {
   if (!r || typeof r.id !== 'string' || typeof r.name !== 'string') return null;
   const num = (x) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x));
   const date = r.event_date ? Date.parse(r.event_date) : NaN;
@@ -139,7 +139,7 @@ export function clubFromRow(r) {
 export const SPORT_IMG = { run: P.runSunrise, hybrid: P.hybrid, strength: P.dumbbells, bike: P.peloton, tennis: P.tennis, swim: P.pool, trail: P.forest, hike: P.hikers, row: P.row, climb: P.grip, yoga: P.mist, martial: P.ropes, football: P.track, basketball: P.court, volleyball: P.court };
 
 /* Passwort-Hash: PBKDF2 (WebCrypto) mit Salt; ohne sicheren Kontext ein iteriertes SHA-256 (kompakte Implementierung). */
-export const sha256 = (() => {
+const sha256 = (() => {
   const K = new Uint32Array([0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
   const r = (x, k) => (x >>> k) | (x << (32 - k));
   return (bytes) => {
@@ -164,9 +164,9 @@ export const sha256 = (() => {
     const out = new Uint8Array(32); const ov = new DataView(out.buffer); H.forEach((v, i) => ov.setUint32(i * 4, v)); return out;
   };
 })();
-export const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
-export const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-export async function hashPassword(pw, saltB64, algo) {
+const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function hashPassword(pw, saltB64, algo) {
   const salt = saltB64 ? unb64(saltB64) : crypto.getRandomValues(new Uint8Array(16));
   const enc = new TextEncoder().encode(pw);
   const subtle = typeof crypto !== 'undefined' && crypto.subtle;
@@ -185,9 +185,9 @@ export async function hashPassword(pw, saltB64, algo) {
    Lokal im localStorage (mit Speicher-Fallback). Alle öffentlichen Methoden sind async
    und bilden die spätere Backend-Schnittstelle (z. B. Supabase) ab.
    ──────────────────────────────────────────────────────────────────────────── */
-export class StoreError extends Error { constructor(code) { super(code); this.code = code; } }
-export class AuthError extends Error { constructor(code) { super(code); this.code = code; } }
-export class LocalStore {
+class StoreError extends Error { constructor(code) { super(code); this.code = code; } }
+class AuthError extends Error { constructor(code) { super(code); this.code = code; } }
+class LocalStore {
   constructor(prefix) {
     this.prefix = prefix; this.mem = new Map();
     this.ok = (() => { try { const k = `${prefix}__probe`; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
@@ -205,12 +205,12 @@ export class LocalStore {
   }
   remove(k) { try { if (this.ok) localStorage.removeItem(this.prefix + k); } catch { /* ignore */ } this.mem.delete(k); }
 }
-export const EMPTY_PROFILE = () => ({
+const EMPTY_PROFILE = () => ({
   name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 10 },
   prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0, username: '', body: {}, tier: 'bronze',
 });
 /** Gespeicherte Werte über Defaults legen – null/undefined und falsche Typen (Array/Objekt) behalten den Default. */
-export function withDefaults(base, src) {
+function withDefaults(base, src) {
   const o = { ...base };
   if (!src || typeof src !== 'object') return o;
   Object.keys(src).forEach((k) => {
@@ -225,9 +225,9 @@ export function withDefaults(base, src) {
 export const EMPTY_DATA = () => ({
   communities: [], people: [], joined: {}, likes: {}, passes: {}, matches: {}, chats: {}, reads: {}, sessions: [],
   filters: null, hosted: 0, seeded: false, friends: {}, blocked: {}, activities: [],
-  vorab: [], versprechen: null, // Takt: beim Start angetippte Trainings und die nächste versprochene Stunde (nur auf diesem Gerät)
+  stunden: [], vorab: [], versprechen: null, // Takt: beim Start angetippte Trainings und die nächste versprochene Stunde (nur auf diesem Gerät)
 });
-export class DataService {
+class DataService {
   constructor(store) { this.s = store; }
   _accounts() { return this.s.get('accounts', {}); }
   _data(uid) { return withDefaults(EMPTY_DATA(), this.s.get(`data.${uid}`, {})); }
@@ -300,13 +300,6 @@ export class DataService {
   async joinSession() { return true; }
   async listActivities() { return null; }
   async saveActivities() { return true; }
-  async syncStats() { return true; }
-  async listPings() { return null; }
-  async addPing() { return null; }
-  async deletePings() { return true; }
-  async toggleKudos() { return null; }
-  async refreshStreaks() { return null; }
-  async peerMonths() { return 0; }
   async uploadPhoto(uid, dataUrl) { return dataUrl; }
   async removePhoto() { return true; }
   async usernameFree(uid, name) {
@@ -347,12 +340,14 @@ export class DataService {
   async setClubMember() { return true; }
   async removeClubMember() { return true; }
   async clubByCode(code) { return (await this.listClubs()).find((c) => c.code === code) || null; }
+  async rpc() { const e = new Error('demo'); e.code = 'demo'; throw e; }
+  async liste() { return []; }
   device() { return this.s.get('device', {}); }
   async setDevice(patch) { const d = { ...this.s.get('device', {}), ...patch }; this.s.set('device', d); return d; }
 }
 export const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
-export const roundCoord = (v) => Math.round(v * 100) / 100; // ~1 km: kein exakter Wohnort in der Cloud
-export const profileToRow = (uid, p) => ({
+const roundCoord = (v) => Math.round(v * 100) / 100; // ~1 km: kein exakter Wohnort in der Cloud
+const profileToRow = (uid, p) => ({
   id: uid, username: USERNAME_RE.test(p.username || '') ? p.username : null, name: (p.name || '').trim().slice(0, 40), // halbfertige Eingaben nicht speichern
   age: Number(p.age) >= 18 && Number(p.age) <= 99 ? Number(p.age) : null, city: (p.city || '').slice(0, 80),
   lat: p.coords ? roundCoord(p.coords.lat) : null, lng: p.coords ? roundCoord(p.coords.lng) : null,
@@ -361,17 +356,17 @@ export const profileToRow = (uid, p) => ({
   onboarded: !!p.onboarded,
 }); // week_km, month_*, highest_tier & last_workout_at rechnet nur der Server (Trigger auf activities)
 /** Dating-Fragen liegen hinter der Wand (Tabelle dating_profiles) */
-export const datingPrompts = (p) => ((p && p.prompts) || []).filter((x) => isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a }));
-export const cleanPrompts = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) }));
+const datingPrompts = (p) => ((p && p.prompts) || []).filter((x) => isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a }));
+const cleanPrompts = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) }));
 /** Körperdaten → profile_body (RLS: nur die eigene Person) */
-export const bodyToRow = (uid, b) => {
+const bodyToRow = (uid, b) => {
   if (!b || typeof b !== 'object' || !Object.keys(b).length) return null;
   const h = Math.round(num0(b.height_cm)); const w = Math.round(num0(b.weight_kg) * 10) / 10; const hr = Math.round(num0(b.resting_hr));
   return { user_id: uid, height_cm: h >= 100 && h <= 250 ? h : null, weight_kg: w >= 30 && w <= 300 ? w : null, sex: ['male', 'female', 'diverse'].includes(b.sex) ? b.sex : 'male',
     resting_hr: hr >= 35 && hr <= 110 ? hr : null, goal_focus: ['endurance', 'strength', 'hybrid', 'definition'].includes(b.goal_focus) ? b.goal_focus : 'hybrid' };
 };
-export const bodyFromRow = (r) => (r ? { height_cm: r.height_cm ? String(r.height_cm) : '', weight_kg: r.weight_kg != null ? String(Number(r.weight_kg)) : '', sex: r.sex || 'male', resting_hr: r.resting_hr ? String(r.resting_hr) : '', goal_focus: r.goal_focus || 'hybrid' } : null);
-export const profileFromRow = (r) => ({
+const bodyFromRow = (r) => (r ? { height_cm: r.height_cm ? String(r.height_cm) : '', weight_kg: r.weight_kg != null ? String(Number(r.weight_kg)) : '', sex: r.sex || 'male', resting_hr: r.resting_hr ? String(r.resting_hr) : '', goal_focus: r.goal_focus || 'hybrid' } : null);
+const profileFromRow = (r) => ({
   name: r.name || '', age: r.age ? String(r.age) : '', city: r.city || '', coords: r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null,
   photos: Array.isArray(r.photos) ? r.photos : [], sports: (Array.isArray(r.sports) ? r.sports : []).filter((s) => SPORTS[s]), pace: r.pace || 330,
   goal: r.goal && typeof r.goal === 'object' && r.goal.type ? r.goal : { type: 'km', value: 10 },
@@ -379,18 +374,9 @@ export const profileFromRow = (r) => ({
   tier: typeof r.highest_tier === 'string' ? r.highest_tier : 'bronze',
 });
 /** Monats-Summen fürs 1v1 (Freund:innen sehen nur diese Zahlen, nie Rohdaten) */
-export const monthFromRow = (r) => ({ key: typeof r.month_key === 'string' ? r.month_key : '', km: Number(r.month_km) || 0, steps: Number(r.month_steps) || 0, pace: Number(r.month_best_pace) > 0 ? Number(r.month_best_pace) : null, kmh: Number(r.month_max_kmh) || 0 });
-/** status_pings-Zeile → Ping (Spontan-Status oder geteiltes Training) */
-export const pingFromRow = (r) => {
-  if (!r || typeof r.id !== 'string' || typeof r.user_id !== 'string') return null;
-  const exp = Date.parse(r.expires_at); const at = Date.parse(r.created_at);
-  if (!Number.isFinite(exp) || !Number.isFinite(at)) return null;
-  return { id: r.id, uid: r.user_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'run', label: typeof r.label === 'string' ? r.label.slice(0, 140) : '', kind: r.kind === 'workout' ? 'workout' : 'plan',
-    effort: r.effort == null ? null : Number(r.effort), kudos: Array.isArray(r.kudos_ids) ? r.kudos_ids.filter((x) => typeof x === 'string') : [], at, exp,
-    photo: typeof r.photo_url === 'string' && r.photo_url.startsWith(`${SUPABASE_URL}/storage/v1/object/public/proofs/`) && r.photo_url.length <= 300 ? r.photo_url : '' };
-};
+const monthFromRow = (r) => ({ key: typeof r.month_key === 'string' ? r.month_key : '', km: Number(r.month_km) || 0, steps: Number(r.month_steps) || 0, pace: Number(r.month_best_pace) > 0 ? Number(r.month_best_pace) : null, kmh: Number(r.month_max_kmh) || 0 });
 /** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). */
-export function peerFromRow(r, me) {
+function peerFromRow(r, me) {
   const sports = (r.sports || []).filter((s) => SPORTS[s]);
   const pace = r.pace || 330; const goal = r.goal || { type: 'km', value: 10 };
   const photos = (Array.isArray(r.photos) ? r.photos : []).filter(safeUrl);
@@ -406,7 +392,7 @@ export function peerFromRow(r, me) {
   };
 }
 /** Session-Vorschlag aus einer fremden Nachricht: nur erwartete Felder, typgeprüft. */
-export function cleanSession(s) {
+function cleanSession(s) {
   if (!s || typeof s !== 'object') return null;
   const num = (v, dflt) => (Number.isFinite(+v) ? +v : dflt);
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
@@ -424,7 +410,7 @@ export function msgFromRow(r, me) {
   if (r.kind === 'accept') return { ...base, type: 'accept', ref: typeof p.ref === 'string' ? p.ref.slice(0, 64) : '' };
   return { ...base, type: 'text', text: String(r.body || ''), context: typeof p.context === 'string' ? p.context.slice(0, 140) : null };
 }
-export const chatSessionFor = (uid, chatId, m) => ({ ...m.session, id: `s_${chatId}_${m.id}`, kind: 'chat', ref: `${chatId}:${m.id}`, with: [chatId], code: checkCode(`${uid}:${chatId}:${m.id}`), createdAt: m.ts });
+const chatSessionFor = (uid, chatId, m) => ({ ...m.session, id: `s_${chatId}_${m.id}`, kind: 'chat', ref: `${chatId}:${m.id}`, with: [chatId], code: checkCode(`${uid}:${chatId}:${m.id}`), createdAt: m.ts });
 /** Wendet eine Nachricht auf data an (Duplikate per id, Zusagen setzen den Vorschlag auf „bestätigt“ und tragen die Session ein). */
 export function applyMessage(d, uid, chatId, m) {
   const list = d.chats[chatId] || [];
@@ -437,7 +423,7 @@ export function applyMessage(d, uid, chatId, m) {
   if (list.some((x) => x.id === m.id)) return d;
   return { ...d, chats: { ...d.chats, [chatId]: [...list, m].sort((a, b) => a.ts - b.ts) } };
 }
-export const evFromRow = (r, me) => {
+const evFromRow = (r, me) => {
   const others = (r.participants || []).filter((p) => p !== r.host_id);
   return {
     id: r.id, cloud: true, host: r.host_id, hostName: (r.host && r.host.name) || '', hostPhoto: r.host && Array.isArray(r.host.photos) && safeUrl(r.host.photos[0]) ? r.host.photos[0] : null,
@@ -447,7 +433,10 @@ export const evFromRow = (r, me) => {
   };
 };
 
-export class CloudBackend extends DataService {
+const serverFehler = (e) => Object.assign(new Error(e.message || 'server'), {
+  code: /^(PGRST202|PGRST205|42883|42P01)$/.test(e.code || '') ? 'update' : /fetch|network|load failed|offline/i.test(e.message || '') ? 'netz' : e.code || 'server',
+});
+class CloudBackend extends DataService {
   constructor(store) { super(store); this.sbP = null; this.uid = null; this.lastRow = ''; }
   get cloud() { return true; }
   client() {
@@ -587,6 +576,21 @@ export class CloudBackend extends DataService {
     } else if (this.lastDating !== undefined) error = (await sb.from('dating_profiles').delete().eq('user_id', uid)).error;
     if (error) throw new AuthError('dating');
     this.lastDating = key;
+  }
+  /** Server-Funktion aufrufen. code 'update' = die Migration lief noch nicht, 'netz' = offline */
+  async rpc(name, args = {}) {
+    let sb; try { sb = await this.client(); } catch (e) { throw Object.assign(new Error('offline'), { code: 'netz', cause: e }); }
+    const { data, error } = await sb.rpc(name, args);
+    if (error) throw serverFehler(error);
+    return data;
+  }
+  /** Eigene Zeilen einer Tabelle lesen (die Rechte prüft der Server) */
+  async liste(table, spalten, { order, limit = 500, gte } = {}) {
+    let sb; try { sb = await this.client(); } catch (e) { throw Object.assign(new Error('offline'), { code: 'netz', cause: e }); }
+    let q = sb.from(table).select(spalten); if (gte) q = q.gte(gte[0], gte[1]); if (order) q = q.order(order, { ascending: false });
+    const { data, error } = await q.limit(limit);
+    if (error) throw serverFehler(error);
+    return data || [];
   }
   async sendMessage(uid, chatId, msg) {
     const sb = await this.client();
@@ -790,43 +794,6 @@ export class CloudBackend extends DataService {
     if (error) throw this._err(error);
     return true;
   }
-  /** Kennzahlen (Wochen-km, Monat, Rang, letztes Training) rechnet der Server aus echten Aktivitäten – hier nur das Zeitfenster auffrischen. */
-  async syncStats() {
-    const sb = await this.client();
-    const { error } = await sb.rpc('refresh_my_stats');
-    if (error) throw this._err(error);
-    return true;
-  }
-  /* ── Freunde-Puls (status_pings), Kudos & Duo-Flammen (friend_streaks) ── */
-  async listPings() {
-    const sb = await this.client();
-    const { data, error } = await sb.from('status_pings').select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at,photo_url')
-      .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(80);
-    if (error) throw this._err(error);
-    return (data || []).map(pingFromRow).filter(Boolean);
-  }
-  async addPing(uid, p) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('status_pings').insert({
-      user_id: uid, sport: String(p.sport || 'run').slice(0, 24), label: String(p.label || '').slice(0, 140), kind: p.kind === 'workout' ? 'workout' : 'plan',
-      effort: +p.effort >= 1 && +p.effort <= 10 ? Math.round(+p.effort * 10) / 10 : null, expires_at: new Date(Date.now() + clamp(+p.ttl || 0, 60000, 60 * 3600000)).toISOString(),
-      ...(p.photo ? { photo_url: String(p.photo).slice(0, 300) } : {}),
-    }).select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at,photo_url').single();
-    if (error) throw this._err(error);
-    return pingFromRow(data);
-  }
-  async deletePings(uid, kind) {
-    const sb = await this.client();
-    const { error } = await sb.from('status_pings').delete().eq('user_id', uid).eq('kind', kind === 'workout' ? 'workout' : 'plan');
-    if (error) throw this._err(error);
-    return true;
-  }
-  async toggleKudos(pid) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('toggle_ping_kudos', { pid });
-    if (error) throw this._err(error);
-    return Array.isArray(data) ? data.filter((x) => typeof x === 'string') : null;
-  }
   /* ── Territorium (Hex-Reviere), Pacts & Proof-Fotos ── */
   async claimTerritory(h, sport) {
     const sb = await this.client();
@@ -841,13 +808,6 @@ export class CloudBackend extends DataService {
     if (error) throw this._err(error);
     return (Array.isArray(data) ? data : []).filter((x) => x && Number.isInteger(x.q) && Number.isInteger(x.r))
       .map((x) => ({ id: String(x.hex_id), q: x.q, r: x.r, mine: x.is_mine === true, friend: x.is_friend === true, owner: typeof x.owner_name === 'string' ? x.owner_name.slice(0, 60) : '', score: Number(x.score) || 0, takeovers: Number(x.takeovers) || 0, at: Date.parse(x.updated_at) || 0 }));
-  }
-  /* Revier-Wache: gehaltene, bald verfallende und verlorene Reviere */
-  async territoryWatch() {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('territory_watch');
-    if (error) throw this._err(error);
-    return data && typeof data === 'object' ? data : null;
   }
   /* Duell-Link: Pact-Einladung für Menschen, die noch nicht befreundet sind */
   async createDuelInvite(f) {
@@ -907,84 +867,6 @@ export class CloudBackend extends DataService {
     const out = {};
     (Array.isArray(data) ? data : []).forEach((x) => { if (x && typeof x.user_id === 'string') out[x.user_id] = { sessions: Number(x.sessions) || 0, km: Number(x.km) || 0, steps: Number(x.steps) || 0 }; });
     return out;
-  }
-  /* Pact-Tipp: öffentliche Pacts, Tipps & Kommentare (RLS: alle lesen, eigene schreiben) */
-  async publicPacts() {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('public_pacts');
-    if (error) throw this._err(error);
-    return (Array.isArray(data) ? data : []).map(tipSubjectFromRow).filter(Boolean);
-  }
-  async pactTips(pids) {
-    if (!pids.length) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('pact_tips').select('pact_id,subject_id,user_id,vote').in('pact_id', pids.slice(0, 40)).limit(2000);
-    if (error) throw this._err(error);
-    return (data || []).filter((x) => x && typeof x.user_id === 'string' && (x.vote === 'pass' || x.vote === 'fail'));
-  }
-  async myTipCount(uid) {
-    const sb = await this.client();
-    const { count, error } = await sb.from('pact_tips').select('pact_id', { count: 'exact', head: true }).eq('user_id', uid);
-    if (error) throw this._err(error);
-    return num0(count);
-  }
-  async tipPact(uid, pid, sid, vote) {
-    const sb = await this.client();
-    const { error } = await sb.from('pact_tips').upsert({ pact_id: pid, subject_id: sid, user_id: uid, vote: vote === 'fail' ? 'fail' : 'pass' }, { onConflict: 'pact_id,subject_id,user_id' });
-    if (error) throw this._err(error);
-    return true;
-  }
-  async pactComments(pids) {
-    if (!pids.length) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('pact_comments').select('id,pact_id,subject_id,user_id,author_name,body,created_at').in('pact_id', pids.slice(0, 40)).order('created_at', { ascending: false }).limit(300);
-    if (error) throw this._err(error);
-    return (data || []).map(tipCommentFromRow).filter(Boolean).reverse();
-  }
-  async addPactComment(pid, sid, body) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('pact_comments').insert({ pact_id: pid, subject_id: sid, body: String(body || '').trim().slice(0, 280) }).select('id,pact_id,subject_id,user_id,author_name,body,created_at').single();
-    if (error) throw this._err(error);
-    return tipCommentFromRow(data);
-  }
-  async deletePactComment(id) {
-    const sb = await this.client();
-    const { error } = await sb.from('pact_comments').delete().eq('id', id);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async uploadProof(uid, blob) {
-    const sb = await this.client();
-    const path = `${uid}/${uuid()}.jpg`;
-    const { error } = await sb.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
-    if (error) throw this._err(error);
-    return sb.storage.from('proofs').getPublicUrl(path).data.publicUrl; // dient nur als Kennung, angezeigt wird über proofSrc()
-  }
-  /** Kurzlebiger Link zum Trainingsfoto (1 h). Nur du und Freund:innen bekommen einen. */
-  async proofSrc(url) {
-    const m = String(url || '').match(/\/proofs\/([0-9a-f-]{36}\/[A-Za-z0-9._-]{1,80})$/); if (!m) return null;
-    this.proofs = this.proofs || new Map(); const hit = this.proofs.get(m[1]); if (hit && hit.exp > Date.now()) return hit.src;
-    const sb = await this.client(); const { data, error } = await sb.storage.from('proofs').createSignedUrl(m[1], 3600);
-    if (error || !data) return null;
-    this.proofs.set(m[1], { src: data.signedUrl, exp: Date.now() + 50 * 60000 }); return data.signedUrl;
-  }
-  /** Zündet/verlängert gemeinsame Wochen-Flammen serverseitig und liefert alle brennenden: { freundId: { weeks, lit } } */
-  async refreshStreaks() {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('refresh_friend_streaks');
-    if (error) throw this._err(error);
-    const out = {};
-    (data || []).forEach((r) => { if (r && typeof r.friend_id === 'string' && r.weeks > 0) out[r.friend_id] = { weeks: Math.min(999, r.weeks | 0), lit: !!r.lit_this_week }; });
-    return out;
-  }
-  /** Nur Monats-/Wochen-Summen der Freund:innen nachladen (leicht, für die Rivalität) */
-  async peerMonths(ids) {
-    const want = [...new Set(ids)].filter((id) => id && /^[0-9a-f-]{36}$/.test(id)); if (!want.length) return 0;
-    const sb = await this.client();
-    const { data, error } = await sb.from('profiles').select('id,week_km,month_key,month_km,month_steps,month_best_pace,month_max_kmh').in('id', want);
-    if (error) throw this._err(error);
-    (data || []).forEach((r) => { const p = PEERS.get(r.id); if (p) PEERS.set(r.id, { ...p, month: monthFromRow(r), weekly: `${de(Number(r.week_km) || 0)} km` }); });
-    return (data || []).length;
   }
   /* ── Sport-Hub: Clubs (RLS: öffentliche, eigene, mit Mitgliedschaft), Beitritte und Anfragen ── */
   async listClubs() {
@@ -1087,18 +969,7 @@ export const goalStr = (g) => (g.type === 'km' ? `${g.value} km pro Woche` : `${
    ──────────────────────────────────────────────────────────────────────────── */
 export const checkCode = (id) => { const h = hashStr(`cadence:${id}`).toString(36).toUpperCase().padStart(7, '0'); return `${h.slice(0, 3)}-${h.slice(3, 7)}`; };
 export const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Matcha', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];
-export const tipSubjectFromRow = (r) => {
-  if (!r || typeof r.pact_id !== 'string' || typeof r.subject_id !== 'string') return null;
-  const ends = Date.parse(r.ends_at); if (!Number.isFinite(ends)) return null;
-  return {
-    key: `${r.pact_id}:${r.subject_id}`, pid: r.pact_id, sid: r.subject_id, name: String(r.subject_name || 'Athlet:in').slice(0, 40), photo: safeUrl(r.subject_photo) ? r.subject_photo : null,
-    title: String(r.title || '').slice(0, 80), type: ['sessions', 'km', 'steps'].includes(r.target_type) ? r.target_type : 'sessions', target: Math.max(0, num0(r.target_value)),
-    stake: String(r.stake || '').slice(0, 80), ends, done: { sessions: num0(r.sessions), km: num0(r.km), steps: num0(r.steps) },
-  };
-};
-export const tipCommentFromRow = (r) => (r && typeof r.id === 'string' && typeof r.user_id === 'string' && typeof r.body === 'string'
-  ? { id: r.id, pid: r.pact_id, sid: r.subject_id, user: r.user_id, name: String(r.author_name || 'Athlet:in').slice(0, 40), body: r.body.slice(0, 280), at: Date.parse(r.created_at) || Date.now() } : null);
-export const pactFromRow = (r) => {
+const pactFromRow = (r) => {
   if (!r || typeof r.id !== 'string' || typeof r.creator_id !== 'string' || typeof r.opponent_id !== 'string') return null;
   const ends = Date.parse(r.ends_at); const starts = Date.parse(r.starts_at);
   if (!Number.isFinite(ends)) return null;
