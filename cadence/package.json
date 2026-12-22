@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --experimental-strip-types --no-warnings --test-reporter=dot --test tests/*.test.ts",
+    "check": "npm run typecheck && npm test && npm run build",
     "build": "node build.mjs",
     "build:offline": "node build.mjs --offline-images",
     "cap:www": "node build.mjs && mkdir -p www && cp index.html manifest.webmanifest apple-touch-icon.png icon-512.png www/"

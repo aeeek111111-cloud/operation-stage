@@ -49,7 +49,7 @@ export interface AvranData {
   prefs: AvranPrefs;
 }
 
-export const defaultPrefs = (): AvranPrefs => ({ form: 'helix', pacer: false, zen: false, sound: false, ritual: true });
+export const defaultPrefs = (): AvranPrefs => ({ form: 'helix', pacer: false, zen: false, sound: false, ritual: false });
 
 export const emptyAvran = (): AvranData => ({
   runs: [],

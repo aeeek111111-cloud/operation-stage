@@ -37,6 +37,7 @@ import { PactLevel, Kintsugi } from './src/components/chat/PactLevel.tsx';
 import { VibeVeil, ResonanceOrb, useVibeFirst, setVibeFirst } from './src/components/matches/MatchFx.tsx';
 import { HexTerrain3D } from './src/components/revier/HexTerrain3D.tsx';
 import { PaceHorizon } from './src/components/training/PaceHorizon.tsx';
+import { clearLive, readLive, saveLive } from './src/training/liveStore.ts';
 import { splitGlass, sealWax } from './src/components/avran-fx/fxMoments.ts';
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
@@ -54,16 +55,16 @@ import {
    Beide Werte gesetzt → Supabase (Cloud, geräteübergreifend). Beide leer ("") → lokaler Demo-Modus.
    Der Publishable/Anon-Key ist für den Browser bestimmt; geschützt wird über Row Level Security (supabase.sql).
    ──────────────────────────────────────────────────────────────────────────── */
-const SUPABASE_URL = "https://tjyhqmadpuxvghuepexp.supabase.co";
+const SUPABASE_URL = process.env.CAD_URL || "https://tjyhqmadpuxvghuepexp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__ZD5kavcIoh89te6NKpr9A_WMpPp36c";
 /** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
-const REQUIRE_INVITE_CODE = false;
+const REQUIRE_INVITE_CODE = true;
 const INVITE_CODES = ['CADENCE-BETA', `${BRAND.APP_NAME}-BETA`];
 /** Sichtbarer App-Name (zentral in brand.js) */
 const APP_NAME = BRAND.APP_NAME;
 const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 /** supabase-js v2 als ESM vom CDN (versioniert); zweite Quelle als Ausweichweg. */
-const SUPABASE_ESM = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm', 'https://esm.sh/@supabase/supabase-js@2.120.0'];
+const SUPABASE_ESM = process.env.CAD_ESM ? [process.env.CAD_ESM] : ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm', 'https://esm.sh/@supabase/supabase-js@2.120.0'];
 /** Native Hülle (Capacitor/iOS): Plugins nur dort – im Web bleiben alle Aufrufe stumm. */
 const IS_NATIVE = (() => {
   try { const Cap = typeof window !== 'undefined' && window.Capacitor; return !!(Cap && typeof Cap.isNativePlatform === 'function' && Cap.isNativePlatform()); } catch { return false; }
@@ -764,8 +765,8 @@ class LocalStore {
   remove(k) { try { if (this.ok) localStorage.removeItem(this.prefix + k); } catch { /* ignore */ } this.mem.delete(k); }
 }
 const EMPTY_PROFILE = () => ({
-  name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 42 },
-  prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0, username: '', human: false, body: {}, tier: 'bronze',
+  name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 10 },
+  prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0, username: '', body: {}, tier: 'bronze',
 });
 /** Gespeicherte Werte über Defaults legen – null/undefined und falsche Typen (Array/Objekt) behalten den Default. */
 function withDefaults(base, src) {
@@ -929,9 +930,12 @@ const profileToRow = (uid, p) => ({
   age: Number(p.age) >= 18 && Number(p.age) <= 99 ? Number(p.age) : null, city: (p.city || '').slice(0, 80),
   lat: p.coords ? roundCoord(p.coords.lat) : null, lng: p.coords ? roundCoord(p.coords.lng) : null,
   photos: (p.photos || []).filter((x) => /^https:/.test(x || '')), sports: p.sports || [], pace: p.pace || 330, goal: p.goal || null,
-  prompts: (p.prompts || []).map((x) => ({ q: x.q, a: x.a })), mode: p.mode === 'dating' ? 'dating' : 'sport', watch: p.watch || null,
+  prompts: (p.prompts || []).filter((x) => !isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a })), watch: p.watch || null,
   onboarded: !!p.onboarded,
-}); // is_human_verified nur per RPC confirm_human_selfie · week_km, month_*, highest_tier & last_workout_at rechnet nur noch der Server (Trigger auf activities)
+}); // week_km, month_*, highest_tier & last_workout_at rechnet nur der Server (Trigger auf activities)
+/** Dating-Fragen liegen hinter der Wand (Tabelle dating_profiles) */
+const datingPrompts = (p) => ((p && p.prompts) || []).filter((x) => isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a }));
+const cleanPrompts = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) }));
 /** Körperdaten → profile_body (RLS: nur die eigene Person) */
 const bodyToRow = (uid, b) => {
   if (!b || typeof b !== 'object' || !Object.keys(b).length) return null;
@@ -943,8 +947,8 @@ const bodyFromRow = (r) => (r ? { height_cm: r.height_cm ? String(r.height_cm) :
 const profileFromRow = (r) => ({
   name: r.name || '', age: r.age ? String(r.age) : '', city: r.city || '', coords: r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null,
   photos: Array.isArray(r.photos) ? r.photos : [], sports: (Array.isArray(r.sports) ? r.sports : []).filter((s) => SPORTS[s]), pace: r.pace || 330,
-  goal: r.goal && typeof r.goal === 'object' && r.goal.type ? r.goal : { type: 'km', value: 42 },
-  prompts: Array.isArray(r.prompts) ? r.prompts.filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string') : [], mode: r.mode || 'sport', watch: r.watch || null, username: r.username || '', human: !!r.is_human_verified, onboarded: !!r.onboarded,
+  goal: r.goal && typeof r.goal === 'object' && r.goal.type ? r.goal : { type: 'km', value: 10 },
+  prompts: Array.isArray(r.prompts) ? r.prompts.filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string') : [], mode: 'sport', watch: r.watch || null, username: r.username || '', onboarded: !!r.onboarded,
   tier: typeof r.highest_tier === 'string' ? r.highest_tier : 'bronze',
 });
 /** Monats-Summen fürs 1v1 (Freund:innen sehen nur diese Zahlen, nie Rohdaten) */
@@ -961,15 +965,15 @@ const pingFromRow = (r) => {
 /** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). */
 function peerFromRow(r, me) {
   const sports = (r.sports || []).filter((s) => SPORTS[s]);
-  const pace = r.pace || 330; const goal = r.goal || { type: 'km', value: 42 };
+  const pace = r.pace || 330; const goal = r.goal || { type: 'km', value: 10 };
   const photos = (Array.isArray(r.photos) ? r.photos : []).filter(safeUrl);
   const here = me && me.coords;
   return {
-    id: r.id, remote: true, name: r.name || APP_NAME, age: r.age || '', username: r.username || '', human: !!r.is_human_verified,
+    id: r.id, remote: true, name: r.name || APP_NAME, age: r.age || '', username: r.username || '',
     label: sports.map((s) => SPORTS[s].label).slice(0, 2).join(' & ') || 'Sportler:in', sports: sports.length ? sports : ['run'], pace,
     dist: here && r.lat != null ? Math.round(haversine(here, { lat: r.lat, lng: r.lng }) * 10) / 10 : null, city: r.city || '',
     photos: photos.length ? photos : [null], prompts: (Array.isArray(r.prompts) ? r.prompts : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) })), watch: r.watch || null,
-    weekly: `${de(Number(r.week_km) || 0)} km`, goal: goalStr(goal), dating: r.mode === 'dating', online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
+    weekly: `${de(Number(r.week_km) || 0)} km`, goal: goalStr(goal), dating: false, online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
     activeAt: Date.parse(r.last_workout_at) || 0, weekKm: Number(r.week_km) || 0, tier: typeof r.highest_tier === 'string' ? r.highest_tier : null,
     likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']], month: monthFromRow(r),
   };
@@ -1070,6 +1074,12 @@ class CloudBackend extends DataService {
       if (!ins.error) this.s.remove(`cloud.dirty.${uid}`);
     }
     this.lastRow = JSON.stringify(profileToRow(uid, profile));
+    const dq = await sb.from('dating_profiles').select('user_id,paused,prompts').eq('user_id', uid).maybeSingle();
+    if (!dq.error) {
+      profile.mode = dq.data && !dq.data.paused ? 'dating' : 'sport';
+      if (dq.data) profile.prompts = [...profile.prompts.filter((x) => !isDatingQ(x.q)), ...cleanPrompts(dq.data.prompts)];
+    }
+    this.lastDating = this._datingKey(profile);
     if (!dirty) { const bq = await sb.from('profile_body').select('height_cm,weight_kg,sex,resting_hr,goal_focus').eq('user_id', uid).maybeSingle(); const bd = !bq.error && bodyFromRow(bq.data); if (bd) profile.body = bd; }
     this.lastBody = JSON.stringify(bodyToRow(uid, profile.body));
     this.s.set(`profile.${uid}`, profile);
@@ -1127,11 +1137,8 @@ class CloudBackend extends DataService {
     const row = profileToRow(uid, profile); const key = JSON.stringify(row);
     const bRow = bodyToRow(uid, profile.body); const bKey = JSON.stringify(bRow);
     if (bRow && bKey !== this.lastBody) { try { const sb0 = await this.client(); const { error: be } = await sb0.from('profile_body').upsert(bRow); if (!be) this.lastBody = bKey; } catch { /* offline – nächster Versuch beim nächsten Speichern */ } }
-    const syncHuman = () => { // Einweg: erst wenn ein Foto in der Cloud liegt, sonst beim nächsten Speichern erneut
-      if (!profile.human || this.humanOk || !(profile.photos || []).some((x) => /^https:/.test(x || ''))) return;
-      this.client().then((c) => c.rpc('confirm_human_selfie')).then((r) => { if (r && r.data === true) this.humanOk = true; }).catch(() => { /* offline */ });
-    };
-    if (key === this.lastRow) { syncHuman(); return profile; }
+    await this._syncDating(uid, profile);
+    if (key === this.lastRow) return profile;
     let sb; try { sb = await this.client(); } catch { this.s.set(`cloud.dirty.${uid}`, true); throw new AuthError('network'); }
     const { error } = await sb.from('profiles').upsert(row);
     if (error && error.code === '23505') { // @username vergeben: restliche Felder trotzdem speichern
@@ -1140,7 +1147,19 @@ class CloudBackend extends DataService {
       throw new AuthError('username');
     }
     if (error) { this.s.set(`cloud.dirty.${uid}`, true); throw this._err(error); }
-    this.s.remove(`cloud.dirty.${uid}`); this.lastRow = key; syncHuman(); return profile;
+    this.s.remove(`cloud.dirty.${uid}`); this.lastRow = key; return profile;
+  }
+  _datingKey(p) { return p && p.mode === 'dating' ? JSON.stringify(datingPrompts(p)) : ''; }
+  /** Dating ein/aus: eigene Zeile hinter der Wand. „Nur Sport“ löscht sie, es bleibt keine Spur. */
+  async _syncDating(uid, profile) {
+    const key = this._datingKey(profile); if (key === this.lastDating) return;
+    const sb = await this.client(); let error = null;
+    if (profile.mode === 'dating') {
+      const u = await sb.from('dating_profiles').update({ paused: false, prompts: datingPrompts(profile) }).eq('user_id', uid).select('user_id'); error = u.error;
+      if (!error && !(u.data || []).length) error = (await sb.from('dating_profiles').insert({ user_id: uid, prompts: datingPrompts(profile) })).error;
+    } else if (this.lastDating !== undefined) error = (await sb.from('dating_profiles').delete().eq('user_id', uid)).error;
+    if (error) throw new AuthError('dating');
+    this.lastDating = key;
   }
   async sendMessage(uid, chatId, msg) {
     const sb = await this.client();
@@ -1161,14 +1180,15 @@ class CloudBackend extends DataService {
   async loadSocial(uid, me) {
     const sb = await this.client();
     const pair = `user_a.eq.${uid},user_b.eq.${uid}`;
-    const [m, f, l, inc, msgs, bl, cand] = await Promise.all([
+    const [m, f, l, inc, msgs, bl, cand, dat] = await Promise.all([
       sb.from('matches').select('*').or(pair),
       sb.from('friendships').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`),
       sb.from('likes').select('liked_id,created_at').eq('liker_id', uid),
       sb.from('likes').select('liker_id,note').eq('liked_id', uid),
       sb.from('messages').select('*').or(`sender_id.eq.${uid},receiver_id.eq.${uid}`).order('created_at', { ascending: false }).limit(800),
       sb.rpc('my_block_list'),
-      sb.from('profiles').select('*').eq('onboarded', true).neq('id', uid).order('updated_at', { ascending: false }).limit(150),
+      sb.rpc('people_near', { p_limit: 150 }).then((r) => (r.error ? sb.from('profiles').select('*').eq('onboarded', true).neq('id', uid).order('updated_at', { ascending: false }).limit(150) : r)),
+      sb.from('dating_profiles').select('user_id,prompts').neq('user_id', uid).limit(300),
     ]);
     const fail = [m, f, l, inc, msgs, bl, cand].find((x) => x.error); if (fail) throw this._err(fail.error);
     const blocked = {}; (bl.data || []).forEach((x) => { blocked[typeof x === 'string' ? x : x.my_block_list || x.id] = true; });
@@ -1182,7 +1202,8 @@ class CloudBackend extends DataService {
     cand.data.forEach((r) => { PEERS.set(r.id, { ...peerFromRow(r, me), candidate: true }); });
     const missing = [...Object.keys(matches), ...Object.keys(friends), ...Object.keys(d.chats)].filter((id) => !PEERS.has(id));
     if (missing.length) await this.fetchPeers(missing, me);
-    PEERS.forEach((p, id) => { p.likesYou = likedBy.has(id); p.pulseYou = pulsedBy.has(id); });
+    const daters = new Map((dat.error ? [] : dat.data || []).map((x) => [x.user_id, cleanPrompts(x.prompts)])); // leer, wenn man selbst nicht datet
+    PEERS.forEach((p, id) => { p.likesYou = likedBy.has(id); p.pulseYou = pulsedBy.has(id); p.dating = daters.has(id); if (p.dating) p.prompts = [...p.prompts.filter((x) => !isDatingQ(x.q)), ...daters.get(id)]; });
     return { matches, friends, likes, blocked, chats: d.chats, chatSessions: d.sessions };
   }
   subscribe(uid, h) {
@@ -1269,7 +1290,14 @@ class CloudBackend extends DataService {
   }
   async deleteAccount(uid) {
     const sb = await this.client();
-    try { const { data } = await sb.storage.from('avatars').list(uid, { limit: 100 }); if (data && data.length) await sb.storage.from('avatars').remove(data.map((f) => `${uid}/${f.name}`)); } catch { /* weiter */ }
+    for (const bucket of ['avatars', 'proofs']) {
+      try {
+        for (let i = 0; i < 20; i += 1) { // blockweise, bis der eigene Ordner leer ist
+          const { data } = await sb.storage.from(bucket).list(uid, { limit: 100 }); if (!data || !data.length) break;
+          const { error: re } = await sb.storage.from(bucket).remove(data.map((f) => `${uid}/${f.name}`)); if (re) break;
+        }
+      } catch { /* weiter */ }
+    }
     const { error } = await sb.rpc('delete_own_account');
     if (error) throw this._err(error);
     try { await sb.auth.signOut({ scope: 'local' }); } catch { /* Sitzung ist bereits ungültig */ }
@@ -1503,7 +1531,15 @@ class CloudBackend extends DataService {
     const path = `${uid}/${uuid()}.jpg`;
     const { error } = await sb.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
     if (error) throw this._err(error);
-    return sb.storage.from('proofs').getPublicUrl(path).data.publicUrl;
+    return sb.storage.from('proofs').getPublicUrl(path).data.publicUrl; // dient nur als Kennung, angezeigt wird über proofSrc()
+  }
+  /** Kurzlebiger Link zum Trainingsfoto (1 h). Nur du und Freund:innen bekommen einen. */
+  async proofSrc(url) {
+    const m = String(url || '').match(/\/proofs\/([0-9a-f-]{36}\/[A-Za-z0-9._-]{1,80})$/); if (!m) return null;
+    this.proofs = this.proofs || new Map(); const hit = this.proofs.get(m[1]); if (hit && hit.exp > Date.now()) return hit.src;
+    const sb = await this.client(); const { data, error } = await sb.storage.from('proofs').createSignedUrl(m[1], 3600);
+    if (error || !data) return null;
+    this.proofs.set(m[1], { src: data.signedUrl, exp: Date.now() + 50 * 60000 }); return data.signedUrl;
   }
   /** Zündet/verlängert gemeinsame Wochen-Flammen serverseitig und liefert alle brennenden: { freundId: { weeks, lit } } */
   async refreshStreaks() {
@@ -2092,8 +2128,6 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
   box-shadow:0 0 0 5px rgba(255,255,255,.38),0 0 0 5.5px rgba(24,26,29,.06),0 10px 22px -10px rgba(24,26,29,.5),inset 0 0 0 .5px rgba(24,26,29,.08);transition:transform .25s}
 .cad-cluster:active{transform:translate(-50%,-50%) scale(.92)}
 .cad .cad-marker:focus-visible .cad-cluster{box-shadow:0 0 0 3px rgba(10,132,255,.55),0 10px 22px -10px rgba(24,26,29,.5)}
-.hcheck{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0;color:#fff;
-  background:linear-gradient(150deg,#9DB094,#6E8A66);box-shadow:0 1px 2px rgba(78,98,72,.35),inset 0 .5px 0 rgba(255,255,255,.45)}
 .cad{--spring-ios:cubic-bezier(.22,1,.36,1);--spring-bounce:cubic-bezier(.34,1.32,.64,1);overscroll-behavior-y:contain;touch-action:manipulation}
 :where(.cad button:not(.pfx)){transition:scale .42s var(--spring-bounce),background-color .2s,color .2s,border-color .2s,box-shadow .2s,opacity .2s}
 :where(.cad button:not(.pfx):not(:disabled):active){scale:.97;transition-duration:.06s}
@@ -2183,13 +2217,6 @@ function Avatar({ src, name = '', size = 36, className = '', ring = false }) {
   );
 }
 const faceSrc = (id) => (P[id] ? P[id] : null);
-/** Dezentes Siegel „Echter Mensch“ (Selfie-Verifizierung) neben dem Namen. */
-const HumanCheck = ({ size = 16, className = '' }) => (
-  <span className={`hcheck ${className}`} style={{ width: size, height: size }} role="img" aria-label="Als echter Mensch verifiziert" title="Als echter Mensch verifiziert">
-    <Check size={size * 0.66} strokeWidth={3.2} />
-  </span>
-);
-
 function Switch({ on, onChange, label, disabled = false }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
@@ -2785,7 +2812,7 @@ function VerifiedCard() {
     <div className="card frost rim flex h-full flex-col items-center rounded-[26px] p-4 text-center">
       <span className="chrome flex h-[28px] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold"><LiveDot size={6} /> Health aktiv</span>
       <span className="mt-4 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-[#F1EEE7]"><BadgeCheck size={30} className="text-[#161618]" /></span>
-      <span className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">Verifiziertes Tempo</span>
+      <span className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">Echtes Tempo</span>
       <span className="mt-1 text-[11.5px] leading-snug text-[#686C72]">Pace & Cadence direkt von deiner Uhr</span>
     </div>
   );
@@ -2899,7 +2926,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
   const head = !bare && (
     <div className="mb-5 px-1">
       <h2 className="serif text-[38px] leading-[1.02]">Verbinde deinen Rhythmus.</h2>
-      <p className="mt-2 text-[14.5px] leading-snug text-[#5E6168]">{APP_NAME} liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr – so ist jedes Tempo verifiziert.</p>
+      <p className="mt-2 text-[14.5px] leading-snug text-[#5E6168]">{APP_NAME} liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr.</p>
     </div>
   );
   if (!IS_NATIVE) {
@@ -3175,7 +3202,7 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
             <div className="flex justify-center" style={{ paddingTop: 'calc(var(--top) + 58px)' }}><Wordmark height={17} /></div>
             <div className="flex min-h-0 flex-1 items-center"><FanStage /></div>
             <div className="px-7 text-center">
-              {['Echte Reviere.', 'Verifiziertes Tempo.', 'Echte Rivalen.'].map((l, i) => (
+              {['Echte Reviere.', 'Echtes Tempo.', 'Echte Rivalen.'].map((l, i) => (
                 <motion.p key={l} className="serif text-[31px] leading-[1.08]" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.45 + i * 0.18 }}>{l}</motion.p>
               ))}
             </div>
@@ -3307,7 +3334,12 @@ function AppleSheet({ open, onClose, onDone }) {
   );
 }
 
+/** true, wenn die Person über einen persönlichen Link hier ist (Freundes-Pass, Club, Duell, offene Hälfte) */
+const cameByInvite = () => {
+  try { return /[?&](add|club|duel|haelfte)=[^&]{3,}/.test(location.search) || !!localStorage.getItem(DUEL_KEY); } catch { return false; }
+};
 function AuthScreen({ onAuthed, restoring = false }) {
+  const [needCode] = useState(() => REQUIRE_INVITE_CODE && !cameByInvite());
   const [view, setView] = useState('start');
   const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
@@ -3316,9 +3348,9 @@ function AuthScreen({ onAuthed, restoring = false }) {
   const [agree, setAgree] = useState(false); const [code, setCode] = useState(''); const [legal, setLegal] = useState(null);
   const cardCtl = useShake(shake);
   const fail = (e) => { setErr(e); setShake((s) => s + 1); };
-  /** Pflichtangaben vor jeder Registrierung (E-Mail oder Apple). */
+  /** Pflichtangaben vor jeder Registrierung (E-Mail oder Apple). Wer über einen Einladungslink kommt, braucht keinen Code. */
   const gate = () => {
-    if (REQUIRE_INVITE_CODE && !INVITE_CODES.some((c) => c.toLowerCase() === code.trim().toLowerCase())) { fail({ invite: AUTH_ERR.invite }); return false; }
+    if (needCode && !INVITE_CODES.some((c) => c.toLowerCase() === code.trim().toLowerCase())) { fail({ invite: AUTH_ERR.invite }); return false; }
     if (!agree) { fail({ agb: AUTH_ERR.agb }); return false; }
     return true;
   };
@@ -3355,7 +3387,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
     }
   };
   const go = (v) => { setView(v); setErr({}); setPw(''); setShow(false); };
-  const invite = REQUIRE_INVITE_CODE && (
+  const invite = needCode && (
     <Field className="mt-3" label="Einladungscode" value={code} autoCapitalize="characters" spellCheck={false} placeholder="Code eingeben"
       onChange={(e) => { setCode(e.target.value.slice(0, 32)); setErr({}); }} error={err.invite} />
   );
@@ -3604,36 +3636,6 @@ function UsernameField({ value, onChange, uid, onStatus, error, shake, current =
     </div>
   );
 }
-/** 1-Tap-Verifizierung: Selfie über die Frontkamera. Das Bild bleibt auf dem Gerät.
-    Produktiv hier eine echte Lebenderkennung anbinden (nativ über Vision/Face ID oder per Edge Function mit manueller Prüfung). */
-function VerifyHuman({ verified, onVerified }) {
-  const input = useRef(null);
-  const [busy, setBusy] = useState(false);
-  const onFile = (e) => {
-    const f = e.target.files && e.target.files[0]; e.target.value = '';
-    if (!f || !/^image\//.test(f.type || 'image/') || f.size > 10 * 1024 * 1024) return;
-    setBusy(true);
-    setTimeout(() => { setBusy(false); onVerified(); fx.sync(); }, 1100);
-  };
-  if (verified) {
-    return (
-      <div className="card flex items-center gap-3 rounded-[22px] px-4 py-3">
-        <HumanCheck size={28} />
-        <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">Als echter Mensch verifiziert</p><p className="text-[12.5px] text-[#686C72]">Das Siegel erscheint neben deinem Namen.</p></div>
-      </div>
-    );
-  }
-  return (
-    <>
-      <Press onClick={() => input.current && input.current.click()} disabled={busy} className="card flex w-full items-center gap-3 rounded-[22px] px-4 py-3 text-left">
-        <span className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#E9EFE5] text-[#4E6248]">{busy ? <Loader2 size={18} className="spin" /> : <ScanFace size={20} />}</span>
-        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{busy ? 'Wird verifiziert …' : 'Als echten Menschen verifizieren'}</span><span className="block text-[12.5px] text-[#686C72]">1 Selfie mit der Frontkamera · bleibt auf deinem Gerät</span></span>
-        {!busy && <ChevronRight size={17} className="text-[#8E9298]" />}
-      </Press>
-      <input ref={input} type="file" accept="image/*" capture="user" className="hidden" onChange={onFile} />
-    </>
-  );
-}
 function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const { uid } = useApp() || {};
   const wStep = clamp(profile.step || 1, 1, 5);
@@ -3709,7 +3711,6 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
                 <UsernameField value={profile.username || ''} uid={uid} onChange={(v) => set({ username: v })} onStatus={setUState} error={err.username} shake={err.username ? shake : 0} />
                 <Field label="Alter" type="number" inputMode="numeric" min={18} max={99} value={profile.age} onChange={(e) => set({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} error={err.age} shake={err.age ? shake : 0} placeholder="z. B. 29" />
                 <CityField city={profile.city} error={err.city} shake={err.city ? shake : 0} notify={notify} onPick={(v) => set(v)} />
-                <VerifyHuman verified={!!profile.human} onVerified={() => { setProfile({ human: true }); notify('Verifiziert · echter Mensch', ScanFace); }} />
               </div>
             )}
             {step === 2 && (
@@ -3965,6 +3966,7 @@ function LiveSessionSheet({ open, onClose }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0);
+  const [saved, setSaved] = useState(null);
   const S = useRef(null); const watchId = useRef(null); const lock = useRef(null); const motionFn = useRef(null); const starting = useRef(false);
   const stopSensors = useCallback(() => {
     if (watchId.current != null && typeof navigator !== 'undefined' && navigator.geolocation) navigator.geolocation.clearWatch(watchId.current);
@@ -3975,11 +3977,18 @@ function LiveSessionSheet({ open, onClose }) {
   useEffect(() => stopSensors, [stopSensors]);
   useEffect(() => {
     if (phase !== 'live') return undefined;
-    const t = setInterval(() => setTick((n) => n + 1), 1000);
-    const onVis = () => { if (document.visibilityState === 'visible') wakeLock.on(lock); };
-    document.addEventListener('visibilitychange', onVis);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
-  }, [phase]);
+    let n = 0;
+    const keep = () => saveLive(uid, S.current); // überlebt Absturz, Anruf und Neuladen
+    const t = setInterval(() => { setTick((x) => x + 1); n += 1; if (n % (S.current && S.current.trk.length > 3000 ? 15 : 5) === 0) keep(); }, 1000);
+    const onVis = () => { if (document.visibilityState === 'visible') wakeLock.on(lock); else keep(); };
+    document.addEventListener('visibilitychange', onVis); window.addEventListener('pagehide', keep);
+    keep();
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', keep); };
+  }, [phase, uid]);
+  useEffect(() => { // Training von vorhin gefunden → anbieten
+    if (!open || phase !== 'pick' || S.current) return;
+    const r = readLive(uid); if (r) { setSaved(r); setPhase('recover'); }
+  }, [open, phase, uid]);
   const onPos = useCallback((pos) => {
     const s = S.current; if (!s) return;
     const c = pos.coords; const t = pos.timestamp || Date.now();
@@ -4000,19 +4009,20 @@ function LiveSessionSheet({ open, onClose }) {
     s.cur = Number.isFinite(c.speed) && c.speed >= 0 && c.speed <= s.vmax && c.accuracy <= 20 ? c.speed : vw;
     if (span >= 8) s.top = Math.max(s.top, Math.min(vw, s.vmax));
   }, []);
-  const start = async () => {
+  const start = async (from = null) => {
     if (S.current || starting.current) return;
     starting.current = true;
-    let motionOk = false;
-    if (sport !== 'bike') {
+    let motionOk = false; const sportId = from ? from.sport : sport;
+    if (sportId !== 'bike') {
       try {
         const DM = typeof window !== 'undefined' ? window.DeviceMotionEvent : null;
         if (DM && typeof DM.requestPermission === 'function') motionOk = (await DM.requestPermission()) === 'granted'; else motionOk = !!DM;
       } catch { motionOk = false; }
     }
-    const meta = LIVE_SPORTS.find((x) => x.id === sport) || LIVE_SPORTS[0];
+    const meta = LIVE_SPORTS.find((x) => x.id === sportId) || LIVE_SPORTS[0];
     const now = Date.now();
-    S.current = { sport, vmax: meta.vmax, t0: now, active: 0, runFrom: now, dist: 0, last: null, rej: 0, hist: [], cur: 0, top: 0, lastMove: 0, distSteps: 0, trk: [], m: { n: 0, avg: 9.81, armed: true, last: 0, on: false } };
+    S.current = { sport: sportId, vmax: meta.vmax, t0: now, active: 0, runFrom: now, dist: 0, last: null, rej: 0, hist: [], cur: 0, top: 0, lastMove: 0, distSteps: 0, trk: [], m: { n: 0, avg: 9.81, armed: true, last: 0, on: false } };
+    if (from) Object.assign(S.current, from.state);
     if (motionOk) {
       const fn = (e) => {
         const s = S.current; const a = e.accelerationIncludingGravity; if (!s || !a || a.x == null) return;
@@ -4036,7 +4046,8 @@ function LiveSessionSheet({ open, onClose }) {
     wakeLock.on(lock);
     starting.current = false;
     fx.sync(); setPaused(false); setConfirm(false); setPhase('live');
-    Analytics.track(EV.GPS_SESSION_STARTED, { sport, motion: motionOk });
+    setSaved(null);
+    Analytics.track(EV.GPS_SESSION_STARTED, { sport: sportId, motion: motionOk, resumed: !!from });
     if (!((appData && appData.activities) || []).some((a) => a && a.source !== 'manual')) Analytics.track(EV.FIRST_GPS_RUN_STARTED, { sport });
   };
   const togglePause = () => {
@@ -4045,7 +4056,9 @@ function LiveSessionSheet({ open, onClose }) {
     if (s.runFrom) { s.active += now - s.runFrom; s.runFrom = null; s.cur = 0; setPaused(true); } else { s.runFrom = now; s.last = null; setPaused(false); }
     fx.tick();
   };
-  const reset = () => { stopSensors(); S.current = null; setPhase('pick'); setConfirm(false); setPaused(false); setGps('idle'); };
+  const reset = () => { stopSensors(); clearLive(uid); S.current = null; setSaved(null); setPhase('pick'); setConfirm(false); setPaused(false); setGps('idle'); };
+  /** Gefundenes Training ohne Weiterlaufen abschließen */
+  const saveOld = () => { if (!saved) return; S.current = { ...saved.state, sport: saved.sport, runFrom: null, m: { ...saved.state.m } }; finish(); };
   const finish = async () => {
     const s = S.current; if (!s || busy) return;
     if (s.runFrom) { s.active += Date.now() - s.runFrom; s.runFrom = null; }
@@ -4086,10 +4099,21 @@ function LiveSessionSheet({ open, onClose }) {
   ].filter(Boolean) : [];
   const meta = LIVE_SPORTS.find((x) => x.id === (s ? s.sport : sport)) || LIVE_SPORTS[0];
   return (
-    <Sheet open={open} onClose={() => (phase === 'live' ? setConfirm(true) : onClose())} title={phase === 'live' ? meta.label : 'Training starten'}
-      subtitle={phase === 'live' ? (paused ? 'Pausiert' : GPS_TXT[gps] || 'Läuft') : 'Echtes GPS – auch ohne Smartwatch'}
+    <Sheet open={open} onClose={() => (phase === 'live' ? setConfirm(true) : onClose())} title={phase === 'live' ? meta.label : phase === 'recover' ? 'Dein Training ist noch da' : 'Training starten'}
+      subtitle={phase === 'live' ? (paused ? 'Pausiert' : GPS_TXT[gps] || 'Läuft') : phase === 'recover' ? 'Die App wurde mittendrin geschlossen' : 'Echtes GPS – auch ohne Smartwatch'}
       right={phase === 'live' ? null : undefined}>
-      {phase !== 'live' ? (
+      {phase === 'recover' && saved ? (
+        <div className="px-5 pt-2" data-recover="1">
+          <div className="card rim rounded-[24px] p-4">
+            <p className="text-[14px] font-semibold">{sportOf(saved.sport).label} · {shortWhen(saved.state.t0)}</p>
+            <p className="tnum mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em]">{de(saved.state.dist / 1000, 2)} km</p>
+            <p className="tnum mt-1 text-[13px] text-[#686C72]">{clockStr(saved.state.active / 1000)} aufgezeichnet</p>
+          </div>
+          <Press onClick={() => start(saved)} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><Play size={18} /> Weiter trainieren</Press>
+          <Press onClick={saveOld} disabled={busy} className="soft mt-2 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> So speichern</>}</Press>
+          <Press onClick={() => { reset(); onClose(); }} className="mt-1 flex h-[44px] w-full items-center justify-center rounded-full text-[14px] font-semibold text-[#D70015]">Verwerfen</Press>
+        </div>
+      ) : phase !== 'live' ? (
         <div className="px-5 pt-2">
           <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Sportart">
             {LIVE_SPORTS.map((x) => {
@@ -4114,7 +4138,7 @@ function LiveSessionSheet({ open, onClose }) {
             </div>
             {ghostOn && <div className="noscroll -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1">{ghosts.map((g) => <Chip key={g.id} small active={!!ghost && ghost.id === g.id} onClick={() => setGhostId(g.id)}>{g.name} · {paceStr(g.pace)}</Chip>)}</div>}
           </div>
-          <Press onClick={start} className="ink mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-semibold"><Play size={19} /> Start</Press>
+          <Press onClick={() => start()} className="ink mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-semibold"><Play size={19} /> Start</Press>
         </div>
       ) : (
         <div className="relative px-5 pt-1">
@@ -6238,7 +6262,7 @@ function ChatView({ id, bodyRef, pact = false }) {
     <div className="px-3 pb-3 pt-2">
       <div className="mb-4 flex flex-col items-center pt-2 text-center">
         <Avatar src={p.photos[0]} name={p.name} size={64} />
-        <p className="mt-2 flex items-center gap-1.5 text-[16px] font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}{p.human && <HumanCheck size={15} />}</p>
+        <p className="mt-2 flex items-center gap-1.5 text-[16px] font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}</p>
         <p className="text-[12.5px] text-[#686C72]">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
         {pz ? <p className="tnum mt-2 inline-flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F3D1C]"><Zap size={12} /> Mit {Math.abs(pz.amt)} XP Priorität gesendet</p>
           : p.pulseYou ? <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F3D1C]"><Zap size={12} /> Hat dir einen Puls gesendet</p> : null}
@@ -6673,7 +6697,7 @@ function MessagesSheet({ open, chatId, propose = false, pact = false, draft = ''
           <IconBtn label="Zurück zu allen Nachrichten" onClick={() => onChat(null)} size={36} tone="soft"><ChevronLeft size={19} /></IconBtn>
           <Avatar src={p.photos[0]} name={p.name} size={36} />
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="flex items-center gap-1.5 truncate text-[16px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}<StreakBadge id={p.id} /></p>
+            <p className="flex items-center gap-1.5 truncate text-[16px] font-semibold">{p.name}<StreakBadge id={p.id} /></p>
             {pulse.streaks[p.id] && !pulse.streaks[p.id].lit && isWeekend()
               ? <p className="truncate text-[12px] text-[#8A5A1F]">Noch diese Woche aktiv werden, um eure 🔥-Flamme zu halten</p>
               : <p className="flex items-center gap-1 truncate text-[12px] text-[#686C72]">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>}
@@ -6778,7 +6802,8 @@ function dailyProfiles(profile, data, now = Date.now()) {
   const likes = data.likes || {}, passes = data.passes || {}, matches = data.matches || {}, blocked = data.blocked || {};
   // Cloud: echte Profile aus Supabase · Demo-Modus: kuratierte Demo-Community
   const base = CLOUD ? [...PEERS.values()].filter((p) => p.candidate) : POOL;
-  const pool = base.filter((p) => !blocked[p.id] && Array.isArray(p.photos) && p.photos.some(Boolean)) // Matching nur mit mind. 1 Profilfoto.filter((p) => (profile.mode === 'dating' ? p.dating : true))
+  const pool = base.filter((p) => !blocked[p.id] && Array.isArray(p.photos) && p.photos.some(Boolean)) // Matching nur mit mind. 1 Profilfoto
+    .filter((p) => (profile.mode === 'dating' ? p.dating : true)) // Dating-Modus: nur Menschen, die selbst daten
     .filter((p) => { const m = matches[p.id]; return !m || (m.day === key && m.via !== 'seed'); })
     .filter((p) => { const l = likes[p.id]; return !l || l.day === key; })
     .filter((p) => { const s = passes[p.id]; return !s || s.day === key || now - s.at > 3 * 86400000; });
@@ -6837,8 +6862,7 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
       <div className="glass-ph absolute bottom-3.5 left-3.5 right-[70px] rounded-[22px] px-3.5 py-3">
         <div className="flex items-center gap-1.5">
           <span className="truncate text-[24px] font-semibold leading-none tracking-[-0.02em]">{p.name}{p.age ? `, ${p.age}` : ''}</span>
-          {p.human && <HumanCheck size={18} />}
-          {p.watch !== null && <BadgeCheck size={18} className="shrink-0" aria-label="Health verifiziert" />}
+          
         </div>
         <p className="mt-1 truncate text-[13px] text-white/80">{p.label}{p.dist != null ? ` · ${fmtDist(p.dist)} entfernt` : p.city ? ` · ${p.city}` : ''}</p>
         {c && <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium"><Activity size={12} className="shrink-0" /><span className="truncate">{sharedLine(me, p)}</span></p>}
@@ -6849,7 +6873,7 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
   blocks.push(
     <div key="st" className="card rim rounded-[26px] px-4 py-3.5">
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#5E6168]"><ShieldCheck size={14} /> {p.watch === null ? 'Selbst angegeben' : 'Verifiziert über Apple Health'}</span>
+        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#5E6168]"><Activity size={14} /> {p.watch === null ? 'Selbst angegeben' : 'Aus Apple Health gelesen'}</span>
         <span className="text-[11.5px] text-[#686C72]">letzte 4 Wochen</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -7359,7 +7383,7 @@ function AddPass({ profile }) {
         <div className="relative mt-4 flex items-center gap-3">
           <Avatar src={profile.photos[0]} name={profile.name} size={46} />
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate text-[18px] font-semibold">{profile.name || 'Du'}{profile.human && <HumanCheck size={15} />}</p>
+            <p className="flex items-center gap-1.5 truncate text-[18px] font-semibold">{profile.name || 'Du'}</p>
             <p className="truncate text-[13.5px] text-white/65">@{profile.username}</p>
           </div>
         </div>
@@ -7378,7 +7402,7 @@ function PersonRow({ p, children, onOpen }) {
       <button type="button" onClick={onOpen} disabled={!onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <Avatar src={p.photos[0]} name={p.name} size={46} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 truncate text-[15.5px] font-semibold">{p.name}{p.human && <HumanCheck size={14} />}<StreakBadge id={p.id} /></span>
+          <span className="flex items-center gap-1.5 truncate text-[15.5px] font-semibold">{p.name}<StreakBadge id={p.id} /></span>
           <span className="block truncate text-[12.5px] text-[#686C72]">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
         </span>
       </button>
@@ -7564,7 +7588,8 @@ const LEGAL = {
       ['Zweck & Rechtsgrundlage', 'Bereitstellung der App und Vermittlung von Trainingspartner:innen (Art. 6 Abs. 1 lit. b DSGVO); Sicherheit der Community und Bearbeitung von Meldungen (Art. 6 Abs. 1 lit. f DSGVO).'],
       ['Standort', 'Dein genauer Standort wird nur auf deinem Gerät für die Karte genutzt. In deinem Profil speichern wir höchstens deine Stadt und einen auf rund 1 km gerundeten Punkt.'],
       ['Reviere', 'Nach einer GPS-Einheit speichern wir nur die Mittelpunkte der 350-m-Felder, die du gesichert hast – nie die Spur. Die ersten und letzten 400 m sowie deine Privatzone (nur auf deinem Gerät gespeichert) werden nie beansprucht. Deinen Namen an einem Revier sehen nur du und deine Freund:innen.'],
-      ['Selfie-Verifizierung', 'Das Selfie bleibt auf deinem Gerät. Gespeichert wird nur der Status „als echter Mensch verifiziert“ mit Zeitpunkt.'],
+      ['Dating', 'Ob du datest, sehen nur Menschen, die selbst im Dating-Bereich sind. Für alle anderen sieht dein Profil gleich aus. Schaltest du Dating aus, wird dein Eintrag dort gelöscht.'],
+      ['Trainingsfotos', 'Trainingsfotos sehen nur du und bestätigte Freund:innen, höchstens 60 Stunden lang. Die Links zu den Bildern laufen nach einer Stunde ab. Löschst du dein Konto, werden alle Fotos mitgelöscht.'],
       ['Fotos', 'Profilfotos speichern wir verkleinert im Cloud-Speicher; sie sind für angemeldete Nutzer:innen sichtbar. Fotos zu einem Training (Proof) verschwinden nach 48 Stunden aus dem Feed.'],
       ['Aktivitäts- & Gesundheitsdaten', 'Trainings (Sportart, Distanz, Dauer, Pace, Herzfrequenz-Zonen, falls vorhanden) speichern wir, um Wochenziel, Athleten-Index, Reviere und Pacts zu berechnen. Daten aus Apple Health liest die App nur nach deiner ausdrücklichen Freigabe (Art. 9 Abs. 2 lit. a DSGVO); du kannst sie jederzeit in iOS widerrufen.'],
       ['Sport & Dating', 'Im Modus „Sport & Dating“ zeigen wir dein Profil auch Menschen, die Dating-Kontakte suchen. Den Modus wählst du selbst und kannst ihn jederzeit auf „Nur Sport“ stellen. Likes, Matches und Nachrichten sehen nur die Beteiligten.'],
@@ -8550,6 +8575,12 @@ async function compressProof(file) {
   if (!blob) throw new Error('encode');
   return blob;
 }
+/** Trainingsfoto: holt sich einen kurzlebigen Link, statt eine öffentliche Adresse zu zeigen */
+function ProofImg({ url, alt = '', className = '' }) {
+  const [src, setSrc] = useState(null);
+  useEffect(() => { let off = false; if (ds.proofSrc) ds.proofSrc(url).then((s) => { if (!off) setSrc(s); }).catch(() => {}); return () => { off = true; }; }, [url]);
+  return src ? <img src={src} alt={alt} loading="lazy" decoding="async" className={className} /> : <span aria-hidden className={`skel done ${className}`} />;
+}
 function ProofStrip() {
   const { uid, pulse, data, openWorkout, peersVer } = useApp();
   const [open, setOpen] = useState(null);
@@ -8571,7 +8602,7 @@ function ProofStrip() {
         {list.map((x) => (
           <button key={x.id} type="button" onClick={() => setOpen(x.id)} aria-label={`Proof von ${who(x)}: ${x.label}`}
             className="tap relative h-[132px] w-[100px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-[#E9E6DF] shadow-[0_10px_22px_-14px_rgba(24,26,29,.45)]">
-            <img src={x.photo} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+            <ProofImg url={x.photo} className="absolute inset-0 h-full w-full object-cover" />
             <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgba(24,26,29,.72)] to-transparent px-2 pb-2 pt-6 text-left text-white">
               <span className="block truncate text-[11.5px] font-semibold">{who(x)}</span>
               <span className="block truncate text-[10px] opacity-80">{agoStr(x.at, now)}</span>
@@ -8582,7 +8613,7 @@ function ProofStrip() {
       <Sheet open={!!cur} onClose={() => setOpen(null)} size="auto" title={cur ? `Proof · ${who(cur)}` : 'Proof'} subtitle={cur ? `${cur.label} · ${agoStr(cur.at, now)}` : ''}>
         {cur && (
           <div className="px-5">
-            <img src={cur.photo} alt={`Proof-Foto: ${cur.label}`} className="max-h-[62vh] w-full rounded-[24px] object-cover" />
+            <ProofImg url={cur.photo} alt={`Trainingsfoto: ${cur.label}`} className="max-h-[62vh] w-full rounded-[24px] object-cover" />
             {cur.uid !== uid && <div className="mt-3 flex justify-end"><KudosButton on={cur.kudos.includes(uid)} count={cur.kudos.length} onFire={() => pulse.kudos(cur.id)} /></div>}
           </div>
         )}
@@ -9766,7 +9797,6 @@ function MyProfileView({ onPreview, onAccounts }) {
           <UsernameField value={uname} current={profile.username || ''} uid={uid} onChange={setUname} onStatus={setUst} />
           <Field label="Alter" type="number" inputMode="numeric" value={profile.age} onChange={(e) => setProfile({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
           <CityField city={profile.city} notify={notify} onPick={(v) => setProfile(v)} />
-          <VerifyHuman verified={!!profile.human} onVerified={() => { setProfile({ human: true }); notify('Verifiziert · echter Mensch', ScanFace); }} />
         </div>
       </Group>
       <Group title="Sport & Rhythmus"><div className="p-4"><SportPace p={profile} set={setProfile} /></div></Group>
@@ -9840,7 +9870,7 @@ function ProfileTab() {
       <PhotoNudge className="mx-4 mt-2" />
       <div className="mt-2 flex flex-col items-center px-5 text-center">
         <span className="rounded-full bg-white p-[3px] shadow-[0_16px_32px_-16px_rgba(24,26,29,.45)]"><Avatar src={profile.photos[0]} name={profile.name} size={96} /></span>
-        <h1 className="mt-3 flex items-center justify-center gap-2 text-[28px] font-bold tracking-[-0.03em]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}{profile.human && <HumanCheck size={20} />}</h1>
+        <h1 className="mt-3 flex items-center justify-center gap-2 text-[28px] font-bold tracking-[-0.03em]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
         {profile.username && (
           <div className="mt-1 flex items-center gap-1.5">
             <span className="text-[15px] font-semibold text-[#3D4148]">@{profile.username}</span>
@@ -9999,6 +10029,7 @@ function CadenceApp() {
   const onStoreError = useCallback((e) => {
     if (!e) return;
     if (e.code === 'quota') notify('Speicher voll – entferne ein Foto', Camera);
+    else if (e.code === 'dating') { const p = profileRef.current; if (p) { const back = p.mode === 'dating' ? 'sport' : 'dating'; profileRef.current = { ...p, mode: back }; setProfileState(profileRef.current); } notify('Dating konnte gerade nicht geändert werden', Heart); }
     else if (e.code === 'username') { if (phaseRef.current === 'app') notify('Dieser @Benutzername ist bereits vergeben', AtSign); }
     else if (e.code === 'network' && Date.now() - netT.current > 30000) { netT.current = Date.now(); notify('Offline – Änderungen werden synchronisiert, sobald du wieder online bist', Info); }
   }, [notify]);
@@ -10489,6 +10520,8 @@ function CadenceApp() {
     document.addEventListener('visibilitychange', onVis);
     return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
   }, [phase, uid, profile && profile.watch, hkSync]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (phase === 'app' && uid && readLive(uid)) setLiveOpen(true); }, [phase, uid]);
 
   /* ── Abgeleitete Werte ───────────────────────────────────────────────── */
   const now = useNow(60000);

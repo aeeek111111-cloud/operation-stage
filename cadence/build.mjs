@@ -17,7 +17,7 @@ for (const [k, v] of [['brand.js → SUPPORT_EMAIL', BRAND.SUPPORT_EMAIL], ['bra
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const offline = process.argv.includes('--offline-images');
-const outDir = offline ? path.join(here, 'dist') : here;
+const outDir = process.env.CAD_OUT || (offline ? path.join(here, 'dist') : here);
 fs.mkdirSync(outDir, { recursive: true });
 const src = fs.readFileSync(path.join(here, 'App.jsx'), 'utf8');
 const inlineScript = (code) => code.replace(/<\/script/gi, '<\\/script');
@@ -37,7 +37,9 @@ const result = await build({
   entryPoints: [path.join(here, 'main.jsx')],
   bundle: true, minify: true, format: 'iife', write: false, jsx: 'automatic',
   target: ['es2020', 'safari15'], legalComments: 'none',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { // CAD_URL/CAD_ESM: nur für Testbuilds gegen eine lokale Datenbank, sonst leer
+    'process.env.NODE_ENV': '"production"', 'process.env.CAD_URL': JSON.stringify(process.env.CAD_URL || ''), 'process.env.CAD_ESM': JSON.stringify(process.env.CAD_ESM || ''),
+  },
 });
 const js = inlineScript(result.outputFiles[0].text);
 
