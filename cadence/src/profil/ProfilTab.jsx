@@ -48,7 +48,7 @@ function Einheiten() {
       <h2 className="mt-8 serif text-f28">Workouts</h2>
       {list.length ? (
         <div className="mt-1">
-          {list.slice(0, alle ? 200 : 6).map((x) => { const a = training(x); const h = roh.get(x.id) || { sport: x.sport, start: x.start, min: Math.round(x.min) }; const zeile = <StundenZeile h={h} stufe={x.quelle === 'belegt' ? undefined : x.min < 20 ? 'unter 20 Min., nur Log' : 'nur Log'} />;
+          {list.slice(0, alle ? 200 : 6).map((x) => { const a = training(x); const h = roh.get(x.id) || { sport: x.sport, start: x.start, min: Math.round(x.min) }; const zeile = <StundenZeile h={h} note={a && a.score} stufe={x.quelle === 'belegt' ? undefined : x.min < 20 ? 'unter 20 Min., nur Log' : 'nur Log'} />;
             return a ? <button key={x.id} type="button" onClick={() => openWorkout(a)} className="tap block w-full border-t hair text-left first:border-t-0">{zeile}</button> : <div key={x.id} className="border-t hair first:border-t-0">{zeile}</div>; })}
           {!alle && list.length > 6 && <button type="button" onClick={() => setAlle(true)} className="tap h-[48px] w-full text-f14 font-medium text-grau">Alle {list.length} ansehen</button>}
         </div>

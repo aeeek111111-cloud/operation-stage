@@ -6,6 +6,7 @@ import { Analytics, EV } from '../../analytics.js';
 import { Check, Sparkles, Medal, Info, Share } from 'lucide-react';
 import { APP_NAME, clamp, de, paceStr, hm, timeStr, sportOf, num0 } from '../core/basis.jsx';
 import { WM_H, WM_X, WM_W, WM, A_NEEDLE, A_BOX, useApp, Press, Sheet, A_BODY_PATHS } from '../ui/kit.jsx';
+import { KalorienHinweis, Note, Splits } from './Analyse.jsx';
 import { analyzeWorkout, curveStore, kgStr, e1rm, prBoard, recoveryHours, actCal } from './analyse.js';
 
 export function WorkoutSheet({ act, onClose }) {
@@ -25,8 +26,11 @@ export function WorkoutSheet({ act, onClose }) {
     r.maxKmh > 0 && { k: 'Top-Speed', v: de(r.maxKmh), u: 'km/h' },
     r.steps > 0 && { k: 'Schritte', v: r.steps.toLocaleString('de-DE'), u: '' },
     r.hr && { k: 'Ø-Puls', v: String(r.hr), u: 'bpm' },
-    { k: 'Kalorien', v: actCal(a, profile.body).toLocaleString('de-DE'), u: 'kcal' },
-    { k: 'Belastung', v: de(r.effort), u: '/10' },
+    { k: 'Kalorien', v: `~${actCal(a, profile.body).toLocaleString('de-DE')}`, u: 'kcal' },
+    a.tele && num0(a.tele.hoehe) > 0 && { k: 'Höhenmeter', v: String(a.tele.hoehe), u: 'm' },
+    a.tele && a.tele.saetze > 0 && { k: 'Sätze', v: String(a.tele.saetze), u: '' },
+    a.tele && a.tele.pause >= 60 && { k: 'Pause', v: hm(a.tele.pause / 60).replace(/ (h|min)$/, ''), u: a.tele.pause >= 3600 ? 'h' : 'min' },
+    a.tele ? { k: 'Anstrengung', v: a.tele.rpe ? String(a.tele.rpe) : '–', u: '/10' } : { k: 'Belastung', v: de(r.effort), u: '/10' },
     { k: 'Erholung', v: String(num0(a.rec) > 0 ? Math.round(num0(a.rec)) : recoveryHours(r.effort)), u: 'Std.' },
   ].filter(Boolean);
   const src = a.source === 'gps' ? 'Live-GPS' : a.source === 'gpx' ? '.GPX' : a.source === 'health' ? 'Apple Health' : 'Manuell';
@@ -34,7 +38,7 @@ export function WorkoutSheet({ act, onClose }) {
     <Sheet open={!!act} onClose={onClose} size="auto" title={`${a.sport === 'walk' ? 'Gehen' : S.label} · Analyse`}
       subtitle={`${new Date(a.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeStr(a.start)} · ${src}`}>
       <div className="px-5 pt-1">
-        <div className="card rim rounded-[26px] p-4">
+        {a.score > 0 ? <div className="pb-3 pt-4"><Note act={a} /></div> : <div className="card rim rounded-[26px] p-4">
           <div className="flex items-end justify-between gap-3">
             <div className="leading-tight">
               <span className="block text-f12 text-grau">Anstrengung</span>
@@ -49,7 +53,7 @@ export function WorkoutSheet({ act, onClose }) {
             })}
           </div>
           <div className="mt-1 flex justify-between text-f12 text-grau"><span>1 · locker</span><span>10 · maximal</span></div>
-        </div>
+        </div>}
         <div className="mt-3 grid grid-cols-3 gap-2">
           {tiles.map((x) => (
             <div key={x.k} className="card rim rounded-[20px] px-3 py-2.5">
@@ -58,6 +62,8 @@ export function WorkoutSheet({ act, onClose }) {
             </div>
           ))}
         </div>
+        <KalorienHinweis act={a} />
+        <Splits act={a} />
         {curve && <ScrubCurve curve={curve} bike={a.sport === 'bike'} />}
         {a.prLabel && num0(a.prWeight) > 0 && (
           <div className="card rim mt-3 flex items-center gap-3 rounded-[22px] p-4">
@@ -67,10 +73,10 @@ export function WorkoutSheet({ act, onClose }) {
             <span className="shrink-0 rounded-full bg-[rgba(17,17,19,.07)] px-2.5 py-1 text-f12 font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
           </div>
         )}
-        <div className="mt-3 rounded-[22px] bg-dunst p-4">
+        {!a.score && <div className="mt-3 rounded-[22px] bg-dunst p-4">
           <p className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau"><Sparkles size={13} /> Coach</p>
           <p className="mt-1.5 text-f14 leading-[1.45] text-graphit">{r.note}</p>
-        </div>
+        </div>}
         <Press onClick={() => exportStoryCard({
           file: 'training', kicker: `${a.sport === 'walk' ? 'Gehen' : S.label} · ${new Date(a.start).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`,
           title: r.km > 0 ? `${de(r.km, 2)} km` : hm(r.min), subtitle: r.zone.name,

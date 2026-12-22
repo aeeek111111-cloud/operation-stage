@@ -2,6 +2,7 @@
 
 import { Timer, Route, Medal } from 'lucide-react';
 import { clamp, de, pad2, paceStr, hm, sportOf, num0 } from '../core/basis.jsx';
+import { kalorien } from '../lib/kalorien.js';
 
 
 /* Trainingswerte ausschließlich aus echten Aktivitäten (Apple Health, .GPX-Import, manuell eingetragen) – keine erfundenen Werte. */
@@ -31,7 +32,7 @@ const EFFORT_ZONES = [
 const effortZone = (e) => EFFORT_ZONES.find((z) => e <= z.max) || EFFORT_ZONES[3];
 /** Coach-Engine: Anstrengung 1–10 aus Herzfrequenz (falls vorhanden) oder Pace relativ zum eigenen Schnitt + Dauer; dazu 2 ehrliche Sätze. */
 export function analyzeWorkout(a, profile, tr) {
-  const sp = a.sport; const km = Math.max(0, +a.km || 0); const min = Math.max(0, +a.min || 0);
+  const sp = a.sport; const km = Math.max(0, +a.km || 0); const min = a.tele && a.tele.aktiv > 0 ? a.tele.aktiv / 60 : Math.max(0, +a.min || 0);
   const pace = km >= 0.2 && min > 0 ? (min * 60) / km : null;
   const kmh = km > 0 && min > 0 ? (km / min) * 60 : 0;
   const steps = estSteps(a); const maxKmh = +a.maxKmh || 0;
@@ -168,10 +169,6 @@ export function prBoard(acts) {
 }
 
 /* ── Physiologie-Engine (Mifflin-St Jeor, Karvonen, MET, Daniels-VO2max) ───── */
-const SPORT_MET = {
-  run: 9.8, trail: 10.5, walk: 3.8, hike: 6.0, bike: 7.5, swim: 8.3, row: 7.0, strength: 5.5, hybrid: 9.5, calisthenics: 6.5, climb: 7.5,
-  combat: 9.0, martial: 9.0, basketball: 8.0, padel: 6.5, tennis: 7.3, football: 8.5, volleyball: 4.5, yoga: 3.0, mobility: 3.0,
-};
 export const calcPhysiology = (p = {}) => {
   const w = num0(p.weight_kg) > 30 ? num0(p.weight_kg) : 0;
   const h = num0(p.height_cm) > 100 ? num0(p.height_cm) : 0;
@@ -192,15 +189,7 @@ export const calcPhysiology = (p = {}) => {
   const bmi = w && h ? Number((w / ((h / 100) ** 2)).toFixed(1)) : null;
   return { ready: Boolean(w && h), w, h, age, sex, rhr, hrMax, zones, bmr, tdee, bmi };
 };
-export const calcActivityCalories = (act, body) => {
-  const w = num0(body && body.weight_kg) > 30 ? num0(body.weight_kg) : 74;
-  const km = Math.max(0, num0(act && act.km)); const mins = Math.max(0, num0(act && act.min));
-  const sp = (act && act.sport) || 'run';
-  if ((sp === 'run' || sp === 'trail') && km > 0) return Math.round(w * km * 1.036);
-  if ((sp === 'walk' || sp === 'hike') && km > 0) return Math.round(w * km * 0.74);
-  const met = SPORT_MET[sp] || 6.5;
-  return mins > 0 ? Math.round(met * w * (mins / 60)) : 0;
-};
+export const calcActivityCalories = (a, body) => (a ? kalorien({ sport: a.sport || 'run', km: num0(a.km), sek: num0(a.min) * 60, rpe: num0(a.rpe) || null, kg: num0(body && body.weight_kg) }).kcal : 0);
 export const recoveryHours = (effort) => Math.round(Math.min(72, Math.max(8, (num0(effort) || 5) * 4.8)));
 export const actCal = (a, body) => (num0(a && a.kcal) > 0 ? Math.round(num0(a.kcal)) : num0(a && a.cal) > 0 ? Math.round(num0(a.cal)) : calcActivityCalories(a, body));
 

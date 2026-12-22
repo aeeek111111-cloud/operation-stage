@@ -9,6 +9,7 @@ export function Slider({ value, min, max, step = 1, onChange, label, valueText }
   useEffect(() => {
     const red = reducedMotion(); const x = new Spring1D(teil(akt.current.value), { k: 620, c: 34 }); const dehn = new Spring1D(0, { k: 420, c: 15 }); const druck = new Spring1D(0, { k: 520, c: 20 }); let w = box.current.clientWidth || 300;
     const male = () => {
+      if (!linse.current || !fuell.current) return; // schon geschlossen, ein Bild läuft noch nach
       const p = x.x; const s = clamp(dehn.x, -0.25, 0.6); const g = 1 + druck.x * 0.16;
       linse.current.style.transform = `translate3d(${(p * w).toFixed(2)}px,0,0) scale(${(g * (1 + s)).toFixed(4)},${((g * 1) / Math.sqrt(1 + s)).toFixed(4)})`; fuell.current.style.transform = `scaleX(${clamp(p, 0, 1).toFixed(4)})`;
     };

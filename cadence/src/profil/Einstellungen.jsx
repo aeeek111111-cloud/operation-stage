@@ -1,5 +1,6 @@
 /* Eigenes Profil bearbeiten, Schalter, Konto, Rechtliches */
 import { useState, useEffect, useRef, useMemo, memo } from 'react';
+import { kiAn, setzeKi } from '../lib/kiCoach.js';
 import { motion, AnimatePresence } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 
@@ -7,6 +8,7 @@ import { Analytics, EV } from '../../analytics.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
   ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
+  Sparkles,
 } from 'lucide-react';
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
@@ -294,6 +296,10 @@ export function LegalSheet({ doc, onClose }) {
     </Sheet>
   );
 }
+function KiCoachRow() {
+  const [an, setAn] = useState(kiAn);
+  return <SettingRow icon={Sparkles} title="KI-Coach" sub="Sendet Messwerte ohne Namen und Ort an Anthropic" right={<Switch on={an} label="KI-Coach" onChange={(v) => { setzeKi(v); setAn(v); }} />} />;
+}
 /** Körperdaten (privat, nur Berechnungen) – live mit Grundumsatz, Tagesbedarf & Max-Puls */
 function BodyDataForm({ p, set }) {
   const b = p && p.body && typeof p.body === 'object' ? p.body : {};
@@ -455,6 +461,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
       <Group title="Einstellungen">
         <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
         <SettingRow icon={Volume2} title="Subtile App-Sounds" sub="Vier leise Signature-Sounds" right={<Switch on={profile.sounds !== false} label="Subtile App-Sounds" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
+        {ds.cloud && <KiCoachRow />}
         {Analytics.enabled ? <AnalyticsConsentRow /> : null}
         <SettingRow icon={ArrowLeftRight} title="Account wechseln" onClick={onAccounts} />
         <SettingRow icon={LogOut} title="Abmelden" danger onClick={() => setEditing('logout')} right={null} />

@@ -300,6 +300,7 @@ class DataService {
   async joinSession() { return true; }
   async listActivities() { return null; }
   async saveActivities() { return true; }
+  async coach() { return null; }
   async uploadPhoto(uid, dataUrl) { return dataUrl; }
   async removePhoto() { return true; }
   async usernameFree(uid, name) {
@@ -346,6 +347,15 @@ class DataService {
   async setDevice(patch) { const d = { ...this.s.get('device', {}), ...patch }; this.s.set('device', d); return d; }
 }
 export const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
+/* Coach-Spalten (supabase_migration_coach.sql). Fehlen sie noch, läuft alles ohne sie weiter. */
+const COACH_SPALTEN = ',coach_score,coach_word,coach_text,coach_by,telemetry';
+const coachAus = (r) => (r.coach_score == null ? {} : {
+  score: Number(r.coach_score), wort: String(r.coach_word || '').slice(0, 40), coach: String(r.coach_text || '').slice(0, 600), von: r.coach_by === 'ki' ? 'ki' : 'regel', tele: r.telemetry && typeof r.telemetry === 'object' ? r.telemetry : null,
+});
+const coachEin = (x) => ({
+  coach_score: x.score >= 1 && x.score <= 10 ? Math.round(x.score * 10) / 10 : null, coach_word: x.score ? String(x.wort || '').slice(0, 40) : null, coach_text: x.score ? String(x.coach || '').slice(0, 600) : null,
+  coach_by: x.score ? (x.von === 'ki' ? 'ki' : 'regel') : null, telemetry: x.score && x.tele ? x.tele : null,
+});
 const roundCoord = (v) => Math.round(v * 100) / 100; // ~1 km: kein exakter Wohnort in der Cloud
 const profileToRow = (uid, p) => ({
   id: uid, username: USERNAME_RE.test(p.username || '') ? p.username : null, name: (p.name || '').trim().slice(0, 40), // halbfertige Eingaben nicht speichern
@@ -723,11 +733,13 @@ class CloudBackend extends DataService {
   /** Eigene Aktivitäten (RLS: nur eigene Zeilen) der letzten 35 Tage. */
   async listActivities(uid) {
     const sb = await this.client();
-    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source,steps,max_kmh,avg_hr,rpe_effort,analysis_note,pr_label,pr_weight,pr_reps,calories_kcal,recovery_hours').eq('user_id', uid)
+    const lies = (mehr) => sb.from('activities').select(`ext_id,sport,start_at,km,minutes,kcal,source,steps,max_kmh,avg_hr,rpe_effort,analysis_note,pr_label,pr_weight,pr_reps,calories_kcal,recovery_hours${mehr}`).eq('user_id', uid)
       .or(`start_at.gte."${new Date(Date.now() - 95 * 86400000).toISOString()}",pr_weight.gt.0`).order('start_at', { ascending: false }).limit(800);
+    let { data, error } = await lies(this._ohneCoach ? '' : COACH_SPALTEN);
+    if (error && error.code === '42703' && !this._ohneCoach) { this._ohneCoach = true; ({ data, error } = await lies('')); } // Datenbank noch ohne Coach-Spalten
     if (error) throw this._err(error);
     return (data || []).map((r) => ({
-      id: r.ext_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'other', start: Date.parse(r.start_at), km: Number(r.km) || 0, min: Number(r.minutes) || 0,
+      ...coachAus(r), id: r.ext_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'other', start: Date.parse(r.start_at), km: Number(r.km) || 0, min: Number(r.minutes) || 0,
       kcal: r.kcal == null ? null : Number(r.kcal), source: r.source, synced: true, steps: Number(r.steps) || 0, maxKmh: Number(r.max_kmh) || 0,
       hr: r.avg_hr == null ? null : Number(r.avg_hr), rpe: r.rpe_effort == null ? null : Number(r.rpe_effort), note: typeof r.analysis_note === 'string' ? r.analysis_note.slice(0, 600) : '',
       prLabel: typeof r.pr_label === 'string' ? r.pr_label.slice(0, 40) : '', prWeight: r.pr_weight == null ? null : Number(r.pr_weight), prReps: r.pr_reps == null ? null : Number(r.pr_reps),
@@ -737,8 +749,8 @@ class CloudBackend extends DataService {
   async saveActivities(uid, list) {
     if (!list.length) return true;
     const sb = await this.client();
-    const { error } = await sb.from('activities').upsert(list.map((x) => ({
-      user_id: uid, ext_id: String(x.id).slice(0, 120), sport: String(x.sport || 'run').slice(0, 24), start_at: new Date(x.start).toISOString(),
+    const schreib = (mitCoach) => sb.from('activities').upsert(list.map((x) => ({
+      ...(mitCoach ? coachEin(x) : {}), user_id: uid, ext_id: String(x.id).slice(0, 120), sport: String(x.sport || 'run').slice(0, 24), start_at: new Date(x.start).toISOString(),
       km: clamp(Math.round((+x.km || 0) * 100) / 100, 0, 1000), minutes: clamp(Math.round(+x.min || 0), 0, 2880),
       kcal: x.kcal == null ? null : clamp(Math.round(+x.kcal || 0), 0, 20000), source: ['manual', 'gpx', 'health', 'gps'].includes(x.source) ? x.source : 'manual',
       steps: clamp(Math.round(+x.steps || 0), 0, 500000), max_kmh: clamp(Math.round((+x.maxKmh || 0) * 10) / 10, 0, 150),
@@ -748,8 +760,17 @@ class CloudBackend extends DataService {
       pr_reps: num0(x.prReps) >= 1 && num0(x.prReps) <= 100 ? Math.round(num0(x.prReps)) : null,
       calories_kcal: clamp(Math.round(num0(x.cal)), 0, 20000), recovery_hours: clamp(Math.round(num0(x.rec)) || 12, 0, 96),
     })), { onConflict: 'user_id,ext_id' });
+    let { error } = await schreib(!this._ohneCoach);
+    if (error && ['PGRST204', '42703'].includes(error.code) && !this._ohneCoach) { this._ohneCoach = true; ({ error } = await schreib(false)); }
     if (error) throw this._err(error);
     return true;
+  }
+  /** KI-Coach (Edge Function analyze-workout). null = nicht eingerichtet, kein Netz oder zu langsam, dann gilt das Regelwerk. */
+  async coach(t) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+    const sb = await this.client();
+    const antwort = sb.functions.invoke('analyze-workout', { body: t }).then(({ data, error }) => (error ? null : data)).catch(() => null);
+    return Promise.race([antwort, new Promise((r) => { setTimeout(() => r(null), 8000); })]);
   }
   /* Duell-Link: Pact-Einladung für Menschen, die noch nicht befreundet sind */
   async createDuelInvite(f) {

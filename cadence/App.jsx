@@ -527,10 +527,11 @@ function ActivityLogger() {
               <button type="button" key={x.id} onClick={() => openWorkout(x)} aria-label={`Analyse: ${S.label}`} className={`tap flex w-full items-center gap-3 py-2.5 text-left ${i ? 'border-t hair' : ''}`}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-dunst"><S.icon size={16} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-f14 font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}{x.rpe ? ` · ${de(x.rpe)}/10` : ''}</span>
+                  <span className="block truncate text-f14 font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}</span>
                   <span className="text-f12 text-grau">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
                 </span>
-                <span className="tnum text-f14 font-semibold">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
+                <span className="tnum text-f14 text-grau">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
+                {x.score > 0 && <span className="serif tnum w-9 text-right text-f20" aria-label={`Note ${de(x.score)}`}>{de(x.score)}</span>}
                 <ChevronRight size={16} className="shrink-0 text-nebel" />
               </button>
             );
@@ -1593,7 +1594,7 @@ function CadenceApp() {
   const addActivities = useCallback(async (list, opts = {}) => {
     const id = uidRef.current; if (!id || !dataRef.current || !list || !list.length) return 0;
     const have = new Map((dataRef.current.activities || []).map((x) => [x.id, x]));
-    const fresh = list.filter((x) => { const o = have.get(x.id); return !o || o.km !== x.km || o.min !== x.min || (x.hr && o.hr !== x.hr); }).map((x) => ({ ...x, synced: false }));
+    const fresh = list.filter((x) => { const o = have.get(x.id); return !o || o.km !== x.km || o.min !== x.min || (x.hr && o.hr !== x.hr) || (x.score && (o.score !== x.score || o.coach !== x.coach)); }).map((x) => ({ ...x, synced: false }));
     if (!fresh.length) return 0;
     const cut = Date.now() - 120 * 86400000;
     setData((d) => {
@@ -1625,7 +1626,7 @@ function CadenceApp() {
       const done = new Set(pending.map((x) => x.id));
       setData((d) => {
         const m = new Map((d.activities || []).map((x) => [x.id, done.has(x.id) ? { ...x, synced: true } : x]));
-        remote.forEach((x) => { const o = m.get(x.id); if (!o || o.synced !== false) m.set(x.id, x); });
+        remote.forEach((x) => { const o = m.get(x.id); if (!o || o.synced !== false) m.set(x.id, o ? { ...o, ...x } : x); });
         return { ...d, activities: [...m.values()].sort((a, b) => b.start - a.start).slice(0, 500) };
       });
     } catch { /* offline oder Tabelle „activities“ fehlt noch: lokal bleibt alles erhalten */ }
@@ -1709,7 +1710,7 @@ function CadenceApp() {
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
-    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub, runden, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
+    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), hk, hkSync, hub, runden, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
     openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, takt, openProfil: (v = 'stunden') => setProfilAuf(v),
   };
 

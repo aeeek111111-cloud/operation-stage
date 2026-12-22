@@ -13,6 +13,8 @@ interface LiveState {
   last: { lat: number; lng: number; t: number; acc: number } | null;
   trk: number[][];
   m: { n: number; avg: number; armed: boolean; last: number; on: boolean };
+  /** Pausen, Splits, Höhenmeter und Sätze (siehe extra() in src/lib/trackingEngine.js) */
+  x?: unknown;
 }
 interface SavedLive {
   sport: string;
@@ -32,7 +34,7 @@ export function saveLive(uid: string | null | undefined, s: (LiveState & { sport
     const out = {
       v: 1, sport: s.sport, at: now, run: !!s.runFrom,
       t0: s.t0, active: s.active + (s.runFrom ? Math.max(0, now - s.runFrom) : 0),
-      dist: Math.round(s.dist * 10) / 10, top: s.top, distSteps: Math.round(s.distSteps), vmax: s.vmax, steps: s.m.n, motion: s.m.on,
+      dist: Math.round(s.dist * 10) / 10, top: s.top, distSteps: Math.round(s.distSteps), vmax: s.vmax, steps: s.m.n, motion: s.m.on, x: s.x ?? null,
       last: s.last ? [s.last.lat, s.last.lng, s.last.t, s.last.acc] : null,
       trk: s.trk.map((p) => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5, Math.round(p[2]), Math.round(p[3])]),
     };
@@ -57,7 +59,7 @@ export function readLive(uid: string | null | undefined, now = Date.now()): Save
         distSteps: Math.max(0, n(r.distSteps)), lastMove: 0, vmax: n(r.vmax, 12),
         last: l && l.every(Number.isFinite) && gap <= BRIDGE ? { lat: l[0], lng: l[1], t: l[2], acc: l[3] } : null,
         trk: r.trk.filter((p: unknown) => Array.isArray(p) && p.length === 4 && p.every((x) => Number.isFinite(x))).slice(0, 20000),
-        m: { n: Math.max(0, n(r.steps)), avg: 9.81, armed: true, last: 0, on: !!r.motion },
+        m: { n: Math.max(0, n(r.steps)), avg: 9.81, armed: true, last: 0, on: !!r.motion }, x: r.x ?? null,
       },
     };
   } catch {
