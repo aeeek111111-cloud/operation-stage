@@ -29,7 +29,7 @@ function himmel(c: CanvasRenderingContext2D, p: Plan, std: number) {
   if (nacht) for (let i = 0; i < 26; i += 1) { c.fillStyle = mit(F.papier, 0.12 + streu(i, 3) * 0.4); const r = 0.5 + streu(i, 4) * 0.6; c.beginPath(); c.arc(streu(i, 1) * p.b, streu(i, 2) * p.y * 1.15, r, 0, 7); c.fill(); }
   return nacht || daemmer;
 }
-const kasten = (c: CanvasRenderingContext2D, x: number, y: number, b: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, b, h, r); };
+const kasten = (c: CanvasRenderingContext2D, x: number, y: number, b: number, h: number, r: number) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, b, h, r); else c.rect(x, y, b, h); };   // iOS 15 kennt keine runden Ecken
 
 /** Alles, was sich nie bewegt: Himmel, Block, dunkle Fenster, Dachschrift, Beschriftung */
 export function maleHaus(c: CanvasRenderingContext2D, p: Plan, o: { name: string; stunde: number; tag: number; schrift: string }) {
@@ -43,11 +43,11 @@ export function maleHaus(c: CanvasRenderingContext2D, p: Plan, o: { name: string
   c.fillStyle = mit(F.papier, 0.3); c.fillRect(x, y, 0.75, h); c.fillStyle = mit(F.papier, 0.16); c.fillRect(x, y, b, 0.75);
   // Dachkante
   c.fillStyle = mix(F.obsidian, F.graphit, 0.8); c.fillRect(x - 3, y - 5, b + 6, 5); c.fillStyle = mit(F.papier, 0.28); c.fillRect(x - 3, y - 5, b + 6, 0.75); c.fillStyle = mix(F.obsidian, F.graphit, 0.35); c.beginPath(); c.moveTo(x + b + 3, y - 5); c.lineTo(x + b + T + 3, y + 3); c.lineTo(x + b + T + 3, y + 8); c.lineTo(x + b + 3, y); c.closePath(); c.fill();
-  // Dachschrift: der Name der Stadt, auf Stützen
-  const name = o.name.toUpperCase(); let gr = 22; const soll = b - 26; const setze = () => { c.font = `700 ${gr}px ${o.schrift}`; c.letterSpacing = `${gr * 0.16}px`; return c.measureText(name).width; }; let mw = setze(); while (mw > soll && gr > 9) { gr -= 0.5; mw = setze(); }
+  // Dachschrift: der Name der Stadt, auf Stützen. Buchstabe für Buchstabe, weil Safari auf der Leinwand keinen Buchstabenabstand kennt.
+  const name = o.name.toUpperCase(); let gr = 22; const soll = b - 26; const setze = () => { c.font = `700 ${gr}px ${o.schrift}`; return [...name].reduce((s, z) => s + c.measureText(z).width + gr * 0.16, 0); }; let mw = setze(); while (mw > soll && gr > 9) { gr -= 0.5; mw = setze(); }
   c.textBaseline = 'alphabetic'; c.textAlign = 'left'; const tx = x + (b - mw) / 2 + gr * 0.08, ty = y - 14; c.fillStyle = mit(dunkel ? F.nebel : F.graphit, 0.75);
   for (let k = 0; k <= 10; k += 1) c.fillRect(tx + ((mw - gr * 0.16) * k) / 10 - 0.5, ty + 1, 1, 9); c.fillRect(tx - 4, ty + 3, mw - gr * 0.16 + 8, 1);
-  if (dunkel) { c.shadowColor = mit(F.champagner, 0.75); c.shadowBlur = 14; } c.fillStyle = dunkel ? F.papier : F.obsidian; c.fillText(name, tx, ty); c.shadowBlur = 0; c.shadowColor = 'transparent'; c.letterSpacing = '0px';
+  if (dunkel) { c.shadowColor = mit(F.champagner, 0.75); c.shadowBlur = 14; } c.fillStyle = dunkel ? F.papier : F.obsidian; let bx = tx; for (const z of name) { c.fillText(z, bx, ty); bx += c.measureText(z).width + gr * 0.16; } c.shadowBlur = 0; c.shadowColor = 'transparent';
   // dunkle Fenster: Laibung, Glas, Sims
   for (let i = 0; i < 168; i += 1) {
     const f = fensterBox(p, i); c.fillStyle = mit(F.obsidian, 0.85); kasten(c, f.x, f.y, f.b, f.h, 1.5); c.fill(); const gl = c.createLinearGradient(f.x, f.y, f.x + f.b, f.y + f.h); const a = 0.05 + streu(i) * 0.07; gl.addColorStop(0, mit(F.nebel, a + 0.05)); gl.addColorStop(0.5, mit(F.nebel, a * 0.4)); gl.addColorStop(1, mit(F.nebel, a)); c.fillStyle = gl; c.fill();
