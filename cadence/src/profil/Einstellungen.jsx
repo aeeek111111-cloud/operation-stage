@@ -6,7 +6,7 @@ import { BRAND } from '../../brand.js';
 import { Analytics, EV } from '../../analytics.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Heart, Lock, ShieldCheck, Eye, LogOut, 
-  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, Info, CircleCheck, UserPlus, Share, AtSign, FileText, Timer } from 'lucide-react';
+  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, Info, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Mail } from 'lucide-react';
 import { APP_NAME, CLOUD, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, paceStr, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
@@ -487,6 +487,10 @@ export function MyProfileView({ onPreview, onAccounts }) {
         <div className="p-4">
           <ModePicker value={profile.mode} onChange={(m) => { setProfile({ mode: m }); notify(m === 'dating' ? 'Sport & Dating aktiv' : 'Nur Sport & Community aktiv', m === 'dating' ? Heart : Users); }} />
         </div>
+      </Group>
+      <Group title="Stiller Zweiter">
+        <SettingRow icon={Mail} title="Stiller Zweiter" sub="Ein echter Mensch als zweite Nadel, sieben Tage lang" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Stiller Zweiter" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
+        <SettingRow icon={ShieldCheck} title="Nur unter Frauen" sub={stunden.prefs.woman ? 'Du bekommst nur Frauen als Zweite' : 'Trägt dich als Frau ein. Das sieht niemand und gilt 90 Tage'} right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Nur unter Frauen" onChange={(v) => stunden.setPrefs(v ? { woman: true, rival_women: true } : { rival_women: false })} />} />
       </Group>
       <Group title="Einstellungen">
         <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nur solange deine Stunde läuft, nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />

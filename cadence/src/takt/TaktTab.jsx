@@ -9,7 +9,8 @@ import { useTabActive } from '../components/SpatialMotion.jsx';
 import { Metronom } from './Metronom.tsx';
 import { Haelften } from '../haelfte/Haelften.jsx';
 import { sportText } from '../haelfte/haelfte.ts';
-import { SatzFuss, SatzKarte } from '../stunde/Satz.jsx';
+import { SatzFuss } from '../stunde/Satz.jsx';
+import { ZweiterKarte } from '../zweiter/Zweiter.jsx';
 import { NaechsteStunde, wannText } from './NaechsteStunde.jsx';
 import { einheitenAus, wortVon } from './einheiten.ts';
 import { nadelVon, taktAus, taktSatz, wocheText, wortNadel } from './taktMath.ts';
@@ -47,7 +48,7 @@ function Gerade() {
 }
 
 export function TaktTab({ termin = null, children = null }) {
-  const { profile, data, setProfile, setTab, sessions, openPlanned, openLive, stunden, haelften } = useApp();
+  const { profile, data, setProfile, setTab, sessions, openPlanned, openLive, stunden, haelften, zweiter } = useApp(); const z2 = zweiter.jetzt;
   const { stack } = useContext(SheetCtx); const vorn = useTabActive(); const now = useNow(15000);
   const [sheet, setSheet] = useState(null); const [zieht, setZieht] = useState(false);
   const einheiten = useMemo(() => einheitenAus(data), [data.activities, data.vorab, data.stunden]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -56,7 +57,7 @@ export function TaktTab({ termin = null, children = null }) {
   // Nächste versprochene Stunde: allein oder als Ticket, was zuerst kommt
   const v = [data.versprechen, ...haelften.liste.filter((h) => (h.meine || h.dabei) && h.status !== 'off').map((h) => ({ start: h.start, sport: h.sport, text: h.status === 'taken' ? `mit ${h.meine ? h.mit : h.von}` : sportText(h) }))].filter((x) => x && x.start > now - 45 * 60000).sort((a, b) => a.start - b.start)[0] || null;
   const inMin = v ? (v.start - now) / 60000 : null; const bald = inMin != null && inMin <= 10 && inMin > -5;
-  const zustand = useMemo(() => ({ eigene: nadelVon(takt.stunden7, takt.proWoche), zweite: wortNadel(wort), bald }), [takt, wort, bald]);
+  const zustand = useMemo(() => ({ eigene: nadelVon(takt.stunden7, takt.proWoche), zweite: z2 ? { ...nadelVon(z2.andere.min7 / 60, z2.andere.units7), live: z2.laeuft } : wortNadel(wort), bald }), [takt, wort, bald, z2]);
   const geplant = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > now).length; const wochen = wocheText(takt.stunden7);
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 116px)' }}>
@@ -67,7 +68,7 @@ export function TaktTab({ termin = null, children = null }) {
       </div>
       {termin}
       <Metronom greifbar hoert aktiv={vorn && !stack.length} zustand={zustand} hoehe="min(46vh, 380px)" className="mt-1"
-        label={`Metronom: ${wochen} in den letzten 7 Tagen, ${takt.einheiten7} Einheiten. Dein Wort: ${wort} Einheiten pro Woche.`}
+        label={`Metronom: ${wochen} in den letzten 7 Tagen, ${takt.einheiten7} Einheiten. ${z2 ? `Zweite Nadel: ${z2.name || 'dein stiller Zweiter'}, ${z2.andere.units7} Einheiten.` : `Dein Wort: ${wort} Einheiten pro Woche.`}`}
         onZug={setZieht} onKlick={() => { SoundEngine.impact(); Haptics.impact(); }} onVersprochen={() => setSheet('stunde')} />
       <SatzFuss />
       <div className="px-6 text-center">
@@ -75,15 +76,15 @@ export function TaktTab({ termin = null, children = null }) {
         <p className="mx-auto mt-2 max-w-[300px] text-f16 leading-snug text-grau" aria-live="polite">{zieht ? 'Zieh weiter, bis es klickt: Damit versprichst du deine nächste Stunde.' : taktSatz({ ...takt, wort, inMin, laeuft: !!stunden.offen })}</p>
         <Gerade />
       </div>
-      <SatzKarte />
       <div className="mx-5 mt-5 flex gap-4 border-t hair pt-4">
-        <Legende titel="Du, letzte 7 Tage" wert={`${takt.einheiten7} ${takt.einheiten7 === 1 ? 'Einheit' : 'Einheiten'}`} />
-        <Legende hell titel="Zweite Nadel: dein Wort" wert={`${wort}-mal pro Woche`} onClick={() => setSheet('wort')} label={`Dein Wort: ${wort} Einheiten pro Woche. Ändern`} />
+        <Legende titel="Du, letzte 7 Tage" wert={`${takt.einheiten7} ${z2 ? `von ${wort} Einheiten` : takt.einheiten7 === 1 ? 'Einheit' : 'Einheiten'}`} onClick={z2 ? () => setSheet('wort') : undefined} label={z2 ? `Du: ${takt.einheiten7} von ${wort} Einheiten. Dein Wort ändern` : undefined} />
+        {z2 ? <Legende hell titel={z2.name || 'Ein echter Mensch'} wert={`${z2.andere.units7} ${z2.andere.units7 === 1 ? 'Einheit' : 'Einheiten'}`} /> : <Legende hell titel="Zweite Nadel: dein Wort" wert={`${wort}-mal pro Woche`} onClick={() => setSheet('wort')} label={`Dein Wort: ${wort} Einheiten pro Woche. Ändern`} />}
       </div>
       <div className="px-5">
         <Press onClick={openLive} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={17} className="fill-current" /> {stunden.offen ? 'Zur laufenden Einheit' : 'Training starten'}</Press>
         <button type="button" onClick={() => setSheet('stunde')} className="tap mt-2 flex min-h-[44px] w-full items-center justify-center text-f14 font-medium text-grau">{v ? <>Versprochen:&nbsp;<span className="tnum font-semibold text-obsidian">{wannText(v.start)}{v.text ? ` ${v.text}` : ''}</span></> : 'Nächste Stunde versprechen'}</button>
       </div>
+      <ZweiterKarte />
       <Haelften />
       {children}
       <NaechsteStunde open={sheet === 'stunde'} onClose={() => setSheet(null)} einheiten={einheiten} />

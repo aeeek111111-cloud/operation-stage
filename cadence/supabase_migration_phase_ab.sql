@@ -807,5 +807,274 @@ revoke all on function public.create_half(jsonb), public.half_preview(text), pub
 grant execute on function public.create_half(jsonb), public.claim_half(text, text), public.my_halves() to authenticated;
 grant execute on function public.half_preview(text), public.take_half(text, text, text), public.leave_half(text, text) to anon, authenticated;
 
+-- ════════════════════════════════════════════════════════════════════════════
+--  PHASE B · Schritt 5: Der stille Zweite (7 Tage, Ersatz nach 72 h, gemeinsamer Umschlag)
+-- ════════════════════════════════════════════════════════════════════════════
+create table if not exists public.seconds (
+  id         uuid primary key default gen_random_uuid(),
+  user_a     uuid not null references public.profiles (id) on delete cascade,
+  user_b     uuid not null references public.profiles (id) on delete cascade,
+  started_at timestamptz not null default now(),
+  ends_at    timestamptz not null default now() + interval '7 days',
+  state      text not null default 'live' check (state in ('live', 'done', 'gone')),
+  invited    boolean not null default false,            -- über einen Link mitgebracht: Ihr kennt euch
+  question   smallint not null,
+  word_a     smallint not null, word_b smallint not null,   -- eigenes Wort (Einheiten pro Woche) zu Beginn
+  norm_a     integer not null,  norm_b integer not null,    -- eigene normale Woche in Minuten
+  answer_a   text check (char_length(answer_a) between 1 and 240),
+  answer_b   text check (char_length(answer_b) between 1 and 240),
+  seen_a     timestamptz not null default now(), seen_b timestamptz not null default now(),
+  kept_a     boolean, kept_b boolean,
+  opened_at  timestamptz,
+  keep_a     boolean not null default false, keep_b boolean not null default false,
+  ack_a      boolean not null default false, ack_b boolean not null default false,
+  banned     boolean not null default false,            -- gemeldet: Dieses Paar trifft sich nie wieder
+  check (user_a <> user_b)
+);
+create index if not exists seconds_a_idx on public.seconds (user_a, started_at desc);
+create index if not exists seconds_b_idx on public.seconds (user_b, started_at desc);
+create table if not exists public.second_queue (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  seen_at timestamptz not null default now()
+);
+alter table public.seconds enable row level security;
+alter table public.second_queue enable row level security;
+revoke all on table public.seconds, public.second_queue from anon, authenticated;   -- niemand kann nachsehen, wer der Zweite ist
+
+create or replace function private.second_question(n integer)
+returns text
+language sql immutable set search_path = ''
+as $$ select (array[
+  'Was hat dich diese Woche fast vom Training abgehalten?',
+  'Wofür trainierst du wirklich?',
+  'Welcher Satz im Kopf hilft dir, wenn es schwer wird?',
+  'Was hättest du vor einem Jahr nicht geglaubt?',
+  'Was machst du direkt nach dem Training als Erstes?',
+  'Wann hast du zuletzt weitergemacht, obwohl aufhören leichter war?',
+  'Wem würdest du gern mal zeigen, was du kannst?',
+  'Was hörst du beim Training, und würdest du es zugeben?',
+  'Welche Einheit hast du nie vergessen?',
+  'Worauf bist du stolz, ohne darüber zu reden?'])[1 + mod(n, 10)] $$;
+
+create or replace function private.word_goal(uid uuid)
+returns integer
+language sql stable security definer set search_path = ''
+as $$
+  select least(greatest(coalesce((select round(case when jsonb_typeof(p.goal -> 'wort') = 'number' then (p.goal ->> 'wort')::numeric
+           when p.goal ->> 'type' = 'sessions' and jsonb_typeof(p.goal -> 'value') = 'number' then (p.goal ->> 'value')::numeric end)::int from public.profiles p where p.id = uid), 3), 1), 7)
+$$;
+create or replace function private.span(uid uuid, von timestamptz, bis timestamptz, out units integer, out minutes integer)
+language sql stable security definer set search_path = ''
+as $$ select count(*)::int, coalesce(sum(h.minutes), 0)::int from public.hours h where h.user_id = uid and h.minutes >= 20 and h.started_at >= von and h.started_at < bis $$;
+-- Eigene normale Woche: Schnitt der 4 Wochen davor. Wer neu ist, wird am eigenen Wort gemessen.
+create or replace function private.norm_minutes(uid uuid)
+returns integer
+language sql stable security definer set search_path = ''
+as $$
+  select greatest(60, case when (select min(h.started_at) from public.hours h where h.user_id = uid and h.minutes >= 20) > now() - interval '14 days' or s.minutes = 0
+                           then private.word_goal(uid) * 45 else s.minutes / 4 end)
+    from private.span(uid, now() - interval '28 days', now()) s
+$$;
+-- Je kleiner, desto besser: Ideal ist, wenn jeder in genau einer Sache 20 bis 70 % vorn liegt (öfter gegen länger)
+create or replace function private.second_fit(a uuid, b uuid)
+returns numeric
+language sql stable security definer set search_path = ''
+as $$
+  with x as (select greatest(s.units, 1)::numeric as u, greatest(s.minutes, 20)::numeric as m from private.span(a, now() - interval '28 days', now()) s),
+       y as (select greatest(s.units, 1)::numeric as u, greatest(s.minutes, 20)::numeric as m from private.span(b, now() - interval '28 days', now()) s)
+  select case when (x.u / y.u between 1.2 and 1.7 and y.m / x.m between 1.2 and 1.7) or (y.u / x.u between 1.2 and 1.7 and x.m / y.m between 1.2 and 1.7) then 0 else 1 end
+         + abs(ln(x.u / y.u)) + abs(ln(x.m / y.m)) from x, y
+$$;
+create or replace function private.second_start(a uuid, b uuid, frage integer, mitgebracht boolean)
+returns uuid
+language sql security definer set search_path = ''
+as $$
+  insert into public.seconds (user_a, user_b, question, invited, word_a, word_b, norm_a, norm_b)
+  values (a, b, mod(frage, 10), mitgebracht, private.word_goal(a), private.word_goal(b), private.norm_minutes(a), private.norm_minutes(b)) returning id
+$$;
+-- Woche vorbei: Der Umschlag öffnet sich nur, wenn beide ihr Wort gehalten und beide geantwortet haben
+create or replace function private.second_finish(pid uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare p public.seconds; a integer; b integer; auf boolean;
+begin
+  select * into p from public.seconds where id = pid and state = 'live' and ends_at <= now() for update;
+  if not found then return; end if;
+  select s.units into a from private.span(p.user_a, p.started_at, p.ends_at) s; select s.units into b from private.span(p.user_b, p.started_at, p.ends_at) s;
+  auf := a >= p.word_a and b >= p.word_b and p.answer_a is not null and p.answer_b is not null;
+  update public.seconds set state = 'done', kept_a = a >= p.word_a, kept_b = b >= p.word_b, opened_at = case when auf then now() end,
+    answer_a = case when auf then answer_a end, answer_b = case when auf then answer_b end where id = pid;
+end $$;
+
+create or replace function private.second_side(p public.seconds, uid uuid)
+returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('units', r.units, 'minutes', r.minutes, 'word', case when p.user_a = uid then p.word_a else p.word_b end,
+    'prozent', least(130, round(100.0 * r.minutes / case when p.user_a = uid then p.norm_a else p.norm_b end)),
+    'min7', w.minutes, 'units7', w.units, 'sealed', (case when p.user_a = uid then p.answer_a else p.answer_b end) is not null)
+    from private.span(uid, p.started_at, p.ends_at) r, private.span(uid, now() - interval '7 days', now()) w
+$$;
+
+create or replace function public.my_second()
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid()); an boolean; p public.seconds; l public.seconds; d public.seconds; o uuid; k uuid; alt text; frage integer; grund text;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  perform private.tidy();
+  perform pg_advisory_xact_lock(hashtext('cadence.second'));
+  select coalesce((select t.rival_on from public.takt_prefs t where t.user_id = me), true) into an;
+  perform private.second_finish(s.id) from public.seconds s where s.state = 'live' and s.ends_at <= now() and me in (s.user_a, s.user_b);
+  select * into p from public.seconds s where s.state = 'live' and me in (s.user_a, s.user_b) order by s.started_at desc limit 1;
+  if p.id is not null then
+    o := case when p.user_a = me then p.user_b else p.user_a end;
+    update public.seconds set seen_a = case when user_a = me then now() else seen_a end, seen_b = case when user_b = me then now() else seen_b end where id = p.id;
+    if not an or private.is_blocked(me, o) then
+      update public.seconds set state = 'gone', answer_a = null, answer_b = null where id = p.id; p := null;
+    -- 72 Stunden weder in der App noch im Training: Du bekommst einen neuen Zweiten, deine Antwort nimmst du mit
+    elsif not p.invited and greatest(case when p.user_a = o then p.seen_a else p.seen_b end, (select max(coalesce(h.ended_at, h.started_at)) from public.hours h where h.user_id = o)) < now() - interval '72 hours' then
+      alt := case when p.user_a = me then p.answer_a else p.answer_b end; frage := p.question;
+      update public.seconds set state = 'gone', answer_a = null, answer_b = null where id = p.id; p := null; grund := 'ersatz';
+    end if;
+  end if;
+  if p.id is null and an then
+    if not exists (select 1 from public.hours h where h.user_id = me and h.minutes >= 20 and h.started_at > now() - interval '14 days') then grund := 'erst_trainieren';
+    else
+      insert into public.second_queue (user_id) values (me) on conflict (user_id) do update set seen_at = now();
+      select q.user_id into k from public.second_queue q
+       where q.user_id <> me and q.seen_at > now() - interval '72 hours' and not private.is_blocked(q.user_id, me) and not private.are_friends(q.user_id, me)
+         and coalesce((select t.rival_on from public.takt_prefs t where t.user_id = q.user_id), true)
+         and (not coalesce((select t.rival_women from public.takt_prefs t where t.user_id = me), false) or private.is_woman(q.user_id))
+         and (not coalesce((select t.rival_women from public.takt_prefs t where t.user_id = q.user_id), false) or private.is_woman(me))
+         and exists (select 1 from public.hours h where h.user_id = q.user_id and h.minutes >= 20 and h.started_at > now() - interval '14 days')
+         and not exists (select 1 from public.seconds s where s.state = 'live' and q.user_id in (s.user_a, s.user_b))
+         and not exists (select 1 from public.seconds s where (s.banned or s.started_at > now() - interval '60 days') and least(s.user_a, s.user_b) = least(q.user_id, me) and greatest(s.user_a, s.user_b) = greatest(q.user_id, me))
+       order by private.second_fit(me, q.user_id), q.seen_at limit 1;
+      if k is null then grund := coalesce(grund, 'wartet');
+      else
+        o := private.second_start(me, k, coalesce(frage, extract(week from now())::int), false);
+        select * into p from public.seconds where id = o;
+        if alt is not null then update public.seconds set answer_a = alt where id = p.id returning * into p; end if;
+        delete from public.second_queue where user_id in (me, k);
+      end if;
+    end if;
+  end if;
+  if not an then delete from public.second_queue where user_id = me; end if;
+  if p.id is not null then select * into p from public.seconds where id = p.id; o := case when p.user_a = me then p.user_b else p.user_a end; end if;
+  -- letzte fertige Runde, bis sie weggelegt ist
+  select * into l from public.seconds s where s.state = 'done' and ((s.user_a = me and not s.ack_a) or (s.user_b = me and not s.ack_b)) and s.ends_at > now() - interval '14 days' order by s.ends_at desc limit 1;
+  return jsonb_build_object('an', an, 'grund', case when p.id is null then grund end, 'neu', grund = 'ersatz' and p.id is not null,
+    'jetzt', case when p.id is not null then jsonb_build_object('id', p.id, 'seit', p.started_at, 'bis', p.ends_at, 'frage', private.second_question(p.question), 'antwort', case when p.user_a = me then p.answer_a else p.answer_b end,
+      'ich', private.second_side(p, me), 'andere', private.second_side(p, o), 'laeuft', exists (select 1 from public.hours h where h.user_id = o and h.ended_at is null and h.started_at > now() - interval '4 hours'),
+      'name', case when p.invited then (select split_part(trim(x.name), ' ', 1) from public.profiles x where x.id = o) end) end,
+    'letzte', case when l.id is not null then jsonb_build_object('id', l.id, 'frage', private.second_question(l.question), 'gehalten', case when l.user_a = me then l.kept_a else l.kept_b end,
+      'offen', l.opened_at is not null and l.opened_at > now() - interval '7 days', 'ich', private.second_side(l, me),
+      'antwort', case when l.user_a = me then l.answer_a else l.answer_b end,
+      'andere_antwort', case when l.opened_at > now() - interval '7 days' then case when l.user_a = me then l.answer_b else l.answer_a end end,
+      'name', case when l.opened_at > now() - interval '7 days' then (select split_part(trim(x.name), ' ', 1) from public.profiles x where x.id = case when l.user_a = me then l.user_b else l.user_a end) end,
+      'gefragt', case when l.user_a = me then l.keep_a else l.keep_b end,
+      'peer', case when l.keep_a and l.keep_b then case when l.user_a = me then l.user_b else l.user_a end end) end);
+end $$;
+
+-- Versiegeln, ändern oder zurückziehen (leer = zurückziehen). Keine Adressen, Nummern oder Namen aus anderen Netzwerken.
+create or replace function public.seal_second(p_id uuid, p_text text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); x text := nullif(left(regexp_replace(trim(coalesce(p_text, '')), '[[:space:]]+', ' ', 'g'), 240), '');
+begin
+  if x ~* '(https?:|www\.|@|\.(de|com|net|org|me|io)\M|\d[\d /-]{5,}|insta|snap|telegram|whatsapp|tiktok)' then raise exception 'no contacts' using errcode = 'P0001'; end if;
+  update public.seconds set answer_a = case when user_a = me then x else answer_a end, answer_b = case when user_b = me then x else answer_b end
+   where id = p_id and me in (user_a, user_b) and (state = 'live' and ends_at > now() or (state = 'done' and x is null));
+  if not found then raise exception 'second gone' using errcode = 'P0002'; end if;
+end $$;
+
+-- In Kontakt bleiben: erst wenn beide wollen, werdet ihr Freund:innen
+create or replace function public.keep_second(p_id uuid)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); p public.seconds;
+begin
+  update public.seconds set keep_a = keep_a or user_a = me, keep_b = keep_b or user_b = me where id = p_id and me in (user_a, user_b) and opened_at > now() - interval '7 days' returning * into p;
+  if not found then raise exception 'second gone' using errcode = 'P0002'; end if;
+  if not (p.keep_a and p.keep_b) or private.is_blocked(p.user_a, p.user_b) then return false; end if;
+  update public.friendships set status = 'accepted' where least(requester_id, addressee_id) = least(p.user_a, p.user_b) and greatest(requester_id, addressee_id) = greatest(p.user_a, p.user_b);
+  if not found then insert into public.friendships (requester_id, addressee_id, status) values (p.user_a, p.user_b, 'accepted'); end if;
+  return true;
+end $$;
+
+create or replace function public.ack_second(p_id uuid)
+returns void
+language sql security definer set search_path = ''
+as $$ update public.seconds set ack_a = ack_a or user_a = (select auth.uid()), ack_b = ack_b or user_b = (select auth.uid()) where id = p_id and (select auth.uid()) in (user_a, user_b) and state = 'done' $$;
+
+-- Melden: Du erfährst nie, wer es war. Das Paar endet sofort und trifft sich nicht wieder.
+create or replace function public.report_second(p_id uuid, p_reason text default 'abuse')
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); p public.seconds; o uuid;
+begin
+  select * into p from public.seconds where id = p_id and me in (user_a, user_b); if not found then raise exception 'second gone' using errcode = 'P0002'; end if;
+  o := case when p.user_a = me then p.user_b else p.user_a end;
+  insert into public.reports (reporter_id, reported_id, reason, details) values (me, o, case when p_reason in ('fake', 'spam', 'abuse') then p_reason else 'abuse' end,
+    left('Stiller Zweiter: ' || coalesce(case when p.user_a = me then p.answer_b else p.answer_a end, ''), 500));
+  -- Bewusst kein Eintrag in der Blockierliste: Sie würde verraten, wer es war
+  update public.seconds set banned = true, state = case when state = 'live' then 'gone' else state end, answer_a = null, answer_b = null, opened_at = null, ack_a = true, ack_b = true where id = p_id;
+end $$;
+
+-- Jemanden mitbringen: Der Duell-Link macht euch zu Freund:innen und für 7 Tage zu Zweiten (alte Duell-Links funktionieren weiter)
+create or replace function public.accept_second(p_code text)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); v public.duel_invites;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  perform pg_advisory_xact_lock(hashtext('cadence.second'));
+  select * into v from public.duel_invites where code = lower(btrim(p_code)) for update;
+  if not found or private.is_blocked(v.inviter_id, me) then raise exception 'invite not found' using errcode = 'P0002'; end if;
+  if v.inviter_id = me then raise exception 'own invite' using errcode = 'P0001'; end if;
+  if v.redeemed_by is not null and v.redeemed_by <> me then raise exception 'invite already used' using errcode = 'P0001'; end if;
+  if v.expires_at < now() then raise exception 'invite expired' using errcode = 'P0001'; end if;
+  update public.friendships set status = 'accepted' where least(requester_id, addressee_id) = least(v.inviter_id, me) and greatest(requester_id, addressee_id) = greatest(v.inviter_id, me);
+  if not found then insert into public.friendships (requester_id, addressee_id, status) values (v.inviter_id, me, 'accepted'); end if;
+  if v.redeemed_by is null then
+    update public.seconds set state = 'gone', answer_a = null, answer_b = null where state = 'live' and (me in (user_a, user_b) or v.inviter_id in (user_a, user_b));
+    perform private.second_start(v.inviter_id, me, extract(week from now())::int, true);
+    delete from public.second_queue where user_id in (me, v.inviter_id);
+    update public.duel_invites set redeemed_by = me, redeemed_at = now() where code = v.code;
+  end if;
+  return true;
+end $$;
+
+create or replace function private.tidy()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  -- Vornamen von Gästen ohne Konto verschwinden 7 Tage nach dem Termin
+  update public.halves set guest_name = null, guest_key = null where guest_name is not null and starts_at < now() - interval '7 days';
+  -- Geöffnete Umschläge verschwinden nach 7 Tagen, liegen gebliebene Runden nach 30 Tagen samt Paarung
+  update public.seconds set answer_a = null, answer_b = null where opened_at < now() - interval '7 days' and (answer_a is not null or answer_b is not null);
+  update public.seconds set state = 'gone', answer_a = null, answer_b = null where state = 'live' and ends_at < now() - interval '14 days';
+  delete from public.second_queue where seen_at < now() - interval '7 days';
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['tidy()', 'second_question(integer)', 'word_goal(uuid)', 'span(uuid, timestamptz, timestamptz)', 'norm_minutes(uuid)', 'second_fit(uuid, uuid)', 'second_start(uuid, uuid, integer, boolean)', 'second_finish(uuid)', 'second_side(public.seconds, uuid)'] loop
+    execute format('revoke all on function private.%s from public, anon, authenticated', f);
+  end loop;
+end $$;
+revoke all on function public.my_second(), public.seal_second(uuid, text), public.keep_second(uuid), public.ack_second(uuid), public.report_second(uuid, text), public.accept_second(text) from public, anon;
+grant execute on function public.my_second(), public.seal_second(uuid, text), public.keep_second(uuid), public.ack_second(uuid), public.report_second(uuid, text), public.accept_second(text) to authenticated;
+
 notify pgrst, 'reload schema';
 commit;

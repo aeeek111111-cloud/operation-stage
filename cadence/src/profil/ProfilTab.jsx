@@ -86,7 +86,7 @@ export function ProfilTab({ Vorschau }) {
           </div>
         )}
         <p className="mt-1 flex items-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {profile.city || 'Ort fehlt'}</p>
-        <div className="mt-3"><SatzFuss /></div>
+        <div className="mt-3"><SatzFuss nurGetragen /></div>
       </div>
       <div className="mt-2 px-5"><Segmented value={view} onChange={setView} label="Profilbereich" options={[{ value: 'stunden', label: 'Stunden', icon: TrendingUp }, { value: 'ich', label: 'Einstellungen', icon: Settings }]} /></div>
       {view === 'stunden' ? <Einheiten /> : <MyProfileView onPreview={() => setSheet('vorschau')} onAccounts={() => setSheet('konten')} />}

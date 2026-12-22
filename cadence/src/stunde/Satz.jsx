@@ -1,7 +1,6 @@
 /* Der wahre Satz: fertig formuliert vom Server, nur aus belegten Stunden. Tragen oder wegwerfen, umschreiben geht nicht. */
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { EASE, WD, sportOf, timeStr } from '../core/basis.jsx';
+import { WD, sportOf, timeStr } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
 import { Press, Sheet, useApp } from '../ui/kit.jsx';
 import { STUFEN } from './stunden.ts';
@@ -19,40 +18,25 @@ export function StundenZeile({ h, stufe }) {
   );
 }
 
-function BelegSheet({ satz, onClose }) {
-  const { data } = useApp(); const ids = new Set((satz && satz.hours) || []); const list = (data.stunden || []).filter((h) => ids.has(h.id));
-  return (
-    <Sheet open={!!satz} onClose={onClose} title="Woher der Satz kommt" subtitle="Diese Einheiten belegen ihn" size="auto">
-      <div className="px-5 pb-3">
-        <p className="serif text-f28 leading-[1.1]">{satz && satz.body}</p>
-        <div className="mt-4">{list.map((h) => <StundenZeile key={h.id} h={h} />)}{!list.length && <p className="text-f14 text-grau">Die Einheiten sind älter als vier Monate.</p>}</div>
-      </div>
-    </Sheet>
-  );
-}
-
-/** Eingraviert im Fuß des Metronoms */
-export function SatzFuss() {
-  const { stunden } = useApp(); const [auf, setAuf] = useState(null); const s = stunden.satz && stunden.satz.getragen; if (!s) return null;
+/** Eingraviert im Fuß des Metronoms. Ein neuer Satz wartet hier, bis du ihn trägst oder wegwirfst. */
+export function SatzFuss({ nurGetragen = false }) {
+  const { stunden, data } = useApp(); const [auf, setAuf] = useState(false); const satz = stunden.satz || {}; const neu = nurGetragen ? null : satz.neu; const s = neu || satz.getragen; const [halt, setHalt] = useState(null); const zeig = s || halt;
+  if (!zeig) return null; const ids = new Set(zeig.hours || []); const list = (data.stunden || []).filter((h) => ids.has(h.id));
+  const waehle = (tragen) => { (tragen ? fx.sync : fx.tick)(); setHalt(zeig); setAuf(false); stunden.waehleSatz(zeig.id, tragen); setTimeout(() => setHalt(null), 500); };
   return (
     <>
-      <button type="button" onClick={() => setAuf(s)} aria-label={`Dein wahrer Satz: ${s.body} Belege ansehen`} className="tap serif mx-auto block max-w-[320px] px-4 pb-3 text-center text-f16 leading-snug text-gold">{s.body}</button>
-      <BelegSheet satz={auf} onClose={() => setAuf(null)} />
+      {s && <button type="button" onClick={() => setAuf(true)} aria-label={`Dein wahrer Satz: ${s.body} ${neu ? 'Tragen oder wegwerfen' : 'Belege ansehen'}`} className="tap mx-auto block max-w-[330px] px-4 pb-3 text-center">
+        {neu && <span className="mb-1 inline-flex h-[24px] items-center rounded-full bg-champagner px-2.5 text-f12 font-semibold text-gold">Dein wahrer Satz ist da</span>}
+        <span className="serif block text-f16 leading-snug text-gold">{s.body}</span>
+      </button>}
+      <Sheet open={auf} onClose={() => setAuf(false)} title="Dein wahrer Satz" subtitle={neu ? 'Tragen oder wegwerfen. Umschreiben geht nicht.' : 'Diese Einheiten belegen ihn'} size="auto"
+        footer={neu ? <div className="grid grid-cols-2 gap-2 px-5 pt-2"><Press onClick={() => waehle(true)} className="ink h-[52px] rounded-full text-f16 font-semibold">Tragen</Press><Press onClick={() => waehle(false)} className="soft h-[52px] rounded-full text-f16 font-semibold">Wegwerfen</Press></div> : undefined}>
+        <div className="px-5 pb-3">
+          <p className="serif text-f28 leading-[1.1]">{zeig.body}</p>
+          <p className="mt-5 text-f12 text-grau">Belegt durch</p>
+          <div>{list.map((h) => <StundenZeile key={h.id} h={h} />)}{!list.length && <p className="mt-1 text-f14 text-grau">Einheiten, die älter als vier Monate sind.</p>}</div>
+        </div>
+      </Sheet>
     </>
-  );
-}
-
-export function SatzKarte() {
-  const { stunden } = useApp(); const [auf, setAuf] = useState(null); const s = stunden.satz && stunden.satz.neu; if (!s) return null;
-  return (
-    <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }} className="card rim mx-5 mt-5 rounded-[26px] p-5" aria-label="Dein wahrer Satz">
-      <p className="text-f12 text-grau">Dein wahrer Satz</p>
-      <button type="button" onClick={() => setAuf(s)} className="tap mt-1.5 block w-full text-left"><span className="serif block text-f28 leading-[1.08]">{s.body}</span><span className="mt-2 block text-f12 text-grau">Tippen zeigt, welche Einheiten ihn belegen.</span></button>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Press onClick={() => { fx.sync(); stunden.waehleSatz(s.id, true); }} className="ink h-[48px] rounded-full text-f16 font-semibold">Tragen</Press>
-        <Press onClick={() => { fx.tick(); stunden.waehleSatz(s.id, false); }} className="soft h-[48px] rounded-full text-f16 font-semibold">Wegwerfen</Press>
-      </div>
-      <BelegSheet satz={auf} onClose={() => setAuf(null)} />
-    </motion.section>
   );
 }

@@ -825,49 +825,6 @@ class CloudBackend extends DataService {
     if (error) throw this._err(error);
     return Array.isArray(data) && data[0] ? data[0] : null;
   }
-  async redeemDuel(code) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('redeem_duel_invite', { p_code: code });
-    if (error) { const x = this._err(error); x.reason = String(error.message || ''); throw x; }
-    return typeof data === 'string' ? data : null;
-  }
-  async listPacts(uid) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('pacts').select('*').or(`creator_id.eq.${uid},opponent_id.eq.${uid}`).neq('status', 'declined').order('created_at', { ascending: false }).limit(30);
-    if (error) throw this._err(error);
-    return (data || []).map(pactFromRow).filter(Boolean);
-  }
-  async createPact(uid, f) {
-    const sb = await this.client();
-    const days = clamp(Math.round(num0(f.days)) || 7, 1, 30);
-    const { error } = await sb.from('pacts').insert({
-      creator_id: uid, opponent_id: f.opp, title: String(f.title || '').slice(0, 80) || 'Pact', target_type: ['sessions', 'km', 'steps'].includes(f.type) ? f.type : 'sessions',
-      target_value: clamp(num0(f.target), 1, 1000000), stake: String(f.stake || '').slice(0, 80) || 'Verlierer zahlt Kaffee', ends_at: new Date(Date.now() + days * 86400000).toISOString(),
-      ...(f.pub ? { is_public: true } : {}),
-    });
-    if (error) throw this._err(error);
-    return true;
-  }
-  async setPactStatus(id, status) {
-    const sb = await this.client();
-    const { error } = await sb.from('pacts').update({ status }).eq('id', id);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async deletePact(id) {
-    const sb = await this.client();
-    const { error } = await sb.from('pacts').delete().eq('id', id);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async pactProgress(pid) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('pact_progress', { pid });
-    if (error) throw this._err(error);
-    const out = {};
-    (Array.isArray(data) ? data : []).forEach((x) => { if (x && typeof x.user_id === 'string') out[x.user_id] = { sessions: Number(x.sessions) || 0, km: Number(x.km) || 0, steps: Number(x.steps) || 0 }; });
-    return out;
-  }
   /* ── Sport-Hub: Clubs (RLS: öffentliche, eigene, mit Mitgliedschaft), Beitritte und Anfragen ── */
   async listClubs() {
     const sb = await this.client();
@@ -968,14 +925,4 @@ export const goalStr = (g) => (g.type === 'km' ? `${g.value} km pro Woche` : `${
    18 · APPLE-ÖKOSYSTEM: Kalender (.ics), Karten, Event-Pass (Wallet-Stil), Live Activity
    ──────────────────────────────────────────────────────────────────────────── */
 export const checkCode = (id) => { const h = hashStr(`cadence:${id}`).toString(36).toUpperCase().padStart(7, '0'); return `${h.slice(0, 3)}-${h.slice(3, 7)}`; };
-export const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Matcha', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];
-const pactFromRow = (r) => {
-  if (!r || typeof r.id !== 'string' || typeof r.creator_id !== 'string' || typeof r.opponent_id !== 'string') return null;
-  const ends = Date.parse(r.ends_at); const starts = Date.parse(r.starts_at);
-  if (!Number.isFinite(ends)) return null;
-  return {
-    id: r.id, creator: r.creator_id, opponent: r.opponent_id, title: String(r.title || '').slice(0, 80), type: ['sessions', 'km', 'steps'].includes(r.target_type) ? r.target_type : 'sessions',
-    target: Math.max(0, Number(r.target_value) || 0), stake: String(r.stake || '').slice(0, 80), status: ['pending', 'active', 'completed', 'declined'].includes(r.status) ? r.status : 'pending',
-    starts: Number.isFinite(starts) ? starts : Date.now(), ends, pub: r.is_public === true,
-  };
-};
+const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Matcha', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];

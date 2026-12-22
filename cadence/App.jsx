@@ -31,16 +31,18 @@ import { ProfilTab } from './src/profil/ProfilTab.jsx';
 import { taktSignal } from './src/takt/Metronom.tsx';
 import { useStunden } from './src/stunde/useStunden.js';
 import { useHaelften } from './src/haelfte/useHaelften.js';
+import { useZweiter } from './src/zweiter/useZweiter.js';
+import { EinladungSheet } from './src/zweiter/Zweiter.jsx';
 import { HaelfteSeite } from './src/haelfte/HaelfteSeite.jsx';
 import { linkCode } from './src/haelfte/haelfte.ts';
 import { readLive } from './src/training/liveStore.ts';
-import { sealWax } from './src/ui/momente.ts';
+
 import {
   House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, MapPin, LocateFixed, Clock, CalendarDays, CalendarPlus, 
   Activity, Heart, Send, Footprints, Dumbbell, Bike, Mountain, Trophy, Zap, Sparkles, Route, Search, Lock, Medal, Target, Coffee, 
   Leaf, Eye, EyeOff, SlidersHorizontal, Map as MapIcon, List, Ticket, ArrowLeftRight, RotateCcw, Camera, Trash2, Mail, ArrowRight, 
   Loader2, Info, Navigation, Minus, Hourglass, CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, 
-  QrCode, Flag, Ban, AtSign, UserCheck, Euro, Play, Hexagon, Signature, Gift, Swords,
+  QrCode, Flag, Ban, AtSign, UserCheck, Euro, Play, Hexagon, Gift, Swords,
 } from 'lucide-react';
 import {
   APP_NAME, CLOUD, IS_NATIVE, esc, safeUrl, EASE, spring, SPORTS, SPORT_KEYS, raceIn, DEFAULT_CENTER, WD, WDL, MON, clamp, de, int, 
@@ -52,7 +54,7 @@ import { capPlugin, SoundEngine, Haptics, fx } from './src/core/fx.js';
 import { SANDBOXED, Geo } from './src/core/geo.js';
 import {
   P, PROMPTS, isDatingQ, POOL, PEERS, byId, CLUB_CATS, CLUB_SEED, clubStr, SPORT_IMG, EMPTY_DATA, USERNAME_RE, msgFromRow, 
-  applyMessage, ds, goalStr, checkCode, PACT_STAKES,
+  applyMessage, ds, goalStr, checkCode,
 } from './src/core/backend.js';
 import {
   C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, IconBtn, SectionTitle, 
@@ -65,6 +67,7 @@ import {
   cleanUsername, AppleLogo, ModePicker, CityField, SportPace, PromptEditor, UsernameField, QR, shareProfile, AddPass, LegalSheet, 
   uploadProfilePhoto, photoErr, SettingRow,
 } from './src/profil/Einstellungen.jsx';
+
 
 /** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
 const REQUIRE_INVITE_CODE = true;
@@ -285,7 +288,6 @@ function sessionIdeas(me, p, taken = []) {
   const free = (s) => !taken.some((x) => Math.abs(x.start - s.start) < 2 * 3600000);
   return ideas.filter(free).slice(0, 3);
 }
-const EMPTY_LIST = [];
 const faceSrc = (id) => (P[id] ? P[id] : null);
 /** Doppel-Slider für Bereiche (z. B. Pace von–bis) */
 function RangeSlider({ lo, hi, min, max, step = 5, onChange, label, fmt = (v) => v }) {
@@ -419,7 +421,7 @@ const TABS = [
 const TAB_IDS = TABS.map((t) => t.id);
 /** Mini-Leiste: exakt 4 Tabs + separate runde Chat-Bubble (10 px Abstand).
     Finger über die Leiste ziehen: die Glas-Kapsel folgt wie flüssiges Quecksilber, Loslassen wechselt den Tab. */
-function TabBar({ tab, onTab, unread, onChat, pactWait = false }) {
+function TabBar({ tab, onTab, unread, onChat }) {
   const i = Math.max(0, TABS.findIndex((t) => t.id === tab));
   const nav = useRef(null); const scrub = useRef(null);
   const frac = (x) => { const r = nav.current.getBoundingClientRect(); return clamp(((x - r.left - 5) / Math.max(1, r.width - 10)) * TABS.length - 0.5, -0.25, TABS.length - 0.75); };
@@ -454,7 +456,7 @@ function TabBar({ tab, onTab, unread, onChat, pactWait = false }) {
           );
         })}
       </nav>
-      <ChatOrb5D onOpen={onChat} pact={pactWait} label={unread ? `Nachrichten, ${unread} ungelesen` : pactWait ? 'Nachrichten, ein Pact wartet' : 'Nachrichten'}
+      <ChatOrb5D onOpen={onChat} label={unread ? `Nachrichten, ${unread} ungelesen` : 'Nachrichten'}
         className="glass-nav rim pointer-events-auto relative flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-obsidian">
         <ChatGlyph size={26} />
         <AnimatePresence>
@@ -2203,7 +2205,7 @@ function EventListRow({ ev, onOpen }) {
 const mapIntent = { filter: null };
 function CommunityTab({ active }) {
   const { profile, data, events: userEvents, saveUserEvent, joinEvent, openEvent, notify, origin, setOrigin, home, uid, setData, openFriends, friendReqs, refreshEvents, hub, openLive } = useApp();
-  const [view, setView] = useState(() => (mapIntent.filter ? 'map' : 'list')); // Community zuerst: Clubs, Pact-Tipps, Sessions
+  const [view, setView] = useState(() => (mapIntent.filter ? 'map' : 'list')); // Liste zuerst: Clubs, Events, Sessions
   const [filter, setFilter] = useState(() => { const f = mapIntent.filter; mapIntent.filter = null; return f || 'all'; });
   useEffect(() => {
     const on = () => { if (mapIntent.filter) { setFilter(mapIntent.filter); mapIntent.filter = null; setView('map'); } };
@@ -2522,7 +2524,7 @@ function ProposalCard({ m, partner, onAccept }) {
 }
 
 /* ── 5D-Brücken: echte App-Daten → Glas-Komponenten ── */
-function ChatView({ id, bodyRef, pact = false }) {
+function ChatView({ id, bodyRef }) {
   const { data, profile, acceptProposal, typing, openPass, sessions } = useApp();
   const p = byId(id);
   const msgs = data.chats[id] || [];
@@ -2544,7 +2546,7 @@ function ChatView({ id, bodyRef, pact = false }) {
         <p className="mt-2 flex items-center gap-1.5 text-f16 font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}</p>
         <p className="text-f12 text-grau">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
       </div>
-      {!msgs.length && <ActionFirst id={id} p={p} autoPact={pact} />}
+      {!msgs.length && <ActionFirst id={id} p={p} />}
       {msgs.map((m, i) => {
         const dk = new Date(m.ts).toDateString();
         const sep = dk !== lastDay; lastDay = dk;
@@ -2590,7 +2592,6 @@ function ChatView({ id, bodyRef, pact = false }) {
 
 /* Action-First: leere Match-Chats starten mit einem Plan statt mit „Hey, wie geht's?" */
 const DRINKS = { coffee: { label: 'Coffee', de: 'Kaffee' }, matcha: { label: 'Matcha', de: 'Matcha' } };
-const drinkOf = (t) => { const x = String(t || ''); return /matcha/i.test(x) ? 'matcha' : /kaffee|coffee/i.test(x) ? 'coffee' : /smoothie/i.test(x) ? 'smoothie' : /frühstück|croissant/i.test(x) ? 'breakfast' : /route/i.test(x) ? 'route' : null; };
 const FILL = {
   coffee: { title: 'Kaffee', sub: 'Frisch gebrüht' },
   matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F1EEE7', bot: '#5E7158', foam: '#F1EEE7', straw: '#5E7158', ice: true },
@@ -2611,11 +2612,9 @@ function DrinkToggle({ value, onChange, text = '', className = '' }) {
     </span>
   );
 }
-function ActionFirst({ id, p, autoPact = false }) {
+function ActionFirst({ id, p }) {
   const { sendText, proposeSession } = useApp();
-  const [pact, setPact] = useState(false);
   const [drink, setDrink] = useState('coffee');
-  useEffect(() => { if (autoPact) setPact(true); }, [autoPact]);
   const last = useRef(0);
   const once = (kind, fn) => () => { if (Date.now() - last.current < 800) return; last.current = Date.now(); Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind, drink }); fn(); };
   const name = firstName(p.name) || 'du';
@@ -2632,8 +2631,7 @@ function ActionFirst({ id, p, autoPact = false }) {
           </Press>
           <DrinkToggle value={drink} onChange={setDrink} text="Für den Sunday Run" />
         </div>
-        {[[Sparkles, '7-Tage-Duo-Pact starten', '7 Tage gemeinsam durchziehen', once('duo_pact', () => setPact(true))],
-          [Swords, 'Revier-Duell herausfordern', 'Wer holt diese Woche mehr Zonen?', once('revier_duel', () => sendText(id, duelText(name)))]].map(([I, t, sub, fn]) => (
+        {[[Swords, 'Revier-Duell herausfordern', 'Wer holt diese Woche mehr Zonen?', once('revier_duel', () => sendText(id, duelText(name)))]].map(([I, t, sub, fn]) => (
           <Press key={t} scale={0.97} onClick={fn} className="card flex items-center gap-3 rounded-[22px] p-3.5 text-left">
             <span className={row}><I size={18} /></span>
             <span className="min-w-0 flex-1"><span className="block text-f14 font-semibold leading-snug">{t}</span><span className="block truncate text-f12 text-grau">{sub}</span></span>
@@ -2641,12 +2639,11 @@ function ActionFirst({ id, p, autoPact = false }) {
           </Press>
         ))}
       </div>
-      <PactSheet open={pact} onClose={() => setPact(false)} vs={p} />
     </div>
   );
 }
 
-/* ── Signature-Szenen: Pact besiegelt · Türsteher · Kaffee/Matcha-Füllung (tap to dismiss, reduced motion) ── */
+/* ── Signature-Szenen: Türsteher · Kaffee/Matcha-Füllung (tap to dismiss, reduced motion) ── */
 const Scenes = (() => { const l = new Set(); return { play: (x) => l.forEach((f) => f(x)), on: (f) => { l.add(f); return () => { l.delete(f); }; } }; })();
 let sceneSeq = 0;
 function DrinkFill({ kind = 'coffee', size = 44 }) {
@@ -2786,9 +2783,9 @@ function SceneHost() {
     if (!sc) return undefined;
     const gate = sc.type === 'gate';
     const hz = setTimeout(() => {
-      if (gate) { if (sc.ok) Haptics.success(); else Haptics.error(); } else if (sc.type === 'seal') Haptics.impact(); else Haptics.tap();
-    }, reduce || sc.type === 'drink' ? 0 : gate ? (sc.ok ? 700 : 250) : sc.type === 'seal' ? 380 : 520);
-    const dur = sc.type === 'drink' ? 1900 : sc.type === 'seal' ? 1950 : gate ? (sc.ok ? 1700 : 0) : 1850; // abgewiesen: bleibt stehen (CTA)
+      if (gate) { if (sc.ok) Haptics.success(); else Haptics.error(); } else Haptics.tap();
+    }, reduce || sc.type === 'drink' ? 0 : sc.ok ? 700 : 250);
+    const dur = sc.type === 'drink' ? 1900 : gate ? (sc.ok ? 1700 : 0) : 1850; // abgewiesen: bleibt stehen (CTA)
     const t = dur ? setTimeout(() => setSc(null), dur) : 0;
     return () => { clearTimeout(hz); clearTimeout(t); };
   }, [sc, reduce]);
@@ -2805,25 +2802,6 @@ function SceneHost() {
             <DrinkFill kind={sc.kind} size={42} />
             <span className="min-w-0"><span className="block text-f16 font-semibold">{(FILL[sc.kind] || FILL.coffee).title}</span><span className="block max-w-[210px] truncate text-f12 text-grau">{sc.text || (FILL[sc.kind] || FILL.coffee).sub}</span></span>
           </button>
-        </motion.div>
-      )}
-      {sc && sc.type === 'seal' && (
-        <motion.div key={sc.k} role="status" aria-live="polite" onClick={close} className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center px-8 text-center" style={glass}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
-          <div className="relative h-[132px] w-[132px]">
-            <motion.span aria-hidden className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(241,238,231,.6), rgba(223,217,205,0) 70%)' }}
-              initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1.5, opacity: 0.75 }} transition={{ delay: d(0.35), duration: d(0.9), ease: EASE }} />
-            <motion.span className="absolute inset-[10px] flex items-center justify-center rounded-full bg-papier shadow-[0_24px_44px_-20px_rgba(22,22,24,.45),inset_0_0_0_1px_rgba(255,255,255,.9)]"
-              initial={reduce ? false : { scale: 1.6, opacity: 0, rotate: -16 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 26, delay: 0.12 }}>
-              <svg width="112" height="112" viewBox="0 0 112 112" className="absolute inset-0" aria-hidden="true">
-                <motion.circle cx="56" cy="56" r="49" stroke="#F1EEE7" strokeWidth="2.2" fill="none" transform="rotate(-90 56 56)" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ delay: d(0.3), duration: d(0.7), ease: EASE }} />
-              </svg>
-              <Signature size={36} className="text-salbei" />
-            </motion.span>
-          </div>
-          <motion.p className="serif mt-7 text-f40 leading-none" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.5), duration: 0.6, ease: EASE }}>Pact besiegelt</motion.p>
-          <motion.p className="mt-2.5 text-f16 text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.65) }}>{sc.sub}</motion.p>
-          {sc.who && <motion.p className="mt-1 text-f12 text-grau" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.75) }}>Startet, sobald {sc.who} gegenzeichnet</motion.p>}
         </motion.div>
       )}
       {sc && sc.type === 'gate' && (
@@ -2900,7 +2878,7 @@ function Composer({ id, initialTray = false, draft = '' }) {
   );
 }
 
-function MessagesSheet({ open, chatId, propose = false, pact = false, draft = '', onClose, onChat }) {
+function MessagesSheet({ open, chatId, propose = false, draft = '', onClose, onChat }) {
   const { data, profile, setTab, markRead, openFriends, openUserActions, friendReqs } = useApp();
   const body = useRef(null);
   const ids = useMemo(() => chatIds(data).sort((a, b) => {
@@ -2939,7 +2917,7 @@ function MessagesSheet({ open, chatId, propose = false, pact = false, draft = ''
       <AnimatePresence mode="popLayout" initial={false}>
         {p ? (
           <motion.div key={`c-${id}`} initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
-            <ChatView id={id} bodyRef={body} pact={pact} />
+            <ChatView id={id} bodyRef={body} />
           </motion.div>
         ) : (
           <motion.div key="list" initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
@@ -3227,7 +3205,7 @@ function MatchOverlay({ p, onAction, onClose }) {
               </Press>
               <DrinkToggle value={drink} onChange={setDrink} text="Für den Sunday Run" />
             </div>
-            {[[Sparkles, '7-Tage-Duo-Pact starten', 'duo_pact'], [Swords, 'Revier-Duell herausfordern', 'revier_duel']].map(([I, t, k]) => (
+            {[[Swords, 'Revier-Duell herausfordern', 'revier_duel']].map(([I, t, k]) => (
               <Press key={k} scale={0.97} onClick={() => onAction(k)} className="card flex items-center gap-3 rounded-[22px] p-3 text-left">
                 <span className={icon}><I size={18} /></span>
                 <span className="min-w-0 flex-1 truncate text-f14 font-semibold">{t}</span>
@@ -3644,217 +3622,7 @@ function UnlockCard({ className = '' }) {
     </section>
   );
 }
-
-/* Hold-to-Sign: Tinte füllt den Button per clip-path, Unterschrift zeichnet sich per stroke-dashoffset */
-function HoldToSign({ label, onSign, disabled = false, className = '' }) {
-  const ref = useRef(null); const t = useRef(0); const [busy, setBusy] = useState(false);
-  useEffect(() => () => clearTimeout(t.current), []);
-  const fire = async () => {
-    const el = ref.current; if (!el) return;
-    el.classList.remove('holding'); el.classList.add('signed'); Haptics.success(); setBusy(true); sealWax(el);
-    try { await onSign(); setTimeout(() => { if (ref.current) ref.current.classList.remove('signed'); }, 1200); } catch { if (ref.current) ref.current.classList.remove('signed'); } finally { if (ref.current) setBusy(false); }
-  };
-  const down = (e) => {
-    if (disabled || busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const el = ref.current; if (!el) return;
-    Haptics.tap(); el.classList.add('holding'); clearTimeout(t.current);
-    t.current = setTimeout(() => { t.current = 0; fire(); }, 1000);
-  };
-  const up = () => { if (!t.current) return; clearTimeout(t.current); t.current = 0; if (ref.current) ref.current.classList.remove('holding'); };
-  return (
-    <button ref={ref} type="button" disabled={disabled || busy} aria-label={`${label} – gedrückt halten`}
-      onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
-      onClick={(e) => { if (e.detail === 0 && !disabled && !busy) fire(); }}
-      className={`sign relative flex h-[56px] w-full select-none items-center justify-center overflow-hidden rounded-full bg-[rgba(22,22,24,.07)] text-f16 font-semibold text-obsidian disabled:opacity-50 ${className}`}>
-      <span className="flex items-center gap-2"><Signature size={18} /> {label}</span>
-      <svg className="sign-ring" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11.5" fill="none" stroke="rgba(241,238,231,.32)" strokeWidth="2.5" /><circle className="r" pathLength="1" cx="15" cy="15" r="11.5" fill="none" stroke="#F1EEE7" strokeWidth="2.5" strokeLinecap="round" transform="rotate(-90 15 15)" /></svg>
-      <span className="sign-ink absolute inset-0 flex items-center justify-center gap-2 bg-obsidian text-white" aria-hidden="true">
-        {busy ? <Loader2 size={18} className="spin" /> : <Signature size={18} />} {label}
-        <svg className="pointer-events-none absolute bottom-[9px] left-1/2 h-[10px] w-[120px] -translate-x-1/2" viewBox="0 0 120 10" fill="none"><path className="sign-path" pathLength="1" d="M2 7c10-8 16 4 24-1s10-5 16 0 12 2 18-2 10 4 18 1 14-4 22-1 10 2 18-1" stroke="rgba(255,255,255,.75)" strokeWidth="1.4" strokeLinecap="round" /></svg>
-      </span>
-    </button>
-  );
-}
-
-/* Pacts: verbindliche 1v1-Wetten unter Freund:innen (Supabase, RLS + Status-Trigger) */
-const PACT_TYPES = [{ value: 'sessions', label: 'Sessions' }, { value: 'km', label: 'Kilometer' }, { value: 'steps', label: 'Schritte' }];
-const PACT_PRESETS = { sessions: [2, 3, 4, 5], km: [10, 20, 30, 50], steps: [50000, 70000, 100000] };
-const DUEL_LINK = 'link';
-const pactVal = (type, v) => (type === 'km' ? `${de(num0(v))} km` : type === 'steps' ? `${Math.round(num0(v)).toLocaleString('de-DE')} Schritte` : `${Math.round(num0(v))} ${Math.round(num0(v)) === 1 ? 'Session' : 'Sessions'}`);
-function usePacts({ uid, active, notify }) {
-  const [list, setList] = useState([]); const [prog, setProg] = useState({});
-  const who = useRef(uid); who.current = uid; const busy = useRef(false); const cb = useRef(notify); cb.current = notify;
-  const refresh = useCallback(async () => {
-    if (!CLOUD || !uid || !active || busy.current) return;
-    busy.current = true;
-    try {
-      let l = await ds.listPacts(uid).catch(() => null); if (!l || who.current !== uid) return;
-      const due = l.filter((p) => p.status === 'active' && p.ends <= Date.now());
-      if (due.length) { await Promise.all(due.map((p) => ds.setPactStatus(p.id, 'completed').catch(() => null))); l = l.map((p) => (due.includes(p) ? { ...p, status: 'completed' } : p)); }
-      setList(l);
-      const need = l.filter((p) => p.status === 'active' || (p.status === 'completed' && Date.now() - p.ends < 7 * 86400000)).slice(0, 6);
-      const res = await Promise.all(need.map((p) => ds.pactProgress(p.id).then((v) => [p.id, v]).catch(() => null)));
-      if (who.current === uid) setProg(Object.fromEntries(res.filter(Boolean)));
-    } finally { busy.current = false; }
-  }, [uid, active]);
-  useEffect(() => { setList([]); setProg({}); }, [uid]);
-  useEffect(() => {
-    if (!CLOUD || !uid || !active) return undefined;
-    refresh();
-    const iv = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 120000);
-    const onVis = () => { if (document.visibilityState === 'visible') refresh(); };
-    document.addEventListener('visibilitychange', onVis);
-    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
-  }, [uid, active, refresh]);
-  const act = useCallback(async (fn, ok) => {
-    try { await fn(); if (ok) cb.current(ok, CircleCheck); } catch (e) { cb.current(e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Das hat gerade nicht geklappt', Info); throw e; } finally { refresh(); }
-  }, [refresh]);
-  const create = useCallback((f) => act(() => ds.createPact(uid, f), 'Pact unterschrieben · wartet auf Gegenzeichnung')
-    .then(() => Analytics.track(EV.PACT_CREATED, { type: String(f.type || 'sessions'), days: num0(f.days), via: 'friend' })), [act, uid]);
-  const accept = useCallback((id) => act(() => ds.setPactStatus(id, 'active'), 'Pact gilt – ab jetzt zählt jede Einheit').then(() => Analytics.track(EV.PACT_ACCEPTED)), [act]);
-  const decline = useCallback((id) => act(() => ds.setPactStatus(id, 'declined'), 'Pact abgelehnt').then(() => Analytics.track(EV.PACT_DECLINED)), [act]);
-  const remove = useCallback((id) => {
-    setList((l) => (Array.isArray(l) ? l.filter((p) => p && p.id !== id) : l)); // sofort raus, refresh() korrigiert bei Fehler
-    return act(() => ds.deletePact(id), 'Pact zurückgezogen');
-  }, [act]);
-  return useMemo(() => ({ list, prog, refresh, create, accept, decline, remove }), [list, prog, refresh, create, accept, decline, remove]);
-}
-function PactSheet({ open, onClose, vs = null, hero = null }) {
-  const { pacts, friendIds, peersVer, sendText } = useApp();
-  const [opp, setOpp] = useState(null); const [type, setType] = useState('sessions'); const [target, setTarget] = useState(3);
-  const [days, setDays] = useState(7); const [stake, setStake] = useState(PACT_STAKES[0]); const [own, setOwn] = useState('');
-  const { notify } = useApp();
-  const [invite, setInvite] = useState(null); const [pub, setPub] = useState(false);
-  const friends = useMemo(() => friendIds.map((id) => byId(id)).filter(Boolean), [friendIds, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
-  const vsId = vs && vs.id ? vs.id : null; const vsName = vs ? firstName(vs.name) || vs.name || '' : '';
-  const vsFriend = !!vsId && friendIds.includes(vsId);
-  useEffect(() => { if (open) { setInvite(null); setPub(false); setOpp((o) => vsId || o || (friends[0] && friends[0].id) || DUEL_LINK); } }, [open, friends, vsId]);
-  const st = (own.trim() || stake).slice(0, 80);
-  const title = `${pactVal(type, target)} in ${days} Tagen`;
-  const sign = async () => {
-    if (!opp || !(target > 0)) throw new Error('form');
-    if (vsId && opp === vsId && !vsFriend) {
-      // Match ist (noch) keine Freundschaft: Pact-Challenge direkt in den Chat – Annahme macht euch zu Freund:innen und startet den Pact
-      let code = null;
-      try { code = await ds.createDuelInvite({ type, target, days, stake: st, title }); } catch (e) { notify(e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Pact konnte nicht gesendet werden', Info); throw e; }
-      if (!code) { notify('Pact konnte nicht gesendet werden', Info); throw new Error('invite'); }
-      Analytics.track(EV.DUEL_LINK_CREATED, { type, days });
-      sendText(vsId, `Pact-Challenge: ${title} · Einsatz: ${st}. Nimmst du an? ${appUrl()}?duel=${code}`);
-      Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: vsName });
-      onClose(); return;
-    }
-    if (opp === DUEL_LINK) {
-      let code = null;
-      try { code = await ds.createDuelInvite({ type, target, days, stake: st, title }); } catch (e) { notify(e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Duell-Link konnte nicht erstellt werden', Info); throw e; }
-      if (!code) { notify('Duell-Link konnte nicht erstellt werden', Info); throw new Error('invite'); }
-      Analytics.track(EV.DUEL_LINK_CREATED, { type, days });
-      setInvite({ url: `${appUrl()}?duel=${code}`, text: `Ich fordere dich heraus: ${title} · Einsatz: ${st}. Nimmst du an?` });
-      return;
-    }
-    await pacts.create({ opp, type, target, days, stake: st, title, pub });
-    Scenes.play({ type: 'seal', sub: `${days} Tage laufen`, who: firstName((byId(opp) || {}).name) });
-    { const k = drinkOf(st); if (k) setTimeout(() => notify(`Einsatz: ${st}`, k === 'route' ? Route : Coffee), 2100); }
-    onClose();
-  };
-  const shareInvite = async () => {
-    if (!invite) return;
-    if (navigator.share) {
-      try { await navigator.share({ title: APP_NAME, text: invite.text, url: invite.url }); Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'duel' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-    }
-    notify((await copyText(`${invite.text} ${invite.url}`)) ? 'Duell-Link kopiert' : invite.url, Copy);
-  };
-  return (
-    <Sheet open={open} onClose={onClose} size="auto" title="Neuer Pact" subtitle="Verbindlich · 1 gegen 1 · nur echte Trainings zählen">
-      <div className="px-5">
-        {!invite && hero}
-        {invite ? (
-          <div className="pb-2" data-duel-ready="1">
-            <div className="rounded-[22px] bg-sand p-4">
-              <p className="flex items-center gap-2 text-f16 font-semibold"><Swords size={16} /> Duell-Link bereit</p>
-              <p className="mt-1 text-f14 leading-snug text-graphit">{title} · {st}</p>
-              <p className="mt-2 break-all rounded-[14px] bg-white px-3 py-2 text-f12 text-grau">{invite.url}</p>
-            </div>
-            <p className="mt-3 text-f12 leading-snug text-grau">Gilt 7 Tage und nur für eine Person. Wer annimmt, wird automatisch deine Freund:in – der Pact startet sofort.</p>
-            <Press onClick={shareInvite} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={17} /> Link teilen</Press>
-            <button type="button" onClick={onClose} className="tap mt-2 h-[40px] w-full text-center text-f14 font-semibold text-grau">Fertig</button>
-          </div>
-        ) : (
-          <>
-            <p className="text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Gegen</p>
-            {vsId ? (
-              <div className="mt-2 flex">
-                <span className="ink flex items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-f14 font-semibold"><Avatar src={(vs.photos || [])[0]} name={vs.name} size={28} />{vsName}</span>
-              </div>
-            ) : (<>
-            {!friends.length && <p className="mt-1 text-f14 leading-snug text-grau">Noch keine Freund:innen hier? Fordere per Link heraus – wer annimmt, wird automatisch deine Freund:in.</p>}
-            <div className="noscroll -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
-              <Press scale={0.95} onClick={() => setOpp(DUEL_LINK)} aria-pressed={opp === DUEL_LINK}
-                className={`flex h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold ${opp === DUEL_LINK ? 'ink' : 'card'}`}><Swords size={15} /> Per Link</Press>
-              {friends.map((p) => (
-                <Press key={p.id} scale={0.95} onClick={() => setOpp(p.id)} aria-pressed={opp === p.id}
-                  className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-f14 font-semibold ${opp === p.id ? 'ink' : 'card'}`}>
-                  <Avatar src={(p.photos || [])[0]} name={p.name} size={28} />{firstName(p.name) || p.name}
-                </Press>
-              ))}
-            </div>
-            </>)}
-            <p className="mt-4 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Ziel</p>
-            <Segmented className="mt-2" value={type} onChange={(v) => { setType(v); setTarget(PACT_PRESETS[v][1]); }} label="Pact-Art" options={PACT_TYPES} />
-            <div className="mt-2 flex flex-wrap gap-1.5">{PACT_PRESETS[type].map((v) => <Chip key={v} small active={target === v} onClick={() => setTarget(v)}>{pactVal(type, v)}</Chip>)}</div>
-            <div className="mt-2 flex gap-1.5">{[3, 7, 14].map((d) => <Chip key={d} small active={days === d} onClick={() => setDays(d)}>{d} Tage</Chip>)}</div>
-            <p className="mt-4 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Einsatz</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">{PACT_STAKES.map((s) => <Chip key={s} small active={!own.trim() && stake === s} onClick={() => { setStake(s); setOwn(''); const k = drinkOf(s); if (k) Scenes.play({ type: 'drink', kind: k, text: s }); }}>{s.replace('Verlierer ', '')}</Chip>)}</div>
-            <Field className="mt-2" label="Eigener Einsatz (optional)" value={own} onChange={(e) => setOwn(e.target.value.slice(0, 80))} placeholder="z. B. Verlierer putzt die Laufschuhe" />
-            {opp && opp !== DUEL_LINK && !(vsId && opp === vsId && !vsFriend) && (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-[20px] bg-sand px-4 py-3">
-                <span className="min-w-0"><span className="block text-f14 font-semibold">Öffentlich tippen lassen</span><span className="block text-f12 leading-snug text-grau">Vorname, Ziel & Fortschritt für die Community – erst wenn die Gegenseite annimmt</span></span>
-                <Switch on={pub} onChange={setPub} label="Öffentlich tippen lassen" />
-              </div>
-            )}
-            <div className="mt-4 rounded-[20px] bg-sand px-4 py-3 text-f14 leading-snug text-graphit">
-              <span className="font-semibold">{title}</span> gegen {opp === DUEL_LINK ? 'die Person, die deinen Link annimmt' : (vsId && opp === vsId ? vsName : firstName((byId(opp) || {}).name)) || 'deine:n Freund:in'} · {st}
-            </div>
-            <HoldToSign className="mt-4" label={vsId && opp === vsId ? `Halten · Pact an ${vsName} senden` : opp === DUEL_LINK ? 'Halten · Duell-Link erstellen' : 'Halten zum Unterschreiben'} disabled={!opp} onSign={sign} />
-            <p className="mt-2 text-center text-f12 text-grau">Zählt ab der Annahme · sichtbar sind nur Summen, keine einzelnen Trainings</p>
-          </>
-        )}
-      </div>
-    </Sheet>
-  );
-}
 const DUEL_KEY = 'cadence.v2.duel';
-/** Eingeladene Person: Herausforderung aus einem Duell-Link ansehen und annehmen */
-function DuelInviteSheet({ duel, onClose }) {
-  const { pacts, notify } = useApp();
-  const accept = async () => {
-    if (!duel) return;
-    try { await ds.redeemDuel(duel.code); } catch (e) {
-      const m = String((e && e.reason) || '');
-      notify(/already used/.test(m) ? 'Dieser Duell-Link wurde schon angenommen' : /expired/.test(m) ? 'Dieser Duell-Link ist abgelaufen' : e && e.code === 'network' ? 'Keine Verbindung – bitte erneut versuchen' : 'Annehmen hat nicht geklappt', Info);
-      if (/already used|expired|not found/.test(m)) onClose(false);
-      throw e;
-    }
-    Analytics.track(EV.DUEL_LINK_REDEEMED, { type: String(duel.target_type || 'sessions'), days: num0(duel.days) });
-    notify(`Pact gilt – du gegen ${firstName(duel.inviter_name) || duel.inviter_name}`, Swords);
-    if (pacts) pacts.refresh();
-    onClose(true);
-  };
-  return (
-    <Sheet open={!!duel} onClose={() => onClose(false)} size="auto" title="Herausforderung" subtitle={duel ? `${duel.inviter_name} fordert dich heraus` : ''}>
-      {duel && (
-        <div className="px-5 pb-2" data-duel-invite="1">
-          <div className="rounded-[22px] bg-sand p-4">
-            <p className="text-f16 font-semibold tracking-[-0.01em]">{pactVal(duel.target_type, duel.target_value)} in {num0(duel.days)} Tagen</p>
-            <p className="mt-1 text-f14 text-graphit">Einsatz: {duel.stake}</p>
-          </div>
-          <p className="mt-3 text-f12 leading-snug text-grau">Mit dem Annehmen werdet ihr Freund:innen und der Pact startet sofort. Es zählen nur echte Trainings; sichtbar sind nur Summen.</p>
-          <HoldToSign className="mt-4" label="Halten zum Annehmen" onSign={accept} />
-          <button type="button" onClick={() => onClose(false)} className="tap mt-2 h-[40px] w-full text-center text-f14 font-semibold text-grau">Nicht jetzt</button>
-        </div>
-      )}
-    </Sheet>
-  );
-}
 function TerritoryLegend({ hexes }) {
   const { openLive } = useApp();
   const mine = hexes.filter((h) => h.mine).length; const fr = hexes.filter((h) => h.friend).length;
@@ -4131,7 +3899,7 @@ function CadenceApp() {
     setVisited((v) => (v.has(t) ? v : new Set([...v, t])));
   }, []);
   const peekTabs = useCallback((ids) => setVisited((v) => (ids.every((t) => v.has(t)) ? v : new Set([...v, ...ids]))), []);
-  const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose, pact: !!opts.pact, draft: typeof opts.draft === 'string' ? opts.draft.slice(0, 300) : '' }), []);
+  const openChat = useCallback((id = null, opts = {}) => setChat({ open: true, id, propose: !!opts.propose, draft: typeof opts.draft === 'string' ? opts.draft.slice(0, 300) : '' }), []);
   const markRead = useCallback((id) => setData((d) => { const m = lastMsg(d.chats[id]); if (!m || ((d.reads || {})[id] || 0) >= m.ts) return d; return { ...d, reads: { ...d.reads, [id]: m.ts } }; }), [setData]);
 
   /* ── Sessions & Events ───────────────────────────────────────────────── */
@@ -4397,7 +4165,7 @@ function CadenceApp() {
     sp.delete('add'); history.replaceState(null, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`);
     setFriendsSheet({ open: true, q: `@${cleanUsername(add)}` });
   }, [phase]);
-  // Deep Link ?duel=CODE → bis nach Registrierung/Login merken, dann Vorschau; Annehmen macht euch zu Freund:innen und startet den Pact
+  // Deep Link ?duel=CODE → bis nach Registrierung/Login merken, dann Vorschau; Annehmen macht euch zu Freund:innen und für 7 Tage zu Zweiten
   const [duel, setDuel] = useState(null);
   useEffect(() => {
     if (typeof location === 'undefined') return;
@@ -4413,9 +4181,9 @@ function CadenceApp() {
     const drop = () => { try { localStorage.removeItem(DUEL_KEY); } catch { /* privater Modus */ } };
     ds.duelPreview(code).then((p) => {
       if (off) return;
-      if (!p) { drop(); notify('Duell-Link nicht gefunden', Info); return; }
-      if (p.own) { drop(); notify('Das ist dein eigener Duell-Link – teile ihn mit deinem Gegenüber', Swords); return; }
-      if (p.used || p.expired) { drop(); notify(p.used ? 'Dieser Duell-Link wurde schon angenommen' : 'Dieser Duell-Link ist abgelaufen', Info); return; }
+      if (!p) { drop(); notify('Diesen Link gibt es nicht mehr', Info); return; }
+      if (p.own) { drop(); notify('Das ist dein eigener Link. Schick ihn der Person, die du mitbringen willst', Info); return; }
+      if (p.used || p.expired) { drop(); notify(p.used ? 'Diesen Link hat schon jemand angenommen' : 'Dieser Link ist abgelaufen', Info); return; }
       Analytics.track(EV.DUEL_LINK_OPENED, { type: String(p.target_type || 'sessions'), days: num0(p.days) });
       setDuel({ ...p, code });
     }).catch(() => {});
@@ -4529,9 +4297,7 @@ function CadenceApp() {
     const ids = Object.keys(k); if (JSON.stringify((dataRef.current || {}).kontakte || {}) !== JSON.stringify(k)) setData((d) => ({ ...d, kontakte: k }));
     const fehlt = [...new Set([...ids, ...haelften.liste.map((h) => h.vonId).filter(Boolean)])].filter((id) => id !== uid && !PEERS.has(id)); if (fehlt.length && ds.cloud) ds.fetchPeers(fehlt, profileRef.current).then(() => setPeersVer((v) => v + 1)).catch(() => {});
   }, [haelften.liste]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Pacts: verbindliche 1v1-Wetten (Supabase)
-  const pacts = usePacts({ uid, active: phase === 'app', notify });
-  const pactWait = ((pacts && pacts.list) || EMPTY_LIST).some((p) => p.status === 'pending' && p.opponent === uid);
+  const zweiter = useZweiter({ uid, active: phase === 'app', notify, stunden });
 
   const ctx = {
     uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, daily, typing, home, origin, setOrigin,
@@ -4541,7 +4307,7 @@ function CadenceApp() {
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, pacts,
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter,
   };
 
   const depth = stack.length;
@@ -4591,7 +4357,7 @@ function CadenceApp() {
                       ))}
                     </SwipeTabs>
                     {tab !== 'community' && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[40]" style={{ height: 'calc(var(--top) + 6px)', background: 'linear-gradient(rgba(251,249,244,.94), rgba(251,249,244,.6) 60%, rgba(251,249,244,0))' }} />}
-                    <TabBar tab={tab} onTab={setTab} unread={unread} pactWait={pactWait} onChat={() => openChat(null)} />
+                    <TabBar tab={tab} onTab={setTab} unread={unread} onChat={() => openChat(null)} />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -4606,7 +4372,7 @@ function CadenceApp() {
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             {phase === 'app' && profile && data && (
               <>
-                <MessagesSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} pact={!!chat.pact} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
+                <MessagesSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} onChat={(id) => setChat({ open: true, id })} />
                 <EventSheet ev={eventSheet} onClose={() => setEventSheet(null)} />
                 <PlannedSheet open={planned} onClose={() => setPlanned(false)} />
                 <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
@@ -4622,10 +4388,10 @@ function CadenceApp() {
                   Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind, where: 'match', drink: drink || 'none' });
                   if (kind === 'sunday_run') { proposeSession(p.id, sundayIdea(drink)); Scenes.play({ type: 'drink', kind: drink, text: `Sunday Run + ${(DRINKS[drink] || DRINKS.coffee).label} vorgeschlagen` }); }
                   if (kind === 'revier_duel') sendText(p.id, duelText(firstName(p.name)));
-                  setTimeout(() => openChat(p.id, kind === 'duo_pact' ? { pact: true } : {}), 280);
+                  setTimeout(() => openChat(p.id), 280);
                 }} />
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
-                <DuelInviteSheet duel={duel} onClose={closeDuel} />
+                <EinladungSheet duel={duel} onClose={closeDuel} />
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
                 <ClubSheet />
                 <CreateClubSheet />

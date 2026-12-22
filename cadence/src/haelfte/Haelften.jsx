@@ -1,5 +1,5 @@
 /* Zu zweit: eigene Tickets und offene Hälften von Freund:innen, direkt unter dem Startknopf */
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { CalendarPlus, Copy, MessageCircle, Share } from 'lucide-react';
 import { APP_NAME, copyText, firstName } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
@@ -17,7 +17,7 @@ export async function teileHaelfte(h, notify) {
   notify((await copyText(`${text} ${url}`)) ? 'Link kopiert' : 'Link konnte nicht kopiert werden', Copy);
 }
 
-export function TicketSheet({ h, onClose }) {
+function TicketSheet({ h, onClose }) {
   const { haelften, notify, openChat } = useApp(); const [weg, setWeg] = useState(false); if (!h) return <Sheet open={false} onClose={onClose} />;
   const zu = h.status === 'taken'; const partner = h.meine ? h.mitId : h.vonId; const name = h.meine ? h.mit : h.von;
   const raus = async () => { if (!weg && zu) { setWeg(true); return; } await haelften.absagen(h.code); setWeg(false); onClose(); };

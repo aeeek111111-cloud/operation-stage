@@ -1,8 +1,8 @@
 /* Die offene Hälfte: ein Ticket für zwei. Der Link funktioniert ohne App und ohne Konto. */
 import { SPORTS, WDL, pad2, appUrl } from '../core/basis.jsx';
 
-export type Kreis = 'link' | 'circle' | 'women' | 'city';
-export interface Haelfte {
+type Kreis = 'link' | 'circle' | 'women' | 'city';
+interface Haelfte {
   id: string; code: string; sport: string; title: string; start: number; kreis: Kreis; status: 'open' | 'taken' | 'off';
   meine: boolean; dabei: boolean; von: string; vonId: string | null; stadt: string; ort: string; mit: string; mitId: string | null; darf: boolean;
 }
