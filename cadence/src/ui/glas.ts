@@ -19,6 +19,12 @@ export const GLAS_CSS = `
   box-shadow:inset 0 1px .5px rgba(255,255,255,.34),inset 0 -1px 1px rgba(255,255,255,.14),inset 0 -10px 18px -10px rgba(255,255,255,.2),0 0 0 .5px rgba(17,17,19,.5),0 1px 2px rgba(17,17,19,.2),0 16px 28px -14px rgba(17,17,19,.6)}
 .ink::before{content:"";position:absolute;z-index:-1;inset:1px 1px 42% 1px;border-radius:inherit;pointer-events:none;background:radial-gradient(72% 118% at 50% -14%,rgba(255,255,255,.4),rgba(255,255,255,.13) 56%,rgba(255,255,255,0) 82%)}
 .ink::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.7),rgba(255,255,255,.06) 24%,rgba(255,255,255,0) 60%,rgba(255,255,255,.42));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+/* Hauptknöpfe: dasselbe klare Glas wie das A. Doppelte Kante, Wolken im Inneren, Schatten nach rechts unten. Dunkel bleibt nur, was ausgewählt ist. */
+button.ink.rounded-full:not([aria-pressed]):not([aria-checked]):not(:disabled){color:#111113;
+  background:radial-gradient(46% 130% at 22% 0%,rgba(122,134,158,.26),rgba(122,134,158,0) 72%),radial-gradient(40% 120% at 84% 108%,rgba(122,134,158,.3),rgba(122,134,158,0) 74%),radial-gradient(60% 60% at 56% 22%,rgba(255,255,255,.95),rgba(255,255,255,0)),linear-gradient(180deg,rgba(236,239,245,.96),rgba(222,226,235,.9));
+  box-shadow:inset 0 0 0 .8px rgba(46,56,78,.5),inset 0 0 0 2.2px rgba(255,255,255,.95),inset 0 0 0 3.3px rgba(70,84,112,.2),inset 0 0 0 4.8px rgba(255,255,255,.75),inset 4px 5px 7px -2px rgba(70,84,112,.2),inset -5px -7px 9px -3px rgba(255,255,255,1),3px 5px 8px -2px rgba(40,48,64,.24),9px 16px 28px -10px rgba(58,68,88,.42)}
+button.ink.rounded-full:not([aria-pressed]):not([aria-checked]):not(:disabled)::before{inset:5px 6px 54% 6px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,0))}
+button.ink.rounded-full:not([aria-pressed]):not([aria-checked]):not(:disabled)::after{padding:4px;background:${PRISMA}}
 .ink:disabled{color:#66666C;background:linear-gradient(180deg,#F3F3F6,#E4E4E9);box-shadow:inset 0 0 0 .5px rgba(17,17,19,.08),inset 0 1px 0 #fff}
 .ink:disabled::before,.ink:disabled::after{display:none}
 .soft,.chrome,.card.rounded-full,.seg,.glass-nav,.glass-ph{border:0;color:#111113;--dick:5px;
