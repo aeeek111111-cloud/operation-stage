@@ -349,7 +349,7 @@ class DataService {
   async setDevice(patch) { const d = { ...this.s.get('device', {}), ...patch }; this.s.set('device', d); return d; }
 }
 export const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
-/* Coach-Spalten (supabase_migration_coach.sql). Fehlen sie noch, läuft alles ohne sie weiter. */
+/* Coach-Spalten (supabase/migrations/precision_events_i18n.sql). Fehlen sie noch, läuft alles ohne sie weiter. */
 const COACH_SPALTEN = ',coach_score,coach_word,coach_text,coach_by,telemetry';
 const coachAus = (r) => (r.coach_score == null ? {} : {
   score: Number(r.coach_score), wort: String(r.coach_word || '').slice(0, 40), coach: String(r.coach_text || '').slice(0, 600), von: r.coach_by === 'ki' ? 'ki' : 'regel', tele: r.telemetry && typeof r.telemetry === 'object' ? r.telemetry : null,

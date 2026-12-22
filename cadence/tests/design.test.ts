@@ -45,3 +45,7 @@ test('kein Beige, kein Olivgrün, keine fremden Schriften', () => {
   const alles = files.map(read).join('\n') + read('build.mjs');
   assert.doesNotMatch(alles, /DFD9CD|F1EEE7|FBF9F4|EADFC8|8A6A2F|5E7158/i); assert.doesNotMatch(alles, /fonts\.(googleapis|gstatic)/);
 });
+
+test('Kein Lookbehind: iPhones vor iOS 16.4 kennen (?<= und (?<! nicht', () => {
+  for (const f of files) assert.ok(!/\(\?<[=!]/.test(read(f)), f);
+});

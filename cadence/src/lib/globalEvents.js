@@ -82,13 +82,13 @@ function uhrAus(k) {
 /** Caption oder Link → Entwurf. Was nicht drinsteht, bleibt leer und wird im Formular ergänzt. */
 export function leseText(roh, { handle = '', staedte = [], heute = Date.now() } = {}) {
   const link = (/https?:\/\/[^\s]*(?:instagram|tiktok)\.com\/[^\s)]*/i.exec(roh) || [''])[0].replace(/^http:/, 'https:').replace(/[?#].*$/, ''); const tt = /tiktok/i.test(link);
-  const text = roh.replace(/https?:\/\/\S+/g, ' '); const k = klar(text); const zeilen = text.split(/\n|(?<=[.!?])\s{2,}/).map((x) => x.trim()).filter(Boolean);
+  const text = roh.replace(/https?:\/\/\S+/g, ' '); const k = klar(text); const zeilen = text.replace(/([.!?])\s{2,}/g, '$1\n').split('\n').map((x) => x.trim()).filter(Boolean);
   const an = (/(?:^|[^\w.])@([A-Za-z0-9._]{2,30})/.exec(text) || [])[1]; const von = (handle.replace(/^@/, '').trim() || (tt && (/@([A-Za-z0-9._]{2,30})/.exec(link) || [])[1]) || an || '').replace(/\.$/, '');
   const ort = zeilen.map((x) => /(?:📍|🗺️?|(?:treffpunkt|meeting ?point|where|ort|lieu|rdv|rendez-vous|start|départ|meet|location|adresse)\s*[:：])\s*(.+)/iu.exec(x)).find(Boolean); let adresse = ort ? ort[1].replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/#\S+/g, '').trim().slice(0, 160) : '';
   const stadt = staedte.filter((c) => c.length > 2).sort((a, b) => b.length - a.length).find((c) => new RegExp(`(^|[^a-z])${klar(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(k)) || '';
   if (adresse && stadt && klar(adresse) === klar(stadt)) adresse = '';
   const sauber = (x) => x.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/#\S+/g, '').replace(/@[\w.]+/g, '').replace(/\s+/g, ' ').replace(/^[\s:–|•*-]+|[\s:–|•*!-]+$/g, '').trim();
-  const title = (zeilen.map(sauber).find((x) => x.length > 3 && !/^\d{1,2}[.:/]/.test(x) && !/^(wann|when|quand|treffpunkt|where|wo|ort)\b/i.test(x)) || '').split(/(?<=[.!?])\s/)[0].slice(0, 60).trim();
+  const title = (zeilen.map(sauber).find((x) => x.length > 3 && !/^\d{1,2}[.:/]/.test(x) && !/^(wann|when|quand|treffpunkt|where|wo|ort)\b/i.test(x)) || '').replace(/^([^]*?[.!?])\s[^]*$/, '$1').slice(0, 60).trim();
   const treffer = SPORTWORTE.find(([, r]) => r.test(k));
   return { title, sport: treffer ? treffer[0] : 'run', tag: datumAus(k, heute), uhr: uhrAus(k), adresse, stadt, ig: tt ? '' : von, tt: tt ? von : '', url: link, nurLink: !!link && k.replace(/[^a-z]/g, '').length < 12, [sprache()]: '' };
 }

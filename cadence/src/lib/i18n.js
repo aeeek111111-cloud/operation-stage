@@ -37,7 +37,7 @@ function baue() {
   for (const [de, en, fr] of WOERTER) {
     if (!/\{\d\}/.test(de)) { genau.set(de, [en, fr]); continue; }
     const nr = []; const re = de.split(/(\{\d\})/).map((x) => { const m = /^\{(\d)\}$/.exec(x); if (m) { nr.push(+m[1]); return '(.*?)'; } return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('');
-    muster.push({ re: new RegExp(`^${re}$`, 's'), nr, aus: [en, fr], n: de.replace(/\{\d\}/g, '').length, punkt: de.includes(' · '), komma: de.includes(', '), saetze: /[A-Za-zäöüß”“)…%][.!?] [A-ZÄÖÜ„{]|\{\d\} [A-ZÄÖÜ„]/.test(de) });
+    muster.push({ re: new RegExp(`^${re}$`, 's'), nr, aus: [en, fr], n: de.replace(/\{\d\}/g, '').length, w: de.split(/\{\d\}/).reduce((a, b) => (b.length > a.length ? b : a), ''), punkt: de.includes(' · '), komma: de.includes(', '), saetze: /[A-Za-zäöüß”“)…%][.!?] [A-ZÄÖÜ„{]|\{\d\} [A-ZÄÖÜ„]/.test(de) });
   }
   muster.sort((a, b) => b.n - a.n); // das genaueste Muster zuerst
 }
@@ -47,7 +47,7 @@ function suche(s, tief) {
   // „ · “ und Satzenden trennen stärker als jedes Muster: erst zerlegen, dann die Teile übersetzen
   const punkt = s.includes(' · '); const komma = s.includes(', '); const saetze = MEHRERE.test(s);
   for (const m of muster) {
-    if ((punkt && !m.punkt) || (saetze && !m.saetze)) continue;
+    if (!s.includes(m.w) || (punkt && !m.punkt) || (saetze && !m.saetze)) continue;
     if (m.n < 8 && (s.length > 48 || (komma && !m.komma))) continue; // „{0} und {1}“ soll keine fremden Sätze anfassen
     let x = m.re.exec(s); let rest = ''; if (!x && ende) { x = m.re.exec(kurz); rest = ende; } if (!x) continue;
     if (m.n < 8 && x.slice(1).some((a) => /(^|\s)[a-zäöüß]{2,}/.test(a) && kern(a, tief + 1) === a)) continue; // … nur zwischen Namen, Zahlen und Bekanntem
