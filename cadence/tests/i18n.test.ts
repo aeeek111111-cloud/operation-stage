@@ -17,7 +17,7 @@ test('Die festgelegten Worte', () => {
   drei('Heute', 'Today', 'Aujourd’hui'); drei('Runden', 'Sessions', 'Sessions'); drei('Workout starten', 'Start workout', 'Démarrer l’entraînement');
   drei('Dein Rivale', 'Your rival', 'Ton rival'); drei('Tag 4 von 7 · Reveal am Sonntag', 'Day 4 of 7 · Reveal Sunday', 'Jour 4 sur 7 · Révélation dimanche');
   drei('14 Std. · 90 % verlässlich', '14 h · 90% reliable', '14 h · 90\u00A0% fiable'); drei('Platz sichern', 'Reserve spot', 'Réserver ma place');
-  drei('Verbürgt von 3 Trainingspartnern', 'Vouched by 3 partners', 'Parrainé par 3 partenaires'); drei('Workout-Date senden', 'Send workout date', 'Proposer un workout-date');
+  drei('Verbürgt von 3 Trainingspartnern', 'Vouched by 3 partners', 'Parrainé par 3 partenaires'); drei('Workout-Date senden', 'Send workout date', 'Proposer un date sportif');
   drei('In deiner Nähe', 'Near you', 'À proximité'); drei('Kurze Einführung', 'Quick tour', 'Découvrir l’app'); drei('Überspringen', 'Skip', 'Passer'); drei('Fertig', 'Done', 'Terminé');
 });
 test('Zusammengesetzte Sätze werden zerlegt, nicht zerrissen', () => {

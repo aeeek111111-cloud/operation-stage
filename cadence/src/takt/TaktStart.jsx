@@ -1,22 +1,24 @@
-/* Die ersten Minuten: Du tippst an, wann du trainiert hast, und das Metronom schlägt sofort in deinem Takt. Noch ohne Konto. */
+/* Die ersten Minuten: Du tippst an, wann du trainiert hast, und deine Woche füllt sich. Noch ohne Konto. */
 import { wahl } from '../lib/i18n.js';
 import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ChevronLeft } from 'lucide-react';
 import { EASE, WD, tagNr, mitTag } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { IconBtn, Press, Wordmark } from '../ui/kit.jsx';
-import { Metronom } from './Metronom.tsx';
-import { WortWahl } from './TaktTab.jsx';
+import { WortWahl } from '../ui/WortWahl.jsx';
 import { vorabAus } from './einheiten.ts';
-import { nadelVon, taktAus, wortNadel } from './taktMath.ts';
 
-const TEXTE = ['Noch steht es still. Tippe an, wann du zuletzt trainiert hast.', 'Ein Workout. Es beginnt zu schlagen.', 'Zwei. Siehst du den Unterschied?', 'Drei. Das ist ein Rhythmus.', 'Vier. Das ist ein starker Takt.', 'Fünf. Kräftiger Takt.', 'Sechs. Vergiss die Pausen nicht.', 'Sieben von sieben. Auch Ruhe gehört dazu.'];
+const TEXTE = ['Tippe die Tage an, an denen du trainiert hast.', 'Ein Workout. Ein Anfang.', 'Zwei. Da entsteht ein Muster.', 'Drei. Das ist ein Rhythmus.', 'Vier. Das ist ein starker Takt.', 'Fünf. Kräftiger Takt.', 'Sechs. Vergiss die Pausen nicht.', 'Sieben von sieben. Auch Ruhe gehört dazu.'];
 
+/** Sieben Röhren für sieben Tage */
+function Woche({ voll }) {
+  const still = useReducedMotion();
+  return <div className="grid h-full max-h-[300px] w-full grid-cols-7 gap-1.5" aria-hidden="true">{voll.map((an, i) => <div key={i} className="roehre steh"><motion.i className="ich" initial={false} animate={{ height: an ? '100%' : '0%' }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 130, damping: 14, delay: an ? i * 0.012 : 0 }} /></div>)}</div>;
+}
 export function TaktStart({ onDone, onLogin }) {
   const [akt, setAkt] = useState(0); const [tage, setTage] = useState([]); const [wort, setWort] = useState(3);
-  const vorab = useMemo(() => vorabAus(tage), [tage]); const takt = useMemo(() => taktAus(vorab), [vorab]);
-  const zustand = useMemo(() => ({ eigene: tage.length ? nadelVon(takt.stunden7, takt.proWoche) : { ausschlag: 0.02, dauer: 2.9 }, zweite: akt ? wortNadel(wort) : null }), [takt, tage.length, akt, wort]);
+  const vorab = useMemo(() => vorabAus(tage), [tage]);
   const heute = new Date();
   const tippe = (vor) => { SoundEngine.unlock(); fx.tick(); setTage((t) => (t.includes(vor) ? t.filter((x) => x !== vor) : [...t, vor])); };
   const weiter = () => { SoundEngine.unlock(); if (!akt) { setAkt(1); setWort((w) => Math.max(w, Math.min(7, tage.length || 3))); return; } onDone({ vorab, wort }); };
@@ -26,7 +28,7 @@ export function TaktStart({ onDone, onLogin }) {
         {akt ? <IconBtn label="Zurück" onClick={() => setAkt(0)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn> : <Wordmark height={14} />}
         <button type="button" onClick={onLogin} className="tap ml-auto h-[40px] pl-3 text-f14 font-medium text-grau">Ich habe schon ein Konto</button>
       </div>
-      <div className="min-h-0 flex-1"><Metronom zustand={zustand} hoehe="100%" label={tage.length ? `Metronom im Takt von ${tage.length} Workouts in 7 Tagen` : 'Metronom, steht still'} /></div>
+      <div className="flex min-h-0 flex-1 items-end px-5 pb-6 pt-6"><Woche voll={[6, 5, 4, 3, 2, 1, 0].map((v, i) => (akt ? i < wort : tage.includes(v)))} /></div>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={akt} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35, ease: EASE }} className="shrink-0 px-5">
           <h1 className="serif text-f34 leading-[1.02]">{akt ? 'Wie oft willst du wirklich?' : 'Wann hast du zuletzt trainiert?'}</h1>

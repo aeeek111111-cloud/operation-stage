@@ -28,7 +28,7 @@ export function Switch({ on, onChange, label, disabled = false }) {
         const p = (on ? 1 : 0) + d / WEG; const q = p > 0.5; if (q !== z.p > 0.5) Haptics.micro(); z.p = p; geh.current?.(clamp(p, -0.08, 1.08));
       }}
       onPointerUp={(e) => los(e, true)} onPointerCancel={(e) => los(e, false)}
-      className={`schalter relative h-[28px] w-[63px] shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-gruen' : 'bg-[rgba(118,118,128,.16)]'} ${disabled ? 'opacity-50' : ''}`}>
+      className={`schalter relative h-[28px] w-[63px] shrink-0 rounded-full transition-colors duration-300 ${on ? 'an bg-obsidian' : 'bg-[rgba(118,118,128,.16)]'} ${disabled ? 'opacity-50' : ''}`}>
       <span ref={knauf} className="absolute left-[2px] top-[2px] block h-[24px] w-[38px] rounded-full bg-white will-change-transform" />
     </button>
   );

@@ -44,7 +44,7 @@ export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
   };
   const chip = status === 'stylized' ? 'Gezeichnete Karte' : origin.approx ? `Ungefährer Standort · ${home.city || 'Wohnort'}` : null;
   return (
-    <motion.div className="absolute inset-0 z-[24] overflow-hidden bg-dunst" role="dialog" aria-label="Karte" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+    <motion.div className="absolute inset-0 z-[24] overflow-hidden bg-papier" role="dialog" aria-label="Karte" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.42, ease: EASE }} onAnimationComplete={() => api.current && api.current.invalidate()}>
       <LeafletMap home={home} user={hier} approx={!!origin.approx} items={items} selectedId={sel} onSelect={select} onMoveEnd={() => {}} apiRef={api} onStatus={setStatus} />
       <AnimatePresence>
         {(status === 'loading' || status === 'loading-tiles') && <motion.div key="sk" className="skel absolute inset-0 flex items-center justify-center" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.5 } }}><span className="chrome relative z-[1] flex items-center gap-2 rounded-full px-4 py-2 text-f14 font-medium text-grau"><Loader2 size={15} className="spin" /> Karte wird geladen …</span></motion.div>}

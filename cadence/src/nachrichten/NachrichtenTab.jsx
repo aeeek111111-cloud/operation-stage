@@ -6,12 +6,13 @@ import { byId } from '../core/backend.js';
 import { wannDate } from '../date/dates.ts';
 import { Kopf } from '../ui/Kopf.jsx';
 import { Avatar, IconBtn, Press, useApp } from '../ui/kit.jsx';
+import { praesenz } from '../tapin/useKreis.js';
 import { ART, artVon, chatIds, chatSince, isUnread, lastMsg, msgPreview } from './Chat.jsx';
 
 export const Marke = ({ art }) => <span className={`inline-flex h-[20px] shrink-0 items-center rounded-full px-2 text-f12 font-medium ${art === 'date' ? 'bg-silber text-obsidian' : 'bg-dunst text-graphit'}`}>{ART[art]}</span>;
 
 export function NachrichtenTab() {
-  const { data, dates, friendReqs, openChat, openFriends, setTab } = useApp();
+  const { data, dates, kreis, stunden, friendReqs, openChat, openFriends, setTab } = useApp();
   const ids = chatIds(data).sort((a, b) => { const x = lastMsg(data.chats[a]); const y = lastMsg(data.chats[b]); return (y ? y.ts : chatSince(data, b)) - (x ? x.ts : chatSince(data, a)); });
   const zu = dates.liste.filter((v) => v.ja && !v.chat);
   return (
@@ -25,10 +26,12 @@ export function NachrichtenTab() {
         ))}
         {ids.map((id) => {
           const p = byId(id); const m = lastMsg(data.chats[id]); const neu = isUnread(data, id);
+          // Erst der Mensch, dann der Verlauf: alte Systemzeilen stehen nicht mehr als „aktueller Stand“ da
+          const live = stunden.live.some((x) => x.uid === id); const k = kreis.von(id); const da = k || live ? praesenz(k, live) : ''; const zeig = !!m && (neu || (m.type !== 'system' && Date.now() - m.ts < 14 * 86400000));
           return (
             <button key={id} type="button" onClick={() => openChat(id)} className="tap flex w-full items-center gap-3 rounded-[20px] px-2 py-3 text-left" aria-label={`${p.name}, ${ART[artVon(data, id)]}${neu ? ', ungelesen' : ''}`}>
-              <Avatar src={p.photos[0]} name={p.name} size={52} />
-              <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className={`truncate text-f16 ${neu ? 'font-bold' : 'font-semibold'}`}>{p.name}</span><Marke art={artVon(data, id)} /><span className="ml-auto shrink-0 text-f12 text-grau">{chatTime(m ? m.ts : chatSince(data, id))}</span></span><span className={`mt-0.5 block truncate text-f14 ${neu ? 'font-medium text-obsidian' : 'text-grau'}`}>{msgPreview(m, p.name)}</span></span>
+              <span className="relative shrink-0"><Avatar src={p.photos[0]} name={p.name} size={52} hell />{live && <span className="absolute bottom-0 right-0 h-[13px] w-[13px] rounded-full border-2 border-white bg-obsidian" />}</span>
+              <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className={`truncate text-f16 ${neu ? 'font-bold' : 'font-semibold'}`}>{p.name}</span><Marke art={artVon(data, id)} /><span className="ml-auto shrink-0 text-f12 text-grau">{chatTime(m ? m.ts : chatSince(data, id))}</span></span><span className={`mt-0.5 block truncate text-f14 ${neu ? 'font-medium text-obsidian' : 'text-grau'}`}>{zeig ? msgPreview(m, p.name) : da || msgPreview(null, p.name)}</span>{zeig && da && <span className="tnum mt-0.5 block truncate text-f12 text-grau">{da}</span>}</span>
               {neu && <span className="h-[10px] w-[10px] shrink-0 rounded-full bg-obsidian" />}
             </button>
           );

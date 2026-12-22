@@ -300,7 +300,7 @@ export function LegalSheet({ doc, onClose }) {
 }
 function KiCoachRow() {
   const [an, setAn] = useState(kiAn);
-  return <SettingRow icon={Sparkles} title="KI für Coach und Import" sub="Schickt Messwerte und eingefügte Posts an Anthropic, ohne deinen Namen" right={<Switch on={an} label="KI für Coach und Import" onChange={(v) => { setzeKi(v); setAn(v); }} />} />;
+  return <SettingRow icon={Sparkles} title="KI für Coach und Import" sub="Nutzt anonymisierte KI-Auswertung ohne deinen Namen" right={<Switch on={an} label="KI für Coach und Import" onChange={(v) => { setzeKi(v); setAn(v); }} />} />;
 }
 /** Körperdaten (privat, nur Berechnungen) – live mit Grundumsatz, Tagesbedarf & Max-Puls */
 function BodyDataForm({ p, set }) {

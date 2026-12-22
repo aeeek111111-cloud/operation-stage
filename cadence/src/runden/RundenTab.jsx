@@ -1,11 +1,12 @@
-/* Ansicht 2 · Runden: jede Woche feste Runden für vier Menschen auf deinem Level. Clubs und Karte hängen darunter. */
-import { useState } from 'react';
+/* Ansicht 2 · Runden: jede Woche feste Runden für vier Menschen auf deinem Level. Events und Clubs haben ihren eigenen Bereich. */
+import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronRight, Loader2, Map as MapIcon, MapPin, Users } from 'lucide-react';
+import { ChevronRight, Loader2, Map as MapIcon, MapPin } from 'lucide-react';
 import { sportOf, useNow } from '../core/basis.jsx';
 import { SoundEngine, Haptics } from '../core/fx.js';
 import { Kopf } from '../ui/Kopf.jsx';
-import { IconBtn, Press, Segmented, useApp } from '../ui/kit.jsx';
+import { Chip, IconBtn, Press, Segmented, useApp } from '../ui/kit.jsx';
+import { Haelften } from '../haelfte/Haelften.jsx';
 import { ClubHub } from '../karte/Clubs.jsx';
 import { EventListRow } from '../karte/Einheiten.jsx';
 import { KarteSeite } from '../karte/KarteSeite.jsx';
@@ -45,23 +46,27 @@ export const wichtig = (l, now = Date.now()) => l.filter((r) => (r.stand === 'vo
 
 export function RundenTab({ active }) {
   const { runden, stunden, openEvent, openRunde, openProfil } = useApp(); const now = useNow(60000); const [karte, setKarte] = useState(null); const ev = useSportEvents(active); const [offen, setOffen] = useState(null); const [imp, setImp] = useState(false); const { nah } = useNahe(active); const meine = wichtig(runden.meine, now);
+  const [teil, setTeil] = useState('runden'); const wo = useRef('nah'); const rolle = useRef(null); const zeig = (v) => { setTeil(v); if (rolle.current) rolle.current.scrollTop = 0; };
   return (
     <div className="absolute inset-0">
-      <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 124px)' }} aria-hidden={!!karte}>
-        <Kopf titel="Runden"><IconBtn label="Karte öffnen" onClick={() => setKarte({})}><MapIcon size={19} /></IconBtn></Kopf>
-        <p className="px-5 pt-1 text-f14 text-grau">Vier Leute, ein Termin{runden.stadt ? ` · ${runden.stadt}` : ''}</p>
-        {stunden.prefs.gender === 'w' && <div className="px-5 pt-4"><Segmented value={runden.frauen ? 'w' : 'a'} onChange={(v) => runden.setFrauen(v === 'w')} label="Welche Runden?" options={[{ value: 'a', label: 'Alle' }, { value: 'w', label: 'Nur Frauen' }]} /></div>}
-        {meine.length > 0 && <section className="mt-5 flex flex-col gap-3 px-4" aria-label="Deine Runden">{meine.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</section>}
-        <section className="mt-5 flex flex-col gap-3 px-4" aria-label="Offene Runden">
-          {!runden.bereit ? <div className="grid h-[40vh] place-items-center text-grau"><Loader2 size={22} className="spin" /></div>
-            : runden.fehlt ? <div className="card rounded-[28px] p-6"><p className="serif text-f24 leading-tight">Gleich geht es los.</p><p className="mt-2 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p></div>
-              : runden.ortFehlt ? <button type="button" onClick={() => openProfil('ich')} className="tap card flex items-center gap-4 rounded-[28px] p-5 text-left"><MapPin size={20} /><span className="flex-1 text-f16 font-medium">Trag deine Stadt ein, dann siehst du deine Runden</span><ChevronRight size={18} className="text-nebel" /></button>
-                : <AnimatePresence initial={false}>{runden.offen.map((r) => <OffeneRunde key={r.id} r={r} />)}</AnimatePresence>}
-        </section>
-        <EventsTeil ev={ev} onOpen={(e) => setOffen(e.id)} onKarte={(bereich) => setKarte({ bereich })} onImport={() => setImp(true)} />
-        {nah.length > 0 && <section className="mt-9 px-4"><h2 className="serif px-1 pb-3 text-f24">Offene Treffen</h2><div className="flex flex-col gap-2.5">{nah.slice(0, 5).map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}</div></section>}
-        <ClubHub />
-        <Press onClick={() => setKarte({})} className="soft mx-auto mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><Users size={16} /> Clubs auf der Karte</Press>
+      <div ref={rolle} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 124px)' }} aria-hidden={!!karte}>
+        <Kopf titel="Runden"><IconBtn label="Karte öffnen" onClick={() => setKarte(teil === 'events' ? { bereich: wo.current } : {})}><MapIcon size={19} /></IconBtn></Kopf>
+        <div className="px-4 pt-3"><Segmented value={teil} onChange={zeig} label="Bereich" options={[{ value: 'runden', label: 'Runden' }, { value: 'events', label: 'Events' }, { value: 'clubs', label: 'Clubs' }]} /></div>
+        {teil === 'runden' && <>
+          <p className="px-5 pt-4 text-f14 text-grau">Vier Leute, ein Termin{runden.stadt ? ` · ${runden.stadt}` : ''}</p>
+          {stunden.prefs.gender === 'w' && <div className="flex gap-2 px-4 pt-3" role="group" aria-label="Welche Runden?"><Chip small active={!runden.frauen} onClick={() => runden.setFrauen(false)}>Alle</Chip><Chip small active={runden.frauen} onClick={() => runden.setFrauen(true)}>Nur Frauen</Chip></div>}
+          {meine.length > 0 && <section className="mt-4 flex flex-col gap-3 px-4" aria-label="Deine Runden">{meine.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</section>}
+          <section className="mt-4 flex flex-col gap-3 px-4" aria-label="Offene Runden">
+            {!runden.bereit ? <div className="grid h-[40vh] place-items-center text-grau"><Loader2 size={22} className="spin" /></div>
+              : runden.fehlt ? <div className="card rounded-[28px] p-6"><p className="serif text-f24 leading-tight">Gleich geht es los.</p><p className="mt-2 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p></div>
+                : runden.ortFehlt ? <button type="button" onClick={() => openProfil('ich')} className="tap card flex items-center gap-4 rounded-[28px] p-5 text-left"><MapPin size={20} /><span className="flex-1 text-f16 font-medium">Trag deine Stadt ein, dann siehst du deine Runden</span><ChevronRight size={18} className="text-nebel" /></button>
+                  : <AnimatePresence initial={false}>{runden.offen.map((r) => <OffeneRunde key={r.id} r={r} />)}</AnimatePresence>}
+          </section>
+          <Haelften />
+          {nah.length > 0 && <section className="mt-9 px-4"><h2 className="serif px-1 pb-3 text-f24">Offene Treffen</h2><div className="flex flex-col gap-2.5">{nah.slice(0, 5).map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}</div></section>}
+        </>}
+        {teil === 'events' && <EventsTeil ev={ev} onOpen={(e) => setOffen(e.id)} onBereich={(b) => { wo.current = b; }} onImport={() => setImp(true)} />}
+        {teil === 'clubs' && <ClubHub />}
       </div>
       <AnimatePresence>{karte && <KarteSeite key="karte" ev={ev} ziel={karte} onEvent={setOffen} onClose={() => setKarte(null)} />}</AnimatePresence>
       <SportEventSheet e={(offen && ev.alle.find((x) => x.id === offen)) || null} ev={ev} onClose={() => setOffen(null)} />

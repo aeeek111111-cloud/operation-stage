@@ -34,6 +34,9 @@ export const BRAND_OPTIONS = {
   },
 };
 
+/** Kostenloser Schlüssel von carto.com/basemaps/apikey. Mit ihm kommt die Karte als „Positron“ in doppelter Auflösung, ohne ihn von OpenStreetMap. */
+export const CARTO_KEY = '';
+
 export const BRAND_KEY = 'avran';
 const marke = BRAND_OPTIONS[BRAND_KEY] || BRAND_OPTIONS.avran;
 /** Texte, die für jeden Namen gleich gelten */

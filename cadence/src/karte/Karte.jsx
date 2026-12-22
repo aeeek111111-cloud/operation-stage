@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { Check, ChevronRight, Footprints, Dumbbell, Bike, Mountain, Coffee, Leaf, MapPin } from 'lucide-react';
 import { esc, EASE, spring, SPORTS, shortWhen, hashStr, mulberry32, fmtDist, sportOf } from '../core/basis.jsx';
+import { CARTO_KEY } from '../../brand.js';
 import { SANDBOXED } from '../core/geo.js';
 import { t } from '../lib/i18n.js';
 import { byId, CLUB_CATS } from '../core/backend.js';
@@ -206,7 +207,7 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
     loadLeaflet().then((L) => {
       if (dead || !box.current) return;
       LRef.current = L;
-      const map = L.map(box.current, { preferCanvas: true, zoomControl: false, attributionControl: false, minZoom: 2, maxZoom: 19, zoomSnap: 0.5, worldCopyJump: true, fadeAnimation: false, zoomAnimation: true });
+      const map = L.map(box.current, { preferCanvas: true, zoomControl: false, attributionControl: false, minZoom: 2, maxZoom: 19, zoomSnap: 1, worldCopyJump: true, maxBounds: [[-85, -100000], [85, 100000]], maxBoundsViscosity: 1, fadeAnimation: false, zoomAnimation: true });
       mapRef.current = map;
       map.setView([home.lat, home.lng], 13);
       const attr = L.control.attribution({ prefix: false, position: 'topright' }).addTo(map);
@@ -223,12 +224,11 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
       if (SANDBOXED) fallback();
       else {
         box.current.classList.add('soft-tiles');
-        // OSM-Standardkacheln (kein API-Key). Retina: Kacheln eine Stufe feiner, maxNativeZoom hält Zoom 19 gefüllt.
-        const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19, maxNativeZoom: 19, detectRetina: true, keepBuffer: 4, updateWhenIdle: false, updateWhenZooming: false,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-        });
-        if (L.Browser.retina) { tl.options.maxZoom = 19; tl.options.maxNativeZoom = 18; }
+        // Mit Schlüssel CARTO Positron in @2x. Ohne: OSM eine Stufe feiner. Unscharf wurde es früher bei halben Zoomstufen und beim Hochrechnen auf 19, beides gibt es nicht mehr.
+        const osm = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'; const wie = { keepBuffer: 4, updateWhenIdle: false, updateWhenZooming: false }; const fein = L.Browser.retina;
+        const tl = CARTO_KEY ? L.tileLayer(`https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_KEY)}`, { ...wie, maxZoom: 20, attribution: `${osm}, &copy; <a href="https://carto.com/attribution" target="_blank" rel="noopener">CARTO</a>` })
+          : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { ...wie, maxZoom: fein ? 18 : 19, tileSize: fein ? 128 : 256, zoomOffset: fein ? 1 : 0, attribution: osm });
+        map.setMaxZoom(fein && !CARTO_KEY ? 18 : 19);
         let loaded = 0, failed = 0;
         tl.on('tileload', () => { loaded++; if (loaded === 1) cb.current.onStatus('tiles'); });
         tl.on('tileerror', () => { failed++; if (!loaded && failed >= 4) fallback(); });
@@ -246,7 +246,7 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
       apiRef.current = {
         flyTo: (p, z = 14) => map.flyTo([p.lat, p.lng], Math.max(z, map.getMinZoom()), { duration: 0.9 }),
         center: () => { const c = map.getCenter(); return { lat: c.lat, lng: ((c.lng + 540) % 360) - 180 }; },
-        invalidate: () => map.invalidateSize(true),
+        invalidate: () => map.invalidateSize({ pan: false }),
         zeige: (l) => { if (l.length) map.flyToBounds(L.latLngBounds(l.map((p) => [p.lat, p.lng])), { maxZoom: 12, duration: 0.8, paddingTopLeft: [40, 150], paddingBottomRight: [40, 190] }); },
         reveal: (p) => {
           const pt = map.latLngToContainerPoint([p.lat, p.lng]); const size = map.getSize();
@@ -255,6 +255,7 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
           if (dx || dy) map.panBy([dx, dy], { duration: 0.5 });
         },
       };
+      [60, 350, 900].forEach((ms) => setTimeout(() => { if (!dead && mapRef.current) map.invalidateSize({ pan: false }); }, ms)); // die Seite fährt noch hoch, danach stimmt die Größe sicher
       setReady(true);
       if (!SANDBOXED || fallbackOn) cb.current.onStatus(fallbackOn ? 'stylized' : 'loading-tiles');
     }).catch(() => { if (!dead) cb.current.onStatus('error'); });

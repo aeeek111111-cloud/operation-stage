@@ -17,7 +17,7 @@ const SCHATTEN = '0 calc(8px + 4px*var(--hub,0)) calc(22px + 8px*var(--hub,0)) r
 /** Getöntes Glas (schwarz): flache Farbe, Licht nur an der oberen und unteren Kante */
 const TON_KANTE = 'inset 0 1px .4px rgba(255,255,255,.4),inset 0 -1px .4px rgba(255,255,255,.34),inset 0 7px 7px -6px rgba(255,255,255,.2),inset 0 -7px 7px -6px rgba(255,255,255,.17),inset 0 0 0 .5px rgba(255,255,255,.1),0 0 0 .5px rgba(0,0,0,.16)';
 
-const KNOPF = 'button.ink.rounded-full:not([aria-pressed]):not([aria-checked]):not(:disabled)';
+const KNOPF = 'button.ink.rounded-full:not([aria-pressed]):not([aria-checked]):not(.rauch):not(:disabled)';
 export const GLAS_CSS = `
 .cad{--feder:cubic-bezier(.34,1.42,.64,1)}
 @supports (transition-timing-function:linear(0,1)){.cad{--feder:${FEDER}}}
@@ -52,7 +52,16 @@ export const GLAS_CSS = `
 .gefasst{transition:background-color .2s,color .2s,opacity .2s!important}
 .glass-nav button:active,.seg button:active{scale:none}
 .glut{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;overflow:hidden;background:radial-gradient(circle calc(44px + 60px*var(--hub,0)) at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.85),rgba(255,255,255,.34) 42%,rgba(255,255,255,0) 78%)}
-.ink:not(button)>.glut,.ink[aria-pressed]>.glut,.ink[aria-checked]>.glut,.glass-ph>.glut{background:radial-gradient(circle calc(36px + 50px*var(--hub,0)) at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.4),rgba(255,255,255,.12) 50%,rgba(255,255,255,0) 82%)}
+.rauch>.glut,.ink:not(button)>.glut,.ink[aria-pressed]>.glut,.ink[aria-checked]>.glut,.glass-ph>.glut{background:radial-gradient(circle calc(36px + 50px*var(--hub,0)) at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.4),rgba(255,255,255,.12) 50%,rgba(255,255,255,0) 82%)}
+/* Der Pact: eine Scheibe klares Glas auf Weiß. Darin Röhren, die sich mit Rauchglas füllen. */
+.glaskarte{color:#111113;background:linear-gradient(180deg,#fff,rgba(0,0,0,.022) 9%,rgba(0,0,0,.012) 60%,rgba(255,255,255,0)),rgba(255,255,255,.9);box-shadow:${HAAR},inset 0 2.6px .5px #fff,inset 0 -2px .5px #fff,0 16px 40px -8px rgba(0,0,0,.09)}
+.roehre{position:relative;height:14px;border-radius:14px;overflow:hidden;background:rgba(118,118,128,.13);box-shadow:inset 0 .67px 0 rgba(0,0,0,.09),inset 0 2px 3px rgba(0,0,0,.05)}
+.roehre i{position:absolute;left:0;top:0;bottom:0;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.04) 42%,rgba(255,255,255,.14)),rgba(118,118,128,.82);box-shadow:inset 0 1px .4px rgba(255,255,255,.45),inset 0 -1px .4px rgba(255,255,255,.28)}
+.roehre i.ich{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.02) 42%,rgba(255,255,255,.1)),rgba(27,27,30,.96)}
+.roehre.steh{height:100%;border-radius:22px}
+.roehre.steh i{top:auto;right:0;border-radius:22px;background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,.02) 45%,rgba(255,255,255,.12)),rgba(27,27,30,.96)}
+.schalter.an{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 50%),#111113;box-shadow:${TON_KANTE}}
+.roehre b{position:absolute;top:4px;bottom:4px;width:1px;margin-left:-.5px;background:rgba(255,255,255,.75)}
 /* Wo Inhalt unter schwebendes Glas läuft, löst er sich vorher auf */
 .rand-unten{position:absolute;left:0;right:0;bottom:0;z-index:2;height:calc(var(--bot,8px) + 92px);pointer-events:none;background:linear-gradient(0deg,rgba(252,252,253,.94),rgba(252,252,253,.8) 38%,rgba(252,252,253,0));-webkit-mask:linear-gradient(0deg,#000 46%,transparent);mask:linear-gradient(0deg,#000 46%,transparent);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .regler{position:relative;height:44px;touch-action:none;cursor:grab;outline:none}

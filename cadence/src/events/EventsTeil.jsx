@@ -1,11 +1,11 @@
 /* Echte Sport-Events unter den Runden: in deiner Nähe, in deinem Land, weltweit */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Loader2, Map as MapIcon, MapPin, Plus } from 'lucide-react';
+import { Check, Loader2, MapPin, Plus } from 'lucide-react';
 import { EASE, fmtDist, sportOf } from '../core/basis.jsx';
 import { t } from '../lib/i18n.js';
 import { landName, ordne, ort, sportarten, tagMonatKurz } from '../lib/globalEvents.js';
-import { Chip, IconBtn, Press, Segmented } from '../ui/kit.jsx';
+import { Chip, Press, Segmented } from '../ui/kit.jsx';
 
 export function EventZeile({ e, onOpen }) {
   const d = tagMonatKurz(e); const S = sportOf(e.sport);
@@ -17,15 +17,15 @@ export function EventZeile({ e, onOpen }) {
     </button>
   );
 }
-export function EventsTeil({ ev, onOpen, onKarte, onImport }) {
+export function EventsTeil({ ev, onOpen, onBereich, onImport }) {
   const nah = useMemo(() => ordne(ev.alle, { bereich: 'nah', hier: ev.hier, land: ev.land }), [ev.alle, ev.hier, ev.land]);
   const [wahlB, setBereich] = useState(null); const bereich = wahlB || (nah.termine.length ? 'nah' : 'land'); const [sport, setSport] = useState('all'); const [mehr, setMehr] = useState(5);
   const imBereich = useMemo(() => ordne(ev.alle, { bereich, hier: ev.hier, land: ev.land }), [ev.alle, ev.hier, ev.land, bereich]); const arten = sportarten(imBereich.termine);
   const l = useMemo(() => ordne(ev.alle, { bereich, hier: ev.hier, land: ev.land, sport: arten.includes(sport) ? sport : 'all' }), [ev.alle, ev.hier, ev.land, bereich, sport, arten.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const rest = l.termine.length - mehr; const setze = (b) => { setBereich(b); setMehr(5); };
+  useEffect(() => { onBereich(bereich); }, [bereich]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="mt-10 px-4" aria-label="Sport-Events">
-      <div className="flex items-end justify-between px-1 pb-3"><h2 className="serif text-f24 leading-none">Events</h2><span className="flex gap-2"><IconBtn label="Events auf der Karte" onClick={() => onKarte(bereich)}><MapIcon size={18} /></IconBtn><IconBtn label="Event oder Post eintragen" onClick={onImport}><Plus size={20} /></IconBtn></span></div>
+    <section className="mt-4 px-4" aria-label="Sport-Events">
       <Segmented small value={bereich} onChange={setze} label="Wo?" options={[{ value: 'nah', label: 'In deiner Nähe' }, { value: 'land', label: landName(ev.land) }, { value: 'welt', label: 'Weltweit' }]} />
       {arten.length > 1 && <div className="noscroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">{['all', ...arten].map((a) => <Chip key={a} small active={(arten.includes(sport) ? sport : 'all') === a} onClick={() => { setSport(a); setMehr(5); }}>{a === 'all' ? 'Alle' : a === 'hybrid' ? 'HYROX' : sportOf(a).short}</Chip>)}</div>}
       {!ev.bereit ? <div className="grid h-[180px] place-items-center text-grau"><Loader2 size={20} className="spin" /></div> : ev.fehlt ? <p className="px-1 py-6 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p> : (

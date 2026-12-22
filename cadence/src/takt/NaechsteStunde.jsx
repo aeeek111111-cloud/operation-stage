@@ -44,11 +44,11 @@ export function NaechsteStunde({ open, onClose, einheiten, start = 0 }) {
   const [zwei, setZwei] = useState(false); const [titel, setTitel] = useState(''); const [ort, setOrt] = useState(''); const [kreis, setKreis] = useState('link'); const [busy, setBusy] = useState(false);
   useEffect(() => { if (open) { setWann(start || (alt && alt.start > Date.now() ? alt.start : vorschlag(einheiten))); setSport((alt && alt.sport) || meine[0] || 'run'); setZwei(false); setTitel(''); setOrt(''); setKreis('link'); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const zuFrueh = wann < Date.now() + 5 * 60000; const gesperrt = zuFrueh || busy || (zwei && ((kreis === 'city' && !haelften.stadtOffen) || (kreis === 'women' && stunden.prefs.gender !== 'w')));
-  const merke = () => { const v = { id: `v_${wann}`, start: wann, sport }; setData((d) => ({ ...d, versprechen: v })); return v; };
+  const merke = (zwei = null) => { const v = { id: `v_${wann}`, start: wann, sport, ...(zwei ? { zwei } : {}) }; setData((d) => ({ ...d, versprechen: v })); return v; };
   const los = async () => {
     if (!zwei) { merke(); onClose(); return; }
     setBusy(true); const h = await haelften.neu({ sport, title: titel, ort, start: wann, kreis }); setBusy(false); if (!h) return;
-    onClose(); if (kreis === 'link') setTimeout(() => teileHaelfte(h, notify), 350); else notify('Dein Platz ist offen');
+    merke(h.id); onClose(); if (kreis === 'link') setTimeout(() => teileHaelfte(h, notify), 350); else notify('Dein Platz ist offen');
   };
   return (
     <Sheet open={open} onClose={onClose} title="Nächstes Workout" size={zwei ? 'large' : 'auto'}

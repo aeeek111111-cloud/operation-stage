@@ -147,13 +147,13 @@ export function useClubHub({ uid, at, active, notify }) {
 
 /** „Di & Do · 19:00“ in der aktuellen Sprache */
 const wannText = (s) => (sprache() === 'de' ? s : String(s).replace(/\b(So|Mo|Di|Mi|Do|Fr|Sa)\b(?=$|[ ,&/])/g, (x) => WD[['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'].indexOf(x)]));
-function ClubCard({ c, m, onOpen }) {
+function ClubCard({ c, m, onOpen, breit = false }) {
   const S = SPORTS[c.sport] || SPORTS.run;
   const where = [c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
   const kind = c.source === 'auto' ? c.pace : c.cat === 'gym' ? S.short : CLUB_CATS[c.cat];
   return (
     <button type="button" onClick={onOpen} aria-label={roh(wahl(`${c.name} öffnen`, `Open ${c.name}`, `Ouvrir ${c.name}`))}
-      className="tap relative h-[196px] w-[272px] shrink-0 snap-start overflow-hidden rounded-[28px] bg-linie text-left shadow-[0_14px_30px_-18px_rgba(17,17,19,.45)]">
+      className={`tap relative block h-[196px] ${breit ? 'w-full' : 'w-[272px] shrink-0 snap-start'} overflow-hidden rounded-[28px] bg-linie text-left shadow-[0_14px_30px_-18px_rgba(17,17,19,.45)]`}>
       <Photo id={clubImg(c)} className="absolute inset-0" />
       <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(17,17,19,.3) 0%,rgba(17,17,19,0) 36%,rgba(17,17,19,.82) 100%)' }} />
       <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
@@ -190,18 +190,17 @@ export function ClubHub() {
   const list = useMemo(() => hub.all.filter((ARTEN.find((x) => x.id === art) || ARTEN[0]).test).slice(0, 30), [hub.all, art]);
   return (
     <>
-      <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
+      <div className="mb-3 mt-4 flex items-center justify-between gap-3 px-5">
         <div className="min-w-0">
-          <h2 className="serif text-f24 leading-tight">Clubs</h2>
           <p className="mt-0.5 truncate text-f14 text-grau">{profile.city ? `Rund um ${profile.city}` : 'In deiner Nähe'}</p>
         </div>
         <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Club</Press>
       </div>
       <div className="noscroll mb-3 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Welche Clubs?">{ARTEN.map((a) => <Chip key={a.id} small active={art === a.id} onClick={() => setArt(a.id)}>{a.label}</Chip>)}</div>
-      <div className="noscroll flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-6 -mb-6">
+      <div className="flex flex-col gap-3 px-4">
         {list.map((c, i) => (i === 0
-          ? <GlassTiltCard key={c.id} className="shrink-0 snap-start rounded-[28px]" touch="pan-x pan-y"><ClubCard c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} /></GlassTiltCard>
-          : <ClubCard key={c.id} c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} />))}
+          ? <GlassTiltCard key={c.id} className="rounded-[28px]" touch="pan-y"><ClubCard breit c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} /></GlassTiltCard>
+          : <ClubCard breit key={c.id} c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} />))}
         {!list.length && (
           <div className="card flex h-[196px] w-full shrink-0 flex-col items-center justify-center gap-1.5 rounded-[28px] px-6 text-center">
             <p className="text-f16 font-semibold">Hier ist noch nichts</p>
@@ -335,7 +334,6 @@ export function ClubSheet() {
           <ClubFact icon={CalendarDays} label="Termin" value={wannText(c.schedule || '–')} sub={c.date ? raceIn(c.date) : ''} />
           <ClubFact icon={Route} label={c.cat === 'gym' ? 'Programm' : 'Distanz / Pace'} value={c.pace || 'Alle Level'} />
           <ClubFact icon={Euro} label="Kosten" value={c.price} sub={ext ? 'Richtwert – finaler Preis beim Veranstalter' : ''} />
-          {c.perk && <ClubFact icon={Gift} label={`${APP_NAME}-Pass-Vorteil`} value={c.perk} sub="Mit deinem Pass beim Club einlösen" />}
           <ClubFact icon={MapPin} label="Treffpunkt" value={c.place || c.city || '–'} href={c.lat != null && c.lng != null ? appleMapsUrl(c.lat, c.lng, c.place || c.name) : ''} />
         </div>
         <div className="mt-5 flex items-center gap-3 px-1">
@@ -408,7 +406,7 @@ export function CreateClubSheet() {
         name, cat: f.cat, sport: f.sport, desc: (f.desc.trim().slice(0, f.gate ? 560 : 600) + (f.gate ? `${f.desc.trim() ? '\n\n' : ''}Türsteher: ${gateLabel(f.gate)}` : '')).slice(0, 600),
         schedule: (date ? new Date(date).toLocaleDateString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : f.schedule.trim()).slice(0, 120), date,
         pace: f.pace.trim().slice(0, 120), price: f.price.trim().slice(0, 60) || 'Kostenlos', mode: f.priv || f.request ? 'request' : f.external && canExt ? 'external' : 'open',
-        perk: String(f.perk || '').trim().slice(0, 80), place: f.place.trim().slice(0, 120), city: clubStr(home.city, 80), lat: Math.round(at.lat * 100) / 100, lng: Math.round(at.lng * 100) / 100, ig, web, priv: f.priv,
+        place: f.place.trim().slice(0, 120), city: clubStr(home.city, 80), lat: Math.round(at.lat * 100) / 100, lng: Math.round(at.lng * 100) / 100, ig, web, priv: f.priv,
       });
       hub.setCreating(false); fx.sync(); notify('Club erstellt', CircleCheck);
       if (c) setTimeout(() => hub.open(c.id), 340);
@@ -435,7 +433,6 @@ export function CreateClubSheet() {
           <Field className="min-w-0 flex-1" label="Pace / Distanz" value={f.pace} onChange={(ev) => set({ pace: ev.target.value.slice(0, 40) })} placeholder="6 km · 6:00 /km" />
           <Field className="min-w-0 flex-1" label="Kosten" value={f.price} onChange={(ev) => set({ price: ev.target.value.slice(0, 40) })} placeholder="Kostenlos" />
         </div>
-        <Field label={`Vorteil für ${APP_NAME}-Pass (optional)`} value={f.perk || ''} onChange={(ev) => set({ perk: ev.target.value.slice(0, 80) })} placeholder="z. B. 10 % auf den Monatsbeitrag" />
         <Field label="Anmelde-Website (optional)" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" value={f.web} onChange={(ev) => set({ web: ev.target.value.slice(0, 300) })} placeholder="https://…" error={e('web')} shake={sh('web')} />
         <Field label="Instagram (optional)" left="@" autoCapitalize="none" autoCorrect="off" value={f.ig} onChange={(ev) => set({ ig: ev.target.value.replace(/^@/, '').slice(0, 30) })} placeholder="deinclub" error={e('ig')} shake={sh('ig')} />
         <Field as="textarea" rows={3} label="Beschreibung" value={f.desc} onChange={(ev) => set({ desc: ev.target.value.slice(0, 600) })} placeholder="Worum geht's, wer ist willkommen?" />

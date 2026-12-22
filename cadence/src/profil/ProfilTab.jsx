@@ -96,7 +96,7 @@ export function ProfilSheet({ ansicht, onClose }) {
         <p className="mt-1 flex items-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {profile.city || 'Ort fehlt'}</p>
         {stunden.summe && <p className="tnum mt-1 text-f14 font-medium">{ruf(stunden.summe.minutes, w.kept || 0, w.of || 0)}</p>}
         {stunden.summe && stunden.summe.buergen > 0 && <p className="mt-1 flex items-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(stunden.summe.buergen)}</p>}
-        <div className="mt-3"><SatzFuss nurGetragen /></div>
+        <div className="mt-3"><SatzFuss /></div>
       </div>
       <div className="mt-2 px-5"><Segmented value={view} onChange={setView} label="Profilbereich" options={[{ value: 'stunden', label: 'Workouts', icon: TrendingUp }, { value: 'ich', label: 'Einstellungen', icon: Settings }]} /></div>
       {view === 'stunden' ? <Einheiten /> : <MyProfileView onPreview={dates.drin ? () => setSheet('vorschau') : null} onAccounts={() => setSheet('konten')} />}

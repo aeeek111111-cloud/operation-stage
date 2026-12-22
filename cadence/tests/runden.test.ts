@@ -16,7 +16,7 @@ test('Ruf: Quote erst ab drei Zusagen', () => {
 });
 test('Runde: kaputte Antworten vom Server richten keinen Schaden an', () => {
   const r = rundeAus(null); assert.equal(r.stand, 'offen'); assert.deepEqual(r.leute, []); assert.equal(rundeAus({ leute: [{ foto: 'javascript:x' }] }).leute[0].foto, '');
-  assert.equal(standText({ stand: 'offen', n: 1 }), 'Noch 2, dann steht sie'); assert.equal(standText({ stand: 'steht', n: 3 }), 'Findet statt');
+  assert.equal(standText({ stand: 'offen', n: 1 }), '1/4 · ab 3 Personen bestätigt'); assert.equal(standText({ stand: 'steht', n: 3 }), 'Findet statt');
 });
 test('Rivalen-Nadel: endet, wo sie anfängt, und bleibt im Rahmen', () => {
   const l = rivalenLauf(0.3, 1.8, 0.7); const w = l.winkel; assert.ok(Math.abs(w[0] - w[w.length - 1]) < 0.002); assert.ok(Math.max(...w.map(Math.abs)) < 0.45); assert.ok(w.every(Number.isFinite));

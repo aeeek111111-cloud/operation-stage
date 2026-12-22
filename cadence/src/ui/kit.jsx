@@ -184,7 +184,7 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad select{-webkit-appearance:none;appearance:none}
 .cad .leaflet-container{background:#F3F3F6;font:inherit;outline:0;-webkit-tap-highlight-color:transparent}
 .cad .leaflet-tile-pane{will-change:transform}
-.cad .soft-tiles .leaflet-tile-pane{filter:grayscale(1) brightness(1.09) contrast(.86)}
+.cad .soft-tiles .leaflet-tile-pane{filter:grayscale(1) brightness(1.05) contrast(.97)}
 .cad .leaflet-control-attribution{background:rgba(255,255,255,.86)!important;border-radius:9px;margin:0 10px 0 0!important;padding:2px 7px!important;font-size:12px;line-height:1.5;color:${C.mute}}
 .cad .leaflet-control-attribution a{color:${C.ink2};text-decoration:none}
 .cad .leaflet-top{top:var(--map-t,0px)}
@@ -272,12 +272,12 @@ export function Photo({ id, tier = 'p', className = '', alt = '', pos, eager = f
     </span>
   );
 }
-export function Avatar({ src: bild, name = '', size = 36, className = '', ring = false }) {
+export function Avatar({ src: bild, name = '', size = 36, className = '', ring = false, hell = false }) {
   const [kaputt, setKaputt] = useState(null); const src = bild && kaputt !== bild ? bild : null; // Foto weg? Dann der Anfangsbuchstabe auf dunklem Glas
   return (
     <span className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full ${ring ? 'ring-2 ring-white' : ''} ${className}`}
-      style={{ width: size, height: size, background: src ? undefined : 'radial-gradient(120% 100% at 30% 0%,#66666C,#3A3A3F 45%,#111113)', boxShadow: src ? undefined : 'inset 0 1px 1px rgba(255,255,255,.5), inset 0 -1px 1px rgba(255,255,255,.18)' }}>
-      {src ? <Photo id={src} tier="a" className="absolute inset-0" onFehlt={() => setKaputt(src)} /> : <span className="serif leading-none text-white" style={{ fontSize: size * 0.46 }}>{initials(name).charAt(0)}</span>}
+      style={{ width: size, height: size, background: src ? undefined : hell ? 'linear-gradient(180deg,#FFFFFF,#E4E4E9 30%,#F3F3F6)' : 'radial-gradient(120% 100% at 30% 0%,#66666C,#3A3A3F 45%,#111113)', boxShadow: src ? undefined : hell ? 'inset 0 0 0 .67px rgba(0,0,0,.16),inset 0 2px 1px #fff' : 'inset 0 1px 1px rgba(255,255,255,.5), inset 0 -1px 1px rgba(255,255,255,.18)' }}>
+      {src ? <Photo id={src} tier="a" className="absolute inset-0" onFehlt={() => setKaputt(src)} /> : <span className={`serif leading-none ${hell ? 'text-graphit' : 'text-white'}`} style={{ fontSize: size * 0.46 }}>{initials(name).charAt(0)}</span>}
     </span>
   );
 }

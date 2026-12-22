@@ -2,7 +2,7 @@
 import { loc, sprache } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, Info, Loader2, Minus, Pause, Play, Plus, QrCode, Square } from 'lucide-react';
+import { Check, ChevronDown, Info, Loader2, Minus, Pause, Play, Plus, QrCode, Share, Square } from 'lucide-react';
 import { Analytics, EV, bucket } from '../../analytics.js';
 import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
@@ -11,6 +11,7 @@ import { STRECKE, aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwert
 import { kalorien } from '../lib/kalorien.js';
 import { kiAn } from '../lib/kiCoach.js';
 import { bewerte, pruefeKI, telemetrie } from '../lib/workoutCoach.js';
+import { bereiteBild, teileNote } from '../lib/shareCard.js';
 import { Kennzahlen, Note } from '../training/Analyse.jsx';
 import { FxBoundary, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
 import { taktSignal } from '../takt/Metronom.tsx';
@@ -153,6 +154,7 @@ export function LiveSessionSheet({ open, onClose }) {
     if (ki) addActivities([ende], { silent: true });
     setErgebnis((e) => (e && e.act.id === act.id ? { ...e, act: ende, laedt: false } : e));
   };
+  useEffect(() => { if (phase === 'fertig' && ergebnis && !ergebnis.laedt) bereiteBild(ergebnis.act).catch(() => {}); }, [phase, ergebnis]);
   const zu = (dann) => { const e = ergebnis; onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); if (e && e.zaehlt) taktSignal('stunde'); else if (e) notify('Im persönlichen Log gespeichert', Check); if (dann && e) openWorkout(e.act); }, 340); };
 
   const s = S.current; const now = Date.now(); const lauft = s ? s.sport : sport; const strecke = !!STRECKE[lauft]; const paused = !!s && !s.runFrom;
@@ -194,7 +196,7 @@ export function LiveSessionSheet({ open, onClose }) {
           {!mehr && <button type="button" onClick={() => setMehr(true)} className="tap mt-2 flex h-[44px] w-full items-center justify-center gap-1 text-f14 font-medium text-grau">Andere Sportart <ChevronDown size={15} /></button>}
           <p className="mt-3 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : 'Nur die Uhr'} · zählt voll ab 20 Minuten</p>
           {stunden.fehlt && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Datenbank-Update fehlt: Deine Zeit wird nur in deinem Log gespeichert.</p>}
-          <Press onClick={() => start()} className="ink mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
+          <Press onClick={() => start()} className="ink rauch mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
         </div>
       )}
       {phase === 'live' && s && (
@@ -254,7 +256,7 @@ export function LiveSessionSheet({ open, onClose }) {
           <p className="flex items-center justify-center gap-1.5 border-t hair pt-3 text-f12 text-grau" role="status"><Check size={14} className="shrink-0 text-gruen" /> {ergebnis.zaehlt ? `Zählt voll, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Im persönlichen Log gespeichert. ${ergebnis.grund || 'Ab 20 Minuten zählt es voll.'}`}</p>
           {ergebnis.zaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><QrCode size={18} /> Zusammen trainiert? Tap-In</Press>}
           <div className="mt-auto pt-6">
-            <Press onClick={() => zu()} className="ink flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press>
+            <div className="flex gap-2"><Press disabled={ergebnis.laedt} onClick={() => teileNote(ergebnis.act, notify)} className="soft flex h-[56px] flex-1 items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={17} /> Teilen</Press><Press onClick={() => zu()} className="ink rauch flex h-[56px] flex-[1.4] items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press></div>
             {ergebnis.act.km >= 0.05 && <button type="button" onClick={() => zu(true)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Auswertung ansehen</button>}
           </div>
         </div>

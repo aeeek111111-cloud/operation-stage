@@ -31,6 +31,8 @@ import { RundeEbene, RundenTab } from './src/runden/RundenTab.jsx';
 import { RundeSeite } from './src/runden/RundeSeite.jsx';
 import { useRunden } from './src/runden/useRunden.js';
 import { rundeLink } from './src/runden/runden.ts';
+import { pactLink, usePacts } from './src/lib/pacts.js';
+import { PactSeite } from './src/components/PactHero.jsx';
 import { TapInSheet } from './src/tapin/TapIn.jsx';
 import { TapSeite, tapAusAdresse } from './src/tapin/TapSeite.jsx';
 import { useKreis } from './src/tapin/useKreis.js';
@@ -647,7 +649,7 @@ function AppleSheet({ open, onClose, onDone }) {
 
 /** true, wenn die Person über einen persönlichen Link hier ist (Freundes-Pass, Club, Duell, offene Hälfte) */
 const cameByInvite = () => {
-  try { return /[?&](add|club|duel|haelfte|runde|tap)=[^&]{3,}/.test(location.search) || !!localStorage.getItem(DUEL_KEY) || linkCode.da() || rundeLink.da(); } catch { return false; }
+  try { return /[?&](add|club|duel|haelfte|runde|pact|tap)=[^&]{3,}/.test(location.search) || !!localStorage.getItem(DUEL_KEY) || linkCode.da() || rundeLink.da() || pactLink.da(); } catch { return false; }
 };
 function AuthScreen({ onAuthed, restoring = false }) {
   const [needCode] = useState(() => REQUIRE_INVITE_CODE && !cameByInvite());
@@ -1169,7 +1171,8 @@ function CadenceApp() {
   const [hCode, setHCode] = useState(() => linkCode.nimm()); // Link ?haelfte=…
   const [rCode, setRCode] = useState(() => rundeLink.nimm()); const rZu = () => { rundeLink.weg(); setRCode(null); }; // Link ?runde=…
   const [tapScan, setTapScan] = useState(() => tapAusAdresse()); // Link ?tap=… aus dem QR-Code
-  const [perLink] = useState(!!(hCode || rCode || tapScan)); // Wer über einen Link kommt, will zusagen. Die Einführung wartet bis zum nächsten Start.
+  const [pCode, setPCode] = useState(() => pactLink.nimm()); const [pWart, setPWart] = useState(false); // Link ?pact=… Er wartet, bis das Konto steht.
+  const [perLink] = useState(!!(hCode || rCode || pCode || tapScan)); // Wer über einen Link kommt, will zusagen. Die Einführung wartet bis zum nächsten Start.
   const [tapIn, setTapIn] = useState(false); const [runde, setRunde] = useState(null);
   const hZu = () => { linkCode.weg(); setHCode(null); };
   useEffect(() => {
@@ -1699,6 +1702,7 @@ function CadenceApp() {
   };
   const dates = useDates({ uid, active: phase === 'app', an: dateAn, notify, stunden });
   const runden = useRunden({ uid, active: phase === 'app', offen: tab === 'runden', stadt: profile ? `${profile.city}|${profile.coords ? 1 : 0}` : '', notify });
+  const pacts = usePacts({ uid, active: phase === 'app', marke: data ? (data.activities || []).filter((a) => a.score > 0).length : 0, notify });
   const kreis = useKreis({ uid, active: phase === 'app', minuten: stunden.summe ? stunden.summe.minutes : 0, freunde: friendIds.length, notify });
   // Wer dir außer Freund:innen schreiben darf: deine zweite Hälfte (Training) und Dates nach der ersten Stunde
   useEffect(() => {
@@ -1719,7 +1723,7 @@ function CadenceApp() {
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
-    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
+    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, pacts, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
     openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, takt, openProfil: (v = 'stunden') => setProfilAuf(v),
   };
 
@@ -1783,6 +1787,7 @@ function CadenceApp() {
               </motion.div>
             )}</AnimatePresence>
             {rCode && phase !== 'wizard' && !(launch && phase === 'app') && <div className="absolute inset-0 z-[990]"><RundeSeite key={phase === 'app' ? 'app' : 'gast'} code={rCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { rZu(); setTab('runden'); } : null} onKonto={() => { rZu(); if (phase === 'intro') introDone(); }} onFertig={() => runden.lade()} /></div>}
+            {pCode && phase !== 'wizard' && !(launch && phase === 'app') && (phase === 'app' || !pWart) && <div className="absolute inset-0 z-[989]"><PactSeite key={phase === 'app' ? 'app' : 'gast'} code={pCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { pactLink.weg(); setPCode(null); setTab('takt'); } : null} onKonto={() => { setPWart(true); if (phase === 'intro') introDone(); }} onFertig={() => pacts.lade()} /></div>}
             {tapScan && phase !== 'wizard' && <div className="absolute inset-0 z-[991]"><TapSeite scan={tapScan} angemeldet={phase === 'app'} onZu={() => setTapScan(null)} onKonto={() => { setTapScan(null); if (phase === 'intro') introDone(); }} onFertig={() => { stunden.lade(); kreis.lade(); }} /></div>}
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             <AnimatePresence>{(tutorial === 'ruf' || (tutorial && !perLink && phase !== 'wizard')) && <MiniTutorial key="tutorial" onZu={tutorialZu} />}</AnimatePresence>

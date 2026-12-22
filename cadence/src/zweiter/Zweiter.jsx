@@ -2,7 +2,7 @@
 import { t } from '../lib/i18n.js';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronRight, Copy, Flag, Loader2, UserPlus } from 'lucide-react';
+import { ChevronRight, Copy, Flag, Loader2, Swords, UserPlus } from 'lucide-react';
 import { APP_NAME, EASE, appUrl, copyText } from '../core/basis.jsx';
 import { ds } from '../core/backend.js';
 import { Haptics, SoundEngine, fx } from '../core/fx.js';
@@ -100,24 +100,16 @@ function ErgebnisSheet({ open, onClose }) {
 export function ZweiterKarte() {
   const { zweiter, profile, notify } = useApp(); const [auf, setAuf] = useState(null); const { jetzt: r, letzte: l } = zweiter;
   if (!zweiter.bereit || !zweiter.an) return null;
-  const box = 'card tap flex w-full items-center gap-4 rounded-[28px] p-5 text-left';
+  const zeile = (text, tu, punkt = false) => (
+    <button type="button" onClick={tu} className="card tap flex h-[58px] w-full items-center gap-3 rounded-[24px] px-5 text-left" aria-label={`Dein Rivale: ${text}`}>
+      <Swords size={17} className="shrink-0 text-graphit" /><span className="serif shrink-0 text-f18">Dein Rivale</span><span className="min-w-0 flex-1 truncate text-right text-f14 text-grau">{text}</span>{punkt && <span className="h-[8px] w-[8px] shrink-0 rounded-full bg-obsidian" />}<ChevronRight size={16} className="shrink-0 text-nebel" />
+    </button>
+  );
   return (
-    <div className="mx-4 mt-3 flex flex-col gap-3">
-      {l && (
-        <button type="button" onClick={() => setAuf('ergebnis')} className={box}><span className="w-[92px] shrink-0"><Umschlag siegel={l.offen ? 2 : 1} /></span><span className="min-w-0 flex-1"><span className="block text-f16 font-semibold">{l.offen ? 'Reveal: Ihr habt es beide geschafft' : 'Kein Reveal diese Woche'}</span><span className="mt-0.5 block text-f14 leading-snug text-grau">{l.offen ? 'Tippen zum Öffnen' : 'Morgen beginnt eine neue Runde'}</span></span><ChevronRight size={18} className="text-nebel" /></button>
-      )}
-      {r ? (
-        <button type="button" onClick={() => setAuf('runde')} className={box} aria-label={`${r.name || 'Dein Rivale'}, ${tagVon(r.seit, r.bis)}. ${standSatz(r)}`}>
-          <span className="w-[92px] shrink-0"><Umschlag siegel={(r.ich.sealed ? 1 : 0) + (r.andere.sealed ? 1 : 0)} /></span>
-          <span className="min-w-0 flex-1"><span className="serif block truncate text-f24 leading-tight">{r.name || 'Dein Rivale'}</span><span className="block text-f14 text-grau">{tagVon(r.seit, r.bis)}</span><span className="mt-1.5 block text-f14 font-medium">{r.laeuft ? 'Trainiert gerade' : !r.ich.sealed ? 'Eine Frage wartet auf dich' : standSatz(r)}</span></span><ChevronRight size={18} className="text-nebel" />
-        </button>
-      ) : !l && (
-        <div className="card rounded-[28px] p-5">
-          <p className="serif text-f24 leading-tight">Dein Rivale</p>
-          <p className="mt-1 text-f14 leading-snug text-grau">{zweiter.grund === 'erst_trainieren' ? 'Startet nach deinem ersten Workout.' : 'Gerade ist niemand frei.'}</p>
-          <button type="button" onClick={() => bringeMit(profile, notify)} className="tap mt-2 flex h-[44px] items-center gap-2 text-f14 font-semibold"><UserPlus size={16} /> Jemanden herausfordern</button>
-        </div>
-      )}
+    <div className="mx-4 mt-3" data-rivale="">
+      {l ? zeile(l.offen ? 'Reveal öffnen' : 'Kein Reveal', () => setAuf('ergebnis'), l.offen)
+        : r ? zeile(r.laeuft ? 'Trainiert gerade' : !r.ich.sealed ? 'Eine Frage wartet' : `${r.ich.units} zu ${r.andere.units}`, () => setAuf('runde'), !r.ich.sealed)
+          : zeile(zweiter.grund === 'erst_trainieren' ? 'Ab deinem ersten Workout' : 'Jemanden herausfordern', () => bringeMit(profile, notify))}
       <RundeSheet open={auf === 'runde'} onClose={() => setAuf(null)} /><ErgebnisSheet open={auf === 'ergebnis'} onClose={() => setAuf(null)} />
     </div>
   );
