@@ -8,6 +8,7 @@ import { APP_NAME, spring, clamp, initials, useKeyboardInset } from '../core/bas
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
 import { GLAS_CSS } from './glas.ts';
+import { GlasA } from './GlasA.jsx';
 import { istGlas, starteDruck } from './druck.ts';
 import { useLinse } from './linse.ts';
 import { bereite, fass, flach, motivVon } from './tropfen.ts';
@@ -504,7 +505,7 @@ function swingNeedle(el, { frames = [0, 14, 14, -14, -14, 0], times = [0, 0.21, 
   raf = requestAnimationFrame(step);
   return () => cancelAnimationFrame(raf);
 }
-export function MetronomeA({ size = 40, swing = 0, color = C.ink, className = '', onSwingEnd, swingOpts }) {
+export function MetronomeA({ size = 40, swing = 0, color = C.ink, glas = false, className = '', onSwingEnd, swingOpts }) {
   const needle = useRef(null);
   const reduce = useReducedMotion();
   const endRef = useRef(onSwingEnd); endRef.current = onSwingEnd;
@@ -515,8 +516,8 @@ export function MetronomeA({ size = 40, swing = 0, color = C.ink, className = ''
     return swingNeedle(needle.current, { ...optsRef.current, onDone: () => endRef.current && endRef.current() });
   }, [swing, reduce]);
   return (
-    <svg viewBox={`${A_BOX.x} ${A_BOX.y} ${A_BOX.w} ${A_BOX.h}`} height={size} width={(size * A_BOX.w) / A_BOX.h} className={className} aria-hidden="true">
-      <path d={A_BODY_PATHS} fill={color} fillRule="evenodd" />
+    <svg viewBox={`${A_BOX.x} ${A_BOX.y} ${A_BOX.w} ${A_BOX.h}`} height={size} width={(size * A_BOX.w) / A_BOX.h} className={className} style={{ overflow: 'visible' }} aria-hidden="true">
+      {glas ? <GlasA /> : <path d={A_BODY_PATHS} fill={color} fillRule="evenodd" />}
       <g ref={needle}><path d={A_NEEDLE} fill={color} /></g>
     </svg>
   );
@@ -534,7 +535,7 @@ export function AppIcon({ size = 76 }) {
     <span className="relative inline-flex items-center justify-center overflow-hidden" style={{ width: size, height: size, borderRadius: size * 0.2237,
       background: 'radial-gradient(120% 90% at 20% 0%, #FFFFFF 0%, #F3F3F6 45%, #E4E4E9 100%)',
       boxShadow: '0 1px 1px rgba(17,17,19,.06), 0 12px 28px -10px rgba(17,17,19,.28), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(17,17,19,.06)' }}>
-      <MetronomeA size={size * 0.56} />
+      <MetronomeA glas size={size * 0.62} />
     </span>
   );
 }

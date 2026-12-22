@@ -4,7 +4,8 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { Dumbbell, Footprints, MapPin, Swords, Watch, Zap } from 'lucide-react';
 import { de } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
-import { A_BODY_PATHS, A_BOX, A_NEEDLE, A_PIVOT, Press, Switch } from '../ui/kit.jsx';
+import { GlasA } from '../ui/GlasA.jsx';
+import { A_BOX, A_NEEDLE, Press, Switch } from '../ui/kit.jsx';
 import { SprachWahl } from '../ui/SprachWahl.jsx';
 
 const FEDER = { type: 'spring', stiffness: 260, damping: 30, mass: 0.9 };
@@ -19,9 +20,9 @@ const Was = () => (
   </div>
 );
 function Anders() {
-  const still = useReducedMotion(); const pfade = Array.isArray(A_BODY_PATHS) ? A_BODY_PATHS : [A_BODY_PATHS]; const [px, py] = A_PIVOT; // Ruhelage der Nadel im Logo: 37° nach rechts
-  const nadel = (o, von, bis, dauer) => <motion.g style={{ transformBox: 'view-box', transformOrigin: `${px}px ${py}px`, opacity: o }} initial={{ rotate: von }} animate={still ? { rotate: 0 } : { rotate: [von, bis] }} transition={{ duration: dauer, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}><path d={A_NEEDLE} fill="currentColor" /></motion.g>;
-  return <svg viewBox={`${A_BOX.x - 60} ${A_BOX.y - 30} ${A_BOX.w + 120} ${A_BOX.h + 40}`} height="150" aria-hidden="true" className="text-obsidian">{pfade.map((d, i) => <path key={i} d={d} fill="currentColor" opacity=".16" />)}{nadel(0.28, -22, -52, 0.94)}{nadel(1, -54, -20, 0.8)}</svg>;
+  const still = useReducedMotion(); const ox = 17 / 135.9; const oy = 157.3 / 174.3; // Drehpunkt im Rahmen der Nadel. Ruhelage im Logo: 37° nach rechts
+  const nadel = (o, von, bis, dauer) => <motion.g style={{ originX: ox, originY: oy, opacity: o }} initial={{ rotate: von }} animate={still ? { rotate: 0 } : { rotate: [von, bis] }} transition={{ duration: dauer, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}><path d={A_NEEDLE} fill="currentColor" /></motion.g>;
+  return <svg viewBox={`${A_BOX.x - 60} ${A_BOX.y - 30} ${A_BOX.w + 120} ${A_BOX.h + 40}`} height="150" aria-hidden="true" className="overflow-visible text-obsidian"><GlasA />{nadel(0.28, -22, -52, 0.94)}{nadel(1, -54, -20, 0.8)}</svg>;
 }
 function Dating() {
   const [an, setAn] = useState(false);

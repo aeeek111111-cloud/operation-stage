@@ -1,7 +1,7 @@
 /* React-Hülle um den Taktgeber: zeigt sofort ein flaches Bild und tauscht es gegen das 3D-Metronom, sobald es bereit ist. */
 import { useEffect, useRef, useState } from 'react';
 import tokens from '../design/tokens.json';
-import { A_BODY } from '../ui/kit.jsx';
+import { GlasA } from '../ui/GlasA.jsx';
 import { PIVOT } from './formen';
 import { TaktEngine, ruhigeBewegung, type TaktEreignis, type TaktZustand } from './taktEngine';
 
@@ -59,7 +59,7 @@ export function Metronom({ zustand, label, hoehe = 320, className = '', greifbar
     <div ref={stage} role="img" aria-label={label} data-noswipe="" className={`relative select-none overflow-hidden ${className}`} style={{ height: hoehe, touchAction: greifbar ? 'pan-y' : undefined, cursor: greifbar ? 'grab' : undefined }}>
       {!da && (
         <svg viewBox="260 -20 532 476" aria-hidden="true" className="absolute inset-0 h-full w-full">
-          <path d={A_BODY as string} fill={tokens.farben.linie} fillRule="evenodd" />
+          <GlasA />
           <g style={{ transformOrigin: `${PIVOT[0]}px ${PIVOT[1]}px`, transform: ruhigeBewegung() ? undefined : `rotate(${w.toFixed(1)}deg)` }}><path d={`M${PIVOT[0] - 7} ${PIVOT[1]}L${PIVOT[0]} ${PIVOT[1] - 224}L${PIVOT[0] + 7} ${PIVOT[1]}Z`} fill={tokens.farben.obsidian} /><circle cx={PIVOT[0]} cy={PIVOT[1]} r="17" fill={tokens.farben.obsidian} /></g>
         </svg>
       )}

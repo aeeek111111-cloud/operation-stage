@@ -176,7 +176,7 @@ function LaunchIntro({ onDone }) {
       <AnimatePresence initial={false}>
         {stage === 0 ? (
           <motion.span key="a" className="absolute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.2, ease: EASE }}>
-            <MetronomeA size={78} swing={1} swingOpts={{ frames: [0, 15, -15, 0], times: [0, 0.32, 0.74, 1], duration: 560 }} />
+            <MetronomeA glas size={104} swing={1} swingOpts={{ frames: [0, 15, -15, 0], times: [0, 0.32, 0.74, 1], duration: 560 }} />
           </motion.span>
         ) : (
           <motion.span key="w" className="absolute" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: EASE }}>
