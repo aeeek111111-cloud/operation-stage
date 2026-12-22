@@ -6,12 +6,12 @@ import { Spring1D, Spring2D, TorquePlane, VelocityTracker, runLoop, reducedMotio
 
 const CSS = `.sp-pane{position:absolute;inset:0;transform-origin:50% 50%;backface-visibility:hidden}
 .sp-off{visibility:hidden;pointer-events:none}
-[data-torque].tq-on::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:var(--tq-o,0);background:radial-gradient(circle at var(--tq-x,50%) var(--tq-y,50%),rgba(255,255,255,.62),rgba(255,255,255,0) 44%),radial-gradient(130% 130% at var(--tq-x,50%) var(--tq-y,50%),rgba(13,14,16,0) 42%,rgba(13,14,16,.08) 100%)}
+[data-torque].tq-on::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:var(--tq-o,0);background:radial-gradient(circle at var(--tq-x,50%) var(--tq-y,50%),rgba(255,255,255,.62),rgba(255,255,255,0) 44%),radial-gradient(130% 130% at var(--tq-x,50%) var(--tq-y,50%),rgba(22,22,24,0) 42%,rgba(22,22,24,.08) 100%)}
 .sp-shock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;perspective:700px;pointer-events:none}
-.sp-shock i{position:absolute;width:130px;height:130px;border-radius:50%;border:2px solid #8FB399;box-shadow:0 0 22px rgba(143,179,153,.5);opacity:0;transform:rotateX(64deg) scale(.2);animation:spShock .95s cubic-bezier(.16,.84,.3,1) forwards}
-.sp-shock i:nth-of-type(2){border-color:#D6BE8A;box-shadow:0 0 22px rgba(214,190,138,.55);animation-delay:.09s}
+.sp-shock i{position:absolute;width:130px;height:130px;border-radius:50%;border:2px solid #5E7158;box-shadow:0 0 22px rgba(94,113,88,.5);opacity:0;transform:rotateX(64deg) scale(.2);animation:spShock .95s cubic-bezier(.16,.84,.3,1) forwards}
+.sp-shock i:nth-of-type(2){border-color:#EADFC8;box-shadow:0 0 22px rgba(234,223,200,.55);animation-delay:.09s}
 .sp-shock i:nth-of-type(3){border-width:1.4px;animation-delay:.18s;transform:rotateX(64deg) rotateY(18deg) scale(.2)}
-.sp-shock b{position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(214,190,138,.42),rgba(143,179,153,.16) 46%,rgba(143,179,153,0) 70%);opacity:0;animation:spFlash .75s ease-out forwards}
+.sp-shock b{position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(234,223,200,.42),rgba(94,113,88,.16) 46%,rgba(94,113,88,0) 70%);opacity:0;animation:spFlash .75s ease-out forwards}
 @keyframes spShock{0%{opacity:.95;transform:rotateX(64deg) scale(.2)}100%{opacity:0;transform:rotateX(64deg) scale(3.6)}}
 @keyframes spFlash{0%{opacity:0;transform:scale(.4)}25%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
 @media (prefers-reduced-motion:reduce){.sp-shock{display:none}}`;
@@ -242,11 +242,11 @@ export function warp(el, cb) {
   const rings = [];
   for (let i = 0; i < 9; i++) {
     const d = document.createElement('i');
-    d.style.cssText = `position:absolute;left:${cx - 70}px;top:${cy - 70}px;width:140px;height:140px;border-radius:50%;border:${i % 3 === 2 ? 1 : 1.6}px solid ${i % 2 ? '#8FB399' : '#D6BE8A'};opacity:0`;
+    d.style.cssText = `position:absolute;left:${cx - 70}px;top:${cy - 70}px;width:140px;height:140px;border-radius:50%;border:${i % 3 === 2 ? 1 : 1.6}px solid ${i % 2 ? '#5E7158' : '#EADFC8'};opacity:0`;
     ov.appendChild(d); rings.push(d);
   }
   const glow = document.createElement('b');
-  glow.style.cssText = `position:absolute;inset:0;opacity:0;background:radial-gradient(circle at ${cx}px ${cy}px,rgba(246,245,240,.97),rgba(246,245,240,.62) 42%,rgba(246,245,240,0) 76%)`;
+  glow.style.cssText = `position:absolute;inset:0;opacity:0;background:radial-gradient(circle at ${cx}px ${cy}px,rgba(251,249,244,.97),rgba(251,249,244,.62) 42%,rgba(251,249,244,0) 76%)`;
   ov.appendChild(glow); root.appendChild(ov);
   const T = 350, t0 = performance.now();
   const f = (now) => {
@@ -308,10 +308,10 @@ export const HoldDial = forwardRef(function HoldDial({ done }, ref) {
   useEffect(() => { if (!done && d0.current) st.current?.reset(); d0.current = done; }, [done]);
   return (
     <svg ref={svg} viewBox="0 0 74 74" aria-hidden="true" style={{ position: 'absolute', left: -5, top: -5, width: 'calc(100% + 10px)', height: 'calc(100% + 10px)', pointerEvents: 'none', overflow: 'visible' }}>
-      <circle ref={gold} cx="37" cy="37" r="34" fill="none" stroke="#D6BE8A" strokeWidth="2" style={{ opacity: 0 }} />
+      <circle ref={gold} cx="37" cy="37" r="34" fill="none" stroke="#EADFC8" strokeWidth="2" style={{ opacity: 0 }} />
       <g ref={ring}>
-        <circle cx="37" cy="37" r="34" fill="none" stroke="rgba(200,197,190,.55)" strokeWidth="2.6" />
-        <circle ref={arc} pathLength="1" cx="37" cy="37" r="34" fill="none" stroke="#9C988F" strokeWidth="2.6" strokeLinecap="round" strokeDasharray="1" strokeDashoffset={done ? 0 : 1} transform="rotate(-90 37 37)" />
+        <circle cx="37" cy="37" r="34" fill="none" stroke="rgba(223,217,205,.55)" strokeWidth="2.6" />
+        <circle ref={arc} pathLength="1" cx="37" cy="37" r="34" fill="none" stroke="#8E9298" strokeWidth="2.6" strokeLinecap="round" strokeDasharray="1" strokeDashoffset={done ? 0 : 1} transform="rotate(-90 37 37)" />
       </g>
     </svg>
   );

@@ -18,16 +18,13 @@
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, memo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, useMotionValue, useSpring, useTransform, animate, motionValue } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion, useAnimationControls, useMotionValue, useSpring, useTransform, animate } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 import { BRAND } from './brand.js';
 import { Analytics, EV, bucket } from './analytics.js';
 import { AthleticTwin5D, PactOrbit5D, MiniConstellation, MiniPactRings } from './src/components/AthleticTwin5D.jsx';
 import SpatialHome3D from './src/components/SpatialHome3D.jsx';
-import FlutedGlass3D from './src/components/FlutedGlass3D.jsx';
-import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, HoldDial, TorqueSwipe, Shockwave3D, warp, driveTabPill } from './src/components/SpatialMotion.jsx';
-import { Avran5DField, shockFrom } from './src/components/avran-fx/Avran5DField.tsx';
-import { LiquidGlass5D } from './src/components/avran-fx/LiquidGlass5D.tsx';
+import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, HoldDial, Shockwave3D, warp, driveTabPill } from './src/components/SpatialMotion.jsx';
 import { ChatOrb5D } from './src/components/avran-fx/ChatOrb5D.tsx';
 import { AvranProvider, gateLive } from './src/avran/bridge.tsx';
 import { HeroGenome, StreakRow, useZen, AvranSheets, ForgeStage } from './src/components/genome/AvranHome.tsx';
@@ -38,146 +35,35 @@ import { VibeVeil, ResonanceOrb, useVibeFirst, setVibeFirst } from './src/compon
 import { HexTerrain3D } from './src/components/revier/HexTerrain3D.tsx';
 import { PaceHorizon } from './src/components/training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from './src/training/liveStore.ts';
-import { splitGlass, sealWax } from './src/components/avran-fx/fxMoments.ts';
+import { sealWax } from './src/ui/momente.ts';
 import {
-  House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed,
-  Clock, CalendarDays, CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer,
-  Mountain, Trophy, Zap, Sparkles, Pencil, TrendingUp, Route, Search, Lock, ShieldCheck, Medal, Target, Coffee, Leaf, MessageCircle, Eye,
-  EyeOff, Waves, SlidersHorizontal, Map as MapIcon, List, Ticket, LogOut, ArrowLeftRight, RotateCcw,
-  Volume2, Camera, Trash2, Mail, ArrowRight, HeartPulse, Sunrise, Loader2, Info, Navigation, Minus, Hourglass,
-  CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, QrCode, Flag, Ban, AtSign, FileText, UserCheck, Euro,
-  PersonStanding, Crown, HandHeart, Pause, Play, Square,
-  Hexagon, Signature, Gift, Sailboat, TreePine, MountainSnow, Flower2, Swords, Goal, Dribbble, Volleyball,
+  House, Users, UserRound, Watch, Plus, Check, X, ChevronRight, ChevronLeft, ChevronDown, MapPin, LocateFixed, Clock, CalendarDays, 
+  CalendarPlus, Activity, Heart, Send, BadgeCheck, Footprints, Dumbbell, Bike, Timer, Mountain, Trophy, Zap, Sparkles, Pencil, 
+  TrendingUp, Route, Search, Lock, ShieldCheck, Medal, Target, Coffee, Leaf, MessageCircle, Eye, EyeOff, Waves, SlidersHorizontal, 
+  Map as MapIcon, List, Ticket, LogOut, ArrowLeftRight, RotateCcw, Volume2, Camera, Trash2, Mail, ArrowRight, HeartPulse, Sunrise, 
+  Loader2, Info, Navigation, Minus, Hourglass, CircleCheck, UserPlus, ScanFace, Copy, ArrowUp, CalendarCheck, Ellipsis, Share, 
+  QrCode, Flag, Ban, AtSign, FileText, UserCheck, Euro, Crown, HandHeart, Pause, Play, Square, Hexagon, Signature, Gift, Swords,
 } from 'lucide-react';
-
-/* ────────────────────────────────────────────────────────────────────────────
-   0 · BACKEND-KONFIGURATION
-   Beide Werte gesetzt → Supabase (Cloud, geräteübergreifend). Beide leer ("") → lokaler Demo-Modus.
-   Der Publishable/Anon-Key ist für den Browser bestimmt; geschützt wird über Row Level Security (supabase.sql).
-   ──────────────────────────────────────────────────────────────────────────── */
-const SUPABASE_URL = process.env.CAD_URL || "https://tjyhqmadpuxvghuepexp.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable__ZD5kavcIoh89te6NKpr9A_WMpPp36c";
+import {
+  APP_NAME, CLOUD, IS_NATIVE, esc, safeUrl, EASE, spring, SPORTS, SPORT_KEYS, raceIn, DEFAULT_CENTER, WD, WDL, MON, clamp, de, int, 
+  pad2, paceStr, hm, timeStr, startOfDay, dayDiff, fullWhen, shortWhen, longWhen, longDate, chatTime, countdown, dayKey, newId, 
+  initials, firstName, hashStr, mulberry32, R_EARTH, toRad, haversine, fmtDist, sportOf, clockStr, useWidth, useNow, buildICS, 
+  downloadFile, copyText, appleMapsUrl, uuid, appUrl, norm, agoStr, num0,
+} from './src/core/basis.jsx';
+import { capPlugin, SoundEngine, Haptics, fx } from './src/core/fx.js';
+import { SANDBOXED, Geo } from './src/core/geo.js';
+import {
+  P, PROMPTS, isDatingQ, POOL, PEERS, byId, CLUB_CATS, CLUB_SEED, clubStr, SPORT_IMG, EMPTY_DATA, USERNAME_RE, msgFromRow, 
+  applyMessage, ds, goalStr, checkCode, PACT_STAKES,
+} from './src/core/backend.js';
+import {
+  ph, WM_H, WM_X, WM_W, WM, A_NEEDLE, A_BOX, C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, FxBoundary, Press, Photo, Avatar, 
+  Switch, Segmented, Chip, LiveDot, IconBtn, SectionTitle, useShake, Field, Slider, Skeleton, SHEET_IN, sheetPull, Sheet, 
+  A_BODY_PATHS, MetronomeA, Wordmark, AppIcon, RollingNumber,
+} from './src/ui/kit.jsx';
 /** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
 const REQUIRE_INVITE_CODE = true;
 const INVITE_CODES = ['CADENCE-BETA', `${BRAND.APP_NAME}-BETA`];
-/** Sichtbarer App-Name (zentral in brand.js) */
-const APP_NAME = BRAND.APP_NAME;
-const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
-/** supabase-js v2 als ESM vom CDN (versioniert); zweite Quelle als Ausweichweg. */
-const SUPABASE_ESM = process.env.CAD_ESM ? [process.env.CAD_ESM] : ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm', 'https://esm.sh/@supabase/supabase-js@2.120.0'];
-/** Native Hülle (Capacitor/iOS): Plugins nur dort – im Web bleiben alle Aufrufe stumm. */
-const IS_NATIVE = (() => {
-  try { const Cap = typeof window !== 'undefined' && window.Capacitor; return !!(Cap && typeof Cap.isNativePlatform === 'function' && Cap.isNativePlatform()); } catch { return false; }
-})();
-const capPlugins = {};
-function capPlugin(name) {
-  if (!IS_NATIVE) return null;
-  if (capPlugins[name]) return capPlugins[name];
-  try {
-    const Cap = window.Capacitor;
-    const p = (Cap.Plugins && Cap.Plugins[name]) || (typeof Cap.registerPlugin === 'function' ? Cap.registerPlugin(name) : null);
-    if (p) capPlugins[name] = p;
-    return p || null;
-  } catch { return null; }
-}
-/** Native Haptik (Capacitor Haptics): 'light' | 'medium' | 'success'. Im Web → false, der Aufrufer nutzt seinen Fallback. */
-function triggerHaptic(type = 'light') {
-  const H = capPlugin('Haptics'); if (!H) return false;
-  try {
-    const r = type === 'success' ? H.notification({ type: 'SUCCESS' }) : type === 'error' ? H.notification({ type: 'ERROR' }) : H.impact({ style: type === 'medium' ? 'MEDIUM' : 'LIGHT' });
-    if (r && typeof r.catch === 'function') r.catch(() => {});
-    return true;
-  } catch { return false; }
-}
-/** HTML-Escaping für jeden dynamischen String, der als rohes HTML in den DOM geht (Leaflet-Icons). JSX escapt selbst. */
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-/** Nur https-Bild-URLs ohne Sonderzeichen (fremde Profile, Sessions). */
-const safeUrl = (u) => typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]+$/.test(u);
-
-/* ────────────────────────────────────────────────────────────────────────────
-   1 · FOTOS (Unsplash, ruhige cineastische Sport-Ästhetik)
-   ──────────────────────────────────────────────────────────────────────────── */
-const P = {
-  // Porträts
-  sarah: '1544005313-94ddf0286df2', lena: '1548690312-e3b507d8c110', mia: '1534528741775-53994a69daeb',
-  clara: '1438761681033-6461ffad8d80', nora: '1494790108377-be9c29b29330', emma: '1580489944761-15a19d654956',
-  jule: '1517841905240-472988babdf9', noah: '1559166631-ef208440c75a', lukas: '1539571696357-5a69c17a67c6',
-  ben: '1599566150163-29194dcaad36', tom: '1507003211169-0a1dd7228f2d', amir: '1500648767791-00dcc994a43e',
-  leon: '1506794778202-cad84cf45f1d', sofia: '1524504388940-b1c1722653e1', kai: '1552058544-f2b08422138a',
-  lea: '1529626455594-4ff0802cfb7e',
-  // Szenen für Profile
-  trailHill: '1530143311094-34d807799e8f', valley: '1470071459604-3b5ec3a7fe05', overhead: '1541534741688-6078c6bfb5c5',
-  barbellBack: '1574680096145-d05b474e2155', court: '1595435934249-5df7ed86e1c0', clay: '1554068865-24cecd4e34b8',
-  coastRide: '1541625602330-2277a4c46182', openWater: '1438029071396-1e831a7fa6d8', boxJumps: '1536922246289-88c42f957773',
-  barbellLegs: '1517838277536-f5f99be501cd', streetRun: '1571008887538-b36bb32f4571', sunsetRun: '1594882645126-14020914d58d',
-  cable: '1571731956672-f2b94d7dd0cb', grip: '1549060279-7e168fcee0c2', deadlift: '1517836357463-d25dfeac3438',
-  ropes: '1434596922112-19c563067271', trackAerial: '1502904550040-7534597429ae', gravel: '1486218119243-13883505764c',
-  forestRide: '1534787238916-9ba6764efd4f', spin: '1520877880798-5ee004e3f11e', hikers: '1501554728187-ce583db33af7',
-  mist: '1448375240586-882707db888b', row: '1583454110551-21f2fa2afe61', pullups: '1526506118085-60ce8714f8c5',
-  // Communities & Events
-  runSunrise: '1513593771513-7b58b6c4af38', forest: '1441974231531-c6227db76b6e', hybrid: '1534438327276-14e5300c3a48',
-  peloton: '1517649763962-0c623066013b', nightRun: '1552674605-db6ffd4facb5', tennis: '1622279457486-62dcc4a431d6',
-  marathon: '1452626038306-9aae5e071dd3', dumbbells: '1576678927484-cc907957088c', track: '1461896836934-ffe607ba8211',
-  stairs: '1476480862126-209bfaa8edc8', duskRun: '1502224562085-639556652f33', pool: '1519315901367-f34ff9154487',
-};
-/** Bild-URL: Unsplash-ID, eigenes Foto (data:/blob:) oder lokaler Ordner (window.CADENCE_LOCAL_IMAGES). */
-const ph = (id, tier = 'p') => {
-  if (!id) return '';
-  if (/^(data:|blob:|https?:)/.test(id)) return id;
-  const local = typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES;
-  if (local) return `${local}${id}${tier === 'a' ? '-a' : ''}.jpg`;
-  return tier === 'a'
-    ? `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&crop=faces&w=240&h=240&q=70`
-    : `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=900&q=72`;
-};
-
-/* ────────────────────────────────────────────────────────────────────────────
-   2 · MARKE & DESIGN-TOKENS
-   ──────────────────────────────────────────────────────────────────────────── */
-/* Wortmarke aus dem Original-Logo (Vektor, pro Buchstabe). Das „A“ ist in Körper und Nadel zerlegt,
-   damit die Metronom-Nadel um ihren Drehpunkt schwingen kann (Drehpunkt = Mitte der Achse). */
-const WM_H = 440, WM_X = BRAND.WORDMARK.x0, WM_W = BRAND.WORDMARK.w;
-const WM = BRAND.WORDMARK.letters;
-const A_BODY = "M525 12C516 18 490 63 477 95C476 97 473 105 471 111C463 129 455 149 453 158C452 160 449 169 446 179C443 188 439 200 437 206C435 212 432 221 430 227C429 232 424 245 421 255C418 265 415 275 415 276C414 278 411 289 407 302C403 315 398 327 397 331C396 334 395 340 394 344C389 360 381 379 374 391C372 394 370 397 370 398C368 403 359 411 352 415C346 417 345 419 348 422L349 424L424 424C418 418 414 410 412 398C411 397 410 395 410 394C406 382 406 369 412 349C413 345 414 340 414 339C415 337 423 307 428 291C430 287 431 281 432 277C433 274 437 260 442 246C446 233 450 219 451 217C455 202 472 151 477 138C484 119 487 114 489 108C491 104 493 100 493 98C497 89 508 68 510 67C511 66 511 66 513 69C525 88 541 124 553 159C556 167 558 171 559 172C560 172 561 171 564 169C568 164 574 161 580 157C586 155 589 154 595 153C598 153 600 153 600 152C601 151 597 139 593 129C577 90 571 77 559 54C554 46 550 38 549 37C548 34 537 17 536 15C533 11 528 10 525 12ZM623 232C616 240 607 245 596 246L590 246 588 248L585 250 586 254C587 255 588 261 590 266C592 272 593 276 593 277C593 278 594 281 595 285C597 292 604 313 608 326C609 330 610 334 611 336C611 338 613 344 615 351C620 371 621 377 621 387C621 396 621 400 619 404C616 409 611 412 605 414C600 416 598 419 601 422L602 423 653 423L705 423 706 422C707 421 707 418 706 417C706 416 703 415 701 414C699 413 695 410 694 409C691 407 684 399 684 398C684 397 683 395 681 392C676 384 673 376 665 351C664 345 662 339 661 336C660 333 658 327 657 322C649 298 643 279 643 277C642 275 633 243 630 234C628 231 628 229 627 229C627 229 625 230 623 232";
-const A_NEEDLE = "M453 423C454 423 455 421 463 410C469 402 472 398 472 397C472 396 477 389 482 381C488 373 496 361 500 355C504 349 509 343 510 341C511 340 512 338 512 337C512 337 515 332 524 319C538 299 552 278 553 277C553 276 556 271 560 266C563 261 570 251 574 244L583 232 589 232C596 233 600 232 606 229C614 225 619 218 623 206C625 199 625 188 623 182C622 180 622 177 622 177C622 177 625 172 628 167C632 162 636 156 636 155C637 153 645 143 653 131C668 108 674 100 676 96C677 95 681 89 685 83C696 67 698 63 696 62C695 61 693 61 691 63C689 65 681 75 651 112C645 120 634 133 628 141C623 148 617 155 617 156C614 159 609 166 608 166C608 166 605 167 601 167C593 167 587 169 581 172C565 182 558 201 565 215L566 218 563 222C558 228 534 258 528 265C525 269 522 273 521 274C520 275 519 277 519 277C519 277 516 282 512 286C504 297 500 302 490 313C486 318 480 325 477 329C474 333 472 336 472 337C472 337 468 341 464 346C461 351 455 358 452 362C449 366 442 375 436 382C430 390 425 396 424 397C424 399 417 406 417 406L403 424Z";
-const A_PIVOT = [592.75, 199.75];
-const A_BOX = { x: 340, y: 6, w: 372, h: 424 }; // Begrenzungsrahmen des „A“ in Wortmarken-Koordinaten
-const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
-
-const C = {
-  bg: '#FBF9F4', bg2: '#F2EFE7', ink: '#161618', ink2: '#3D4148', mute: '#686C72', faint: '#8E9298',
-  hair: 'rgba(24,26,29,.08)', sand: '#E9DECB', sage: '#D3DCCB', sageInk: '#5E7158', green: '#34C759', blue: '#0A84FF',
-};
-const EASE = [0.22, 1, 0.36, 1]; // iOS-Sheet-Kurve
-const spring = { type: 'spring', stiffness: 420, damping: 36 };
-
-/* ────────────────────────────────────────────────────────────────────────────
-   3 · INHALTE (Sportarten, Uhren, Prompts, Profile, Communities, Event-Vorlagen)
-   ──────────────────────────────────────────────────────────────────────────── */
-const TennisIcon = ({ size = 24, className = '' }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className={`lucide ${className}`} aria-hidden="true">
-    <circle cx="12" cy="12" r="9" />
-    <path d="M5.2 5.8c3.4 3.4 3.4 9 0 12.4M18.8 5.8c-3.4 3.4-3.4 9 0 12.4" />
-  </svg>
-);
-const SPORTS = {
-  run: { label: 'Laufen', short: 'Laufen', icon: Footprints },
-  trail: { label: 'Trail', short: 'Trail', icon: Mountain },
-  hike: { label: 'Wandern', short: 'Wandern', icon: TreePine },
-  bike: { label: 'Radfahren', short: 'Rad', icon: Bike },
-  swim: { label: 'Schwimmen', short: 'Schwimmen', icon: Waves },
-  row: { label: 'Rudern & Paddeln', short: 'Rudern', icon: Sailboat },
-  hybrid: { label: 'Hybrid/Hyrox', short: 'Hybrid', icon: Zap },
-  strength: { label: 'Krafttraining', short: 'Kraft', icon: Dumbbell },
-  climb: { label: 'Bouldern & Klettern', short: 'Klettern', icon: MountainSnow },
-  yoga: { label: 'Yoga & Pilates', short: 'Yoga', icon: Flower2 },
-  martial: { label: 'Kampfsport', short: 'Kampfsport', icon: Swords },
-  football: { label: 'Fußball', short: 'Fußball', icon: Goal },
-  basketball: { label: 'Basketball', short: 'Basketball', icon: Dribbble },
-  volleyball: { label: 'Volleyball', short: 'Volleyball', icon: Volleyball },
-  tennis: { label: 'Tennis & Padel', short: 'Tennis', icon: TennisIcon },
-};
-const SPORT_KEYS = Object.keys(SPORTS);
 
 const WATCHES = [
   { id: 'apple', name: 'Apple Watch', sub: 'Apple Health & Apple Watch' },
@@ -188,109 +74,6 @@ const WATCHES = [
   { id: 'polar', name: 'Polar', sub: 'Polar Flow' },
 ];
 const watchName = (id) => (WATCHES.find((w) => w.id === id) || {}).name || '';
-
-const PROMPTS = [
-  { q: 'Mein perfekter Sonntag beginnt mit …' },
-  { q: 'Mein nächstes großes Ziel …' },
-  { q: 'Gemeinsames Warm-up oder direkt loslaufen?' },
-  { q: 'Nach dem Training findest du mich …' },
-  { q: 'Meine unpopulärste Trainingsmeinung …' },
-  { q: 'Die schönste Strecke in meiner Stadt …' },
-  { q: 'Das motiviert mich auf dem letzten Kilometer …' },
-  { q: 'Grüne Flagge bei Trainingspartnern …' },
-  { q: 'Du hast mich sofort überzeugt, wenn deine Pace …', dating: true },
-  { q: 'Mein perfektes Date nach einem langen Lauf …', dating: true },
-];
-const isDatingQ = (q) => !!PROMPTS.find((x) => x.q === q && x.dating);
-
-/* Kein Demo-Pool mehr: Personen kommen ausschließlich aus Supabase (PEERS). */
-const POOL = [];
-/** Echte Profile aus Supabase im selben Format wie POOL; byId löst zuerst dort auf. */
-const PEERS = new Map();
-POOL.forEach((p) => { p.username = `${p.id}.${p.sports[0]}`; });
-const byId = (id) => (id && PEERS.get(id)) || POOL.find((p) => p.id === id);
-
-/* Sport-Hub: echte Run Clubs, Races 2026/27 und HYROX-/FitX-Gyms – Spiegel von supabase.sql §10.
-   Offline-/Demo-Fallback, bis die Clubs aus Supabase geladen sind (keine erfundenen Platzhalter). */
-const CLUB_CATS = { run_club: 'Run Club', race: 'Race', gym: 'Gym & Kurs', community: 'Verein' };
-const CLUB_MODES = ['open', 'request', 'external'];
-const CLUB_SEED = [
-  ["oace-club-koeln", "OACE Club Köln", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Iron&Soul", "Köln", 50.9205, 6.929, "oace.club", ""],
-  ["oace-club-duesseldorf", "OACE Club Düsseldorf", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Café DAILYDOSE", "Düsseldorf", 51.221, 6.779, "oace.club", ""],
-  ["oace-club-berlin", "OACE Club Berlin", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Mindspace", "Berlin", 52.5268, 13.4013, "oace.club", ""],
-  ["oace-club-hamburg", "OACE Club Hamburg", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Maora Matcha", "Hamburg", 53.556, 9.968, "oace.club", ""],
-  ["oace-club-muenchen", "OACE Club München", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Daily Matcha", "München", 48.1372, 11.5755, "oace.club", ""],
-  ["oace-club-frankfurt", "OACE Club Frankfurt", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Braky Café", "Frankfurt am Main", 50.115, 8.688, "oace.club", ""],
-  ["oace-club-muenster", "OACE Club Münster", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "LunaVia Manufaktur", "Münster", 51.9625, 7.625, "oace.club", ""],
-  ["runclub42", "RUNCLUB42", "run_club", "run", "Do · 18:00", null, "Alle Level", "Kostenlos", "open", "Ottenbrucher Bahnhof", "Wuppertal", 51.2611, 7.1253, "runclub42", ""],
-  ["wuppertal-running-club", "Wuppertal Running Club", "run_club", "run", "Mi · 18:30", null, "Alle Level", "Kostenlos", "open", "Mirker Bahnhof", "Wuppertal", 51.2673, 7.1517, "wtalrunning", ""],
-  ["pace-chasers-wuppertal", "Pace Chasers Wuppertal", "run_club", "run", "So · 10:00", null, "5–6 km + Kaffee", "Kostenlos", "open", "Xafé Elberfeld", "Wuppertal", 51.2565, 7.145, "pacechaserswuppertal", ""],
-  ["first-miles-running-club", "First Miles Running Club", "run_club", "run", "Mo · 18:00", null, "Alle Level", "Kostenlos", "open", "Bahnhof Varresbeck", "Wuppertal", 51.256, 7.102, "firstmilescrew", ""],
-  ["bunert-lauftreff", "Bunert Lauftreff", "run_club", "run", "Sa · 09:00", null, "5:00–6:00 /km", "Kostenlos", "open", "Friedrich-Ebert-Straße", "Wuppertal", 51.2555, 7.1365, "bunertwuppertal", ""],
-  ["tal-tiger-runclub", "Tal Tiger Runclub", "run_club", "run", "So · 11:00", null, "Alle Level", "Kostenlos", "open", "Mirker Bahnhof", "Wuppertal", 51.2673, 7.1517, "taltiger.wpt", ""],
-  ["social-run-cologne", "Social Run Cologne", "run_club", "run", "So · 09:30", null, "Alle Level", "Kostenlos", "open", "Sporthochschule", "Köln", 50.9367, 6.8755, "socialruncgn", ""],
-  ["sunday-running-club", "Sunday Running Club", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "Another Cotton Lab", "Düsseldorf", 51.22, 6.7745, "", ""],
-  ["paus-run-club", "PAUS Run Club", "run_club", "run", "Sa · 10:00", null, "Locker", "Kostenlos", "open", "Zeit für Brot", "Düsseldorf", 51.2265, 6.78, "", ""],
-  ["bridge-runners-duesseldorf", "Bridge Runners Düsseldorf", "run_club", "run", "So · 10:00", null, "Long Run", "Kostenlos", "open", "Theodor-Heuss-Brücke", "Düsseldorf", 51.24, 6.7675, "", ""],
-  ["hy-pe-collective", "hy:pe collective", "run_club", "run", "Wöchentlich", null, "Social Run", "Kostenlos", "open", "Kaiserstraße 28", "Düsseldorf", 51.231, 6.782, "", ""],
-  ["then-n-there-by-afew", "THEN 'N' THERE by AFEW", "run_club", "run", "Wöchentlich", null, "Community Run", "Kostenlos", "open", "Jacobistraße 2", "Düsseldorf", 51.229, 6.786, "", ""],
-  ["kraft-runners-berlin", "KRAFT Runners Berlin", "run_club", "run", "Di · 19:00", null, "Alle Level", "Kostenlos", "open", "Berlin-Mitte", "Berlin", 52.525, 13.395, "kraftrunners", ""],
-  ["midnight-runners-berlin", "Midnight Runners Berlin", "run_club", "run", "Mi · 19:00", null, "10 km · 5 Stops", "Kostenlos", "open", "Berlin-Mitte", "Berlin", 52.5205, 13.409, "", ""],
-  ["adidas-runners-hamburg", "Adidas Runners Hamburg", "run_club", "run", "Di & Do · 19:00", null, "Pace-Gruppen", "Kostenlos", "open", "Alster", "Hamburg", 53.565, 10.003, "runnershamburg", ""],
-  ["social-run-club-hamburg", "Social Run Club Hamburg", "run_club", "run", "Sa · 15:00", null, "5 km · Good Vibes", "Kostenlos", "open", "Ballindamm", "Hamburg", 53.5525, 9.9955, "socialrun.club", ""],
-  ["salty-sports-club-muenchen", "Salty Sports Club München", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "München", 48.144, 11.585, "saltysportsclub", ""],
-  ["salty-sports-club-hamburg", "Salty Sports Club Hamburg", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "Hamburg", 53.559, 9.985, "saltysportsclub", ""],
-  ["bad-habits-run-club", "Bad Habits Run Club", "run_club", "run", "Do · 19:00", null, "Alle Level", "Kostenlos", "open", "Asphaltgold Store", "Frankfurt am Main", 50.114, 8.679, "badhabitsrunclub", ""],
-  ["social-sports-club-dresden", "Social Sports Club Dresden", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "Dresden", 51.0504, 13.7373, "socialsportsclub.de", ""],
-  ["hyrox-frankfurt-2026", "HYROX Frankfurt", "race", "hybrid", "10.–13.12.2026", "2026-12-10T09:00:00Z", "8 km + 8 Workouts", "ab ca. 75–119 €", "external", "Messe Frankfurt", "Frankfurt am Main", 50.1117, 8.647, "", "https://hyrox.com"],
-  ["hyrox-koeln-fibo-2027", "HYROX Köln (FIBO)", "race", "hybrid", "08.–11.04.2027", "2027-04-08T09:00:00Z", "8 km + 8 Workouts", "ab ca. 84–129 €", "external", "Koelnmesse Halle 10.1", "Köln", 50.9466, 6.984, "", "https://hyrox.com"],
-  ["athx-berlin-2027", "ATHX Berlin", "race", "hybrid", "14.–15.08.2027", "2027-08-14T09:00:00Z", "Hybrid-Wettkampf", "ca. 90–130 €", "external", "Arena Berlin", "Berlin", 52.4966, 13.4535, "", "https://athxgames.com"],
-  ["ironman-70-3-kraichgau-2027", "IRONMAN 70.3 Kraichgau", "race", "swim", "23.05.2027", "2027-05-23T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Hardtsee Ubstadt-Weiher", "Kraichgau", 49.17, 8.613, "", "https://www.ironman.com/races/im703-kraichgau"],
-  ["ironman-hamburg-2027", "IRONMAN Hamburg", "race", "swim", "06.06.2027", "2027-06-06T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 680 €", "external", "Jungfernstieg", "Hamburg", 53.553, 9.9925, "", "https://www.ironman.com"],
-  ["ironman-european-championship-frankfurt-2027", "IRONMAN European Championship Frankfurt", "race", "swim", "27.06.2027", "2027-06-27T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 700 €", "external", "Langener Waldsee / Römerberg", "Frankfurt am Main", 50.1106, 8.682, "", "https://www.ironman.com"],
-  ["datev-challenge-roth-2027", "DATEV Challenge Roth", "race", "swim", "04.07.2027", "2027-07-04T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 690 €", "external", "Main-Donau-Kanal", "Roth", 49.2456, 11.091, "", "https://www.challenge-roth.com"],
-  ["ironman-70-3-leipzig-2027", "IRONMAN 70.3 Leipzig", "race", "swim", "08.08.2027", "2027-08-08T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "", "Leipzig", 51.3397, 12.3731, "", "https://www.ironman.com"],
-  ["ironman-70-3-duisburg-2027", "IRONMAN 70.3 Duisburg", "race", "swim", "29.08.2027", "2027-08-29T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Sportpark Wedau", "Duisburg", 51.404, 6.779, "", "https://www.ironman.com"],
-  ["koeln-triathlon-2027", "Köln Triathlon", "race", "swim", "05.09.2027", "2027-09-05T08:00:00Z", "Mitteldistanz / Olympisch", "ca. 95–260 €", "external", "Fühlinger See", "Köln", 51.022, 6.933, "", "https://www.carglass-koeln-triathlon.de"],
-  ["ironman-70-3-erkner-2027", "IRONMAN 70.3 Erkner", "race", "swim", "12.09.2027", "2027-09-12T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Dämeritzsee", "Erkner", 52.425, 13.735, "", "https://www.ironman.com"],
-  ["berliner-halbmarathon-2027", "Berliner Halbmarathon", "race", "run", "04.04.2027", "2027-04-04T09:00:00Z", "21,1 km", "ab ca. 75 €", "external", "Straße des 17. Juni", "Berlin", 52.5145, 13.36, "", "https://www.generali-berliner-halbmarathon.de"],
-  ["hannover-marathon-2027", "Hannover Marathon", "race", "run", "11.04.2027", "2027-04-11T09:00:00Z", "10 km · HM · Marathon", "ca. 35–105 €", "external", "Neues Rathaus", "Hannover", 52.3667, 9.7383, "", "https://www.marathon-hannover.de"],
-  ["uniper-duesseldorf-marathon-2027", "Uniper Düsseldorf Marathon", "race", "run", "18.04.2027", "2027-04-18T08:00:00Z", "HM · Marathon · Staffel", "ca. 65–125 €", "external", "Rheinpromenade", "Düsseldorf", 51.2265, 6.771, "", "https://www.duesseldorf-marathon.de"],
-  ["haspa-marathon-hamburg-2027", "Haspa Marathon Hamburg", "race", "run", "25.04.2027", "2027-04-25T08:30:00Z", "HM · Marathon", "ca. 75–135 €", "external", "Karolinenstraße", "Hamburg", 53.562, 9.975, "", "https://www.haspa-marathon-hamburg.de"],
-  ["15-schwebebahn-lauf-wuppertal-2027", "15. Schwebebahn-Lauf Wuppertal", "race", "run", "13.06.2027", "2027-06-13T09:15:00Z", "5 km · 10 km · 21,1 km", "ca. 20–45 €", "external", "Opernhaus / B7", "Wuppertal", 51.27, 7.195, "", "https://schwebebahn-lauf.de"],
-  ["bmw-berlin-marathon-2027", "BMW BERLIN-MARATHON", "race", "run", "26.09.2027", "2027-09-26T09:15:00Z", "42,195 km", "ca. 200 € (Losverfahren)", "external", "Straße des 17. Juni", "Berlin", 52.5145, 13.36, "", "https://www.bmw-berlin-marathon.com"],
-  ["generali-koeln-marathon-2027", "Generali Köln Marathon", "race", "run", "03.10.2027", "2027-10-03T09:00:00Z", "HM · Marathon", "ca. 75–140 €", "external", "Ottoplatz / Dom", "Köln", 50.9405, 6.9745, "", "https://generali-koeln-marathon.de"],
-  ["bremen-marathon-2027", "Bremen Marathon", "race", "run", "03.10.2027", "2027-10-03T09:30:00Z", "10 km · HM · Marathon", "ca. 30–95 €", "external", "Marktplatz", "Bremen", 53.0758, 8.8072, "", "https://www.swb-marathon.de"],
-  ["mainova-frankfurt-marathon-2027", "Mainova Frankfurt Marathon", "race", "run", "31.10.2027", "2027-10-31T10:00:00Z", "42,195 km", "ca. 100–145 €", "external", "Festhalle", "Frankfurt am Main", 50.1122, 8.6497, "", "https://www.frankfurt-marathon.com"],
-  ["25-roentgenlauf-remscheid-2027", "25. Röntgenlauf Remscheid", "race", "trail", "31.10.2027", "2027-10-31T08:30:00Z", "5 km · 10 km · HM · M · 63,3 km Ultra", "ca. 14–50 €", "external", "Sportzentrum Hackenberg, Lennep", "Remscheid", 51.189, 7.258, "", "https://www.roentgenlauf.de"],
-  ["fitx-classx-remscheid", "FitX ClassX Remscheid", "gym", "strength", "Täglich", null, "37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x", "Im FitX-Abo enthalten", "external", "FitX Studio Remscheid", "Remscheid", 51.179, 7.193, "", "https://www.fitx.de/fitnesskurse"],
-  ["fitx-classx-wuppertal-langerfeld", "FitX ClassX Wuppertal-Langerfeld", "gym", "strength", "Täglich", null, "37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x", "Im FitX-Abo enthalten", "external", "FitX Wuppertal-Langerfeld", "Wuppertal", 51.279, 7.241, "", "https://www.fitx.de/fitnesskurse"],
-  ["fitx-classx-koeln-duesseldorf", "FitX ClassX Köln & Düsseldorf", "gym", "strength", "Täglich", null, "Live-Kurse mit Coaches · body x · hix · functional x · fatburn x · yogilatix", "Im FitX-Abo enthalten", "external", "FitX Studios NRW", "Köln", 50.9375, 6.9603, "", "https://www.fitx.de/fitnesskurse"],
-  ["crossfit-wuppertal-hyrox-gym", "CrossFit Wuppertal · HYROX Gym", "gym", "hybrid", "Wöchentlich", null, "Offizielles HYROX Training", "Mitgliedschaft / Drop-in", "external", "Solinger Str. 38b", "Wuppertal", 51.244, 7.13, "", "https://crossfitwuppertal.de/hyrox-wuppertal/"],
-  ["skill-cologne-hyrox-gym", "SKILL Cologne · HYROX Gym", "gym", "hybrid", "Wöchentlich", null, "Offizielles HYROX Gym", "Mitgliedschaft / Drop-in", "external", "Herzogstr. 16", "Köln", 50.9395, 6.95, "", "https://www.skill-cologne.de"],
-  ["iron-soul-koeln", "Iron&Soul Köln", "gym", "hybrid", "Täglich", null, "Functional, Kraft & HYROX", "Mitgliedschaft / Tageskarte", "external", "Weyerstraßerweg 10A", "Köln", 50.9205, 6.929, "", ""],
-  ["rheingym-koeln-hyrox-area", "RheinGym Köln · HYROX Area", "gym", "hybrid", "Täglich", null, "330 m² Turf & HYROX Equipment", "Mitgliedschaft / Tageskarte", "external", "Kölner Str. 60", "Köln", 50.93, 6.98, "", ""],
-  ["die-krafthalle-koeln-hyrox-partner", "Die Krafthalle Köln · HYROX Partner", "gym", "hybrid", "Wöchentlich", null, "30 m Sprintbahn & Athletik", "Mitgliedschaft / Drop-in", "external", "Köln-Porz", "Köln", 50.883, 7.056, "", ""],
-  ["beat81-koeln", "BEAT81 Köln", "gym", "hybrid", "Täglich", null, "HIIT & Endurance Workouts", "Abo / Urban Sports Club", "external", "Hans-Sachs-Str. 18", "Köln", 50.948, 6.92, "", "https://www.beat81.com"],
-].map(([slug, name, cat, sport, schedule, date, pace, price, mode, place, city, lat, lng, ig, web]) => ({
-  id: `seed-${slug}`, slug, name, cat, sport, desc: '', schedule, date: date ? Date.parse(date) : null, pace, price, mode, place, city, lat, lng, ig, web,
-  priv: false, code: slug, source: 'curated', creator: null,
-}));
-const clubStr = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
-/** Supabase-Zeile → Club (jedes Feld geprüft; Links nur https) */
-function clubFromRow(r) {
-  if (!r || typeof r.id !== 'string' || typeof r.name !== 'string') return null;
-  const num = (x) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x));
-  const date = r.event_date ? Date.parse(r.event_date) : NaN;
-  return {
-    id: r.id, slug: clubStr(r.slug, 80), name: clubStr(r.name, 80), cat: CLUB_CATS[r.category] ? r.category : 'community', sport: SPORTS[r.sport] ? r.sport : 'run',
-    desc: clubStr(r.description, 600), schedule: clubStr(r.schedule, 120), date: Number.isFinite(date) ? date : null, pace: clubStr(r.pace_info, 120),
-    price: clubStr(r.price_info, 60) || 'Kostenlos', mode: CLUB_MODES.includes(r.join_mode) ? r.join_mode : 'open', place: clubStr(r.meeting_point, 120), city: clubStr(r.city, 80),
-    lat: num(r.lat), lng: num(r.lng), ig: /^[A-Za-z0-9._]{1,30}$/.test(r.instagram || '') ? r.instagram : '', web: safeUrl(r.website) ? r.website : '',
-    priv: r.is_private === true, code: /^[a-z0-9-]{6,80}$/.test(r.invite_code || '') ? r.invite_code : '', source: ['curated', 'user', 'auto'].includes(r.source) ? r.source : 'user',
-    creator: typeof r.creator_id === 'string' ? r.creator_id : null, perk: clubStr(r.pass_perk, 80),
-  };
-}
 const OSM_SPORT = {
   running: 'run', athletics: 'run', jogging: 'run', multi: 'run', orienteering: 'trail', hiking: 'hike', climbing: 'climb', triathlon: 'swim', swimming: 'swim',
   cycling: 'bike', mtb: 'bike', tennis: 'tennis', padel: 'tennis', fitness: 'strength', weightlifting: 'strength', powerlifting: 'strength', crossfit: 'hybrid',
@@ -341,96 +124,14 @@ const clubImg = (c) => {
   const l = c.pace === 'Laufbahn' ? ['track', 'trackAerial'] : c.cat === 'race' && c.sport === 'run' ? ['marathon', 'streetRun'] : CLUB_IMG[c.sport] || CLUB_IMG.run;
   return P[l[hashStr(c.slug || c.id) % l.length]];
 };
-const raceIn = (ts) => { const d = Math.round((startOfDay(ts).getTime() - startOfDay(Date.now()).getTime()) / 86400000); return d <= 0 ? 'Heute' : d === 1 ? 'Morgen' : `in ${int(d)} Tagen`; };
 
 /* Keine erfundenen Gesichter mehr: Hosts & Teilnehmer stammen aus Supabase. */
 const FACES = {};
-
-const SPORT_IMG = { run: P.runSunrise, hybrid: P.hybrid, strength: P.dumbbells, bike: P.peloton, tennis: P.tennis, swim: P.pool, trail: P.forest, hike: P.hikers, row: P.row, climb: P.grip, yoga: P.mist, martial: P.ropes, football: P.track, basketball: P.court, volleyball: P.court };
-
-/* Offline-Ortstabelle (Fallback, wenn keine Geocoding-Anfrage möglich ist) */
-const CITIES = {
-  Berlin: [52.52, 13.405], Hamburg: [53.5511, 9.9937], 'München': [48.1351, 11.582], 'Köln': [50.9375, 6.9603],
-  'Frankfurt am Main': [50.1109, 8.6821], Stuttgart: [48.7758, 9.1829], 'Düsseldorf': [51.2277, 6.7735], Leipzig: [51.3397, 12.3731],
-  Dortmund: [51.5136, 7.4653], Essen: [51.4556, 7.0116], Bremen: [53.0793, 8.8017], Dresden: [51.0504, 13.7373],
-  Hannover: [52.3759, 9.732], 'Nürnberg': [49.4521, 11.0767], Duisburg: [51.4344, 6.7623], Bochum: [51.4818, 7.2162],
-  Wuppertal: [51.2562, 7.1508], Bielefeld: [52.0302, 8.5325], Bonn: [50.7374, 7.0982], 'Münster': [51.9607, 7.6261],
-  Karlsruhe: [49.0069, 8.4037], Mannheim: [49.4875, 8.466], Augsburg: [48.3705, 10.8978], Wiesbaden: [50.0782, 8.2398],
-  Mainz: [49.9929, 8.2473], Freiburg: [47.999, 7.8421], Heidelberg: [49.3988, 8.6724], Kiel: [54.3233, 10.1228],
-  'Lübeck': [53.8655, 10.6866], Rostock: [54.0924, 12.0991], Potsdam: [52.3906, 13.0645], Regensburg: [49.0134, 12.1016],
-  'Würzburg': [49.7913, 9.9534], Erfurt: [50.9848, 11.0299], Magdeburg: [52.1205, 11.6276], 'Saarbrücken': [49.2402, 6.9969],
-  Aachen: [50.7753, 6.0839], Braunschweig: [52.2689, 10.5268], Ulm: [48.4011, 9.9876], 'Osnabrück': [52.2799, 8.0472],
-  'Göttingen': [51.5413, 9.9158], Remscheid: [51.1787, 7.1897], Solingen: [51.1652, 7.0671], Leverkusen: [51.0459, 7.0192],
-  Gelsenkirchen: [51.5177, 7.0857], 'Mönchengladbach': [51.1805, 6.4428], Chemnitz: [50.8278, 12.9214], 'Halle (Saale)': [51.4825, 11.9697],
-  Krefeld: [51.3388, 6.5853], Oberhausen: [51.4963, 6.8638], Kassel: [51.3127, 9.4797], Hagen: [51.3671, 7.4633], Hamm: [51.6739, 7.815],
-  'Mülheim an der Ruhr': [51.4275, 6.8825], Ludwigshafen: [49.4774, 8.4452], Oldenburg: [53.1435, 8.2146], Herne: [51.5369, 7.2009],
-  Neuss: [51.2042, 6.6879], Darmstadt: [49.8728, 8.6512], Paderborn: [51.7189, 8.7575], Ingolstadt: [48.7665, 11.4258],
-  'Offenbach am Main': [50.0956, 8.7761], 'Fürth': [49.4771, 10.9887], Heilbronn: [49.1427, 9.2109], Pforzheim: [48.8922, 8.6946],
-  Wolfsburg: [52.4227, 10.7865], Bottrop: [51.5236, 6.9285], Reutlingen: [48.4914, 9.2043], Bremerhaven: [53.5396, 8.5809],
-  Koblenz: [50.3569, 7.589], Recklinghausen: [51.6141, 7.1979], 'Bergisch Gladbach': [50.9918, 7.1366], Erlangen: [49.5897, 11.0039],
-  Jena: [50.9271, 11.5892], Trier: [49.7499, 6.6371], Siegen: [50.8748, 8.0243], Hildesheim: [52.1508, 9.9511], Cottbus: [51.7563, 14.3329],
-  Schwerin: [53.6355, 11.4012], Velbert: [51.3399, 7.0434], Ratingen: [51.2973, 6.8494], Witten: [51.4436, 7.3526], Moers: [51.4516, 6.6408],
-  'Gütersloh': [51.9032, 8.3858], Iserlohn: [51.3755, 7.6957], Konstanz: [47.6603, 9.1758], 'Tübingen': [48.5216, 9.0576],
-  Bamberg: [49.8988, 10.9028], Bayreuth: [49.9456, 11.5713], Passau: [48.5665, 13.4312], Flensburg: [54.7937, 9.4469],
-  'Lüneburg': [53.2464, 10.4115], Marburg: [50.8021, 8.7667], 'Gießen': [50.5841, 8.6784], Fulda: [50.5558, 9.6808], Rosenheim: [47.8571, 12.1181],
-  Wien: [48.2082, 16.3738], Graz: [47.0707, 15.4395], Linz: [48.3069, 14.2858],
-  Salzburg: [47.8095, 13.055], Innsbruck: [47.2692, 11.4041], 'Zürich': [47.3769, 8.5417], Basel: [47.5596, 7.5886],
-  Bern: [46.948, 7.4474], Genf: [46.2044, 6.1432], Luzern: [47.0502, 8.3093], Amsterdam: [52.3676, 4.9041],
-  Kopenhagen: [55.6761, 12.5683], Paris: [48.8566, 2.3522], London: [51.5074, -0.1278], Barcelona: [41.3874, 2.1686],
-  Mailand: [45.4642, 9.19], Rom: [41.9028, 12.4964], Prag: [50.0755, 14.4378], Stockholm: [59.3293, 18.0686],
-  Lissabon: [38.7223, -9.1393], 'New York': [40.7128, -74.006],
-};
-const DEFAULT_CENTER = { lat: 52.52, lng: 13.405, city: 'Berlin' };
-
-/* ────────────────────────────────────────────────────────────────────────────
-   4 · HILFSFUNKTIONEN (Format, Zeit, Geo, Zufall, Matching, Trainingsdaten)
-   ──────────────────────────────────────────────────────────────────────────── */
-const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const WDL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const de = (n, dec = 1) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-const int = (n) => Math.round(n).toLocaleString('de-DE');
-const pad2 = (n) => String(n).padStart(2, '0');
-const paceStr = (s) => { const r = Math.round(s); return `${Math.floor(r / 60)}:${pad2(r % 60)}`; };
-const hm = (min) => (min >= 60 ? `${Math.floor(min / 60)}:${pad2(Math.round(min % 60))} h` : `${Math.round(min)} min`);
-const timeStr = (d) => { const x = new Date(d); return `${pad2(x.getHours())}:${pad2(x.getMinutes())}`; };
-const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
-const dayDiff = (d, ref = Date.now()) => Math.round((startOfDay(d) - startOfDay(ref)) / 86400000);
-const fullWhen = (d) => { const n = dayDiff(d); const x = new Date(d); return `${n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${WDL[x.getDay()]}, ${x.getDate()}. ${MON[x.getMonth()]}`} · ${timeStr(x)}`; };
-const shortWhen = (d) => { const n = dayDiff(d); const x = new Date(d); return `${n === 0 ? 'Heute' : n === 1 ? 'Morgen' : WD[x.getDay()]} ${timeStr(x)}`; };
-const longWhen = (d) => { const x = new Date(d); const n = dayDiff(x); return `${n === 0 ? 'Heute' : n === 1 ? 'Morgen' : WDL[x.getDay()]} · ${timeStr(x)}`; };
-const longDate = (d = new Date()) => `${WDL[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}`;
-const chatTime = (ts) => { const n = dayDiff(ts); const x = new Date(ts); return n === 0 ? timeStr(x) : n === -1 ? 'Gestern' : n > -7 ? WDL[x.getDay()] : `${x.getDate()}.${x.getMonth() + 1}.`; };
-const countdown = (ms) => {
-  if (ms <= 60000) return 'jetzt';
-  const m = Math.round(ms / 60000); if (m < 60) return `in ${m} Min.`;
-  const h = Math.floor(m / 60); if (h < 24) return `in ${h} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`;
-  const d = Math.round(h / 24); return d === 1 ? 'in 1 Tag' : `in ${d} Tagen`;
-};
-/* Tages-Matches wechseln um 08:00 Uhr */
-const dayKey = (t = Date.now()) => { const d = new Date(t - 8 * 3600000); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const next8 = () => { const now = new Date(); const t = new Date(now); t.setHours(8, 0, 0, 0); if (t <= now) t.setDate(t.getDate() + 1); return t; };
 const nextWeekday = (wd, h, m = 0) => {
   const now = new Date(); const t = new Date(now); t.setHours(h, m, 0, 0);
   let add = (wd - now.getDay() + 7) % 7; if (add === 0 && t <= now) add = 7; t.setDate(t.getDate() + add); return t;
 };
-const newId = (p = '') => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-const initials = (name = '') => name.trim().split(/\s+/).map((s) => s[0]).join('').slice(0, 2).toUpperCase() || '·';
-const firstName = (name = '') => name.trim().split(/\s+/)[0] || '';
-
-/* Deterministischer Zufall (gleiches Gebiet → gleiche Events, kein Springen beim Scrollen) */
-const hashStr = (s) => { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-const mulberry32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-
-/* Geo: Haversine-Distanz, Zielpunkt, Himmelsrichtung */
-const R_EARTH = 6371;
-const toRad = (d) => (d * Math.PI) / 180;
-function haversine(a, b) {
-  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
-  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(s)));
-}
 function destination(p, km, bearing) {
   const d = km / R_EARTH, b = toRad(bearing), l1 = toRad(p.lat), g1 = toRad(p.lng);
   const l2 = Math.asin(Math.sin(l1) * Math.cos(d) + Math.cos(l1) * Math.sin(d) * Math.cos(b));
@@ -443,7 +144,6 @@ function bearingName(a, b) {
   const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
   return ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][Math.round(deg / 45) % 8];
 }
-const fmtDist = (km) => (km < 1 ? `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m` : `${de(km, km < 10 ? 1 : 0)} km`);
 
 /* Rhythmus-Match: Pace-Differenz + gemeinsame Sportarten */
 function compat(me, p) {
@@ -464,9 +164,6 @@ const sharedLine = (me, p) => {
 /* Trainingswerte ausschließlich aus echten Aktivitäten (Apple Health, .GPX-Import, manuell eingetragen) – keine erfundenen Werte. */
 const RUN_SPORTS = new Set(['run', 'trail']);
 const isRun = (a) => RUN_SPORTS.has(a.sport) && a.km > 0.3 && a.min > 0;
-/* Live-Training, Workout-Analyse & Monats-Rivalität: deterministische Engine direkt im Code (keine API, keine erfundenen Werte). */
-const WALK_SPORT = { label: 'Gehen', short: 'Gehen', icon: PersonStanding };
-const sportOf = (k) => SPORTS[k] || (k === 'walk' ? WALK_SPORT : SPORTS.hybrid);
 const FOOT = new Set(['run', 'trail', 'walk', 'hike']);
 const NO_STRIDE = new Set(['bike', 'swim', 'tennis', 'row', 'yoga', 'climb']);
 /** Schrittlänge in m: Gehen fest, Laufen aus der Geschwindigkeit über die Pace-Cadence (wie trainingFrom) */
@@ -485,7 +182,6 @@ const estSteps = (a) => {
   return st > 0 ? Math.round((a.km * 1000) / st) : 0;
 };
 const monthKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
-const clockStr = (sec) => { const s = Math.max(0, Math.floor(sec)); const h = Math.floor(s / 3600); return h ? `${h}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}` : `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
 /** Monats-Kennzahlen für die Rivalität: km (alle Sportarten), Schritte (Aktivitäten bzw. Apple Health), schnellste Lauf-Pace (≥ 1 km) & Top-Speed zu Fuß */
 function monthFrom(acts, hk, now = Date.now()) {
   const m0 = new Date(now); m0.setDate(1); m0.setHours(0, 0, 0, 0);
@@ -502,8 +198,8 @@ function monthFrom(acts, hk, now = Date.now()) {
   };
 }
 const EFFORT_ZONES = [
-  { max: 2.9, name: 'Sehr locker · Regeneration', tone: '#6E8A66' }, { max: 4.9, name: 'Locker · Grundlage', tone: '#6E8A66' },
-  { max: 7.4, name: 'Tempo · Aerobe Schwelle', tone: '#C98A2E' }, { max: 10, name: 'Hoch · Leistungsreiz', tone: '#C2502D' },
+  { max: 2.9, name: 'Sehr locker · Regeneration', tone: '#5E7158' }, { max: 4.9, name: 'Locker · Grundlage', tone: '#5E7158' },
+  { max: 7.4, name: 'Tempo · Aerobe Schwelle', tone: '#8A6A2F' }, { max: 10, name: 'Hoch · Leistungsreiz', tone: '#D70015' },
 ];
 const effortZone = (e) => EFFORT_ZONES.find((z) => e <= z.max) || EFFORT_ZONES[3];
 /** Coach-Engine: Anstrengung 1–10 aus Herzfrequenz (falls vorhanden) oder Pace relativ zum eigenen Schnitt + Dauer; dazu 2 ehrliche Sätze. */
@@ -607,41 +303,6 @@ function trainingFrom(profile, acts, hk) {
   };
 }
 
-function useWidth(ref) {
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current; if (!el) return undefined;
-    const ro = new ResizeObserver(() => setW(el.offsetWidth));
-    ro.observe(el); setW(el.offsetWidth);
-    return () => ro.disconnect();
-  }, [ref]);
-  return w;
-}
-function useNow(ms = 30000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
-  return now;
-}
-/* iOS-Tastatur: wie weit verdeckt sie den Bildschirm? */
-function useKeyboardInset(active) {
-  const [kb, setKb] = useState(0);
-  useEffect(() => {
-    const vv = typeof window !== 'undefined' && window.visualViewport;
-    if (!active || !vv) { setKb(0); return undefined; }
-    const f = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
-    vv.addEventListener('resize', f, { passive: true }); vv.addEventListener('scroll', f, { passive: true }); f();
-    return () => { vv.removeEventListener('resize', f); vv.removeEventListener('scroll', f); };
-  }, [active]);
-  return kb;
-}
-const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
-/* In der Claude-Vorschau (Offline-Build im iframe) sind externe Hosts gesperrt: dort gar nicht erst anfragen. */
-const SANDBOXED = inFrame && typeof window !== 'undefined' && !!window.CADENCE_LOCAL_IMAGES;
-const geoAllowed = () => {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) return false;
-  try { const fp = document.permissionsPolicy || document.featurePolicy; return !fp || fp.allowsFeature('geolocation'); } catch { return true; }
-};
-
 /* ────────────────────────────────────────────────────────────────────────────
    5 · BROWSER-DIENSTE: Bilder, Kalender, Zwischenablage, Passwörter
    ──────────────────────────────────────────────────────────────────────────── */
@@ -658,1001 +319,8 @@ async function compressImage(file, max = 600, quality = 0.8, byWidth = false) {
     return c.toDataURL('image/jpeg', quality);
   } finally { URL.revokeObjectURL(url); }
 }
-
-/** iCalendar-Datei (RFC 5545) für Apple Kalender & Co. */
-function buildICS({ id, title, start, dur = 60, place = '', lat, lng, desc = '' }) {
-  const dt = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-  const fold = (line) => {
-    const out = []; let cur = ''; let bytes = 0;
-    for (const ch of line) {
-      const b = new TextEncoder().encode(ch).length;
-      if (bytes + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; }
-      cur += ch; bytes += b;
-    }
-    out.push(cur); return out.join('\r\n ');
-  };
-  const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${APP_NAME}//Sessions//DE`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
-    `UID:${id}@cadence.app`, `DTSTAMP:${dt(Date.now())}`, `DTSTART:${dt(start)}`, `DTEND:${dt(start + dur * 60000)}`,
-    `SUMMARY:${esc(title)}`, `LOCATION:${esc(place)}`, ...(lat != null ? [`GEO:${lat.toFixed(5)};${lng.toFixed(5)}`] : []),
-    `DESCRIPTION:${esc(desc)}`, 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', `DESCRIPTION:${esc(title)}`, 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR',
-  ];
-  return `${lines.map(fold).join('\r\n')}\r\n`;
-}
-function downloadFile(name, text, type) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch {
-    try {
-      const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0';
-      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
-    } catch { return false; }
-  }
-}
-const appleMapsUrl = (lat, lng, q) => `https://maps.apple.com/?ll=${lat.toFixed(5)},${lng.toFixed(5)}&q=${encodeURIComponent(q)}&z=16`;
-
-/* Passwort-Hash: PBKDF2 (WebCrypto) mit Salt; ohne sicheren Kontext ein iteriertes SHA-256 (kompakte Implementierung). */
-const sha256 = (() => {
-  const K = new Uint32Array([0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
-  const r = (x, k) => (x >>> k) | (x << (32 - k));
-  return (bytes) => {
-    const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6; const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
-    const dv = new DataView(m.buffer); dv.setUint32(n - 4, (l * 8) >>> 0); dv.setUint32(n - 8, Math.floor(l / 0x20000000));
-    const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
-    const W = new Uint32Array(64);
-    for (let o = 0; o < n; o += 64) {
-      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
-      for (let i = 16; i < 64; i++) {
-        const s0 = r(W[i - 15], 7) ^ r(W[i - 15], 18) ^ (W[i - 15] >>> 3); const s1 = r(W[i - 2], 17) ^ r(W[i - 2], 19) ^ (W[i - 2] >>> 10);
-        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
-      }
-      let [a, b, c, d, e, f, g, h] = H;
-      for (let i = 0; i < 64; i++) {
-        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) >>> 0;
-        const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
-        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-      }
-      [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) >>> 0; });
-    }
-    const out = new Uint8Array(32); const ov = new DataView(out.buffer); H.forEach((v, i) => ov.setUint32(i * 4, v)); return out;
-  };
-})();
-const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
-const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-async function hashPassword(pw, saltB64, algo) {
-  const salt = saltB64 ? unb64(saltB64) : crypto.getRandomValues(new Uint8Array(16));
-  const enc = new TextEncoder().encode(pw);
-  const subtle = typeof crypto !== 'undefined' && crypto.subtle;
-  if (subtle && algo !== 'sha256x') {
-    const key = await subtle.importKey('raw', enc, 'PBKDF2', false, ['deriveBits']);
-    const bits = await subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, key, 256);
-    return { algo: 'pbkdf2', salt: b64(salt), hash: b64(new Uint8Array(bits)) };
-  }
-  let h = new Uint8Array([...salt, ...enc]);
-  for (let i = 0; i < 4000; i++) h = sha256(new Uint8Array([...h, ...salt]));
-  return { algo: 'sha256x', salt: b64(salt), hash: b64(h) };
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
-   6 · DATASERVICE — Accounts, Profile, Likes, Matches, Chats & Events
-   Lokal im localStorage (mit Speicher-Fallback). Alle öffentlichen Methoden sind async
-   und bilden die spätere Backend-Schnittstelle (z. B. Supabase) ab.
-   ──────────────────────────────────────────────────────────────────────────── */
-class StoreError extends Error { constructor(code) { super(code); this.code = code; } }
-class AuthError extends Error { constructor(code) { super(code); this.code = code; } }
-class LocalStore {
-  constructor(prefix) {
-    this.prefix = prefix; this.mem = new Map();
-    this.ok = (() => { try { const k = `${prefix}__probe`; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; } })();
-  }
-  get(k, fallback = null) {
-    try { const raw = this.ok ? localStorage.getItem(this.prefix + k) : this.mem.get(k); return raw == null ? fallback : JSON.parse(raw); } catch { return fallback; }
-  }
-  set(k, v) {
-    const raw = JSON.stringify(v);
-    if (!this.ok) { this.mem.set(k, raw); return; }
-    try { localStorage.setItem(this.prefix + k, raw); } catch (e) {
-      if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)) throw new StoreError('quota');
-      this.mem.set(k, raw);
-    }
-  }
-  remove(k) { try { if (this.ok) localStorage.removeItem(this.prefix + k); } catch { /* ignore */ } this.mem.delete(k); }
-}
-const EMPTY_PROFILE = () => ({
-  name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 10 },
-  prompts: [], watch: null, mode: 'sport', sounds: true, onboarded: false, step: 0, username: '', body: {}, tier: 'bronze',
-});
-/** Gespeicherte Werte über Defaults legen – null/undefined und falsche Typen (Array/Objekt) behalten den Default. */
-function withDefaults(base, src) {
-  const o = { ...base };
-  if (!src || typeof src !== 'object') return o;
-  Object.keys(src).forEach((k) => {
-    const v = src[k]; const b = base[k];
-    if (v == null) return;
-    if (Array.isArray(b) && !Array.isArray(v)) return;
-    if (b && typeof b === 'object' && !Array.isArray(b) && (typeof v !== 'object' || Array.isArray(v))) return;
-    o[k] = v;
-  });
-  return o;
-}
-const EMPTY_DATA = () => ({
-  communities: [], people: [], joined: {}, likes: {}, passes: {}, matches: {}, chats: {}, reads: {}, sessions: [],
-  filters: null, hosted: 0, seeded: false, friends: {}, blocked: {}, activities: [],
-});
-class DataService {
-  constructor(store) { this.s = store; }
-  _accounts() { return this.s.get('accounts', {}); }
-  _data(uid) { return withDefaults(EMPTY_DATA(), this.s.get(`data.${uid}`, {})); }
-  _bundle(uid) { return { uid, account: this._accounts()[uid], profile: { ...withDefaults(EMPTY_PROFILE(), this.s.get(`profile.${uid}`, {})), id: uid }, data: this._data(uid) }; }
-  _activate(uid) {
-    const acc = this._accounts(); acc[uid] = { ...acc[uid], lastLogin: Date.now() }; this.s.set('accounts', acc);
-    this.s.set('session', { uid }); return this._bundle(uid);
-  }
-  /** Synchroner Start-Snapshot, damit der erste Frame ohne Flackern rendert. */
-  snapshot() {
-    const session = this.s.get('session', null); const acc = this._accounts();
-    const uid = session && acc[session.uid] ? session.uid : null;
-    return { ...(uid ? this._bundle(uid) : { uid: null, account: null, profile: null, data: null }), device: this.s.get('device', {}), events: this.s.get('events', []) };
-  }
-  async listAccounts() {
-    return Object.values(this._accounts()).sort((a, b) => (b.lastLogin || 0) - (a.lastLogin || 0)).map((a) => {
-      const p = this.s.get(`profile.${a.id}`, {}) || {};
-      return { id: a.id, provider: a.provider, email: a.email, name: p.name || '', photo: (p.photos || [])[0] || null, onboarded: !!p.onboarded };
-    });
-  }
-  async register({ email = '', password = '', provider = 'email', name = '' }) {
-    const accounts = this._accounts(); const mail = email.trim().toLowerCase();
-    if (provider === 'email') {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) throw new AuthError('email');
-      if (password.length < 8 || !/\d/.test(password)) throw new AuthError('password');
-      if (Object.values(accounts).some((a) => a.provider === 'email' && a.email === mail)) throw new AuthError('exists');
-    }
-    const uid = newId('u_');
-    const cred = provider === 'email' ? await hashPassword(password) : {};
-    accounts[uid] = { id: uid, provider, email: mail || null, createdAt: Date.now(), lastLogin: Date.now(), ...cred };
-    this.s.set(`profile.${uid}`, { ...EMPTY_PROFILE(), name: name.trim() });
-    this.s.set(`data.${uid}`, EMPTY_DATA());
-    this.s.set('accounts', accounts);
-    if (provider === 'apple') this.s.set('device', { ...this.s.get('device', {}), appleId: uid });
-    return this._activate(uid);
-  }
-  async login({ email = '', password = '' }) {
-    const mail = email.trim().toLowerCase();
-    const acc = Object.values(this._accounts()).find((a) => a.provider === 'email' && a.email === mail);
-    if (!acc) throw new AuthError('credentials');
-    const h = await hashPassword(password, acc.salt, acc.algo);
-    if (h.hash !== acc.hash) throw new AuthError('credentials');
-    return this._activate(acc.id);
-  }
-  /** Simulierter „Mit Apple fortfahren“-Flow: ein Apple-Account pro Gerät, 1 Tap beim nächsten Mal. */
-  async continueWithApple({ name = '' } = {}) {
-    const dev = this.s.get('device', {});
-    if (dev.appleId && this._accounts()[dev.appleId]) return this._activate(dev.appleId);
-    return this.register({ provider: 'apple', name });
-  }
-  appleAccount() { const dev = this.s.get('device', {}); const a = dev.appleId && this._accounts()[dev.appleId]; return a ? { id: a.id, name: (this.s.get(`profile.${a.id}`, {}) || {}).name || '' } : null; }
-  async switchAccount(uid, { password = '' } = {}) {
-    const acc = this._accounts()[uid]; if (!acc) throw new AuthError('missing');
-    if (acc.provider === 'email') { const h = await hashPassword(password, acc.salt, acc.algo); if (h.hash !== acc.hash) throw new AuthError('credentials'); }
-    return this._activate(uid);
-  }
-  async logout() { this.s.remove('session'); }
-  async updateProfile(uid, profile) { const { id: _id, ...rest } = profile; this.s.set(`profile.${uid}`, rest); return profile; }
-  async saveData(uid, data) { this.s.set(`data.${uid}`, data); return data; }
-  async sendMessage(uid, chatId, msg) {
-    const d = this._data(uid); const next = { ...d, chats: { ...d.chats, [chatId]: [...(d.chats[chatId] || []), msg] } };
-    this.s.set(`data.${uid}`, next); return next;
-  }
-  /* ── Social (lokaler Demo-Modus: Demo-Community statt Server) ─────────── */
-  get cloud() { return false; }
-  async restore() { return undefined; }
-  onAuth() { return () => {}; }
-  subscribe() { return () => {}; }
-  async loadSocial() { return null; }
-  async joinSession() { return true; }
-  async listActivities() { return null; }
-  async saveActivities() { return true; }
-  async syncStats() { return true; }
-  async listPings() { return null; }
-  async addPing() { return null; }
-  async deletePings() { return true; }
-  async toggleKudos() { return null; }
-  async refreshStreaks() { return null; }
-  async peerMonths() { return 0; }
-  async uploadPhoto(uid, dataUrl) { return dataUrl; }
-  async removePhoto() { return true; }
-  async usernameFree(uid, name) {
-    if (POOL.some((p) => p.username === name)) return false;
-    return !Object.keys(this._accounts()).some((id) => id !== uid && (this.s.get(`profile.${id}`, {}) || {}).username === name);
-  }
-  async searchProfiles(uid, q) {
-    const t = norm(q.replace(/^@/, '')); if (t.length < 2) return [];
-    return POOL.filter((p) => p.username.startsWith(t.replace(/ /g, '')) || norm(p.name).includes(t)).slice(0, 12);
-  }
-  async block() { return true; }
-  async report(uid, peer, reason, details = '') { this.s.set('reports', [...this.s.get('reports', []), { uid, peer, reason, details, at: Date.now() }]); return true; }
-  async deleteAccount(uid) {
-    const acc = this._accounts(); delete acc[uid]; this.s.set('accounts', acc);
-    this.s.remove(`profile.${uid}`); this.s.remove(`data.${uid}`); this.s.remove('session');
-    const dev = this.s.get('device', {}); if (dev.appleId === uid) this.s.set('device', { ...dev, appleId: null });
-  }
-  async listEvents() { return this.s.get('events', []); }
-  async saveEvent(evt) { const list = [...this.s.get('events', []).filter((e) => e.id !== evt.id), evt]; this.s.set('events', list); return list; }
-  async deleteEvent(id) { const list = this.s.get('events', []).filter((e) => e.id !== id); this.s.set('events', list); return list; }
-  /* ── Sport-Hub (lokaler Demo-Modus: kuratierte Einträge + eigene Clubs auf dem Gerät) ── */
-  async listClubs() { return [...CLUB_SEED, ...this.s.get('clubs', [])]; }
-  async myClubs(uid) { return { mem: this.s.get(`clubmem.${uid}`, {}), clubs: [] }; }
-  async joinClub(uid, c, status) {
-    if (c.source === 'auto' && !this.s.get('clubs', []).some((x) => x.id === c.id)) this.s.set('clubs', [...this.s.get('clubs', []), c]);
-    this.s.set(`clubmem.${uid}`, { ...this.s.get(`clubmem.${uid}`, {}), [c.id]: { status, role: c.creator === uid ? 'owner' : 'member' } });
-    return c.id;
-  }
-  async leaveClub(uid, id) { const m = { ...this.s.get(`clubmem.${uid}`, {}) }; delete m[id]; this.s.set(`clubmem.${uid}`, m); return true; }
-  async createClub(uid, f) {
-    const c = { ...f, id: newId('club_'), slug: '', source: 'user', creator: uid, code: newId().replace(/[^a-z0-9]/g, '').slice(0, 10) };
-    this.s.set('clubs', [...this.s.get('clubs', []), c]);
-    await this.joinClub(uid, c, 'accepted');
-    return c;
-  }
-  async deleteClub(uid, id) { this.s.set('clubs', this.s.get('clubs', []).filter((c) => c.id !== id)); return this.leaveClub(uid, id); }
-  async clubMembers(id, uid) { const m = this.s.get(`clubmem.${uid}`, {})[id]; return m ? [{ user: uid, status: m.status, role: m.role, at: 0 }] : []; }
-  async setClubMember() { return true; }
-  async removeClubMember() { return true; }
-  async clubByCode(code) { return (await this.listClubs()).find((c) => c.code === code) || null; }
-  device() { return this.s.get('device', {}); }
-  async setDevice(patch) { const d = { ...this.s.get('device', {}), ...patch }; this.s.set('device', d); return d; }
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
-   CLOUD-BACKEND (Supabase) — gleiche Schnittstelle wie DataService, plus Social-Funktionen.
-   Der lokale Store dient als Cache: flackerfreier Start (snapshot) und Offline-Fallback.
-   ──────────────────────────────────────────────────────────────────────────── */
-const uuid = () => {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-  const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
-  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-};
 const msgId = () => (CLOUD ? uuid() : newId('m_'));
-/** Adresse der App (GitHub Pages/Browser). In Capacitor stattdessen ein Deep Link (z. B. cadence://auth) registrieren. */
-const appUrl = () => (typeof location !== 'undefined' ? `${location.origin}${location.pathname}` : '');
-const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
 const cleanUsername = (s) => String(s || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._]/g, '').slice(0, 20);
-const roundCoord = (v) => Math.round(v * 100) / 100; // ~1 km: kein exakter Wohnort in der Cloud
-const profileToRow = (uid, p) => ({
-  id: uid, username: USERNAME_RE.test(p.username || '') ? p.username : null, name: (p.name || '').trim().slice(0, 40), // halbfertige Eingaben nicht speichern
-  age: Number(p.age) >= 18 && Number(p.age) <= 99 ? Number(p.age) : null, city: (p.city || '').slice(0, 80),
-  lat: p.coords ? roundCoord(p.coords.lat) : null, lng: p.coords ? roundCoord(p.coords.lng) : null,
-  photos: (p.photos || []).filter((x) => /^https:/.test(x || '')), sports: p.sports || [], pace: p.pace || 330, goal: p.goal || null,
-  prompts: (p.prompts || []).filter((x) => !isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a })), watch: p.watch || null,
-  onboarded: !!p.onboarded,
-}); // week_km, month_*, highest_tier & last_workout_at rechnet nur der Server (Trigger auf activities)
-/** Dating-Fragen liegen hinter der Wand (Tabelle dating_profiles) */
-const datingPrompts = (p) => ((p && p.prompts) || []).filter((x) => isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a }));
-const cleanPrompts = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) }));
-/** Körperdaten → profile_body (RLS: nur die eigene Person) */
-const bodyToRow = (uid, b) => {
-  if (!b || typeof b !== 'object' || !Object.keys(b).length) return null;
-  const h = Math.round(num0(b.height_cm)); const w = Math.round(num0(b.weight_kg) * 10) / 10; const hr = Math.round(num0(b.resting_hr));
-  return { user_id: uid, height_cm: h >= 100 && h <= 250 ? h : null, weight_kg: w >= 30 && w <= 300 ? w : null, sex: ['male', 'female', 'diverse'].includes(b.sex) ? b.sex : 'male',
-    resting_hr: hr >= 35 && hr <= 110 ? hr : null, goal_focus: ['endurance', 'strength', 'hybrid', 'definition'].includes(b.goal_focus) ? b.goal_focus : 'hybrid' };
-};
-const bodyFromRow = (r) => (r ? { height_cm: r.height_cm ? String(r.height_cm) : '', weight_kg: r.weight_kg != null ? String(Number(r.weight_kg)) : '', sex: r.sex || 'male', resting_hr: r.resting_hr ? String(r.resting_hr) : '', goal_focus: r.goal_focus || 'hybrid' } : null);
-const profileFromRow = (r) => ({
-  name: r.name || '', age: r.age ? String(r.age) : '', city: r.city || '', coords: r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null,
-  photos: Array.isArray(r.photos) ? r.photos : [], sports: (Array.isArray(r.sports) ? r.sports : []).filter((s) => SPORTS[s]), pace: r.pace || 330,
-  goal: r.goal && typeof r.goal === 'object' && r.goal.type ? r.goal : { type: 'km', value: 10 },
-  prompts: Array.isArray(r.prompts) ? r.prompts.filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string') : [], mode: 'sport', watch: r.watch || null, username: r.username || '', onboarded: !!r.onboarded,
-  tier: typeof r.highest_tier === 'string' ? r.highest_tier : 'bronze',
-});
-/** Monats-Summen fürs 1v1 (Freund:innen sehen nur diese Zahlen, nie Rohdaten) */
-const monthFromRow = (r) => ({ key: typeof r.month_key === 'string' ? r.month_key : '', km: Number(r.month_km) || 0, steps: Number(r.month_steps) || 0, pace: Number(r.month_best_pace) > 0 ? Number(r.month_best_pace) : null, kmh: Number(r.month_max_kmh) || 0 });
-/** status_pings-Zeile → Ping (Spontan-Status oder geteiltes Training) */
-const pingFromRow = (r) => {
-  if (!r || typeof r.id !== 'string' || typeof r.user_id !== 'string') return null;
-  const exp = Date.parse(r.expires_at); const at = Date.parse(r.created_at);
-  if (!Number.isFinite(exp) || !Number.isFinite(at)) return null;
-  return { id: r.id, uid: r.user_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'run', label: typeof r.label === 'string' ? r.label.slice(0, 140) : '', kind: r.kind === 'workout' ? 'workout' : 'plan',
-    effort: r.effort == null ? null : Number(r.effort), kudos: Array.isArray(r.kudos_ids) ? r.kudos_ids.filter((x) => typeof x === 'string') : [], at, exp,
-    photo: typeof r.photo_url === 'string' && r.photo_url.startsWith(`${SUPABASE_URL}/storage/v1/object/public/proofs/`) && r.photo_url.length <= 300 ? r.photo_url : '' };
-};
-/** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). */
-function peerFromRow(r, me) {
-  const sports = (r.sports || []).filter((s) => SPORTS[s]);
-  const pace = r.pace || 330; const goal = r.goal || { type: 'km', value: 10 };
-  const photos = (Array.isArray(r.photos) ? r.photos : []).filter(safeUrl);
-  const here = me && me.coords;
-  return {
-    id: r.id, remote: true, name: r.name || APP_NAME, age: r.age || '', username: r.username || '',
-    label: sports.map((s) => SPORTS[s].label).slice(0, 2).join(' & ') || 'Sportler:in', sports: sports.length ? sports : ['run'], pace,
-    dist: here && r.lat != null ? Math.round(haversine(here, { lat: r.lat, lng: r.lng }) * 10) / 10 : null, city: r.city || '',
-    photos: photos.length ? photos : [null], prompts: (Array.isArray(r.prompts) ? r.prompts : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) })), watch: r.watch || null,
-    weekly: `${de(Number(r.week_km) || 0)} km`, goal: goalStr(goal), dating: false, online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
-    activeAt: Date.parse(r.last_workout_at) || 0, weekKm: Number(r.week_km) || 0, tier: typeof r.highest_tier === 'string' ? r.highest_tier : null,
-    likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']], month: monthFromRow(r),
-  };
-}
-/** Session-Vorschlag aus einer fremden Nachricht: nur erwartete Felder, typgeprüft. */
-function cleanSession(s) {
-  if (!s || typeof s !== 'object') return null;
-  const num = (v, dflt) => (Number.isFinite(+v) ? +v : dflt);
-  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
-  const start = num(s.start, NaN); if (!Number.isFinite(start)) return null;
-  return {
-    id: str(s.id, 64) || newId('p_'), sport: SPORTS[s.sport] ? s.sport : 'run', title: str(s.title, 80) || 'Session', short: str(s.short, 40), start,
-    dur: clamp(num(s.dur, 60), 10, 720), km: s.km == null ? undefined : clamp(num(s.km, 0), 0, 500),
-    lat: clamp(num(s.lat, 0), -90, 90), lng: clamp(num(s.lng, 0), -180, 180), place: str(s.place, 80), pace: str(s.pace, 32),
-  };
-}
-function msgFromRow(r, me) {
-  const p = r.payload && typeof r.payload === 'object' ? r.payload : {};
-  const base = { id: r.id, from: r.sender_id === me ? 'me' : r.sender_id, ts: Date.parse(r.created_at) || Date.now() };
-  if (r.kind === 'proposal') { const s = cleanSession(p.session); return s ? { ...base, type: 'proposal', session: s, status: 'pending' } : { ...base, type: 'text', text: 'Session-Vorschlag', context: null }; }
-  if (r.kind === 'accept') return { ...base, type: 'accept', ref: typeof p.ref === 'string' ? p.ref.slice(0, 64) : '' };
-  return { ...base, type: 'text', text: String(r.body || ''), context: typeof p.context === 'string' ? p.context.slice(0, 140) : null };
-}
-const chatSessionFor = (uid, chatId, m) => ({ ...m.session, id: `s_${chatId}_${m.id}`, kind: 'chat', ref: `${chatId}:${m.id}`, with: [chatId], code: checkCode(`${uid}:${chatId}:${m.id}`), createdAt: m.ts });
-/** Wendet eine Nachricht auf data an (Duplikate per id, Zusagen setzen den Vorschlag auf „bestätigt“ und tragen die Session ein). */
-function applyMessage(d, uid, chatId, m) {
-  const list = d.chats[chatId] || [];
-  if (m.type === 'accept') {
-    const prop = list.find((x) => x.id === m.ref);
-    if (!prop || prop.status === 'accepted') return d;
-    const s = chatSessionFor(uid, chatId, prop);
-    return { ...d, chats: { ...d.chats, [chatId]: list.map((x) => (x.id === m.ref ? { ...x, status: 'accepted' } : x)) }, sessions: [...(d.sessions || []).filter((x) => x.ref !== s.ref), s] };
-  }
-  if (list.some((x) => x.id === m.id)) return d;
-  return { ...d, chats: { ...d.chats, [chatId]: [...list, m].sort((a, b) => a.ts - b.ts) } };
-}
-const evFromRow = (r, me) => {
-  const others = (r.participants || []).filter((p) => p !== r.host_id);
-  return {
-    id: r.id, cloud: true, host: r.host_id, hostName: (r.host && r.host.name) || '', hostPhoto: r.host && Array.isArray(r.host.photos) && safeUrl(r.host.photos[0]) ? r.host.photos[0] : null,
-    sport: SPORTS[r.sport] ? r.sport : 'run', title: r.title, lat: r.lat, lng: r.lng, start: Date.parse(r.start_at), dur: r.dur_min || 60, pace: r.pace || '', level: r.level || 'Alle Level',
-    dist: r.dist || '', max: r.max_people || 12, going: 1 + others.filter((p) => p !== me).length, coffee: !!r.coffee, drink: /matcha/i.test(String(r.description || '')) ? 'matcha' : 'coffee', participants: r.participants || [],
-    people: [r.host_id, ...others].slice(0, 6), img: SPORT_IMG[r.sport] || SPORT_IMG.run, desc: r.description || '', place: r.place || '', createdAt: Date.parse(r.created_at) || Date.now(),
-  };
-};
-
-class CloudBackend extends DataService {
-  constructor(store) { super(store); this.sbP = null; this.uid = null; this.lastRow = ''; }
-  get cloud() { return true; }
-  client() {
-    if (!this.sbP) {
-      this.sbP = (async () => {
-        let err = null;
-        for (const url of SUPABASE_ESM) {
-          try {
-            const mod = await import(/* webpackIgnore: true */ url);
-            return mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-          } catch (e) { err = e; }
-        }
-        throw err || new Error('supabase');
-      })().catch((e) => { this.sbP = null; throw e; });
-    }
-    return this.sbP;
-  }
-  _err(e) {
-    const m = String((e && (e.message || e.error_description || e.msg)) || e || '').toLowerCase();
-    if ((e && e.status === 429) || /rate limit|too many/.test(m)) return new AuthError('rate');
-    if (/invalid login|invalid credentials/.test(m)) return new AuthError('credentials');
-    if (/not confirmed/.test(m)) return new AuthError('unconfirmed');
-    if (/already registered|already exists/.test(m)) return new AuthError('exists');
-    if (/password/.test(m)) return new AuthError('password');
-    if (/email/.test(m) && /invalid|valid/.test(m)) return new AuthError('email');
-    if (/signups? not allowed|disabled/.test(m)) return new AuthError('disabled');
-    if (/fetch|network|load failed|import|offline/.test(m)) return new AuthError('network');
-    return new AuthError('server');
-  }
-  _bundle(uid) {
-    const sess = this.s.get('cloud.session', {}) || {};
-    return { uid, account: { id: uid, provider: sess.provider || 'email', email: sess.email || null }, profile: { ...withDefaults(EMPTY_PROFILE(), this.s.get(`profile.${uid}`, {})), id: uid }, data: this._data(uid) };
-  }
-  snapshot() {
-    const sess = this.s.get('cloud.session', null); const uid = sess && sess.uid ? sess.uid : null;
-    if (uid) this.uid = uid;
-    return { ...(uid ? this._bundle(uid) : { uid: null, account: null, profile: null, data: null }), device: this.s.get('device', {}), events: this.s.get('cloud.events', []) };
-  }
-  async _enter(user) {
-    const sb = await this.client(); const uid = user.id;
-    const { data: row, error } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
-    if (error) throw this._err(error);
-    const cached = this.s.get(`profile.${uid}`, null) || {};
-    const meta = user.user_metadata || {};
-    const dirty = !!this.s.get(`cloud.dirty.${uid}`, false); // offline geänderte Profildaten haben Vorrang
-    const profile = row ? (dirty ? { ...EMPTY_PROFILE(), ...profileFromRow(row), ...cached } : { ...EMPTY_PROFILE(), ...cached, ...profileFromRow(row) })
-      : { ...EMPTY_PROFILE(), ...cached, name: cached.name || meta.name || meta.full_name || '' };
-    if (!row || dirty) {
-      const ins = await sb.from('profiles').upsert(profileToRow(uid, profile));
-      if (ins.error && !row) throw this._err(ins.error);
-      if (!ins.error) this.s.remove(`cloud.dirty.${uid}`);
-    }
-    this.lastRow = JSON.stringify(profileToRow(uid, profile));
-    const dq = await sb.from('dating_profiles').select('user_id,paused,prompts').eq('user_id', uid).maybeSingle();
-    if (!dq.error) {
-      profile.mode = dq.data && !dq.data.paused ? 'dating' : 'sport';
-      if (dq.data) profile.prompts = [...profile.prompts.filter((x) => !isDatingQ(x.q)), ...cleanPrompts(dq.data.prompts)];
-    }
-    this.lastDating = this._datingKey(profile);
-    if (!dirty) { const bq = await sb.from('profile_body').select('height_cm,weight_kg,sex,resting_hr,goal_focus').eq('user_id', uid).maybeSingle(); const bd = !bq.error && bodyFromRow(bq.data); if (bd) profile.body = bd; }
-    this.lastBody = JSON.stringify(bodyToRow(uid, profile.body));
-    this.s.set(`profile.${uid}`, profile);
-    this.s.set('cloud.session', { uid, email: user.email || null, provider: (user.app_metadata && user.app_metadata.provider) || 'email' });
-    this.uid = uid;
-    return this._bundle(uid);
-  }
-  /** Start: Supabase-Sitzung prüfen (auch Rückkehr von Apple oder vom Bestätigungslink).
-      Bundle = angemeldet · null = abgemeldet · undefined = offline (Cache bleibt aktiv). */
-  async restore() {
-    let sb; try { sb = await this.client(); } catch { return undefined; }
-    const { data, error } = await sb.auth.getSession();
-    if (error) return undefined;
-    if (!data || !data.session) { this.s.remove('cloud.session'); this.uid = null; return null; }
-    try { return await this._enter(data.session.user); } catch { return undefined; }
-  }
-  onAuth(cb) {
-    let sub = null; let off = false;
-    this.client().then((sb) => { if (!off) sub = sb.auth.onAuthStateChange((event) => cb(event)).data.subscription; }).catch(() => {});
-    return () => { off = true; if (sub) sub.unsubscribe(); };
-  }
-  async register({ email = '', password = '', name = '' }) {
-    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
-    const mail = email.trim().toLowerCase();
-    const { data, error } = await sb.auth.signUp({ email: mail, password, options: { emailRedirectTo: appUrl(), data: { name: name.trim() } } });
-    if (error) throw this._err(error);
-    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new AuthError('exists');
-    if (!data.session) throw new AuthError('confirm'); // E-Mail-Bestätigung im Supabase-Projekt aktiv
-    return this._enter(data.session.user);
-  }
-  async login({ email = '', password = '' }) {
-    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
-    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-    if (error) throw this._err(error);
-    return this._enter(data.user);
-  }
-  /** Sign in with Apple (Web: OAuth-Weiterleitung). Capacitor: nativer Dialog → sb.auth.signInWithIdToken({ provider: 'apple', token }). */
-  async signInWithApple() {
-    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: appUrl() } });
-    if (error) throw this._err(error);
-  }
-  appleAccount() { return null; }
-  async listAccounts() {
-    const b = this.uid ? this._bundle(this.uid) : null; if (!b) return [];
-    return [{ id: b.uid, provider: b.account.provider, email: b.account.email, name: b.profile.name, photo: b.profile.photos[0] || null, onboarded: b.profile.onboarded }];
-  }
-  async switchAccount(uid) { if (uid !== this.uid) throw new AuthError('missing'); return this._bundle(uid); }
-  async logout() {
-    this.s.remove('cloud.session'); this.uid = null; this.lastRow = '';
-    try { const sb = await this.client(); await sb.auth.signOut({ scope: 'local' }); } catch { /* offline */ }
-  }
-  async updateProfile(uid, profile) {
-    await super.updateProfile(uid, profile);
-    const row = profileToRow(uid, profile); const key = JSON.stringify(row);
-    const bRow = bodyToRow(uid, profile.body); const bKey = JSON.stringify(bRow);
-    if (bRow && bKey !== this.lastBody) { try { const sb0 = await this.client(); const { error: be } = await sb0.from('profile_body').upsert(bRow); if (!be) this.lastBody = bKey; } catch { /* offline – nächster Versuch beim nächsten Speichern */ } }
-    await this._syncDating(uid, profile);
-    if (key === this.lastRow) return profile;
-    let sb; try { sb = await this.client(); } catch { this.s.set(`cloud.dirty.${uid}`, true); throw new AuthError('network'); }
-    const { error } = await sb.from('profiles').upsert(row);
-    if (error && error.code === '23505') { // @username vergeben: restliche Felder trotzdem speichern
-      const { username: _u, ...rest } = row; const r2 = await sb.from('profiles').upsert(rest);
-      if (r2.error) this.s.set(`cloud.dirty.${uid}`, true); else this.s.remove(`cloud.dirty.${uid}`);
-      throw new AuthError('username');
-    }
-    if (error) { this.s.set(`cloud.dirty.${uid}`, true); throw this._err(error); }
-    this.s.remove(`cloud.dirty.${uid}`); this.lastRow = key; return profile;
-  }
-  _datingKey(p) { return p && p.mode === 'dating' ? JSON.stringify(datingPrompts(p)) : ''; }
-  /** Dating ein/aus: eigene Zeile hinter der Wand. „Nur Sport“ löscht sie, es bleibt keine Spur. */
-  async _syncDating(uid, profile) {
-    const key = this._datingKey(profile); if (key === this.lastDating) return;
-    const sb = await this.client(); let error = null;
-    if (profile.mode === 'dating') {
-      const u = await sb.from('dating_profiles').update({ paused: false, prompts: datingPrompts(profile) }).eq('user_id', uid).select('user_id'); error = u.error;
-      if (!error && !(u.data || []).length) error = (await sb.from('dating_profiles').insert({ user_id: uid, prompts: datingPrompts(profile) })).error;
-    } else if (this.lastDating !== undefined) error = (await sb.from('dating_profiles').delete().eq('user_id', uid)).error;
-    if (error) throw new AuthError('dating');
-    this.lastDating = key;
-  }
-  async sendMessage(uid, chatId, msg) {
-    const sb = await this.client();
-    const kind = msg.type === 'proposal' || msg.type === 'accept' ? msg.type : 'text';
-    const payload = msg.type === 'proposal' ? { session: msg.session } : msg.type === 'accept' ? { ref: msg.ref } : msg.context ? { context: msg.context } : null;
-    const { error } = await sb.from('messages').insert({ id: msg.id, sender_id: uid, receiver_id: chatId, kind, body: (msg.text || '').slice(0, 4000), payload });
-    if (error) throw this._err(error);
-    return msg;
-  }
-  async fetchPeers(ids, me) {
-    const want = [...new Set(ids)].filter((id) => id && /^[0-9a-f-]{36}$/.test(id)); if (!want.length) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('profiles').select('*').in('id', want);
-    if (error) throw this._err(error);
-    return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
-  }
-  /** Lädt Matches, Freundschaften, Likes, Chats, Blockliste und Kandidat:innen in einem Durchgang. */
-  async loadSocial(uid, me) {
-    const sb = await this.client();
-    const pair = `user_a.eq.${uid},user_b.eq.${uid}`;
-    const [m, f, l, inc, msgs, bl, cand, dat] = await Promise.all([
-      sb.from('matches').select('*').or(pair),
-      sb.from('friendships').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`),
-      sb.from('likes').select('liked_id,created_at').eq('liker_id', uid),
-      sb.from('likes').select('liker_id,note').eq('liked_id', uid),
-      sb.from('messages').select('*').or(`sender_id.eq.${uid},receiver_id.eq.${uid}`).order('created_at', { ascending: false }).limit(800),
-      sb.rpc('my_block_list'),
-      sb.rpc('people_near', { p_limit: 150 }).then((r) => (r.error ? sb.from('profiles').select('*').eq('onboarded', true).neq('id', uid).order('updated_at', { ascending: false }).limit(150) : r)),
-      sb.from('dating_profiles').select('user_id,prompts').neq('user_id', uid).limit(300),
-    ]);
-    const fail = [m, f, l, inc, msgs, bl, cand].find((x) => x.error); if (fail) throw this._err(fail.error);
-    const blocked = {}; (bl.data || []).forEach((x) => { blocked[typeof x === 'string' ? x : x.my_block_list || x.id] = true; });
-    const matches = {}; m.data.forEach((x) => { const peer = x.user_a === uid ? x.user_b : x.user_a; const at = Date.parse(x.created_at); matches[peer] = { at, day: dayKey(at), via: 'like' }; });
-    const friends = {}; f.data.forEach((x) => { const out = x.requester_id === uid; friends[out ? x.addressee_id : x.requester_id] = { status: x.status, dir: out ? 'out' : 'in', at: Date.parse(x.created_at) }; });
-    const likes = {}; l.data.forEach((x) => { const at = Date.parse(x.created_at); likes[x.liked_id] = { at, day: dayKey(at) }; });
-    const likedBy = new Set(inc.data.map((x) => x.liker_id));
-    const pulsedBy = new Set(inc.data.filter((x) => typeof x.note === 'string' && x.note.startsWith('⚡ Puls')).map((x) => x.liker_id));
-    let d = { chats: {}, sessions: [] };
-    msgs.data.slice().reverse().forEach((r) => { const peer = r.sender_id === uid ? r.receiver_id : r.sender_id; d = applyMessage(d, uid, peer, msgFromRow(r, uid)); });
-    cand.data.forEach((r) => { PEERS.set(r.id, { ...peerFromRow(r, me), candidate: true }); });
-    const missing = [...Object.keys(matches), ...Object.keys(friends), ...Object.keys(d.chats)].filter((id) => !PEERS.has(id));
-    if (missing.length) await this.fetchPeers(missing, me);
-    const daters = new Map((dat.error ? [] : dat.data || []).map((x) => [x.user_id, cleanPrompts(x.prompts)])); // leer, wenn man selbst nicht datet
-    PEERS.forEach((p, id) => { p.likesYou = likedBy.has(id); p.pulseYou = pulsedBy.has(id); p.dating = daters.has(id); if (p.dating) p.prompts = [...p.prompts.filter((x) => !isDatingQ(x.q)), ...daters.get(id)]; });
-    return { matches, friends, likes, blocked, chats: d.chats, chatSessions: d.sessions };
-  }
-  subscribe(uid, h) {
-    let ch = null; let sbRef = null; let off = false;
-    this.client().then((sb) => {
-      if (off) return; sbRef = sb;
-      const on = (table, filter, fn, event = '*') => { ch = ch.on('postgres_changes', { event, schema: 'public', table, filter }, fn); };
-      ch = sb.channel(`cadence-${uid}`);
-      on('messages', `receiver_id=eq.${uid}`, (p) => h.message(p.new), 'INSERT');
-      on('messages', `sender_id=eq.${uid}`, (p) => h.message(p.new), 'INSERT');
-      on('friendships', `addressee_id=eq.${uid}`, () => h.social('friend'));
-      on('friendships', `requester_id=eq.${uid}`, () => h.social('friend'));
-      on('matches', `user_a=eq.${uid}`, () => h.social('match'), 'INSERT');
-      on('matches', `user_b=eq.${uid}`, () => h.social('match'), 'INSERT');
-      ch.subscribe();
-    }).catch(() => {});
-    return () => { off = true; if (ch && sbRef) sbRef.removeChannel(ch); };
-  }
-  async usernameFree(uid, name) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('profiles').select('id').eq('username', name).limit(1);
-    if (error) throw this._err(error);
-    return !data.length || data[0].id === uid;
-  }
-  async searchProfiles(uid, q, me) {
-    const t = q.trim().replace(/^@/, '').toLowerCase().replace(/[^a-z0-9._ \u00c0-\u024f-]/g, '').trim().slice(0, 30);
-    if (t.length < 2) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('profiles').select('*').or(`username.ilike.${t.replace(/ /g, '')}%,name.ilike.%${t.replace(/ /g, '%')}%`).neq('id', uid).limit(20);
-    if (error) throw this._err(error);
-    return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
-  }
-  async like(uid, peer, note, context) {
-    const sb = await this.client();
-    const row = { liker_id: uid, liked_id: peer, note: note ? note.slice(0, 500) : null, context: note && context ? String(context).slice(0, 140) : null };
-    const { error } = await sb.from('likes').upsert(row, { onConflict: 'liker_id,liked_id', ignoreDuplicates: true });
-    if (error) throw this._err(error);
-    if (row.note && row.note.startsWith('⚡ Puls')) { // bestehendes Like auf Priorität hochstufen statt die Notiz zu verlieren
-      const { error: ue } = await sb.rpc('upgrade_like_note', { peer, note: row.note });
-      if (ue) throw this._err(ue);
-    }
-    const { data } = await sb.from('matches').select('created_at').or(`and(user_a.eq.${uid},user_b.eq.${peer}),and(user_a.eq.${peer},user_b.eq.${uid})`).maybeSingle();
-    return { matched: !!data, at: data ? Date.parse(data.created_at) : null };
-  }
-  async requestFriend(uid, peer) {
-    const sb = await this.client();
-    const { error } = await sb.from('friendships').insert({ requester_id: uid, addressee_id: peer, status: 'pending' });
-    if (!error) return 'pending';
-    if (error.code === '23505') { // Es gibt schon eine Anfrage – kam sie von der anderen Seite, wird sie angenommen.
-      const r = await sb.from('friendships').update({ status: 'accepted' }).eq('requester_id', peer).eq('addressee_id', uid).select();
-      if (!r.error && r.data && r.data.length) return 'accepted';
-      return 'pending';
-    }
-    throw this._err(error);
-  }
-  async respondFriend(uid, peer, accept) {
-    const sb = await this.client();
-    const q = accept ? sb.from('friendships').update({ status: 'accepted' }) : sb.from('friendships').delete();
-    const { error } = await q.eq('requester_id', peer).eq('addressee_id', uid);
-    if (error) throw this._err(error);
-  }
-  async block(uid, peer) {
-    const sb = await this.client();
-    const { error } = await sb.from('blocks').upsert({ blocker_id: uid, blocked_id: peer }, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true });
-    if (error) throw this._err(error);
-    await sb.from('friendships').delete().or(`and(requester_id.eq.${uid},addressee_id.eq.${peer}),and(requester_id.eq.${peer},addressee_id.eq.${uid})`);
-  }
-  async report(uid, peer, reason, details = '') {
-    const sb = await this.client();
-    const { error } = await sb.from('reports').insert({ reporter_id: uid, reported_id: peer, reason, details: details.slice(0, 500) });
-    if (error) throw this._err(error);
-  }
-  async uploadPhoto(uid, dataUrl) {
-    const sb = await this.client();
-    const blob = await (await fetch(dataUrl)).blob();
-    const path = `${uid}/${Date.now()}.jpg`;
-    const { error } = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
-    if (error) throw this._err(error);
-    return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-  }
-  async removePhoto(uid, url) {
-    const m = String(url || '').match(/\/avatars\/(.+)$/); if (!m || !m[1].startsWith(`${uid}/`)) return;
-    const sb = await this.client(); await sb.storage.from('avatars').remove([decodeURIComponent(m[1])]);
-  }
-  async deleteAccount(uid) {
-    const sb = await this.client();
-    for (const bucket of ['avatars', 'proofs']) {
-      try {
-        for (let i = 0; i < 20; i += 1) { // blockweise, bis der eigene Ordner leer ist
-          const { data } = await sb.storage.from(bucket).list(uid, { limit: 100 }); if (!data || !data.length) break;
-          const { error: re } = await sb.storage.from(bucket).remove(data.map((f) => `${uid}/${f.name}`)); if (re) break;
-        }
-      } catch { /* weiter */ }
-    }
-    const { error } = await sb.rpc('delete_own_account');
-    if (error) throw this._err(error);
-    try { await sb.auth.signOut({ scope: 'local' }); } catch { /* Sitzung ist bereits ungültig */ }
-    this.s.remove('cloud.session'); this.s.remove(`profile.${uid}`); this.s.remove(`data.${uid}`); this.uid = null;
-  }
-  async listEvents() {
-    const sb = await this.client();
-    const { data, error } = await sb.from('sessions').select('*, host:profiles(name,photos)').gte('start_at', new Date(Date.now() - 4 * 3600000).toISOString()).order('start_at').limit(300);
-    if (error) throw this._err(error);
-    const list = data.map((r) => evFromRow(r, this.uid));
-    this.s.set('cloud.events', list); return list;
-  }
-  async saveEvent(ev) {
-    const sb = await this.client();
-    const { error } = await sb.from('sessions').upsert({
-      id: ev.id, host_id: this.uid, title: ev.title.slice(0, 80), sport: ev.sport, start_at: new Date(ev.start).toISOString(), dur_min: ev.dur || 60,
-      lat: ev.lat, lng: ev.lng, place: ev.place || '', pace: ev.pace || '', level: ev.level || 'Alle Level', dist: ev.dist || '', max_people: ev.max || 12,
-      coffee: !!ev.coffee, description: (ev.desc || '').slice(0, 500), participants: [this.uid],
-    });
-    if (error) throw this._err(error);
-    return this.listEvents();
-  }
-  async deleteEvent(id) {
-    const sb = await this.client();
-    const { error } = await sb.from('sessions').delete().eq('id', id);
-    if (error) throw this._err(error);
-    return this.listEvents();
-  }
-  async joinSession(id, on) {
-    const sb = await this.client();
-    const { error } = await sb.rpc(on ? 'join_session' : 'leave_session', { sid: id });
-    if (error) throw new Error(error.message || 'rpc');
-    return true;
-  }
-  /** Eigene Aktivitäten (RLS: nur eigene Zeilen) der letzten 35 Tage. */
-  async listActivities(uid) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('activities').select('ext_id,sport,start_at,km,minutes,kcal,source,steps,max_kmh,avg_hr,rpe_effort,analysis_note,pr_label,pr_weight,pr_reps,calories_kcal,recovery_hours').eq('user_id', uid)
-      .or(`start_at.gte."${new Date(Date.now() - 95 * 86400000).toISOString()}",pr_weight.gt.0`).order('start_at', { ascending: false }).limit(800);
-    if (error) throw this._err(error);
-    return (data || []).map((r) => ({
-      id: r.ext_id, sport: typeof r.sport === 'string' ? r.sport.slice(0, 24) : 'other', start: Date.parse(r.start_at), km: Number(r.km) || 0, min: Number(r.minutes) || 0,
-      kcal: r.kcal == null ? null : Number(r.kcal), source: r.source, synced: true, steps: Number(r.steps) || 0, maxKmh: Number(r.max_kmh) || 0,
-      hr: r.avg_hr == null ? null : Number(r.avg_hr), rpe: r.rpe_effort == null ? null : Number(r.rpe_effort), note: typeof r.analysis_note === 'string' ? r.analysis_note.slice(0, 600) : '',
-      prLabel: typeof r.pr_label === 'string' ? r.pr_label.slice(0, 40) : '', prWeight: r.pr_weight == null ? null : Number(r.pr_weight), prReps: r.pr_reps == null ? null : Number(r.pr_reps),
-      cal: Number(r.calories_kcal) || 0, rec: Number(r.recovery_hours) || 0,
-    })).filter((x) => Number.isFinite(x.start));
-  }
-  async saveActivities(uid, list) {
-    if (!list.length) return true;
-    const sb = await this.client();
-    const { error } = await sb.from('activities').upsert(list.map((x) => ({
-      user_id: uid, ext_id: String(x.id).slice(0, 120), sport: String(x.sport || 'run').slice(0, 24), start_at: new Date(x.start).toISOString(),
-      km: clamp(Math.round((+x.km || 0) * 100) / 100, 0, 1000), minutes: clamp(Math.round(+x.min || 0), 0, 2880),
-      kcal: x.kcal == null ? null : clamp(Math.round(+x.kcal || 0), 0, 20000), source: ['manual', 'gpx', 'health', 'gps'].includes(x.source) ? x.source : 'manual',
-      steps: clamp(Math.round(+x.steps || 0), 0, 500000), max_kmh: clamp(Math.round((+x.maxKmh || 0) * 10) / 10, 0, 150),
-      avg_hr: +x.hr >= 30 && +x.hr <= 240 ? Math.round(+x.hr) : null, rpe_effort: +x.rpe >= 1 && +x.rpe <= 10 ? Math.round(+x.rpe * 10) / 10 : null,
-      analysis_note: typeof x.note === 'string' ? x.note.slice(0, 600) : '',
-      pr_label: typeof x.prLabel === 'string' ? x.prLabel.trim().slice(0, 40) : '', pr_weight: num0(x.prWeight) > 0 && num0(x.prWeight) <= 1000 ? Math.round(num0(x.prWeight) * 10) / 10 : null,
-      pr_reps: num0(x.prReps) >= 1 && num0(x.prReps) <= 100 ? Math.round(num0(x.prReps)) : null,
-      calories_kcal: clamp(Math.round(num0(x.cal)), 0, 20000), recovery_hours: clamp(Math.round(num0(x.rec)) || 12, 0, 96),
-    })), { onConflict: 'user_id,ext_id' });
-    if (error) throw this._err(error);
-    return true;
-  }
-  /** Kennzahlen (Wochen-km, Monat, Rang, letztes Training) rechnet der Server aus echten Aktivitäten – hier nur das Zeitfenster auffrischen. */
-  async syncStats() {
-    const sb = await this.client();
-    const { error } = await sb.rpc('refresh_my_stats');
-    if (error) throw this._err(error);
-    return true;
-  }
-  /* ── Freunde-Puls (status_pings), Kudos & Duo-Flammen (friend_streaks) ── */
-  async listPings() {
-    const sb = await this.client();
-    const { data, error } = await sb.from('status_pings').select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at,photo_url')
-      .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(80);
-    if (error) throw this._err(error);
-    return (data || []).map(pingFromRow).filter(Boolean);
-  }
-  async addPing(uid, p) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('status_pings').insert({
-      user_id: uid, sport: String(p.sport || 'run').slice(0, 24), label: String(p.label || '').slice(0, 140), kind: p.kind === 'workout' ? 'workout' : 'plan',
-      effort: +p.effort >= 1 && +p.effort <= 10 ? Math.round(+p.effort * 10) / 10 : null, expires_at: new Date(Date.now() + clamp(+p.ttl || 0, 60000, 60 * 3600000)).toISOString(),
-      ...(p.photo ? { photo_url: String(p.photo).slice(0, 300) } : {}),
-    }).select('id,user_id,sport,label,kind,effort,kudos_ids,expires_at,created_at,photo_url').single();
-    if (error) throw this._err(error);
-    return pingFromRow(data);
-  }
-  async deletePings(uid, kind) {
-    const sb = await this.client();
-    const { error } = await sb.from('status_pings').delete().eq('user_id', uid).eq('kind', kind === 'workout' ? 'workout' : 'plan');
-    if (error) throw this._err(error);
-    return true;
-  }
-  async toggleKudos(pid) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('toggle_ping_kudos', { pid });
-    if (error) throw this._err(error);
-    return Array.isArray(data) ? data.filter((x) => typeof x === 'string') : null;
-  }
-  /* ── Territorium (Hex-Reviere), Pacts & Proof-Fotos ── */
-  async claimTerritory(h, sport) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('claim_territory', { p_hex_id: h.id, p_q: h.q, p_r: h.r, p_lat: h.lat, p_lng: h.lng, p_points: clamp(Math.round(num0(h.pts)) || 1, 1, 50), p_sport: String(sport || 'run').slice(0, 24) });
-    if (error) throw this._err(error);
-    return data && typeof data === 'object' ? data : null;
-  }
-  async territoriesNear(lat, lng, km = 8) {
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('territories_near', { p_lat: lat, p_lng: lng, p_km: km });
-    if (error) throw this._err(error);
-    return (Array.isArray(data) ? data : []).filter((x) => x && Number.isInteger(x.q) && Number.isInteger(x.r))
-      .map((x) => ({ id: String(x.hex_id), q: x.q, r: x.r, mine: x.is_mine === true, friend: x.is_friend === true, owner: typeof x.owner_name === 'string' ? x.owner_name.slice(0, 60) : '', score: Number(x.score) || 0, takeovers: Number(x.takeovers) || 0, at: Date.parse(x.updated_at) || 0 }));
-  }
-  /* Revier-Wache: gehaltene, bald verfallende und verlorene Reviere */
-  async territoryWatch() {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('territory_watch');
-    if (error) throw this._err(error);
-    return data && typeof data === 'object' ? data : null;
-  }
-  /* Duell-Link: Pact-Einladung für Menschen, die noch nicht befreundet sind */
-  async createDuelInvite(f) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('create_duel_invite', {
-      p_title: String(f.title || 'Pact').slice(0, 80), p_target_type: ['sessions', 'km', 'steps'].includes(f.type) ? f.type : 'sessions',
-      p_target_value: clamp(num0(f.target) || 1, 1, 1000000), p_stake: String(f.stake || '').slice(0, 80) || PACT_STAKES[0], p_days: clamp(Math.round(num0(f.days)) || 7, 1, 31),
-    });
-    if (error) throw this._err(error);
-    return typeof data === 'string' && /^[a-f0-9]{12}$/.test(data) ? data : null;
-  }
-  async duelPreview(code) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('duel_invite_preview', { p_code: code });
-    if (error) throw this._err(error);
-    return Array.isArray(data) && data[0] ? data[0] : null;
-  }
-  async redeemDuel(code) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('redeem_duel_invite', { p_code: code });
-    if (error) { const x = this._err(error); x.reason = String(error.message || ''); throw x; }
-    return typeof data === 'string' ? data : null;
-  }
-  async listPacts(uid) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('pacts').select('*').or(`creator_id.eq.${uid},opponent_id.eq.${uid}`).neq('status', 'declined').order('created_at', { ascending: false }).limit(30);
-    if (error) throw this._err(error);
-    return (data || []).map(pactFromRow).filter(Boolean);
-  }
-  async createPact(uid, f) {
-    const sb = await this.client();
-    const days = clamp(Math.round(num0(f.days)) || 7, 1, 30);
-    const { error } = await sb.from('pacts').insert({
-      creator_id: uid, opponent_id: f.opp, title: String(f.title || '').slice(0, 80) || 'Pact', target_type: ['sessions', 'km', 'steps'].includes(f.type) ? f.type : 'sessions',
-      target_value: clamp(num0(f.target), 1, 1000000), stake: String(f.stake || '').slice(0, 80) || 'Verlierer zahlt Kaffee', ends_at: new Date(Date.now() + days * 86400000).toISOString(),
-      ...(f.pub ? { is_public: true } : {}),
-    });
-    if (error) throw this._err(error);
-    return true;
-  }
-  async setPactStatus(id, status) {
-    const sb = await this.client();
-    const { error } = await sb.from('pacts').update({ status }).eq('id', id);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async deletePact(id) {
-    const sb = await this.client();
-    const { error } = await sb.from('pacts').delete().eq('id', id);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async pactProgress(pid) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('pact_progress', { pid });
-    if (error) throw this._err(error);
-    const out = {};
-    (Array.isArray(data) ? data : []).forEach((x) => { if (x && typeof x.user_id === 'string') out[x.user_id] = { sessions: Number(x.sessions) || 0, km: Number(x.km) || 0, steps: Number(x.steps) || 0 }; });
-    return out;
-  }
-  /* Pact-Tipp: öffentliche Pacts, Tipps & Kommentare (RLS: alle lesen, eigene schreiben) */
-  async publicPacts() {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('public_pacts');
-    if (error) throw this._err(error);
-    return (Array.isArray(data) ? data : []).map(tipSubjectFromRow).filter(Boolean);
-  }
-  async pactTips(pids) {
-    if (!pids.length) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('pact_tips').select('pact_id,subject_id,user_id,vote').in('pact_id', pids.slice(0, 40)).limit(2000);
-    if (error) throw this._err(error);
-    return (data || []).filter((x) => x && typeof x.user_id === 'string' && (x.vote === 'pass' || x.vote === 'fail'));
-  }
-  async myTipCount(uid) {
-    const sb = await this.client();
-    const { count, error } = await sb.from('pact_tips').select('pact_id', { count: 'exact', head: true }).eq('user_id', uid);
-    if (error) throw this._err(error);
-    return num0(count);
-  }
-  async tipPact(uid, pid, sid, vote) {
-    const sb = await this.client();
-    const { error } = await sb.from('pact_tips').upsert({ pact_id: pid, subject_id: sid, user_id: uid, vote: vote === 'fail' ? 'fail' : 'pass' }, { onConflict: 'pact_id,subject_id,user_id' });
-    if (error) throw this._err(error);
-    return true;
-  }
-  async pactComments(pids) {
-    if (!pids.length) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('pact_comments').select('id,pact_id,subject_id,user_id,author_name,body,created_at').in('pact_id', pids.slice(0, 40)).order('created_at', { ascending: false }).limit(300);
-    if (error) throw this._err(error);
-    return (data || []).map(tipCommentFromRow).filter(Boolean).reverse();
-  }
-  async addPactComment(pid, sid, body) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('pact_comments').insert({ pact_id: pid, subject_id: sid, body: String(body || '').trim().slice(0, 280) }).select('id,pact_id,subject_id,user_id,author_name,body,created_at').single();
-    if (error) throw this._err(error);
-    return tipCommentFromRow(data);
-  }
-  async deletePactComment(id) {
-    const sb = await this.client();
-    const { error } = await sb.from('pact_comments').delete().eq('id', id);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async uploadProof(uid, blob) {
-    const sb = await this.client();
-    const path = `${uid}/${uuid()}.jpg`;
-    const { error } = await sb.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
-    if (error) throw this._err(error);
-    return sb.storage.from('proofs').getPublicUrl(path).data.publicUrl; // dient nur als Kennung, angezeigt wird über proofSrc()
-  }
-  /** Kurzlebiger Link zum Trainingsfoto (1 h). Nur du und Freund:innen bekommen einen. */
-  async proofSrc(url) {
-    const m = String(url || '').match(/\/proofs\/([0-9a-f-]{36}\/[A-Za-z0-9._-]{1,80})$/); if (!m) return null;
-    this.proofs = this.proofs || new Map(); const hit = this.proofs.get(m[1]); if (hit && hit.exp > Date.now()) return hit.src;
-    const sb = await this.client(); const { data, error } = await sb.storage.from('proofs').createSignedUrl(m[1], 3600);
-    if (error || !data) return null;
-    this.proofs.set(m[1], { src: data.signedUrl, exp: Date.now() + 50 * 60000 }); return data.signedUrl;
-  }
-  /** Zündet/verlängert gemeinsame Wochen-Flammen serverseitig und liefert alle brennenden: { freundId: { weeks, lit } } */
-  async refreshStreaks() {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('refresh_friend_streaks');
-    if (error) throw this._err(error);
-    const out = {};
-    (data || []).forEach((r) => { if (r && typeof r.friend_id === 'string' && r.weeks > 0) out[r.friend_id] = { weeks: Math.min(999, r.weeks | 0), lit: !!r.lit_this_week }; });
-    return out;
-  }
-  /** Nur Monats-/Wochen-Summen der Freund:innen nachladen (leicht, für die Rivalität) */
-  async peerMonths(ids) {
-    const want = [...new Set(ids)].filter((id) => id && /^[0-9a-f-]{36}$/.test(id)); if (!want.length) return 0;
-    const sb = await this.client();
-    const { data, error } = await sb.from('profiles').select('id,week_km,month_key,month_km,month_steps,month_best_pace,month_max_kmh').in('id', want);
-    if (error) throw this._err(error);
-    (data || []).forEach((r) => { const p = PEERS.get(r.id); if (p) PEERS.set(r.id, { ...p, month: monthFromRow(r), weekly: `${de(Number(r.week_km) || 0)} km` }); });
-    return (data || []).length;
-  }
-  /* ── Sport-Hub: Clubs (RLS: öffentliche, eigene, mit Mitgliedschaft), Beitritte und Anfragen ── */
-  async listClubs() {
-    const sb = await this.client();
-    const { data, error } = await sb.from('clubs').select('*').neq('source', 'auto').order('created_at').limit(600);
-    if (error) throw this._err(error);
-    const list = (data || []).map(clubFromRow).filter(Boolean);
-    this.s.set('cloud.clubs', list); return list;
-  }
-  async myClubs(uid) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('club_members').select('club_id,status,role,joined_at,club:clubs(*)').eq('user_id', uid).limit(600);
-    if (error) throw this._err(error);
-    const mem = {}; const clubs = [];
-    (data || []).forEach((r) => {
-      if (typeof r.club_id !== 'string') return;
-      const at = Date.parse(r.joined_at);
-      mem[r.club_id] = { status: r.status === 'pending' ? 'pending' : 'accepted', role: r.role === 'owner' ? 'owner' : 'member', at: Number.isFinite(at) ? at : null };
-      const c = clubFromRow(r.club); if (c) clubs.push(c);
-    });
-    return { mem, clubs };
-  }
-  /** Seed- und OSM-Einträge auf die echte Zeile abbilden; OSM-Orte werden dabei einmalig als neutrale „auto“-Einträge angelegt. */
-  async _clubId(c) {
-    if (/^[0-9a-f-]{36}$/.test(c.id)) return c.id;
-    const sb = await this.client();
-    if (c.source === 'auto') {
-      const { error } = await sb.from('clubs').upsert({
-        slug: c.slug, name: c.name, category: c.cat, sport: c.sport, schedule: c.schedule, pace_info: c.pace, price_info: c.price, join_mode: 'open',
-        meeting_point: c.place, city: c.city, lat: c.lat, lng: c.lng, source: 'auto',
-      }, { onConflict: 'slug', ignoreDuplicates: true });
-      if (error) throw this._err(error);
-    }
-    const { data, error } = await sb.from('clubs').select('id').eq('slug', c.slug).maybeSingle();
-    if (error) throw this._err(error);
-    if (!data) throw new AuthError('server');
-    return data.id;
-  }
-  async joinClub(uid, c, status) {
-    const id = await this._clubId(c);
-    const sb = await this.client();
-    const { error } = await sb.from('club_members').insert({ club_id: id, user_id: uid, status, role: 'member' });
-    if (error && error.code !== '23505') throw this._err(error);
-    return id;
-  }
-  async leaveClub(uid, id) {
-    const sb = await this.client();
-    const { error } = await sb.from('club_members').delete().eq('club_id', id).eq('user_id', uid);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async createClub(uid, f) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('clubs').insert({
-      name: f.name, category: f.cat, sport: f.sport, description: f.desc, schedule: f.schedule, event_date: f.date ? new Date(f.date).toISOString() : null,
-      pace_info: f.pace, price_info: f.price, join_mode: f.mode, meeting_point: f.place, city: f.city, lat: f.lat, lng: f.lng, instagram: f.ig, website: f.web,
-      is_private: f.priv, source: 'user', creator_id: uid, pass_perk: String(f.perk || '').slice(0, 80),
-    }).select('*').single();
-    if (error) throw this._err(error);
-    return clubFromRow(data);
-  }
-  async deleteClub(uid, id) {
-    const sb = await this.client();
-    const { error } = await sb.from('clubs').delete().eq('id', id).eq('creator_id', uid);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async clubMembers(id) {
-    if (!/^[0-9a-f-]{36}$/.test(id)) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('club_members').select('user_id,status,role,joined_at').eq('club_id', id).order('joined_at').limit(300);
-    if (error) throw this._err(error);
-    return (data || []).filter((r) => typeof r.user_id === 'string')
-      .map((r) => ({ user: r.user_id, status: r.status === 'pending' ? 'pending' : 'accepted', role: r.role === 'owner' ? 'owner' : 'member', at: Date.parse(r.joined_at) || 0 }));
-  }
-  async setClubMember(id, user) {
-    const sb = await this.client();
-    const { error } = await sb.from('club_members').update({ status: 'accepted' }).eq('club_id', id).eq('user_id', user);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async removeClubMember(id, user) {
-    const sb = await this.client();
-    const { error } = await sb.from('club_members').delete().eq('club_id', id).eq('user_id', user);
-    if (error) throw this._err(error);
-    return true;
-  }
-  async clubByCode(code) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('get_club_by_invite', { code });
-    if (error) throw this._err(error);
-    return clubFromRow(Array.isArray(data) ? data[0] : data);
-  }
-}
-const ds = CLOUD ? new CloudBackend(new LocalStore('cadence.v2.')) : new DataService(new LocalStore('cadence.v2.'));
 
 /* ────────────────────────────────────────────────────────────────────────────
    Apple Health (Capacitor-Plugin @capgo/capacitor-health) – nur in der iOS-App.
@@ -1722,188 +390,6 @@ const HealthBridge = {
   },
 };
 
-/* ────────────────────────────────────────────────────────────────────────────
-   7 · SOUND & HAPTIK — genau vier Signature-Sounds, Web Audio API
-   Master ≤ 0,08 · nur Sinus & warmes Dreieck · 15 ms Attack · organisches Ausklingen
-   ──────────────────────────────────────────────────────────────────────────── */
-const SoundEngine = (() => {
-  let ctx = null, master = null, enabled = true;
-  const ensure = () => {
-    const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
-    if (!AC) return null;
-    if (!ctx) {
-      try { ctx = new AC({ latencyHint: 'interactive' }); } catch { return null; }
-      master = ctx.createGain(); master.gain.value = 0.07;
-      const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 7000; tone.Q.value = 0.4;
-      master.connect(tone); tone.connect(ctx.destination);
-    }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    return ctx;
-  };
-  const voice = (c, { f, t, type = 'sine', peak = 0.5, attack = 0.015, decay = 0.6, glide }) => {
-    const o = c.createOscillator(); const g = c.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t);
-    if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + attack + decay * 0.7);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + attack + decay + 0.05);
-  };
-  const play = (fn) => { if (!enabled) return; const c = ensure(); if (!c) return; try { fn(c, c.currentTime + 0.012); } catch { /* still */ } };
-  return {
-    setEnabled(v) { enabled = !!v; },
-    /** Beim ersten Tap: AudioContext erzeugen/fortsetzen (Autoplay-Regeln, iOS). */
-    unlock() {
-      const c = ensure(); if (!c) return;
-      try { const b = c.createBuffer(1, 1, 22050); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch { /* ignore */ }
-    },
-    get running() { return !!ctx && ctx.state === 'running'; },
-    /** 1 · Warmer, luftiger Glas-/Marimba-Akkord beim Einblenden der Wortmarke (~900 ms) */
-    introChime() {
-      play((c, t) => {
-        [329.63, 415.3, 493.88, 622.25, 739.99].forEach((f, i) => {
-          const tt = t + i * 0.045;
-          voice(c, { f, t: tt, peak: 0.15, decay: 0.95 });
-          voice(c, { f: f * 2, t: tt, type: 'triangle', peak: 0.03, decay: 0.42 });
-          voice(c, { f: f * 4, t: tt, peak: 0.016, decay: 0.2 });
-        });
-      });
-    },
-    /** 2 · Ultraleises, gedämpftes „Tock“ wie die Digital Crown (Tabs & Modus-Switch) */
-    crownTick() { play((c, t) => { voice(c, { f: 196, t, type: 'triangle', peak: 0.26, attack: 0.006, decay: 0.018, glide: 150 }); }); },
-    /** 3 · Kristallklarer 2-Noten-Aufwärts-Chime (Watch verbunden, Session bestätigt) */
-    watchSync() {
-      play((c, t) => {
-        [[987.77, 0], [1318.51, 0.11]].forEach(([f, d]) => { voice(c, { f, t: t + d, peak: 0.19, decay: 0.6 }); voice(c, { f: f * 2, t: t + d, peak: 0.025, decay: 0.24 }); });
-      });
-    },
-    /** 4 · Weicher Doppel-Impuls (Herzschlag) mit hauchzartem Schimmer-Oberton („Gleicher Rhythmus.“) */
-    matchPulse() {
-      play((c, t) => {
-        [[0, 0.5], [0.27, 0.36]].forEach(([d, p]) => voice(c, { f: 120, t: t + d, peak: p, decay: 0.22, glide: 84 }));
-        voice(c, { f: 2637, t: t + 0.2, peak: 0.03, attack: 0.08, decay: 1.1 });
-        voice(c, { f: 2641.5, t: t + 0.22, peak: 0.026, attack: 0.09, decay: 1.0 });
-      });
-    },
-    /** 5 · Stufen-Aufstieg: kurzer Sub-Boom + metallischer Klick */
-    impact() {
-      play((c, t) => {
-        voice(c, { f: 62, t, peak: 0.85, attack: 0.008, decay: 0.55, glide: 38 });
-        voice(c, { f: 124, t, type: 'triangle', peak: 0.16, attack: 0.006, decay: 0.22, glide: 74 });
-        voice(c, { f: 3520, t: t + 0.012, type: 'triangle', peak: 0.05, attack: 0.002, decay: 0.05 });
-        voice(c, { f: 5274, t: t + 0.02, peak: 0.028, attack: 0.002, decay: 0.09 });
-      });
-    },
-  };
-})();
-/* Haptik: Android über navigator.vibrate, iOS 18+ über einen versteckten System-Switch */
-const Haptics = (() => {
-  let enabled = true; let label = null;
-  const ios = () => {
-    try {
-      if (!label) {
-        label = document.createElement('label'); label.setAttribute('aria-hidden', 'true'); label.style.display = 'none';
-        const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); label.appendChild(i); document.head.appendChild(label);
-      }
-      label.click();
-    } catch { /* ignore */ }
-  };
-  const buzz = (p, kind = 'light') => { if (!enabled) return; if (triggerHaptic(kind)) return; if (typeof navigator !== 'undefined' && navigator.vibrate) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; /* ohne erste Nutzer-Geste blockt der Browser */ try { navigator.vibrate(p); } catch { /* ignore */ } } else ios(); };
-  const vib = (p) => { if (typeof navigator === 'undefined' || !navigator.vibrate) return false; if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return true; try { navigator.vibrate(p); } catch { /* ignore */ } return true; };
-  return {
-    setEnabled(v) { enabled = !!v; }, tap: (kind) => buzz(8, kind || 'light'), pulse: () => buzz([12, 90, 12], 'success'), success: () => buzz([10, 60, 16], 'success'),
-    /** Aufbau-Rumpeln: nativ ein Impuls, Web ein durchgehendes Muster */
-    rumble: (p) => { if (!enabled) return; if (triggerHaptic('medium')) return; if (!vib(p)) ios(); },
-    /** Mikro-Impuls (nativ/iOS-Switch); im Web übernimmt das laufende rumble-Muster */
-    micro: () => { if (!enabled) return; if (triggerHaptic('light')) return; if (!(typeof navigator !== 'undefined' && navigator.vibrate)) ios(); },
-    /** Abweisung: kurzes, knackiges Fehler-Muster */
-    error: () => { if (!enabled) return; if (triggerHaptic('error')) return; if (!vib([28, 40, 28, 40, 60])) { ios(); setTimeout(ios, 90); setTimeout(ios, 180); } },
-    /** Kräftiger Doppel-Einschlag */
-    impact: () => { if (!enabled) return; if (triggerHaptic('success')) { setTimeout(() => triggerHaptic('medium'), 90); return; } if (!vib([90, 35, 140])) { ios(); setTimeout(ios, 120); } },
-  };
-})();
-const fx = {
-  tick() { SoundEngine.crownTick(); Haptics.tap(); },
-  sync() { SoundEngine.watchSync(); Haptics.tap('medium'); },
-  match() { SoundEngine.matchPulse(); Haptics.pulse(); },
-  chime() { SoundEngine.introChime(); },
-};
-
-/* ────────────────────────────────────────────────────────────────────────────
-   8 · ORT & KARTE: Geolocation, Nominatim (OpenStreetMap), Leaflet-Loader
-   ──────────────────────────────────────────────────────────────────────────── */
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-const Geo = {
-  findCity(q) {
-    const n = norm(String(q).split(/[,(/]|\s-\s|-(?=[A-ZÄÖÜ])/)[0]);
-    if (!n) return null;
-    for (const [name, [lat, lng]] of Object.entries(CITIES)) {
-      const k = norm(name);
-      if (k === n || k.startsWith(`${n} `) || n.startsWith(`${k} `)) return { name, lat, lng };
-    }
-    return null;
-  },
-  suggest(q) {
-    const n = norm(q); if (n.length < 2) return [];
-    return Object.entries(CITIES).filter(([name]) => norm(name).startsWith(n)).slice(0, 5).map(([name, [lat, lng]]) => ({ name, lat, lng, detail: 'Schnellauswahl' }));
-  },
-  nearestCity(lat, lng) {
-    let best = null;
-    for (const [name, [a, b]] of Object.entries(CITIES)) { const d = haversine({ lat, lng }, { lat: a, lng: b }); if (!best || d < best.d) best = { name, lat: a, lng: b, d }; }
-    return best;
-  },
-  _last: 0, _cache: new Map(),
-  /** Nominatim-Nutzungsregeln: höchstens 1 Anfrage pro Sekunde, Ergebnisse werden zwischengespeichert, keine Autovervollständigung. */
-  async nominatim(path) {
-    if (SANDBOXED) throw new Error('offline');
-    const url = `https://nominatim.openstreetmap.org/${path}`;
-    if (Geo._cache.has(url)) return Geo._cache.get(url);
-    const wait = Math.max(0, Geo._last + 1100 - Date.now()); Geo._last = Date.now() + wait;
-    if (wait) await new Promise((r) => setTimeout(r, wait));
-    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const tm = setTimeout(() => ctl && ctl.abort(), 6000);
-    try {
-      const res = await fetch(url, { signal: ctl && ctl.signal, headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error(`http ${res.status}`);
-      const j = await res.json(); Geo._cache.set(url, j); return j;
-    } finally { clearTimeout(tm); }
-  },
-  async search(q) {
-    try {
-      const j = await Geo.nominatim(`search?format=jsonv2&limit=5&accept-language=de&q=${encodeURIComponent(q)}`);
-      return j.map((r) => { const parts = String(r.display_name || '').split(','); return { name: r.name || parts[0], detail: parts.slice(1, 3).join(',').trim(), lat: +r.lat, lng: +r.lon }; });
-    } catch { return null; }
-  },
-  async reverse(lat, lng) {
-    try {
-      const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=10&accept-language=de&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
-      const a = j.address || {}; return a.city || a.town || a.village || a.municipality || a.county || null;
-    } catch { return null; }
-  },
-  async street(lat, lng) {
-    try {
-      const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=17&accept-language=de&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
-      const a = j.address || {}; return a.road || a.pedestrian || a.footway || a.path || a.park || a.leisure || a.neighbourhood || null;
-    } catch { return null; }
-  },
-  async geocodeCity(name) {
-    const off = Geo.findCity(name); if (off) return off;
-    const r = await Geo.search(name); return r && r[0] ? { name: r[0].name, lat: r[0].lat, lng: r[0].lng } : null;
-  },
-  locate(timeout = 4000) {
-    return new Promise((resolve, reject) => {
-      if (!geoAllowed()) { reject(new Error('unsupported')); return; }
-      let done = false;
-      const t = setTimeout(() => { if (!done) { done = true; reject(new Error('timeout')); } }, timeout);
-      try {
-        navigator.geolocation.getCurrentPosition(
-          (p) => { if (done) return; done = true; clearTimeout(t); resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); },
-          (e) => { if (done) return; done = true; clearTimeout(t); reject(e); },
-          { enableHighAccuracy: true, timeout, maximumAge: 120000 },
-        );
-      } catch (e) { done = true; clearTimeout(t); reject(e); }
-    });
-  },
-};
-
 /* Leaflet 1.9.4 wird erst beim Öffnen der Karte vom CDN geladen (Subresource Integrity, zwei CDNs als Fallback). */
 let leafletPromise = null;
 function loadLeaflet() {
@@ -1954,414 +440,27 @@ function sessionIdeas(me, p, taken = []) {
   const free = (s) => !taken.some((x) => Math.abs(x.start - s.start) < 2 * 3600000);
   return ideas.filter(free).slice(0, 3);
 }
-
-/* ────────────────────────────────────────────────────────────────────────────
-   9 · GLOBALE STYLES — helles Liquid Glass, Typografie, Keyframes
-   Animationen laufen ausschließlich über transform & opacity (60 fps).
-   ──────────────────────────────────────────────────────────────────────────── */
-const CSS = `
-.cad{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;color:${C.ink};letter-spacing:-.011em;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-:where(.cad) :where(h1,h2,.disp){font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif}
-:where(.cad) *{box-sizing:border-box;min-width:0}
-:where(.cad) button{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-:where(.cad) button:disabled{cursor:default}
-:where(.cad) :where(input,textarea,select){font:inherit;color:inherit}
-:where(.cad) :where(:focus-visible){outline:2px solid rgba(10,132,255,.6);outline-offset:2px}
-.cad .searchbox:focus-within{box-shadow:0 0 0 3px rgba(10,132,255,.24),0 8px 24px -8px rgba(24,26,29,.12)}
-.cad :focus:not(:focus-visible){outline:none}
-.serif{font-family:"Instrument Serif",ui-serif,"New York",Georgia,serif;font-weight:400;letter-spacing:-.012em;text-wrap:balance}
-.tnum{font-variant-numeric:tabular-nums}
-:where(.cad) svg.lucide{stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-:where(.cad) svg.lucide:is([width="11"],[width="12"]){stroke-width:2.8}
-:where(.cad) svg.lucide:is([width="13"],[width="14"]){stroke-width:2.5}
-:where(.cad) svg.lucide:is([width="15"],[width="16"]){stroke-width:2.25}
-:where(.cad) svg.lucide:is([width="17"],[width="18"]){stroke-width:2.05}
-:where(.cad) svg.lucide:is([width="19"],[width="20"]){stroke-width:1.85}
-:where(.cad) svg.lucide:is([width="21"],[width="22"]){stroke-width:1.68}
-.cad svg.lucide.bold{stroke-width:3}
-.ambient{background:radial-gradient(130% 62% at -8% -12%,rgba(233,222,203,.72),rgba(233,222,203,0) 58%),radial-gradient(110% 55% at 108% 2%,rgba(211,220,203,.62),rgba(211,220,203,0) 56%),radial-gradient(140% 70% at 50% 118%,rgba(233,222,203,.42),rgba(233,222,203,0) 62%),${C.bg}}
-.card{background:rgba(255,255,255,.94);border:1px solid rgba(20,22,25,.06);box-shadow:0 1px 2px rgba(24,26,29,.04),0 10px 28px -14px rgba(24,26,29,.16)}
-.chrome{background:rgba(255,255,255,.94);border:1px solid rgba(20,22,25,.06);box-shadow:0 1px 2px rgba(24,26,29,.05),0 8px 22px -12px rgba(24,26,29,.18)}
-.glass-nav{background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(12px) saturate(170%);backdrop-filter:blur(12px) saturate(170%);border:1px solid rgba(255,255,255,.85);box-shadow:0 1px 2px rgba(24,26,29,.05),0 10px 26px -12px rgba(24,26,29,.22),inset 0 1px 0 rgba(255,255,255,.9)}
-.glass-ph{background:rgba(24,26,29,.46);border:1px solid rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
-:where(.rim){position:relative}
-.rim::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(150deg,#fff,rgba(255,255,255,.3) 30%,rgba(255,255,255,0) 56%,rgba(255,255,255,.8));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-.ink{background:linear-gradient(180deg,#2B2E33,${C.ink});color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 1px rgba(24,26,29,.18),0 10px 24px -10px rgba(24,26,29,.55)}
-.ink:disabled{background:#D9D7D1;color:#9A9EA4;box-shadow:none}
-.soft{background:rgba(24,26,29,.05);color:${C.ink}}
-.sheet{background:linear-gradient(180deg,#FCFBF8,${C.bg} 140px);box-shadow:0 -1px 0 rgba(255,255,255,.9),0 -20px 60px -24px rgba(0,0,0,.45)}
-.hair{border-color:rgba(24,26,29,.08)}
-.frost{}
-.photo{filter:saturate(.86) contrast(1.02)}
-.noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
-.tap{transition:scale .42s var(--spring-bounce,cubic-bezier(.34,1.32,.64,1)),opacity .18s}.tap:active{scale:.97;transition-duration:.06s}
-:where(.skel){position:relative}
-.skel{overflow:hidden;background:#ECE9E2}
-.skel::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.7) 50%,rgba(255,255,255,0) 80%);transform:translateX(-100%);animation:cadShimmer 1.35s ease-in-out infinite}
-.skel.done::after{display:none}
-@keyframes cadShimmer{to{transform:translateX(100%)}}
-.wm-shine-fast::after{animation-duration:.55s;animation-delay:.08s}
-.gtilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .35s cubic-bezier(.22,1,.36,1)}
-.gtilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:6;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.42),transparent 62%);opacity:var(--gl,0);transition:opacity .45s ease}
-.kring{transform:rotate(-90deg);transform-origin:50% 50%}
-.kburst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
-.kburst i{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#161618;opacity:0;transform:rotate(var(--a)) translateY(-10px)}
-.kburst.go i{animation:cadKb .56s cubic-bezier(.22,1,.36,1) forwards}
-@keyframes cadKb{0%{opacity:.9;transform:rotate(var(--a)) translateY(-12px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-28px) scale(.35)}}
-.flame-pop{animation:cadFp .6s cubic-bezier(.34,1.32,.64,1)}
-@keyframes cadFp{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
-.rsig{transform-box:fill-box;transform-origin:50% 50%;animation:cadBreath 4.8s ease-in-out infinite}
-@keyframes cadBreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.14)}}
-.stamp{border:1.5px solid rgba(24,26,29,.82);background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.9),rgba(243,241,236,.9));box-shadow:inset 0 0 0 4px rgba(251,249,244,.9),inset 0 0 0 5px rgba(24,26,29,.28),inset 0 1px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.8),0 8px 18px -12px rgba(24,26,29,.35)}
-.stamp-empty{border-style:dashed;border-color:rgba(24,26,29,.22);box-shadow:none;background:transparent}
-@media (prefers-reduced-motion:reduce){.kburst.go i,.flame-pop,.rsig{animation:none}.gtilt{transform:none}}
-.metal{background:linear-gradient(135deg,#EDECE8 0%,#CFCEC9 24%,#F6F5F1 46%,#BDBCB7 72%,#E6E5E0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(24,26,29,.12),0 14px 30px -18px rgba(24,26,29,.45)}
-.metal::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,rgba(24,26,29,.022) 1px 2px)}
-.metal>*{position:relative}
-.metal-num{text-shadow:0 1px 0 rgba(255,255,255,.75),0 -1px 0 rgba(24,26,29,.12)}
-.scrub-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:cadDraw 1s cubic-bezier(.22,1,.36,1) .1s forwards}
-@keyframes cadDraw{to{stroke-dashoffset:0}}
-.sign{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-.sign-ink{clip-path:inset(0 100% 0 0);transition:clip-path .28s cubic-bezier(.22,1,.36,1)}
-.sign.holding .sign-ink{clip-path:inset(0 0 0 0);transition:clip-path 1s linear}
-.sign.signed .sign-ink{clip-path:inset(0 0 0 0);transition:none}
-.sign-path{stroke-dasharray:1;stroke-dashoffset:1}
-.sign.signed .sign-path{stroke-dashoffset:0;transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)}
-.seg-pill{transition:transform .46s cubic-bezier(.34,1.36,.64,1)}
-.seg-pill.seg-drag{--seg-s:1.035;transition:transform .08s linear}
-.ptr-ind{opacity:var(--pp,0)}
-.met-needle{transform-origin:13px 22.5px;transform:rotate(calc((var(--pp,0) - .5) * 56deg))}
-.ptr-busy .met-needle{animation:cadMet .46s ease-in-out infinite alternate}
-@keyframes cadMet{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
-.ptr-on .ptr-body{transform:translate3d(0,var(--pull,0px),0)}
-.ptr-rel .ptr-body{transition:transform .45s cubic-bezier(.22,1,.36,1)}
-.pcard{position:relative;overflow:hidden;isolation:isolate}
-.pm-bronze::before,.pm-silber::before,.pm-gold::before,.pm-platin::before,.pm-titan::before,.pm-obsidian::before,.pm-apex::before,.pm-platin::after,.pm-titan::after,.pm-obsidian::after{content:"";position:absolute;pointer-events:none;z-index:1}
-.pm-bronze::before,.pm-silber::before,.pm-gold::before{inset:0;border-radius:inherit;background:radial-gradient(120% 75% at 16% 0%,rgba(255,255,255,.62),transparent 62%)}
-.pm-platin::before{inset:0;border-radius:inherit;background:linear-gradient(158deg,rgba(255,255,255,.8) 0%,rgba(255,255,255,0) 40%)}
-.pm-platin::after,.pm-obsidian::after{inset:-10% -70%;transform:translateX(-62%);animation:cadSweep 6.5s cubic-bezier(.45,0,.2,1) infinite}
-.pm-platin::after{background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.6) 49%,rgba(214,226,244,.4) 52%,transparent 58%)}
-.pm-titan::before{inset:0;border-radius:inherit;background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px)}
-.pm-titan::after{inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 42%)}
-.pm-obsidian::before{inset:0;border-radius:inherit;background:linear-gradient(118deg,transparent 34%,rgba(196,220,255,.07) 34% 35%,transparent 35% 58%,rgba(196,220,255,.07) 58% 58.8%,transparent 58.8%),linear-gradient(62deg,transparent 66%,rgba(196,220,255,.07) 66% 66.8%,transparent 66.8%),radial-gradient(90% 60% at 12% 0%,rgba(156,194,248,.2),transparent 62%);box-shadow:inset 0 1px 0 rgba(196,220,255,.4),inset 0 0 0 1px rgba(165,198,245,.2)}
-.pm-obsidian::after{background:linear-gradient(115deg,transparent 44%,rgba(196,220,255,.16) 50%,transparent 56%);animation-duration:8.5s}
-.pm-apex::before{inset:0;border-radius:inherit;background:radial-gradient(80% 55% at 86% 0%,rgba(232,199,122,.13),transparent 65%)}
-@keyframes cadSweep{0%,58%{transform:translateX(-62%)}100%{transform:translateX(62%)}}
-.apex-rim{position:relative;padding:1px;border-radius:29px;overflow:hidden;isolation:isolate}
-.apex-rim::before{content:"";position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;margin:-85% 0 0 -85%;z-index:-1;background:conic-gradient(from 0deg,#1B160D 0deg,#5C4A25 50deg,#E8C77A 92deg,#FFF6D8 106deg,#C9A24E 124deg,#1B160D 190deg,#1B160D 250deg,#8A6F32 300deg,#F3D892 330deg,#1B160D 360deg);animation:cadSpin 14s linear infinite}
-@keyframes cadSpin{to{transform:rotate(360deg)}}
-.pcard-wm{opacity:.12;filter:drop-shadow(0 1px 0 rgba(255,255,255,.16)) drop-shadow(0 -1px 0 rgba(0,0,0,.75))}
-.tier-lock{background:linear-gradient(150deg,rgba(255,255,255,.78),rgba(234,232,227,.72));box-shadow:inset 0 0 0 1px rgba(24,26,29,.08),inset 0 1px 0 rgba(255,255,255,.9);-webkit-backdrop-filter:blur(10px) saturate(.4);backdrop-filter:blur(10px) saturate(.4)}
-.tu-stage{position:relative;width:100%;max-width:360px}
-.tu-fx,.tu-parts{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
-.tu-fx span{position:absolute;left:-160px;top:-160px;width:320px;height:320px;border-radius:50%;border:1px solid rgba(255,255,255,.5);opacity:0}
-.tu-tense span{animation:cadTense .65s cubic-bezier(.5,0,.75,0) both}
-@keyframes cadTense{0%{opacity:0;transform:scale(1.75)}35%{opacity:.5}100%{opacity:.75;transform:scale(.6)}}
-.tu-wave span{animation:cadWave .95s cubic-bezier(.16,1,.3,1) both}
-@keyframes cadWave{0%{opacity:.65;transform:scale(.55)}100%{opacity:0;transform:scale(2.4)}}
-.tu-p{position:absolute;left:-3.5px;top:-1.25px;width:7px;height:2.5px;border-radius:2px;opacity:0;will-change:transform,opacity}
-.tu-shake{animation:cadShake .65s linear both}
-@keyframes cadShake{0%{transform:translate3d(0,0,0) rotate(0)}8%{transform:translate3d(-.8px,.4px,0) rotate(-.3deg)}16%{transform:translate3d(1.2px,-.6px,0) rotate(.5deg)}24%{transform:translate3d(-1.8px,.9px,0) rotate(-.8deg)}32%{transform:translate3d(2.5px,-1.2px,0) rotate(1.1deg)}40%{transform:translate3d(-3.2px,1.6px,0) rotate(-1.4deg)}48%{transform:translate3d(4px,-2px,0) rotate(1.8deg)}56%{transform:translate3d(-4.8px,2.4px,0) rotate(-2.1deg)}64%{transform:translate3d(5.6px,-2.8px,0) rotate(2.4deg)}72%{transform:translate3d(-6.4px,3.2px,0) rotate(-2.7deg)}80%{transform:translate3d(7px,-3.5px,0) rotate(2.9deg)}88%{transform:translate3d(-7.6px,3.8px,0) rotate(-3.1deg)}100%{transform:translate3d(8px,-4px,0) rotate(3.2deg)}}
-.tu-slam{animation:cadSlam .6s both}
-@keyframes cadSlam{0%{opacity:.4;transform:scale(1.18) rotate(-2.5deg);animation-timing-function:cubic-bezier(.3,0,.5,1)}12%{opacity:1}38%{transform:scale(.95) rotate(1.8deg);animation-timing-function:cubic-bezier(.4,0,.4,1)}68%{transform:scale(1.03) rotate(-.8deg);animation-timing-function:cubic-bezier(.4,0,.3,1)}100%{opacity:1;transform:scale(1) rotate(0)}}
-.tu-tilt{position:relative;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .75s cubic-bezier(.22,1.4,.36,1);will-change:transform}
-.tu-tilt.drag{transition:transform .07s linear}
-.tu-sweep{position:relative;overflow:hidden;border-radius:29px}
-.tu-sweep::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:linear-gradient(110deg,transparent 34%,rgba(255,255,255,.55) 48%,rgba(255,250,235,.25) 52%,transparent 66%);transform:translateX(-130%)}
-.tu-sweep.go::after{animation:cadSweepOnce .9s cubic-bezier(.22,1,.36,1) .05s forwards}
-@keyframes cadSweepOnce{to{transform:translateX(130%)}}
-.tu-glare{position:absolute;left:50%;top:50%;width:140%;aspect-ratio:1;margin:-70% 0 0 -70%;border-radius:50%;pointer-events:none;z-index:6;background:radial-gradient(circle,rgba(255,255,255,.3),transparent 55%);opacity:var(--go,0);transform:translate3d(var(--gx,0%),var(--gy,0%),0);transition:transform .75s cubic-bezier(.22,1.4,.36,1),opacity .4s}
-.tu-tilt.drag .tu-glare{transition:transform .07s linear,opacity .2s}
-.tu-rise{animation:cadRise .55s cubic-bezier(.22,1,.36,1) both}
-@keyframes cadRise{from{opacity:0;transform:translate3d(0,14px,0)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.pm-platin::after,.pm-obsidian::after,.apex-rim::before,.tu-shake,.tu-slam,.tu-tense span,.tu-wave span,.tu-sweep.go::after,.tu-rise{animation:none}.tu-fx,.tu-parts{display:none}.tu-tilt,.tu-glare{transition:none}}
-@media (prefers-reduced-motion:reduce){.scrub-draw{animation:none;stroke-dashoffset:0}.ptr-on .ptr-body{transform:none}.ptr-busy .met-needle{animation:none}.seg-pill,.seg-pill.seg-drag{transition:none}}
-.cmp-clip{clip-path:inset(0 calc(100% - var(--split)) 0 0);-webkit-clip-path:inset(0 calc(100% - var(--split)) 0 0)}
-.cmp-handle{transform:translateX(var(--split))}
-.cmp[data-anim='1'] .cmp-clip{transition:clip-path .38s cubic-bezier(.22,1,.36,1),-webkit-clip-path .38s cubic-bezier(.22,1,.36,1)}
-.cmp[data-anim='1'] .cmp-handle{transition:transform .38s cubic-bezier(.22,1,.36,1)}
-@keyframes cadPing{0%{transform:scale(1);opacity:.7}75%,100%{transform:scale(2.6);opacity:0}}
-@keyframes cadHalo{0%{transform:scale(.6);opacity:.55}100%{transform:scale(3.2);opacity:0}}
-@keyframes cadSpin{to{transform:rotate(360deg)}}
-@keyframes cadBlink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
-@keyframes cadFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-.ping{animation:cadPing 2s cubic-bezier(0,0,.2,1) infinite}
-.halo{animation:cadHalo 2.4s cubic-bezier(0,0,.2,1) infinite}
-.spin{animation:cadSpin .9s linear infinite}
-.dot1,.dot2,.dot3{animation:cadBlink 1.2s infinite}.dot2{animation-delay:.15s}.dot3{animation-delay:.3s}
-.wm-shine{-webkit-mask:${WM_MASK} center/100% 100% no-repeat;mask:${WM_MASK} center/100% 100% no-repeat;overflow:hidden}
-.wm-shine::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.85) 50%,rgba(255,255,255,0) 65%);transform:translateX(-100%);animation:cadShimmer 1.6s cubic-bezier(.45,0,.2,1) .1s forwards}
-.cad input[type=range]{-webkit-appearance:none;appearance:none;height:32px;background:transparent;width:100%;margin:0}
-.cad input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,${C.ink} var(--p,50%),rgba(24,26,29,.12) var(--p,50%))}
-.cad input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(24,26,29,.12)}
-.cad input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:${C.ink}}
-.cad input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06)}
-.cad input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06)}
-.cad .dual input[type=range]{position:absolute;inset:0;pointer-events:none}
-.cad .dual input[type=range]::-webkit-slider-runnable-track{background:transparent}
-.cad .dual input[type=range]::-moz-range-track{background:transparent}
-.cad .dual input[type=range]::-moz-range-progress{background:transparent}
-.cad .dual input[type=range]::-webkit-slider-thumb{pointer-events:auto}
-.cad .dual input[type=range]::-moz-range-thumb{pointer-events:auto}
-.field{width:100%;height:52px;border-radius:16px;padding:0 16px;font-size:16px;background:rgba(255,255,255,.82);border:1px solid rgba(24,26,29,.09);box-shadow:inset 0 1px 2px rgba(24,26,29,.03);transition:border-color .2s,box-shadow .2s;outline:none}
-.field:focus{border-color:rgba(24,26,29,.28);box-shadow:0 0 0 4px rgba(24,26,29,.06)}
-.field.err{border-color:rgba(255,59,48,.55);box-shadow:0 0 0 4px rgba(255,59,48,.08)}
-textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
-.cad input::placeholder,.cad textarea::placeholder{color:#686C72}
-.cad select{-webkit-appearance:none;appearance:none}
-.cad .leaflet-container{background:#EEEBE4;font:inherit;outline:0;-webkit-tap-highlight-color:transparent}
-.cad .leaflet-tile-pane{will-change:transform}
-.cad .soft-tiles .leaflet-tile-pane{filter:grayscale(.55) brightness(1.06) contrast(.92) sepia(.08)}
-.cad .leaflet-control-attribution{background:rgba(255,255,255,.86)!important;border-radius:9px;margin:0 10px 0 0!important;padding:2px 7px!important;font-size:9.5px;line-height:1.5;color:${C.mute}}
-.cad .leaflet-control-attribution a{color:${C.ink2};text-decoration:none}
-.cad .leaflet-top{top:var(--map-t,0px)}
-.cad .cad-marker{background:none;border:0;outline:0}
-.cad .cad-marker:focus-visible .pin{box-shadow:0 0 0 3px rgba(10,132,255,.55),0 8px 18px -6px rgba(24,26,29,.32)}
-.pin{background:linear-gradient(180deg,#fff,#F3F1EB);color:${C.ink};border:1px solid #fff;box-shadow:0 1px 1px rgba(24,26,29,.1),0 8px 18px -6px rgba(24,26,29,.32),inset 0 -1px 0 rgba(24,26,29,.05)}
-.pin-sel{background:${C.ink};color:#fff;border-color:${C.ink};box-shadow:0 14px 26px -8px rgba(24,26,29,.6)}
-.udot{position:relative;display:block;width:20px;height:20px;border-radius:50%;background:${C.blue};border:3px solid #fff;box-shadow:0 2px 8px rgba(10,132,255,.5),0 0 0 .5px rgba(0,0,0,.08)}
-.udot-halo{position:absolute;display:block;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:rgba(10,132,255,.32)}
-.cad .cad-hidden{visibility:hidden!important;pointer-events:none!important}
-.cad-cluster{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;
-  font:600 14px/1 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:${C.ink};
-  background:radial-gradient(120% 120% at 30% 15%,rgba(255,255,255,.97),rgba(246,244,238,.94));
-  box-shadow:0 0 0 5px rgba(255,255,255,.38),0 0 0 5.5px rgba(24,26,29,.06),0 10px 22px -10px rgba(24,26,29,.5),inset 0 0 0 .5px rgba(24,26,29,.08);transition:transform .25s}
-.cad-cluster:active{transform:translate(-50%,-50%) scale(.92)}
-.cad .cad-marker:focus-visible .cad-cluster{box-shadow:0 0 0 3px rgba(10,132,255,.55),0 10px 22px -10px rgba(24,26,29,.5)}
-.cad{--spring-ios:cubic-bezier(.22,1,.36,1);--spring-bounce:cubic-bezier(.34,1.32,.64,1);overscroll-behavior-y:contain;touch-action:manipulation}
-:where(.cad button:not(.pfx)){transition:scale .42s var(--spring-bounce),background-color .2s,color .2s,border-color .2s,box-shadow .2s,opacity .2s}
-:where(.cad button:not(.pfx):not(:disabled):active){scale:.97;transition-duration:.06s}
-@media (max-width:767px){.cad-full{width:100%;max-width:100vw;min-height:100dvh}}
-@media (prefers-reduced-motion:reduce){.ping,.halo,.skel::after,.wm-shine::after,.dot1,.dot2,.dot3{animation:none}}
-.dp-ring .r{stroke-dasharray:1;stroke-dashoffset:1}
-.dp.holding .dp-ring .r{stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
-.dp-wave{position:absolute;inset:0;border-radius:9999px;border:1.5px solid rgba(94,113,88,.45);opacity:0;pointer-events:none}
-.dp.holding .dp-wave{animation:dpwave 1s ease-out infinite}
-.dp.holding .dp-wave.w2{animation-delay:.33s}
-.dp.holding .dp-wave.w3{animation-delay:.66s}
-@keyframes dpwave{from{transform:scale(1);opacity:.7}to{transform:scale(1.9);opacity:0}}
-@media (prefers-reduced-motion:reduce){.dp.holding .dp-wave{animation:none}}
-.sign-ring{position:absolute;right:13px;top:50%;width:30px;height:30px;margin-top:-15px;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s}
-.sign-ring .r{stroke-dasharray:1;stroke-dashoffset:1}
-.sign.holding .sign-ring,.sign.signed .sign-ring{opacity:1}
-.sign.holding .sign-ring .r{stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
-.sign.signed .sign-ring .r{stroke-dashoffset:0}
-.sign.holding .sign-ring{animation:signpulse .5s ease-in-out infinite alternate}
-@keyframes signpulse{from{transform:scale(1)}to{transform:scale(1.1)}}
-@media (prefers-reduced-motion:reduce){.sign.holding .sign-ring{animation:none}}
-`;
-const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap';
-/** Globale Styles; lädt Inter (Fallback außerhalb von Apple-Geräten) & Instrument Serif nur, wenn die Seite sie nicht schon einbindet. */
-function GlobalStyles() {
-  useEffect(() => {
-    if (document.querySelector('link[data-cad-fonts]')) return;
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONTS_URL; l.setAttribute('data-cad-fonts', '');
-    document.head.appendChild(l);
-  }, []);
-  return <style>{CSS}</style>;
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
-   10 · KONTEXTE: Overlay-Ebene, Sheet-Stapel, App-Zustand
-   ──────────────────────────────────────────────────────────────────────────── */
-const LayerCtx = React.createContext(null);
-const SheetCtx = React.createContext({ stack: [], push() {}, pop() {} });
-const AppCtx = React.createContext(null);
-const useApp = () => useContext(AppCtx);
 const EMPTY_LIST = []; const EMPTY_OBJ = {};
-/** Hält neue 5D-Effekte isoliert: scheitert einer auf einem Gerät, bleibt die App bedienbar (mit Fallback). */
-class FxBoundary extends React.Component {
-  constructor(p) { super(p); this.state = { err: false }; }
-  static getDerivedStateFromError() { return { err: true }; }
-  componentDidCatch(e) { try { console.warn('5D-Effekt pausiert:', (e && e.message) || e); } catch { /* ignore */ } }
-  render() { return this.state.err ? (this.props.fallback ?? null) : this.props.children; }
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
-   11 · PRIMITIVE BAUSTEINE
-   ──────────────────────────────────────────────────────────────────────────── */
-const Press = React.forwardRef(function Press({ className = '', children, scale = 0.985, type = 'button', onClick, ...rest }, ref) {
-  const click = onClick ? (e) => { Haptics.tap('light'); onClick(e); } : undefined;
-  return (
-    <motion.button ref={ref} type={type} whileTap={{ scale }} transition={{ type: 'spring', stiffness: 420, damping: 32 }} className={`pfx ${className}`} onClick={click} {...rest}>
-      {children}
-    </motion.button>
-  );
-});
-
-/** Foto mit Shimmer-Platzhalter; lädt lazy & asynchron dekodiert. */
-function Photo({ id, tier = 'p', className = '', alt = '', pos, eager = false }) {
-  const src = ph(id, tier);
-  const [state, setState] = useState({ src, ok: false, err: false });
-  if (state.src !== src) setState({ src, ok: false, err: false });
-  return (
-    <span className={`skel ${state.ok || state.err ? 'done' : ''} block overflow-hidden ${className}`} aria-hidden={alt ? undefined : true}>
-      {src && !state.err && (
-        <img
-          ref={(el) => { if (el && el.complete && el.naturalWidth && !state.ok) setState((s) => ({ ...s, ok: true })); }}
-          src={src} alt={alt} draggable={false} decoding="async" loading={eager ? 'eager' : 'lazy'}
-          onLoad={() => setState((s) => ({ ...s, ok: true }))} onError={() => setState((s) => ({ ...s, err: true }))}
-          className={`photo absolute inset-0 h-full w-full select-none object-cover transition-opacity duration-500 ${state.ok ? 'opacity-100' : 'opacity-0'}`}
-          style={pos ? { objectPosition: pos } : undefined}
-        />
-      )}
-    </span>
-  );
-}
-function Avatar({ src, name = '', size = 36, className = '', ring = false }) {
-  return (
-    <span className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full ${ring ? 'ring-2 ring-white' : ''} ${className}`}
-      style={{ width: size, height: size, background: src ? undefined : 'linear-gradient(145deg,#EFE6D6,#D9DFD2)' }}>
-      {src ? <Photo id={src} tier="a" className="absolute inset-0" /> : <span className="font-semibold text-[#5E6168]" style={{ fontSize: size * 0.36 }}>{initials(name)}</span>}
-    </span>
-  );
-}
 const faceSrc = (id) => (P[id] ? P[id] : null);
-function Switch({ on, onChange, label, disabled = false }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-[#34C759]' : 'bg-[rgba(120,120,128,.16)]'} ${disabled ? 'opacity-50' : ''}`}>
-      <motion.span className="absolute left-[2px] top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,.15),0_3px_1px_rgba(0,0,0,.06),0_0_0_.5px_rgba(0,0,0,.04)]"
-        animate={{ x: on ? 20 : 0 }} transition={spring} />
-    </button>
-  );
-}
-
-/* Segmented Control: die Auswahl-Pille gleitet per Prozent-Translation (skalierungsfest) */
-function Segmented({ options, value, onChange, small = false, className = '', label }) {
-  const i = Math.max(0, options.findIndex((o) => o.value === value));
-  const n = Math.max(1, options.length);
-  const box = useRef(null); const pill = useRef(null); const drag = useRef(null); const raf = useRef(0); const quiet = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  // Magnetisch: Pille folgt dem Finger (Ref-Style, 0 Re-Renders) und rastet mit Feder am nächsten Segment ein
-  const down = (e) => { if (n < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return; drag.current = { x0: e.clientX, id: e.pointerId, on: false }; };
-  const move = (e) => {
-    const d = drag.current; const b = box.current; const pl = pill.current; if (!d || !b || !pl) return;
-    if (!d.on) { if (Math.abs(e.clientX - d.x0) < 6) return; d.on = true; try { b.setPointerCapture(d.id); } catch { /* ältere Browser */ } pl.classList.add('seg-drag'); }
-    const rc = b.getBoundingClientRect(); const w = Math.max(1, (rc.width - 4) / n);
-    const x = clamp(e.clientX - rc.left - 2 - w / 2, -6, (n - 1) * w + 6);
-    cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => { if (pill.current) pill.current.style.setProperty('--seg-x', `${x.toFixed(1)}px`); });
-  };
-  const up = (e) => {
-    const d = drag.current; drag.current = null; if (!d || !d.on) return;
-    cancelAnimationFrame(raf.current); quiet.current = Date.now();
-    const pl = pill.current; if (pl) { pl.classList.remove('seg-drag'); pl.style.removeProperty('--seg-x'); }
-    const b = box.current; if (!b) return;
-    const rc = b.getBoundingClientRect(); const j = clamp(Math.floor(((e.clientX - rc.left) / Math.max(1, rc.width)) * n), 0, n - 1);
-    if (options[j] && options[j].value !== value) { Haptics.tap(); onChange(options[j].value); }
-  };
-  const cancel = () => { drag.current = null; const pl = pill.current; if (pl) { pl.classList.remove('seg-drag'); pl.style.removeProperty('--seg-x'); } };
-  return (
-    <div ref={box} className={`relative flex rounded-full bg-[rgba(118,118,128,.12)] p-[2px] ${className}`} role="radiogroup" aria-label={label} style={{ touchAction: 'pan-y' }}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
-      <span ref={pill} aria-hidden className="seg-pill absolute bottom-[2px] left-[2px] top-[2px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,.12),0_3px_1px_rgba(0,0,0,.04),0_0_0_.5px_rgba(0,0,0,.04)]"
-        style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(var(--seg-x, ${i * 100}%)) scale(var(--seg-s, 1))` }} />
-      {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
-          onClick={() => { if (Date.now() - quiet.current < 350) return; if (o.value !== value) onChange(o.value); }}
-          className={`relative z-[1] flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 font-semibold transition-colors duration-200 ${small ? 'h-[28px] text-[12.5px]' : 'h-[34px] text-[13.5px]'} ${o.value === value ? 'text-[#161618]' : 'text-[#6C7178]'}`}>
-          {o.icon && <o.icon size={small ? 13 : 15} />}{o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Chip({ active, onClick, icon: I, children, className = '', small = false, ...rest }) {
-  return (
-    <Press scale={0.95} onClick={onClick} aria-pressed={active} {...rest}
-      className={`flex shrink-0 items-center gap-1.5 rounded-full font-medium transition-colors duration-200 ${small ? 'h-[32px] px-3 text-[12.5px]' : 'h-[38px] px-3.5 text-[13.5px]'} ${active ? 'ink' : 'card text-[#3D4148]'} ${className}`}>
-      {I && <I size={small ? 13 : 15} />}{children}
-    </Press>
-  );
-}
-
-const LiveDot = ({ size = 8, color = C.green, still = false }) => (
-  <span className="relative inline-flex shrink-0" style={{ width: size, height: size }} aria-hidden="true">
-    {!still && <span className="ping absolute inset-0 rounded-full" style={{ background: color }} />}
-    <span className="relative inline-block rounded-full" style={{ width: size, height: size, background: color, boxShadow: `0 0 0 2px rgba(255,255,255,.9), 0 0 10px ${color}` }} />
-  </span>
-);
 
 /** Markenneutrale Status-Pille: „Health aktiv“ mit grünem Licht */
 function WatchPill({ watch, onClick, className = '' }) {
   const on = IS_NATIVE && !!watch;
   return (
     <Press scale={0.95} onClick={onClick} aria-label={on ? `Health aktiv: ${watchName(watch)}` : 'Health verbinden'}
-      className={`chrome flex h-[34px] shrink-0 items-center gap-2 rounded-full pl-3 pr-3.5 text-[12.5px] font-semibold ${className}`}>
+      className={`chrome flex h-[34px] shrink-0 items-center gap-2 rounded-full pl-3 pr-3.5 text-f12 font-semibold ${className}`}>
       <AnimatePresence mode="wait" initial={false}>
         {on ? (
           <motion.span key="on" className="flex items-center gap-2" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <LiveDot size={7} /> Health aktiv
           </motion.span>
         ) : (
-          <motion.span key="off" className="flex items-center gap-2 text-[#5E6168]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <span className="h-[7px] w-[7px] rounded-full bg-[#B9BCC1]" /> Health verbinden
+          <motion.span key="off" className="flex items-center gap-2 text-grau" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <span className="h-[7px] w-[7px] rounded-full bg-linie" /> Health verbinden
           </motion.span>
         )}
       </AnimatePresence>
     </Press>
-  );
-}
-
-const IconBtn = ({ children, onClick, label, className = '', size = 40, tone = 'chrome', ...rest }) => (
-  <Press scale={0.92} onClick={onClick} aria-label={label} title={label} {...rest}
-    className={`${tone} flex shrink-0 items-center justify-center rounded-full text-[#161618] ${className}`} style={{ width: size, height: size }}>
-    {children}
-  </Press>
-);
-
-const SectionTitle = ({ children, action, onAction, sub }) => (
-  <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
-    <div className="min-w-0">
-      <h2 className="text-[21px] font-semibold tracking-[-0.022em]">{children}</h2>
-      {sub && <p className="mt-0.5 text-[13px] text-[#686C72]">{sub}</p>}
-    </div>
-    {action && (
-      <button type="button" onClick={onAction} className="tap flex shrink-0 items-center gap-0.5 pb-0.5 text-[14px] font-medium text-[#6C7178]">
-        {action}<ChevronRight size={16} />
-      </button>
-    )}
-  </div>
-);
-
-/** Formularfeld mit Label, Fehlertext und Shake bei Fehlern */
-const SHAKE = { x: [0, -10, 9, -7, 6, -3, 2, 0], transition: { duration: 0.45, ease: 'easeOut' } };
-/** Shake-Animation, ausgelöst über einen Zähler (ohne das Feld neu zu mounten → Fokus bleibt) */
-function useShake(n) {
-  const ctl = useAnimationControls();
-  useEffect(() => { if (n) ctl.start(SHAKE); }, [n, ctl]);
-  return ctl;
-}
-function Field({ label, error, shake = 0, right, left, as = 'input', className = '', hint, ...props }) {
-  const El = as;
-  const id = useId();
-  const ctl = useShake(shake);
-  return (
-    <motion.div className={className} animate={ctl}>
-      {label && <label htmlFor={id} className="mb-1.5 block px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">{label}</label>}
-      <div className="relative">
-        <El id={id} aria-invalid={!!error} aria-describedby={error ? `${id}e` : undefined} className={`field ${error ? 'err' : ''} ${right ? 'pr-12' : ''}`} style={left ? { paddingLeft: 34 } : undefined} {...props} />
-        {left && <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[16px] font-semibold text-[#686C72]">{left}</div>}
-        {right && <div className="absolute inset-y-0 right-1.5 flex items-center">{right}</div>}
-      </div>
-      <AnimatePresence initial={false}>
-        {error ? (
-          <motion.p key="e" id={`${id}e`} role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 px-1 text-[12.5px] font-medium text-[#D70015]">{error}</motion.p>
-        ) : hint ? (
-          <motion.p key="h" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-1.5 px-1 text-[12.5px] text-[#686C72]">{hint}</motion.p>
-        ) : null}
-      </AnimatePresence>
-    </motion.div>
-  );
-}
-
-/** iOS-Slider (Track zeigt den Fortschritt über eine CSS-Variable) */
-function Slider({ value, min, max, step = 1, onChange, label, valueText }) {
-  const p = ((value - min) / (max - min)) * 100;
-  return (
-    <input type="range" min={min} max={max} step={step} value={value} aria-label={label} aria-valuetext={valueText}
-      onChange={(e) => onChange(Number(e.target.value))} style={{ '--p': `${p}%` }} />
   );
 }
 /** Doppel-Slider für Bereiche (z. B. Pace von–bis) */
@@ -2369,167 +468,13 @@ function RangeSlider({ lo, hi, min, max, step = 5, onChange, label, fmt = (v) =>
   const pl = ((lo - min) / (max - min)) * 100, pr = ((hi - min) / (max - min)) * 100;
   return (
     <div className="dual relative h-[32px]">
-      <span className="absolute inset-x-0 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-[rgba(24,26,29,.12)]" />
-      <span className="absolute top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-[#161618]" style={{ left: `${pl}%`, right: `${100 - pr}%` }} />
+      <span className="absolute inset-x-0 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-[rgba(22,22,24,.12)]" />
+      <span className="absolute top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-obsidian" style={{ left: `${pl}%`, right: `${100 - pr}%` }} />
       <input type="range" min={min} max={max} step={step} value={lo} aria-label={`${label} von`} aria-valuetext={fmt(lo)}
         onChange={(e) => onChange([Math.min(Number(e.target.value), hi - step), hi])} />
       <input type="range" min={min} max={max} step={step} value={hi} aria-label={`${label} bis`} aria-valuetext={fmt(hi)}
         onChange={(e) => onChange([lo, Math.max(Number(e.target.value), lo + step)])} />
     </div>
-  );
-}
-
-const Skeleton = ({ className = '', style }) => <span className={`skel block ${className}`} style={style} aria-hidden="true" />;
-
-/* ────────────────────────────────────────────────────────────────────────────
-   12 · SHEETS — iOS-Physik: der Screen darunter skaliert auf 0,95, Radius 28, Dim.
-   Gestapelte Sheets rücken nach hinten. Griff & Kopfzeile ziehen zum Schließen.
-   ──────────────────────────────────────────────────────────────────────────── */
-const SHEET_IN = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
-const SHEET_OUT = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
-/** 0 = Sheet offen, 1 = ganz heruntergezogen – koppelt den Hintergrund (0,95 → 1) an den Finger. */
-const sheetPull = motionValue(0);
-const PULL_SPRING = { type: 'spring', stiffness: 420, damping: 38 };
-const SHEET_VARIANTS = { out: (v) => ({ y: '100%', transition: v ? { type: 'spring', stiffness: 520, damping: 46, velocity: v, restDelta: 1 } : SHEET_OUT }) };
-function Sheet({ open, onClose, label, title, subtitle, left, right, header, footer, children, size = 'large', bodyRef, bodyClass = '', closeLabel = 'Schließen' }) {
-  const layer = useContext(LayerCtx);
-  const { stack, push, pop } = useContext(SheetCtx);
-  const id = useId();
-  const closeRef = useRef(onClose); closeRef.current = onClose;
-  const openedAt = useRef(0);
-  const panelRef = useRef(null);
-  const controls = useDragControls();
-  const dragOut = useRef(0);
-  useEffect(() => {
-    if (!open) return undefined;
-    openedAt.current = performance.now(); dragOut.current = 0;
-    const prev = document.activeElement;
-    push(id, () => closeRef.current());
-    const t = setTimeout(() => panelRef.current && panelRef.current.focus({ preventScroll: true }), 60);
-    return () => { clearTimeout(t); pop(id); if (prev && typeof prev.focus === 'function' && document.contains(prev)) prev.focus({ preventScroll: true }); };
-  }, [open, id, push, pop]);
-  const idx = stack.indexOf(id);
-  const lastIdx = useRef(0); if (idx >= 0) lastIdx.current = idx;
-  const level = idx >= 0 ? idx : lastIdx.current;
-  const covered = idx >= 0 && idx < stack.length - 1;
-  const kb = useKeyboardInset(open && idx >= 0 && !covered);
-  const dismiss = () => { if (performance.now() - openedAt.current > 380) closeRef.current(); };
-  const startDrag = (e) => { if (e.target.closest('button,a,input,textarea,select,[data-nodrag]')) return; controls.start(e); };
-  // Pull-to-dismiss auch aus dem Inhalt: ganz oben + Zug nach unten → das Sheet folgt dem Finger (wie iOS)
-  useEffect(() => {
-    const panel = panelRef.current; const body = panel && panel.querySelector('[data-sheet-body]');
-    if (!open || !body) return undefined;
-    let sx = 0, sy = 0, armed = false, decided = false, dragging = false, pe = null;
-    const onPointer = (e) => { if (e.pointerType !== 'mouse') pe = e; };
-    const onStart = (e) => {
-      armed = false; decided = false; dragging = false;
-      if (e.touches.length !== 1) return;
-      const t = e.target;
-      if (t.closest && t.closest('input,textarea,select,[contenteditable],[data-nodrag],.leaflet-container')) return;
-      for (let n = t; n && n !== panel; n = n.parentNode) if (n.scrollTop > 0) return;
-      sx = e.touches[0].clientX; sy = e.touches[0].clientY; armed = true;
-    };
-    const onMove = (e) => {
-      if (dragging) { if (e.cancelable) e.preventDefault(); return; }
-      if (!armed || decided) return;
-      const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
-      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
-      decided = true;
-      if (dy > Math.abs(dx) && pe && e.cancelable) { dragging = true; e.preventDefault(); controls.start(pe); }
-    };
-    const onEnd = () => { armed = false; dragging = false; };
-    const L = [['pointerdown', onPointer, { passive: true }], ['pointermove', onPointer, { passive: true }], ['touchstart', onStart, { passive: true }],
-      ['touchmove', onMove, { passive: false }], ['touchend', onEnd, { passive: true }], ['touchcancel', onEnd, { passive: true }]];
-    L.forEach(([n, f, o]) => body.addEventListener(n, f, o));
-    return () => L.forEach(([n, f]) => body.removeEventListener(n, f));
-  }, [open, layer, controls]);
-  const offset = 8 + level * 10;
-  const h = `calc(100% - var(--top) - ${offset + kb}px)`;
-  if (!layer) return null;
-  return createPortal(
-    <AnimatePresence custom={dragOut.current}>
-      {open && (
-        <React.Fragment key="s">
-          <motion.div className="pointer-events-auto absolute inset-0" style={{ zIndex: 10 + level * 2 }} onClick={dismiss}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} aria-hidden="true" />
-          <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label={label || title} tabIndex={-1}
-            className="sheet pointer-events-auto absolute inset-x-0 flex flex-col overflow-hidden rounded-t-[30px] outline-none"
-            style={{ zIndex: 11 + level * 2, bottom: kb, transformOrigin: '50% 0%', ...(size === 'large' ? { height: h } : { maxHeight: h }) }}
-            initial={{ y: '100%' }} animate={{ y: 0, scale: covered ? 0.94 : 1 }} exit="out" variants={SHEET_VARIANTS} custom={dragOut.current} transition={SHEET_IN}
-            drag="y" dragControls={controls} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.03, bottom: 0.8 }}
-            onDrag={(e, info) => { if (stack.length <= 1) sheetPull.set(clamp(info.offset.y / 340, 0, 1)); }}
-            onDragEnd={(e, info) => {
-              animate(sheetPull, 0, PULL_SPRING);
-              if (info.offset.y > 90 || info.velocity.y > 500) { dragOut.current = Math.max(1, info.velocity.y); closeRef.current(); }
-            }}>
-            <div className="shrink-0 touch-none" onPointerDown={startDrag}>
-              <div className="flex justify-center pb-1 pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(24,26,29,.16)]" /></div>
-              {header || ((title || left) && (
-                <div className="flex min-h-[48px] items-center gap-2 px-4 pb-2 pt-1">
-                  {left}
-                  <div className="min-w-0 flex-1">
-                    {title && <h2 className="truncate text-[19px] font-semibold tracking-[-0.02em]">{title}</h2>}
-                    {subtitle && <p className="truncate text-[12.5px] text-[#686C72]">{subtitle}</p>}
-                  </div>
-                  {right !== undefined ? right : <IconBtn label={closeLabel} onClick={() => closeRef.current()} size={34} tone="soft"><X size={17} /></IconBtn>}
-                </div>
-              ))}
-            </div>
-            <div ref={bodyRef} data-sheet-body="" className={`noscroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClass}`} style={footer ? undefined : { paddingBottom: 'calc(var(--bot) + 18px)' }}>{children}</div>
-            {footer && <div className="shrink-0" style={{ paddingBottom: kb ? 8 : 'calc(var(--bot) + 8px)' }}>{footer}</div>}
-            <motion.div aria-hidden className="pointer-events-none absolute inset-0 bg-black" initial={false} animate={{ opacity: covered ? 0.1 : 0 }} transition={SHEET_IN} />
-          </motion.div>
-        </React.Fragment>
-      )}
-    </AnimatePresence>,
-    layer,
-  );
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
-   13 · MARKE: Metronom-A (Nadel schwingt um ihre Achse), Wortmarke, Icons
-   ──────────────────────────────────────────────────────────────────────────── */
-const A_BODY_PATHS = A_BODY;
-/** Nadel-Schwingung per rAF: Keyframes mit kurzem Halt an den Umkehrpunkten (Uhrwerk-Charakter) */
-function swingNeedle(el, { frames = [0, 14, 14, -14, -14, 0], times = [0, 0.21, 0.31, 0.62, 0.72, 1], duration = 1700, onDone } = {}) {
-  if (!el) return () => {};
-  let raf = 0; let t0 = 0;
-  const ease = (t) => 0.5 - Math.cos(Math.PI * t) / 2;
-  const step = (now) => {
-    if (!t0) t0 = now;
-    const p = Math.min(1, (now - t0) / duration);
-    let i = 0; while (i < times.length - 2 && p > times[i + 1]) i++;
-    const span = times[i + 1] - times[i] || 1;
-    const a = frames[i] + (frames[i + 1] - frames[i]) * ease(clamp((p - times[i]) / span, 0, 1));
-    el.setAttribute('transform', `rotate(${a.toFixed(2)} ${A_PIVOT[0]} ${A_PIVOT[1]})`);
-    if (p < 1) raf = requestAnimationFrame(step); else if (onDone) onDone();
-  };
-  raf = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(raf);
-}
-function MetronomeA({ size = 40, swing = 0, color = C.ink, className = '', onSwingEnd, swingOpts }) {
-  const needle = useRef(null);
-  const reduce = useReducedMotion();
-  const endRef = useRef(onSwingEnd); endRef.current = onSwingEnd;
-  const optsRef = useRef(swingOpts); optsRef.current = swingOpts;
-  useEffect(() => {
-    if (!swing) return undefined;
-    if (reduce) { if (endRef.current) endRef.current(); return undefined; }
-    return swingNeedle(needle.current, { ...optsRef.current, onDone: () => endRef.current && endRef.current() });
-  }, [swing, reduce]);
-  return (
-    <svg viewBox={`${A_BOX.x} ${A_BOX.y} ${A_BOX.w} ${A_BOX.h}`} height={size} width={(size * A_BOX.w) / A_BOX.h} className={className} aria-hidden="true">
-      <path d={A_BODY_PATHS} fill={color} fillRule="evenodd" />
-      <g ref={needle}><path d={A_NEEDLE} fill={color} /></g>
-    </svg>
-  );
-}
-function Wordmark({ height = 18, color = C.ink, className = '' }) {
-  return (
-    <svg viewBox={`${WM_X} 0 ${WM_W} ${WM_H}`} height={height} width={(height * WM_W) / WM_H} className={className} role="img" aria-label={APP_NAME}>
-      {WM.map((l, i) => (l.d ? <path key={i} d={l.d} fill={color} fillRule="evenodd" /> : null))}
-      <path d={A_BODY_PATHS} fill={color} fillRule="evenodd" /><path d={A_NEEDLE} fill={color} />
-    </svg>
   );
 }
 /** Launch bei jedem App-Start (1,2 s): Alabaster → schwingendes Metronom-A → Wortmarke → weicher Übergang auf „Heute“. */
@@ -2546,7 +491,7 @@ function LaunchIntro({ onDone }) {
     <motion.div className="absolute inset-0 z-[80] flex items-center justify-center" style={{ background: C.bg }} aria-hidden="true"
       initial={false} exit={{ opacity: 0, scale: reduce ? 1 : 1.02, transition: { duration: 0.3, ease: EASE } }}>
       {!reduce && stage === 0 && [0, 1].map((i) => (
-        <motion.span key={`ring${i}`} className="pointer-events-none absolute h-[120px] w-[120px] rounded-full" style={{ border: '1px solid rgba(24,26,29,0.10)' }}
+        <motion.span key={`ring${i}`} className="pointer-events-none absolute h-[120px] w-[120px] rounded-full" style={{ border: '1px solid rgba(22,22,24,0.10)' }}
           initial={{ scale: 0.55, opacity: 0 }} animate={{ scale: [0.55, 1.55], opacity: [0.9, 0] }}
           transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1], delay: i * 0.28, repeat: 1, repeatDelay: 0 }} />
       ))}
@@ -2613,15 +558,6 @@ const AppleLogo = ({ size = 18, color = 'currentColor' }) => (
     <path d="M14.06 10.62c-.02-2.35 1.92-3.48 2.01-3.54-1.1-1.6-2.8-1.82-3.4-1.85-1.45-.15-2.82.85-3.56.85-.73 0-1.86-.83-3.06-.81-1.58.02-3.03.92-3.84 2.33-1.64 2.84-.42 7.04 1.18 9.34.78 1.13 1.71 2.4 2.93 2.35 1.18-.05 1.62-.76 3.04-.76 1.42 0 1.82.76 3.06.74 1.27-.02 2.07-1.15 2.84-2.28.9-1.31 1.27-2.58 1.29-2.65-.03-.01-2.47-.95-2.49-3.75ZM11.72 3.72c.65-.79 1.09-1.88.97-2.97-.94.04-2.07.62-2.74 1.41-.6.7-1.13 1.81-.99 2.88 1.05.08 2.12-.53 2.76-1.32Z" />
   </svg>
 );
-function AppIcon({ size = 76 }) {
-  return (
-    <span className="relative inline-flex items-center justify-center overflow-hidden" style={{ width: size, height: size, borderRadius: size * 0.2237,
-      background: 'radial-gradient(120% 90% at 20% 0%, #FFFFFF 0%, #F4F1EA 45%, #E9E3D7 100%)',
-      boxShadow: '0 1px 1px rgba(24,26,29,.06), 0 12px 28px -10px rgba(24,26,29,.28), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(24,26,29,.06)' }}>
-      <MetronomeA size={size * 0.56} />
-    </span>
-  );
-}
 
 /* ────────────────────────────────────────────────────────────────────────────
    14 · GERÄTERAHMEN, STATUSLEISTE, TAB-BAR MIT CHAT-BUBBLE, TOAST
@@ -2649,7 +585,7 @@ function StatusBar({ light }) {
   const c = light ? '#fff' : C.ink;
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-[1200] flex h-[54px] items-start justify-between px-[30px] pt-[16px] transition-colors duration-300" style={{ color: c }}>
-      <span className="tnum w-[62px] text-center text-[16.5px] font-semibold tracking-[-0.01em]">{d.getHours()}:{pad2(d.getMinutes())}</span>
+      <span className="tnum w-[62px] text-center text-f16 font-semibold tracking-[-0.01em]">{d.getHours()}:{pad2(d.getMinutes())}</span>
       <span className="flex items-center gap-[6px] pr-[2px] pt-[3px]">
         <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3.2" height="4" rx="1" /><rect x="4.8" y="5.5" width="3.2" height="6.5" rx="1" /><rect x="9.6" y="3" width="3.2" height="9" rx="1" /><rect x="14.4" y="0" width="3.2" height="12" rx="1" /></svg>
         <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor" aria-hidden="true"><path d="M8 2.4c2.4 0 4.6.9 6.2 2.5l1.3-1.3A10.4 10.4 0 0 0 8 .6 10.4 10.4 0 0 0 .5 3.6l1.3 1.3A8.6 8.6 0 0 1 8 2.4Zm0 3.5c1.4 0 2.8.6 3.8 1.5l1.3-1.3A7.2 7.2 0 0 0 8 4.1 7.2 7.2 0 0 0 2.9 6.1l1.3 1.3c1-.9 2.4-1.5 3.8-1.5Zm0 3.4c.6 0 1.1.2 1.5.6L8 11.4 6.5 9.9c.4-.4.9-.6 1.5-.6Z" /></svg>
@@ -2669,12 +605,12 @@ function PhoneFrame({ compact, scale, children }) {
   const fw = SCREEN_W + BODY_PAD * 2, fh = SCREEN_H + BODY_PAD * 2;
   return (
     <div className="cad ambient fixed inset-0 flex items-center justify-center overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(42% 46% at 50% 54%, rgba(24,26,29,.10), rgba(24,26,29,0) 70%)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(42% 46% at 50% 54%, rgba(22,22,24,.10), rgba(22,22,24,0) 70%)' }} />
       <div className="relative shrink-0" style={{ width: fw, height: fh, transform: `scale(${scale})` }}>
-        {[[118, 32], [174, 62], [246, 62]].map(([t, h], i) => <span key={i} aria-hidden className="absolute -left-[3px] w-[4px] rounded-l-[2px]" style={{ top: t, height: h, background: 'linear-gradient(90deg,#B9B4AA,#E6E2DA,#A49F95)' }} />)}
-        <span aria-hidden className="absolute -right-[3px] top-[204px] h-[96px] w-[4px] rounded-r-[2px]" style={{ background: 'linear-gradient(270deg,#B9B4AA,#E6E2DA,#A49F95)' }} />
+        {[[118, 32], [174, 62], [246, 62]].map(([t, h], i) => <span key={i} aria-hidden className="absolute -left-[3px] w-[4px] rounded-l-[2px]" style={{ top: t, height: h, background: 'linear-gradient(90deg,#DFD9CD,#DFD9CD,#8E9298)' }} />)}
+        <span aria-hidden className="absolute -right-[3px] top-[204px] h-[96px] w-[4px] rounded-r-[2px]" style={{ background: 'linear-gradient(270deg,#DFD9CD,#DFD9CD,#8E9298)' }} />
         <div className="absolute inset-0 rounded-[68px] p-[3px]"
-          style={{ background: 'linear-gradient(145deg,#ECE8E0 0%,#BDB8AE 24%,#D9D4CB 52%,#A9A399 78%,#EFEBE4 100%)', boxShadow: '0 1px 2px rgba(24,26,29,.12), 0 40px 80px -30px rgba(24,26,29,.45), 0 80px 140px -60px rgba(24,26,29,.35)' }}>
+          style={{ background: 'linear-gradient(145deg,#F1EEE7 0%,#DFD9CD 24%,#DFD9CD 52%,#8E9298 78%,#F1EEE7 100%)', boxShadow: '0 1px 2px rgba(22,22,24,.12), 0 40px 80px -30px rgba(22,22,24,.45), 0 80px 140px -60px rgba(22,22,24,.35)' }}>
           <div className="h-full w-full rounded-[65px] bg-black p-[11px]" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)' }}>
             <div className="relative h-full w-full overflow-hidden rounded-[54px] bg-black" style={{ '--top': '54px', '--bot': '22px', WebkitMaskImage: '-webkit-radial-gradient(white, black)', isolation: 'isolate' }}>
               {children}
@@ -2724,19 +660,19 @@ function TabBar({ tab, onTab, unread, onChat, pactWait = false }) {
           return (
             <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={(e) => { if (e.detail === 0) onTab(t.id); }} aria-current={A ? 'page' : undefined}
               className="tap relative z-[1] flex h-full flex-1 flex-col items-center justify-center gap-[2px]">
-              <t.icon size={23} className={A ? 'text-[#161618]' : 'text-[#868A91]'} />
-              <span className={`text-[10px] font-semibold tracking-[-0.005em] ${A ? 'text-[#161618]' : 'text-[#868A91]'}`}>{t.label}</span>
+              <t.icon size={23} className={A ? 'text-obsidian' : 'text-nebel'} />
+              <span className={`text-f12 font-semibold tracking-[-0.005em] ${A ? 'text-obsidian' : 'text-nebel'}`}>{t.label}</span>
             </button>
           );
         })}
       </nav>
       <ChatOrb5D onOpen={onChat} pact={pactWait} label={unread ? `Nachrichten, ${unread} ungelesen` : pactWait ? 'Nachrichten, ein Pact wartet' : 'Nachrichten'}
-        className="glass-nav rim pointer-events-auto relative flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-[#161618]">
+        className="glass-nav rim pointer-events-auto relative flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-obsidian">
         <ChatGlyph size={26} />
         <AnimatePresence>
           {unread > 0 && (
             <motion.span key="d" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring}
-              className="absolute right-[14px] top-[14px] h-[10px] w-[10px] rounded-full border-2 border-white bg-[#0A84FF]" />
+              className="absolute right-[14px] top-[14px] h-[10px] w-[10px] rounded-full border-2 border-white bg-gold" />
           )}
         </AnimatePresence>
       </ChatOrb5D>
@@ -2751,7 +687,7 @@ function Toast({ toast, depth = 0 }) {
       <AnimatePresence>
         {toast && (
           <motion.div key={toast.id} role="status" initial={{ y: -28, opacity: 0, scale: 0.94 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -18, opacity: 0, scale: 0.96 }} transition={spring}
-            className="chrome rim flex max-w-full items-center gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-[13.5px] font-semibold">
+            className="chrome rim flex max-w-full items-center gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-f14 font-semibold">
             <span className="ink flex h-7 w-7 shrink-0 items-center justify-center rounded-full">{toast.icon ? <toast.icon size={14} /> : <Check size={14} className="bold" />}</span>
             <span className="line-clamp-2 leading-[1.25]">{toast.text}</span>
           </motion.div>
@@ -2783,7 +719,7 @@ function useSwipe({ onLeft, onRight, min = 50 }) {
 const ActDots = ({ act, total = 4 }) => (
   <div className="flex items-center justify-center gap-1.5" aria-label={`Akt ${act} von ${total}`}>
     {Array.from({ length: total }, (_, i) => (
-      <motion.span key={i} className="h-[6px] rounded-full bg-[#161618]" animate={{ width: i + 1 === act ? 18 : 6, opacity: i + 1 === act ? 0.9 : 0.18 }} transition={spring} />
+      <motion.span key={i} className="h-[6px] rounded-full bg-obsidian" animate={{ width: i + 1 === act ? 18 : 6, opacity: i + 1 === act ? 0.9 : 0.18 }} transition={spring} />
     ))}
   </div>
 );
@@ -2792,28 +728,28 @@ const ActDots = ({ act, total = 4 }) => (
 function PaceRingCard() {
   return (
     <div className="card frost rim flex h-full flex-col rounded-[26px] p-4">
-      <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#686C72]">Dein Rhythmus</span>
+      <span className="text-f12 font-semibold uppercase tracking-[0.08em] text-grau">Dein Rhythmus</span>
       <div className="relative mx-auto mt-2 h-[104px] w-[104px]">
         <svg viewBox="0 0 104 104" className="absolute inset-0 -rotate-90" aria-hidden="true">
           <circle cx="52" cy="52" r="44" fill="none" stroke={C.sage} strokeWidth="9" />
           <motion.circle cx="52" cy="52" r="44" fill="none" stroke={C.ink} strokeWidth="9" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 0.74 }} transition={{ duration: 1.6, ease: EASE, delay: 0.5 }} />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="tnum text-[26px] font-semibold leading-none tracking-[-0.03em]">5:24</span>
-          <span className="mt-0.5 text-[11px] text-[#686C72]">/km Ø-Pace</span>
+          <span className="tnum text-f28 font-semibold leading-none tracking-[-0.03em]">5:24</span>
+          <span className="mt-0.5 text-f12 text-grau">/km Ø-Pace</span>
         </div>
       </div>
-      <span className="mt-auto flex items-center gap-1 text-[11.5px] font-medium text-[#5E7158]"><TrendingUp size={12} /> 14 s schneller</span>
+      <span className="mt-auto flex items-center gap-1 text-f12 font-medium text-salbei"><TrendingUp size={12} /> 14 s schneller</span>
     </div>
   );
 }
 function VerifiedCard() {
   return (
     <div className="card frost rim flex h-full flex-col items-center rounded-[26px] p-4 text-center">
-      <span className="chrome flex h-[28px] items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold"><LiveDot size={6} /> Health aktiv</span>
-      <span className="mt-4 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-[#F1EEE7]"><BadgeCheck size={30} className="text-[#161618]" /></span>
-      <span className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">Echtes Tempo</span>
-      <span className="mt-1 text-[11.5px] leading-snug text-[#686C72]">Pace & Cadence direkt von deiner Uhr</span>
+      <span className="chrome flex h-[28px] items-center gap-1.5 rounded-full px-2.5 text-f12 font-semibold"><LiveDot size={6} /> Health aktiv</span>
+      <span className="mt-4 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-sand"><BadgeCheck size={30} className="text-obsidian" /></span>
+      <span className="mt-3 text-f16 font-semibold tracking-[-0.01em]">Echtes Tempo</span>
+      <span className="mt-1 text-f12 leading-snug text-grau">Pace & Cadence direkt von deiner Uhr</span>
     </div>
   );
 }
@@ -2822,12 +758,12 @@ function InviteCard() {
     <div className="card frost rim flex h-full flex-col items-end rounded-[26px] p-4 text-right">
       <div className="flex flex-row-reverse items-center gap-2">
         <Avatar src={P.lena} name="Lena" size={34} />
-        <span className="leading-tight"><span className="block text-[12.5px] font-semibold">Lena</span><span className="text-[10.5px] text-[#686C72]">94 % Match</span></span>
+        <span className="leading-tight"><span className="block text-f12 font-semibold">Lena</span><span className="text-f12 text-grau">94 % Match</span></span>
       </div>
-      <span className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#686C72]">Einladung</span>
-      <span className="serif mt-0.5 whitespace-nowrap text-[22px] leading-[1.02]">Sa · 09:00</span>
-      <span className="mt-1 whitespace-nowrap text-[12px] text-[#3D4148]">6 km + Kaffee</span>
-      <span className="ink mt-auto flex h-[32px] items-center justify-center gap-1 self-end rounded-full px-3.5 text-[12px] font-semibold"><Check size={13} className="bold" /> Zusagen</span>
+      <span className="mt-3 text-f12 font-semibold uppercase tracking-[0.08em] text-grau">Einladung</span>
+      <span className="serif mt-0.5 whitespace-nowrap text-f20 leading-[1.02]">Sa · 09:00</span>
+      <span className="mt-1 whitespace-nowrap text-f12 text-graphit">6 km + Kaffee</span>
+      <span className="ink mt-auto flex h-[32px] items-center justify-center gap-1 self-end rounded-full px-3.5 text-f12 font-semibold"><Check size={13} className="bold" /> Zusagen</span>
     </div>
   );
 }
@@ -2874,13 +810,13 @@ function FanStage() {
 function BrandTile({ id, size = 44 }) {
   if (id === 'apple') {
     return (
-      <span className="relative flex shrink-0 items-center justify-center rounded-[12px] bg-white shadow-[0_1px_2px_rgba(24,26,29,.1),inset_0_0_0_.5px_rgba(24,26,29,.08)]" style={{ width: size, height: size }}>
-        <Heart size={Math.round(size * 0.5)} className="fill-[#FF375F] text-[#FF375F]" />
+      <span className="relative flex shrink-0 items-center justify-center rounded-[12px] bg-white shadow-[0_1px_2px_rgba(22,22,24,.1),inset_0_0_0_.5px_rgba(22,22,24,.08)]" style={{ width: size, height: size }}>
+        <Heart size={Math.round(size * 0.5)} className="fill-rot text-rot" />
       </span>
     );
   }
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-[12px] bg-[#EFEBE3] text-[15px] font-bold text-[#3D4148] shadow-[inset_0_0_0_.5px_rgba(24,26,29,.06)]" style={{ width: size, height: size }}>
+    <span className="flex shrink-0 items-center justify-center rounded-[12px] bg-sand text-f16 font-bold text-graphit shadow-[inset_0_0_0_.5px_rgba(22,22,24,.06)]" style={{ width: size, height: size }}>
       {watchName(id)[0]}
     </span>
   );
@@ -2914,10 +850,10 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         className={`tap flex w-full items-center gap-3 text-left ${featured ? 'card rim rounded-[24px] p-3.5' : 'px-1 py-2.5'}`}>
         <BrandTile id={w.id} size={featured ? 48 : 40} />
         <span className="min-w-0 flex-1">
-          <span className={`block font-semibold tracking-[-0.01em] ${featured ? 'text-[16px]' : 'text-[15px]'}`}>{featured ? 'Apple Health & Apple Watch' : w.name}</span>
-          <span className="block truncate text-[12.5px] text-[#686C72]">{featured ? 'Empfohlen · Pace, Cadence & Herzfrequenz' : w.sub}</span>
+          <span className={`block font-semibold tracking-[-0.01em] ${featured ? 'text-f16' : 'text-f16'}`}>{featured ? 'Apple Health & Apple Watch' : w.name}</span>
+          <span className="block truncate text-f12 text-grau">{featured ? 'Empfohlen · Pace, Cadence & Herzfrequenz' : w.sub}</span>
         </span>
-        <span className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border transition-colors ${on ? 'border-[#161618] bg-[#161618] text-white' : 'border-[rgba(24,26,29,.2)]'}`}>
+        <span className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border transition-colors ${on ? 'border-obsidian bg-obsidian text-white' : 'border-[rgba(22,22,24,.2)]'}`}>
           {on && <Check size={13} className="bold" />}
         </span>
       </button>
@@ -2925,8 +861,8 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
   };
   const head = !bare && (
     <div className="mb-5 px-1">
-      <h2 className="serif text-[38px] leading-[1.02]">Verbinde deinen Rhythmus.</h2>
-      <p className="mt-2 text-[14.5px] leading-snug text-[#5E6168]">{APP_NAME} liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr.</p>
+      <h2 className="serif text-f40 leading-[1.02]">Verbinde deinen Rhythmus.</h2>
+      <p className="mt-2 text-f14 leading-snug text-grau">{APP_NAME} liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr.</p>
     </div>
   );
   if (!IS_NATIVE) {
@@ -2936,11 +872,11 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <div className="card rim flex items-start gap-3 rounded-[24px] p-4">
           <BrandTile id="apple" size={48} />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2 text-[16px] font-semibold tracking-[-0.01em]"><span className="h-[8px] w-[8px] shrink-0 rounded-full bg-[#B9BCC1]" /> Health verbinden</span>
-            <span className="mt-1 block text-[13px] leading-snug text-[#6C7178]">Keine Smartwatch nötig – Apple Health synchronisiert Schritte, Distanz und Läufe direkt über dein iPhone sowie automatisch über Apple Watch, Garmin, Xiaomi, Whoop & Strava (Live-Sync in der iOS-App).</span>
+            <span className="flex items-center gap-2 text-f16 font-semibold tracking-[-0.01em]"><span className="h-[8px] w-[8px] shrink-0 rounded-full bg-linie" /> Health verbinden</span>
+            <span className="mt-1 block text-f14 leading-snug text-grau">Keine Smartwatch nötig – Apple Health synchronisiert Schritte, Distanz und Läufe direkt über dein iPhone sowie automatisch über Apple Watch, Garmin, Xiaomi, Whoop & Strava (Live-Sync in der iOS-App).</span>
           </span>
         </div>
-        {onLater && !bare && <Press onClick={onLater} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">Weiter <ArrowRight size={18} /></Press>}
+        {onLater && !bare && <Press onClick={onLater} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Weiter <ArrowRight size={18} /></Press>}
       </div>
     );
   }
@@ -2957,29 +893,29 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <AnimatePresence>
           {flash > 0 && (
             <motion.span key={flash} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -ml-[60px] -mt-[60px] h-[120px] w-[120px] rounded-full"
-              style={{ background: 'radial-gradient(circle, rgba(52,199,89,.55), rgba(52,199,89,0) 68%)' }}
+              style={{ background: 'radial-gradient(circle, rgba(94,113,88,.55), rgba(94,113,88,0) 68%)' }}
               initial={{ scale: 0.3, opacity: 1 }} animate={{ scale: 4.2, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 1.2, ease: EASE }} />
           )}
         </AnimatePresence>
         {phase === 'done' && sel === value ? (
           <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={spring}
-            className="card relative flex h-[54px] items-center justify-center gap-2.5 rounded-full text-[15.5px] font-semibold">
-            <LiveDot size={9} /> Health aktiv <span className="font-normal text-[#686C72]">· {watchName(value)}</span>
+            className="card relative flex h-[54px] items-center justify-center gap-2.5 rounded-full text-f16 font-semibold">
+            <LiveDot size={9} /> Health aktiv <span className="font-normal text-grau">· {watchName(value)}</span>
           </motion.div>
         ) : (
-          <Press onClick={connect} disabled={phase === 'connecting'} className="ink relative flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+          <Press onClick={connect} disabled={phase === 'connecting'} className="ink relative flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
             {phase === 'connecting' ? <><Loader2 size={18} className="spin" /> Verbinde mit {watchName(sel)} …</> : <><Watch size={18} /> Verbinden</>}
           </Press>
         )}
       </div>
-      {err && <p role="alert" className="mt-2 px-1 text-center text-[12.5px] font-medium text-[#D70015]">{err}</p>}
+      {err && <p role="alert" className="mt-2 px-1 text-center text-f12 font-medium text-rot">{err}</p>}
       {onLater && phase !== 'done' && (
-        <button type="button" onClick={onLater} className="tap mx-auto mt-3 block px-4 py-2 text-[14px] font-medium text-[#6C7178]">Später verbinden</button>
+        <button type="button" onClick={onLater} className="tap mx-auto mt-3 block px-4 py-2 text-f14 font-medium text-grau">Später verbinden</button>
       )}
       {onDisconnect && value && phase === 'done' && (
-        <button type="button" onClick={onDisconnect} className="tap mx-auto mt-3 block px-4 py-2 text-[14px] font-medium text-[#D70015]">Verbindung trennen</button>
+        <button type="button" onClick={onDisconnect} className="tap mx-auto mt-3 block px-4 py-2 text-f14 font-medium text-rot">Verbindung trennen</button>
       )}
-      <p className="mt-3 flex items-start gap-1.5 px-1 text-[11.5px] leading-snug text-[#686C72]"><Lock size={12} className="mt-[1px] shrink-0" /> Nur Lesezugriff auf Trainings, Distanz, Kalorien & Herzfrequenz. Garmin, Whoop, Coros, Polar & Xiaomi kommen über Apple Health.</p>
+      <p className="mt-3 flex items-start gap-1.5 px-1 text-f12 leading-snug text-grau"><Lock size={12} className="mt-[1px] shrink-0" /> Nur Lesezugriff auf Trainings, Distanz, Kalorien & Herzfrequenz. Garmin, Whoop, Coros, Polar & Xiaomi kommen über Apple Health.</p>
     </div>
   );
 }
@@ -3047,7 +983,7 @@ function ActivityLogger() {
   };
   return (
     <div className="mt-6">
-      <p className="px-1 text-[15px] font-semibold">Aktivität eintragen</p>
+      <p className="px-1 text-f16 font-semibold">Aktivität eintragen</p>
       <div className="card rim mt-2 rounded-[24px] p-4">
         <div className="noscroll -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {LOG_SPORTS.map((id) => <Chip key={id} small active={sport === id} icon={sportOf(id).icon} onClick={() => { setSport(id); setErr(''); }}>{sportOf(id).short}</Chip>)}
@@ -3057,8 +993,8 @@ function ActivityLogger() {
           <Field label="Minuten" value={min} inputMode="numeric" placeholder="45" onChange={(e) => { setMin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} />
         </div>
         {(sport === 'strength' || sport === 'hybrid') && (
-          <div className="mt-3 rounded-[18px] bg-[#F3F1EC] p-3">
-            <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#686C72]"><Medal size={13} /> Gym-PR (optional)</p>
+          <div className="mt-3 rounded-[18px] bg-sand p-3">
+            <p className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau"><Medal size={13} /> Gym-PR (optional)</p>
             <div className="noscroll -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">{PR_LIFTS.map((l) => <Chip key={l} small active={pr.label === l} onClick={() => { setPr((p) => ({ ...p, label: p.label === l ? '' : l })); setErr(''); }}>{l}</Chip>)}</div>
             <Field className="mt-2" label="Übung" value={pr.label} placeholder="z. B. Bankdrücken" onChange={(e) => { setPr((p) => ({ ...p, label: e.target.value.slice(0, 40) })); setErr(''); }} />
             <div className="mt-2 grid grid-cols-2 gap-2.5">
@@ -3067,13 +1003,13 @@ function ActivityLogger() {
             </div>
           </div>
         )}
-        <p className="mt-3 flex items-center gap-1.5 px-1 text-[12px] text-[#686C72]"><Info size={13} className="shrink-0" /> Manuell geloggt · XP & Pacts zählen nur mit GPS</p>
-        {err && <p role="alert" className="mt-2 px-1 text-[12.5px] font-medium text-[#D70015]">{err}</p>}
-        <Press onClick={save} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold">
+        <p className="mt-3 flex items-center gap-1.5 px-1 text-f12 text-grau"><Info size={13} className="shrink-0" /> Manuell geloggt · XP & Pacts zählen nur mit GPS</p>
+        {err && <p role="alert" className="mt-2 px-1 text-f12 font-medium text-rot">{err}</p>}
+        <Press onClick={save} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
           {busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Aktivität speichern</>}
         </Press>
         <input ref={file} type="file" className="hidden" onChange={onGpx} />
-        <Press onClick={() => file.current && file.current.click()} disabled={busy} className="soft mt-2 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold">
+        <Press onClick={() => file.current && file.current.click()} disabled={busy} className="soft mt-2 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold">
           <Route size={16} /> .GPX-Lauf importieren
         </Press>
       </div>
@@ -3083,13 +1019,13 @@ function ActivityLogger() {
             const S = sportOf(x.sport);
             return (
               <button type="button" key={x.id} onClick={() => openWorkout(x)} aria-label={`Analyse: ${S.label}`} className={`tap flex w-full items-center gap-3 py-2.5 text-left ${i ? 'border-t hair' : ''}`}>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#F1EEE7]"><S.icon size={16} /></span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-sand"><S.icon size={16} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}{x.rpe ? ` · ${de(x.rpe)}/10` : ''}</span>
-                  <span className="text-[12px] text-[#686C72]">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
+                  <span className="block truncate text-f14 font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}{x.rpe ? ` · ${de(x.rpe)}/10` : ''}</span>
+                  <span className="text-f12 text-grau">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
                 </span>
-                <span className="tnum text-[14.5px] font-semibold">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
-                <ChevronRight size={16} className="shrink-0 text-[#8E9298]" />
+                <span className="tnum text-f14 font-semibold">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
+                <ChevronRight size={16} className="shrink-0 text-nebel" />
               </button>
             );
           })}
@@ -3112,21 +1048,21 @@ function ModePicker({ value, onChange }) {
           const on = value === m.id;
           return (
             <Press key={m.id} scale={0.97} role="radio" aria-checked={on} onClick={() => { if (!on) { fx.tick(); onChange(m.id); } }}
-              className={`card rim relative flex min-h-[188px] flex-col rounded-[28px] p-4 text-left transition-shadow duration-300 ${on ? 'shadow-[0_0_0_2px_#161618,0_18px_40px_-18px_rgba(24,26,29,.45)]' : ''}`}>
-              <span className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-colors duration-300 ${on ? 'bg-[#161618] text-white' : 'bg-[#F1EEE7] text-[#161618]'}`}><m.icon size={21} /></span>
-              <span className="mt-auto pt-4 text-[17px] font-semibold leading-[1.15] tracking-[-0.02em]">{m.title}</span>
-              <span className="mt-1.5 text-[12.5px] leading-snug text-[#6C7178]">{m.sub}</span>
+              className={`card rim relative flex min-h-[188px] flex-col rounded-[28px] p-4 text-left transition-shadow duration-300 ${on ? 'shadow-[0_0_0_2px_#161618,0_18px_40px_-18px_rgba(22,22,24,.45)]' : ''}`}>
+              <span className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-colors duration-300 ${on ? 'bg-obsidian text-white' : 'bg-sand text-obsidian'}`}><m.icon size={21} /></span>
+              <span className="mt-auto pt-4 text-f16 font-semibold leading-[1.15] tracking-[-0.02em]">{m.title}</span>
+              <span className="mt-1.5 text-f12 leading-snug text-grau">{m.sub}</span>
               <AnimatePresence>
                 {on && (
                   <motion.span key="c" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring}
-                    className="absolute right-3.5 top-3.5 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-[#34C759] text-white"><Check size={13} className="bold" /></motion.span>
+                    className="absolute right-3.5 top-3.5 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-salbei text-white"><Check size={13} className="bold" /></motion.span>
                 )}
               </AnimatePresence>
             </Press>
           );
         })}
       </div>
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-[13px] text-[#686C72]"><ArrowLeftRight size={13} /> Jederzeit mit einem Tap änderbar</p>
+      <p className="mt-4 flex items-center justify-center gap-1.5 text-f14 text-grau"><ArrowLeftRight size={13} /> Jederzeit mit einem Tap änderbar</p>
     </div>
   );
 }
@@ -3168,7 +1104,7 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
     <div className="ambient absolute inset-0 overflow-hidden" {...swipe.handlers}>
       <div className="absolute inset-x-0 z-[5] flex items-center justify-between px-5" style={{ top: 'calc(var(--top) + 6px)' }}>
         <span className="h-[34px]">{act >= 3 && <WatchPill watch={profile && profile.watch} onClick={() => setAct(3)} />}</span>
-        <button type="button" onClick={skip} className="tap h-[34px] px-2 text-[14px] font-medium text-[#686C72]">{replay ? 'Schließen' : 'Überspringen'}</button>
+        <button type="button" onClick={skip} className="tap h-[34px] px-2 text-f14 font-medium text-grau">{replay ? 'Schließen' : 'Überspringen'}</button>
       </div>
       <AnimatePresence mode="wait" initial={false}>
         {act === 1 && (
@@ -3176,19 +1112,19 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
             className="absolute inset-0 flex flex-col items-center justify-center" exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.45, ease: EASE } }}>
             <div className="-mt-10 flex flex-col items-center">
               <IntroWordmark height={46} stage={stage} onSwingEnd={onSwingEnd} />
-              <motion.p className="serif mt-7 text-center text-[30px] leading-[1.06]" initial={{ opacity: 0, y: 10 }} animate={stage >= 4 ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={{ duration: 0.9, ease: EASE }}>
+              <motion.p className="serif mt-7 text-center text-f28 leading-[1.06]" initial={{ opacity: 0, y: 10 }} animate={stage >= 4 ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={{ duration: 0.9, ease: EASE }}>
                 {BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}
               </motion.p>
             </div>
             <div className="absolute inset-x-0 flex flex-col items-center gap-4" style={{ bottom: 'calc(var(--bot) + 34px)' }}>
               <AnimatePresence mode="wait">
                 {needTap && stage < 2 && (
-                  <motion.span key="t" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="chrome flex h-[40px] items-center gap-2 rounded-full px-4 text-[13.5px] font-medium text-[#3D4148]">
+                  <motion.span key="t" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="chrome flex h-[40px] items-center gap-2 rounded-full px-4 text-f14 font-medium text-graphit">
                     <Volume2 size={15} /> Zum Starten tippen
                   </motion.span>
                 )}
                 {stage >= 5 && (
-                  <motion.span key="n" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-1 text-[13.5px] font-medium text-[#686C72]">
+                  <motion.span key="n" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-1 text-f14 font-medium text-grau">
                     Tippen oder wischen <ChevronRight size={15} />
                   </motion.span>
                 )}
@@ -3203,11 +1139,11 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
             <div className="flex min-h-0 flex-1 items-center"><FanStage /></div>
             <div className="px-7 text-center">
               {['Echte Reviere.', 'Echtes Tempo.', 'Echte Rivalen.'].map((l, i) => (
-                <motion.p key={l} className="serif text-[31px] leading-[1.08]" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.45 + i * 0.18 }}>{l}</motion.p>
+                <motion.p key={l} className="serif text-f28 leading-[1.08]" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.45 + i * 0.18 }}>{l}</motion.p>
               ))}
             </div>
             <div className="mt-7 flex flex-col items-center gap-4 px-6" style={{ paddingBottom: 'calc(var(--bot) + 22px)' }}>
-              <Press onClick={next} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+              <Press onClick={next} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {replay ? 'Weiter' : 'Los geht’s'} <ArrowRight size={18} />
               </Press>
               <ActDots act={2} />
@@ -3218,12 +1154,12 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
           <motion.div key="a3" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
             <motion.div className="sheet absolute inset-x-0 bottom-0 flex flex-col rounded-t-[32px]" style={{ top: 'calc(var(--top) + 56px)' }}
               initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={SHEET_IN}>
-              <div className="flex justify-center pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(24,26,29,.16)]" /></div>
+              <div className="flex justify-center pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(22,22,24,.16)]" /></div>
               <div className="noscroll flex-1 overflow-y-auto px-5 pt-4">
                 <WatchHub value={profile && profile.watch} onConnect={(w) => setProfile({ watch: w })} onLater={() => setAct(4)} />
               </div>
               <div className="flex flex-col items-center gap-3 px-5 pt-3" style={{ paddingBottom: 'calc(var(--bot) + 18px)' }}>
-                {profile && profile.watch && <Press onClick={next} className="ink flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">Weiter <ArrowRight size={18} /></Press>}
+                {profile && profile.watch && <Press onClick={next} className="ink flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Weiter <ArrowRight size={18} /></Press>}
                 <ActDots act={3} />
               </div>
             </motion.div>
@@ -3232,11 +1168,11 @@ function Intro({ replay = false, soundsOn = true, onDone, onSkip, profile, setPr
         {act === 4 && (
           <motion.div key="a4" className="absolute inset-0 flex flex-col px-5" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, scale: 1.08, transition: { duration: 0.5, ease: EASE } }} transition={{ duration: 0.5, ease: EASE }}
             style={{ paddingTop: 'calc(var(--top) + 64px)', paddingBottom: 'calc(var(--bot) + 22px)' }}>
-            <h2 className="serif text-[40px] leading-[1.02]">Wie möchtest du {APP_NAME} nutzen?</h2>
-            <p className="mt-2 text-[14.5px] text-[#5E6168]">Du bestimmst, wer dich sieht.</p>
+            <h2 className="serif text-f40 leading-[1.02]">Wie möchtest du {APP_NAME} nutzen?</h2>
+            <p className="mt-2 text-f14 text-grau">Du bestimmst, wer dich sieht.</p>
             <div className="mt-7"><ModePicker value={profile ? profile.mode : 'sport'} onChange={(m) => setProfile({ mode: m })} /></div>
             <div className="mt-auto flex flex-col items-center gap-4">
-              <Press onClick={next} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">{APP_NAME} starten</Press>
+              <Press onClick={next} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{APP_NAME} starten</Press>
               <ActDots act={4} />
             </div>
           </motion.div>
@@ -3267,12 +1203,12 @@ const AUTH_ERR = {
 function AgreeRow({ agree, setAgree, onOpen, error }) {
   return (
     <div className="mt-4">
-      <label className="flex cursor-pointer items-start gap-2.5 px-1 text-left text-[13px] leading-snug text-[#5E6168]">
+      <label className="flex cursor-pointer items-start gap-2.5 px-1 text-left text-f14 leading-snug text-grau">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="peer sr-only" />
-        <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#0A84FF] ${agree ? 'border-[#161618] bg-[#161618] text-white' : error ? 'border-[#D70015] bg-white' : 'border-[rgba(24,26,29,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
-        <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-[#161618] underline decoration-[rgba(24,26,29,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-[#161618] underline decoration-[rgba(24,26,29,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
+        <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-gold ${agree ? 'border-obsidian bg-obsidian text-white' : error ? 'border-rot bg-white' : 'border-[rgba(22,22,24,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
+        <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-obsidian underline decoration-[rgba(22,22,24,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-obsidian underline decoration-[rgba(22,22,24,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
       </label>
-      {error && <p role="alert" className="mt-1.5 px-1 text-[12.5px] font-medium text-[#D70015]">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 px-1 text-f12 font-medium text-rot">{error}</p>}
     </div>
   );
 }
@@ -3294,7 +1230,7 @@ function AppleSheet({ open, onClose, onDone }) {
   return (
     <Sheet open={open} onClose={onClose} size="auto" label="Mit Apple anmelden" header={
       <div className="flex items-center justify-between px-4 pb-1 pt-1">
-        <span className="flex items-center gap-1.5 text-[15px] font-semibold"><AppleLogo size={15} /> Mit Apple anmelden</span>
+        <span className="flex items-center gap-1.5 text-f16 font-semibold"><AppleLogo size={15} /> Mit Apple anmelden</span>
         <IconBtn label="Abbrechen" onClick={onClose} size={32} tone="soft"><X size={16} /></IconBtn>
       </div>
     }>
@@ -3303,32 +1239,32 @@ function AppleSheet({ open, onClose, onDone }) {
         <AnimatePresence mode="wait">
           {phase === 'form' ? (
             <motion.div key="f" className="w-full" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <p className="mt-4 text-[17px] font-semibold tracking-[-0.01em]">{existing ? `Weiter als ${existing.name || 'du'}?` : `Account für ${APP_NAME} mit deiner Apple-ID erstellen`}</p>
+              <p className="mt-4 text-f16 font-semibold tracking-[-0.01em]">{existing ? `Weiter als ${existing.name || 'du'}?` : `Account für ${APP_NAME} mit deiner Apple-ID erstellen`}</p>
               {!existing && (
                 <>
                   <Field className="mt-5 text-left" label="Vorname" value={name} onChange={(e) => { setName(e.target.value); setErr(null); }} error={err} shake={shake}
                     autoComplete="given-name" placeholder="Dein Vorname" maxLength={24} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} />
                   <div className="card mt-3 flex items-center gap-3 rounded-[16px] px-4 py-3 text-left">
-                    <EyeOff size={17} className="text-[#3D4148]" />
-                    <span className="flex-1"><span className="block text-[14px] font-medium">E-Mail-Adresse verbergen</span><span className="text-[12px] text-[#686C72]">Weiterleitung über eine private Relay-Adresse</span></span>
-                    <Check size={17} className="bold text-[#0A84FF]" />
+                    <EyeOff size={17} className="text-graphit" />
+                    <span className="flex-1"><span className="block text-f14 font-medium">E-Mail-Adresse verbergen</span><span className="text-f12 text-grau">Weiterleitung über eine private Relay-Adresse</span></span>
+                    <Check size={17} className="bold text-gold" />
                   </div>
                 </>
               )}
-              <Press onClick={go} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+              <Press onClick={go} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 <AppleLogo size={16} color="#fff" /> {existing ? `Weiter als ${existing.name || 'du'}` : 'Fortfahren'}
               </Press>
             </motion.div>
           ) : (
             <motion.div key="s" className="flex flex-col items-center py-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <motion.span className="relative flex h-[76px] w-[76px] items-center justify-center" animate={phase === 'scan' ? { scale: [1, 1.06, 1] } : { scale: 1 }} transition={{ duration: 0.9, repeat: phase === 'scan' ? Infinity : 0 }}>
-                {phase === 'ok' ? <CircleCheck size={64} className="text-[#34C759]" /> : <ScanFace size={64} className="text-[#0A84FF]" />}
+                {phase === 'ok' ? <CircleCheck size={64} className="text-salbei" /> : <ScanFace size={64} className="text-gold" />}
               </motion.span>
-              <p className="mt-3 text-[15px] font-medium">{phase === 'ok' ? 'Fertig' : 'Face ID'}</p>
+              <p className="mt-3 text-f16 font-medium">{phase === 'ok' ? 'Fertig' : 'Face ID'}</p>
             </motion.div>
           )}
         </AnimatePresence>
-        <p className="mt-4 text-[11.5px] leading-snug text-[#686C72]">Simulierter Ablauf im Prototyp – in der App-Store-Version übernimmt das „Mit Apple anmelden“ von iOS.</p>
+        <p className="mt-4 text-f12 leading-snug text-grau">Simulierter Ablauf im Prototyp – in der App-Store-Version übernimmt das „Mit Apple anmelden“ von iOS.</p>
       </div>
     </Sheet>
   );
@@ -3396,58 +1332,58 @@ function AuthScreen({ onAuthed, restoring = false }) {
       <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
         <AppIcon size={78} />
         <Wordmark height={22} className="mt-6" />
-        <p className="serif mt-3 text-[24px] leading-[1.08] text-[#3D4148]">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
+        <p className="serif mt-3 text-f28 leading-[1.08] text-graphit">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
       </motion.div>
       <div className="min-h-[24px] flex-1" />
       <motion.div layout animate={cardCtl} transition={{ layout: { duration: 0.45, ease: EASE } }} className="card rim rounded-[32px] p-5">
         <AnimatePresence mode="wait" initial={false}>
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-              <p className="text-center text-[15px] font-medium leading-snug text-[#3D4148]">{BRAND.CLAIM}</p>
-              <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-[#161618] text-[16px] font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(24,26,29,.6)]">
+              <p className="text-center text-f16 font-medium leading-snug text-graphit">{BRAND.CLAIM}</p>
+              <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-obsidian text-f16 font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(22,22,24,.6)]">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>
-              {!IS_NATIVE && <p id="apple-ios" className="mt-1.5 text-center text-[11.5px] font-medium text-[#686C72]">In der iOS-App verfügbar</p>}
-              {err.apple && <p role="alert" className="mt-1.5 px-1 text-center text-[12.5px] font-medium text-[#D70015]">{err.apple}</p>}
-              <Press onClick={() => go('register')} className="card mt-3 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+              {!IS_NATIVE && <p id="apple-ios" className="mt-1.5 text-center text-f12 font-medium text-grau">In der iOS-App verfügbar</p>}
+              {err.apple && <p role="alert" className="mt-1.5 px-1 text-center text-f12 font-medium text-rot">{err.apple}</p>}
+              <Press onClick={() => go('register')} className="card mt-3 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 <Mail size={18} /> Mit E-Mail registrieren
               </Press>
               {invite}
               <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />
-              <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-[14px] text-[#6C7178]">Bereits einen Account? <span className="font-semibold text-[#161618]">Anmelden</span></button>
+              <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-f14 text-grau">Bereits einen Account? <span className="font-semibold text-obsidian">Anmelden</span></button>
             </motion.div>
           ) : view === 'confirm' ? (
             <motion.div key="confirm" className="text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <span className="ink mx-auto flex h-12 w-12 items-center justify-center rounded-full"><Mail size={20} /></span>
-              <p className="serif mt-3 text-[30px] leading-[1.05]">Fast geschafft.</p>
-              <p className="mt-2 text-[14px] leading-relaxed text-[#5E6168]">Wir haben dir einen Bestätigungslink an <b className="font-semibold text-[#161618]">{email.trim()}</b> geschickt. Tippe darauf und melde dich danach hier an.</p>
-              <Press onClick={() => go('login')} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">Zur Anmeldung <ArrowRight size={18} /></Press>
+              <p className="serif mt-3 text-f28 leading-[1.05]">Fast geschafft.</p>
+              <p className="mt-2 text-f14 leading-relaxed text-grau">Wir haben dir einen Bestätigungslink an <b className="font-semibold text-obsidian">{email.trim()}</b> geschickt. Tippe darauf und melde dich danach hier an.</p>
+              <Press onClick={() => go('login')} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Zur Anmeldung <ArrowRight size={18} /></Press>
             </motion.div>
           ) : (
             <motion.form key={view} onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <div className="mb-4 flex items-center gap-2">
                 <IconBtn label="Zurück" onClick={() => go('start')} size={34} tone="soft"><ChevronLeft size={18} /></IconBtn>
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em]">{view === 'register' ? 'Account erstellen' : 'Willkommen zurück'}</h2>
+                <h2 className="text-f20 font-semibold tracking-[-0.02em]">{view === 'register' ? 'Account erstellen' : 'Willkommen zurück'}</h2>
               </div>
               <Field label="E-Mail" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@beispiel.de"
                 value={email} onChange={(e) => { setEmail(e.target.value); setErr({}); }} error={err.email} />
-              {err.exists && <button type="button" onClick={() => go('login')} className="tap mt-1 px-1 text-[13px] font-semibold text-[#0A84FF]">Stattdessen anmelden</button>}
+              {err.exists && <button type="button" onClick={() => go('login')} className="tap mt-1 px-1 text-f14 font-semibold text-gold">Stattdessen anmelden</button>}
               <Field className="mt-3" label="Passwort" type={show ? 'text' : 'password'} autoComplete={view === 'register' ? 'new-password' : 'current-password'} placeholder={view === 'register' ? 'Mindestens 8 Zeichen' : 'Dein Passwort'}
                 value={pw} onChange={(e) => { setPw(e.target.value); setErr({}); }} error={err.pw} hint={view === 'register' ? 'Mindestens 8 Zeichen, davon eine Zahl.' : undefined}
-                right={<button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-[#6C7178]">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />
+                right={<button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-grau">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />
               {view === 'register' && invite}
               {view === 'register' && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
-              <Press type="submit" disabled={busy} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+              <Press type="submit" disabled={busy} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy ? <Loader2 size={18} className="spin" /> : view === 'register' ? 'Account erstellen' : 'Anmelden'}
               </Press>
-              <button type="button" onClick={() => go(view === 'register' ? 'login' : 'register')} className="tap mx-auto mt-3.5 block py-1 text-[14px] text-[#6C7178]">
-                {view === 'register' ? <>Bereits einen Account? <span className="font-semibold text-[#161618]">Anmelden</span></> : <>Noch kein Account? <span className="font-semibold text-[#161618]">Registrieren</span></>}
+              <button type="button" onClick={() => go(view === 'register' ? 'login' : 'register')} className="tap mx-auto mt-3.5 block py-1 text-f14 text-grau">
+                {view === 'register' ? <>Bereits einen Account? <span className="font-semibold text-obsidian">Anmelden</span></> : <>Noch kein Account? <span className="font-semibold text-obsidian">Registrieren</span></>}
               </button>
             </motion.form>
           )}
         </AnimatePresence>
       </motion.div>
-      <p className="mt-4 px-4 text-center text-[11.5px] leading-snug text-[#686C72]">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
+      <p className="mt-4 px-4 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
       <AppleSheet open={apple} onClose={() => setApple(false)} onDone={(b) => { setApple(false); onAuthed(b); }} />
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
     </div>
@@ -3458,7 +1394,6 @@ function AuthScreen({ onAuthed, restoring = false }) {
    17 · PROFIL-ASSISTENT (5 Schritte) — Basics · Sport & Rhythmus · Prompts · Watch · Sichtbarkeit
    ──────────────────────────────────────────────────────────────────────────── */
 const paceLabel = (s) => (s < 270 ? 'Ambitioniert' : s < 330 ? 'Zügig' : s < 390 ? 'Locker' : 'Genussläufer');
-const goalStr = (g) => (g.type === 'km' ? `${g.value} km pro Woche` : `${g.value} ${g.value === 1 ? 'Session' : 'Sessions'} pro Woche`);
 
 function PhotoPicker({ photos, onChange, notify, max = 3 }) {
   const { uid } = useApp() || {};
@@ -3484,10 +1419,10 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     const cls = `relative overflow-hidden rounded-[22px] ${big ? 'row-span-2' : ''}`;
     if (src) {
       return (
-        <div key={i} className={`${cls} bg-[#ECE9E2]`}>
+        <div key={i} className={`${cls} bg-sand`}>
           <Photo id={src} className="absolute inset-0" eager />
-          {i > 0 && <button type="button" onClick={() => onChange([src, ...photos.filter((_, j) => j !== i)])} className="glass-ph tap absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-semibold">Als Hauptfoto</button>}
-          {i === 0 && <span className="glass-ph absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-[11px] font-semibold">Hauptfoto</span>}
+          {i > 0 && <button type="button" onClick={() => onChange([src, ...photos.filter((_, j) => j !== i)])} className="glass-ph tap absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-f12 font-semibold">Als Hauptfoto</button>}
+          {i === 0 && <span className="glass-ph absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-f12 font-semibold">Hauptfoto</span>}
           <button type="button" aria-label={last ? 'Letztes Foto – mindestens 1 Profilfoto erforderlich' : 'Foto entfernen'} aria-disabled={last} onClick={() => drop(i)} className={`glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full ${last ? 'opacity-40' : ''}`}><X size={15} /></button>
         </div>
       );
@@ -3497,16 +1432,16 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
       return (
         <div key={i} className={cls} role="status">
           <Skeleton className="absolute inset-0" />
-          <span className="absolute inset-0 flex items-center justify-center text-[12px] font-medium text-[#686C72]">{big ? 'Wird optimiert …' : ''}</span>
+          <span className="absolute inset-0 flex items-center justify-center text-f12 font-medium text-grau">{big ? 'Wird optimiert …' : ''}</span>
         </div>
       );
     }
     return (
       <button key={i} type="button" onClick={() => input.current && input.current.click()} disabled={busy || !first}
-        className={`${cls} tap flex flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-[rgba(24,26,29,.16)] bg-white/50 text-[#686C72] ${first ? '' : 'opacity-60'}`}
+        className={`${cls} tap flex flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-[rgba(22,22,24,.16)] bg-white/50 text-grau ${first ? '' : 'opacity-60'}`}
         aria-label="Foto hinzufügen">
         {big ? <Camera size={26} /> : <Plus size={20} />}
-        {big && <span className="text-[12.5px] font-medium">Foto hinzufügen</span>}
+        {big && <span className="text-f12 font-medium">Foto hinzufügen</span>}
       </button>
     );
   };
@@ -3514,7 +1449,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     <div>
       <div className="grid h-[236px] grid-cols-[1.45fr_1fr] grid-rows-2 gap-2.5">{[0, 1, 2].map((i) => slot(i, i === 0))}</div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <p className="mt-2 px-1 text-[12px] text-[#686C72]">{photos.length === 1 ? 'Mindestens 1 Profilfoto erforderlich – zum Ersetzen erst ein neues hochladen. ' : !photos.length ? 'Mindestens 1 Foto ist Pflicht. ' : ''}Fotos werden auf deinem Gerät auf max. 900 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
+      <p className="mt-2 px-1 text-f12 text-grau">{photos.length === 1 ? 'Mindestens 1 Profilfoto erforderlich – zum Ersetzen erst ein neues hochladen. ' : !photos.length ? 'Mindestens 1 Foto ist Pflicht. ' : ''}Fotos werden auf deinem Gerät auf max. 900 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
     </div>
   );
 }
@@ -3539,7 +1474,7 @@ function CityField({ city, onPick, error, shake, notify }) {
     <div>
       <Field label="Wohnort" value={q} placeholder="z. B. Hamburg" autoComplete="address-level2" error={error} shake={shake}
         onChange={(e) => { setQ(e.target.value); const c = Geo.findCity(e.target.value); onPick({ city: e.target.value, coords: c ? { lat: c.lat, lng: c.lng } : null }); }}
-        right={<button type="button" onClick={locate} disabled={busy} aria-label="Aktuellen Standort verwenden" className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full bg-[#F1EEE7] text-[#161618]">{busy ? <Loader2 size={17} className="spin" /> : <LocateFixed size={18} />}</button>} />
+        right={<button type="button" onClick={locate} disabled={busy} aria-label="Aktuellen Standort verwenden" className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full bg-sand text-obsidian">{busy ? <Loader2 size={17} className="spin" /> : <LocateFixed size={18} />}</button>} />
       {sugg.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2 px-1">
           {sugg.map((s) => <Chip key={s.name} small icon={MapPin} onClick={() => { setQ(s.name); onPick({ city: s.name, coords: { lat: s.lat, lng: s.lng } }); }}>{s.name}</Chip>)}
@@ -3554,27 +1489,27 @@ function SportPace({ p, set }) {
   const g = p.goal;
   return (
     <div>
-      <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">Sportarten</p>
+      <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Sportarten</p>
       <div className="flex flex-wrap gap-2">
         {SPORT_KEYS.map((k) => <Chip key={k} active={p.sports.includes(k)} icon={SPORTS[k].icon} onClick={() => toggle(k)}>{SPORTS[k].label}</Chip>)}
       </div>
       <div className="card mt-5 rounded-[24px] p-4">
         <div className="flex items-baseline justify-between">
-          <span className="text-[13px] font-semibold text-[#686C72]">Wohlfühl-Pace</span>
-          <span className="text-[12px] font-medium text-[#5E7158]">{paceLabel(p.pace)}</span>
+          <span className="text-f14 font-semibold text-grau">Wohlfühl-Pace</span>
+          <span className="text-f12 font-medium text-salbei">{paceLabel(p.pace)}</span>
         </div>
-        <p className="tnum mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em]">{paceStr(p.pace)}<span className="ml-1 text-[15px] font-medium text-[#686C72]">/km</span></p>
+        <p className="tnum mt-1 text-f40 font-semibold leading-none tracking-[-0.03em]">{paceStr(p.pace)}<span className="ml-1 text-f16 font-medium text-grau">/km</span></p>
         <div className="mt-3"><Slider value={p.pace} min={210} max={480} step={5} onChange={(v) => set({ pace: v })} label="Pace" valueText={`${paceStr(p.pace)} pro Kilometer`} /></div>
-        <div className="flex justify-between text-[11.5px] text-[#686C72]"><span>3:30</span><span>8:00 /km</span></div>
+        <div className="flex justify-between text-f12 text-grau"><span>3:30</span><span>8:00 /km</span></div>
       </div>
       <div className="card mt-3 rounded-[24px] p-4">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[13px] font-semibold text-[#686C72]">Wochenziel</span>
+          <span className="text-f14 font-semibold text-grau">Wochenziel</span>
           <Segmented small className="w-[160px]" label="Einheit des Wochenziels" value={g.type}
             onChange={(t) => set({ goal: t === 'km' ? { type: 'km', value: 42 } : { type: 'sessions', value: 4 } })}
             options={[{ value: 'km', label: 'Kilometer' }, { value: 'sessions', label: 'Sessions' }]} />
         </div>
-        <p className="tnum mt-2 text-[26px] font-semibold tracking-[-0.03em]">{goalStr(g)}</p>
+        <p className="tnum mt-2 text-f28 font-semibold tracking-[-0.03em]">{goalStr(g)}</p>
         <div className="mt-2">
           {g.type === 'km'
             ? <Slider value={g.value} min={5} max={120} step={1} onChange={(v) => set({ goal: { type: 'km', value: v } })} label="Kilometer pro Woche" valueText={`${g.value} Kilometer`} />
@@ -3589,17 +1524,17 @@ function PromptEditor({ value, onChange, idx, exclude, error }) {
   const options = PROMPTS.filter((p) => p.q !== exclude);
   return (
     <div className="card rounded-[24px] p-3.5">
-      <div className="relative rounded-[14px] bg-[#F3F1EC] focus-within:ring-2 focus-within:ring-[rgba(24,26,29,.18)]">
-        <p aria-hidden="true" className="min-h-[42px] py-[11px] pl-3.5 pr-9 text-[14px] font-semibold leading-[1.35]">{value.q}</p>
+      <div className="relative rounded-[14px] bg-sand focus-within:ring-2 focus-within:ring-[rgba(22,22,24,.18)]">
+        <p aria-hidden="true" className="min-h-[42px] py-[11px] pl-3.5 pr-9 text-f14 font-semibold leading-[1.35]">{value.q}</p>
         <select value={value.q} onChange={(e) => onChange({ ...value, q: e.target.value })} aria-label={`Prompt ${idx + 1} auswählen`}
           className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-[14px] opacity-0">
           {options.map((p) => <option key={p.q} value={p.q}>{p.q}{p.dating ? ' (nur Dating)' : ''}</option>)}
         </select>
-        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8E9298]" />
+        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-nebel" />
       </div>
       <textarea value={value.a} onChange={(e) => onChange({ ...value, a: e.target.value.slice(0, 140) })} rows={3} maxLength={140} aria-label={`Antwort auf: ${value.q}`}
-        placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent px-1 text-[22px] leading-[1.15] outline-none ${error ? 'placeholder:text-[#D70015]/60' : ''}`} />
-      <div className="flex justify-between px-1 text-[11.5px] text-[#686C72]"><span>{isDatingQ(value.q) ? 'Nur im Dating-Modus sichtbar' : 'Für alle sichtbar'}</span><span className="tnum">{value.a.length}/140</span></div>
+        placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent px-1 text-f20 leading-[1.15] outline-none ${error ? 'placeholder:text-rot/60' : ''}`} />
+      <div className="flex justify-between px-1 text-f12 text-grau"><span>{isDatingQ(value.q) ? 'Nur im Dating-Modus sichtbar' : 'Für alle sichtbar'}</span><span className="tnum">{value.a.length}/140</span></div>
     </div>
   );
 }
@@ -3631,8 +1566,8 @@ function UsernameField({ value, onChange, uid, onStatus, error, shake, current =
     <div>
       <Field label="Benutzername" value={value} left="@" placeholder="dein.name" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username"
         onChange={(e) => onChange(cleanUsername(e.target.value))} error={error} shake={shake}
-        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-[#8E9298]" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-[#6E8A66]" /> : st === 'taken' ? <X size={18} className="text-[#D70015]" /> : null}</span>} />
-      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-[12.5px] font-medium ${st === 'free' ? 'text-[#5E7A56]' : st === 'taken' ? 'text-[#D70015]' : 'text-[#686C72]'}`}>{hint}</p>}
+        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-nebel" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-salbei" /> : st === 'taken' ? <X size={18} className="text-rot" /> : null}</span>} />
+      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-f12 font-medium ${st === 'free' ? 'text-salbei' : st === 'taken' ? 'text-rot' : 'text-grau'}`}>{hint}</p>}
     </div>
   );
 }
@@ -3690,12 +1625,12 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         <div className="flex h-[40px] items-center gap-2">
           {step > 1 ? <IconBtn label="Zurück" onClick={() => go(step === 5 ? 2 : step - 1)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn>
             : <IconBtn label="Abmelden" onClick={onExit} size={36} tone="card"><X size={17} /></IconBtn>}
-          <span className="tnum flex-1 text-[13px] font-semibold text-[#686C72]">Schritt {pos} von 3</span>
+          <span className="tnum flex-1 text-f14 font-semibold text-grau">Schritt {pos} von 3</span>
         </div>
         <div className="mt-3 flex gap-1.5" aria-hidden="true">
           {[1, 2, 3].map((i) => (
-            <span key={i} className="h-[4px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.1)]">
-              <motion.span className="block h-full w-full origin-left rounded-full bg-[#161618]" initial={false} animate={{ scaleX: i <= pos ? 1 : 0 }} transition={{ duration: 0.5, ease: EASE }} />
+            <span key={i} className="h-[4px] flex-1 overflow-hidden rounded-full bg-[rgba(22,22,24,.1)]">
+              <motion.span className="block h-full w-full origin-left rounded-full bg-obsidian" initial={false} animate={{ scaleX: i <= pos ? 1 : 0 }} transition={{ duration: 0.5, ease: EASE }} />
             </span>
           ))}
         </div>
@@ -3703,8 +1638,8 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       <div ref={body} className="noscroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6">
         <AnimatePresence mode="popLayout" initial={false} custom={dir}>
           <motion.div key={step} custom={dir} initial={{ opacity: 0, x: dir * 36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -36 }} transition={{ duration: 0.26, ease: EASE }}>
-            <h1 className="serif mt-6 text-[38px] leading-[1.02]">{W.t}</h1>
-            <p className="mb-6 mt-2 text-[14.5px] leading-snug text-[#5E6168]">{W.s}</p>
+            <h1 className="serif mt-6 text-f40 leading-[1.02]">{W.t}</h1>
+            <p className="mb-6 mt-2 text-f14 leading-snug text-grau">{W.s}</p>
             {step === 1 && (
               <div className="flex flex-col gap-4">
                 <Field label="Vorname" value={profile.name} onChange={(e) => set({ name: e.target.value.slice(0, 24) })} error={err.name} shake={err.name ? shake : 0} autoComplete="given-name" placeholder="Dein Vorname" />
@@ -3716,15 +1651,15 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
             {step === 2 && (
               <div>
                 <SportPace p={profile} set={set} />
-                {err.sports && <p role="alert" className="mt-3 px-1 text-[13px] font-medium text-[#D70015]">{err.sports}</p>}
-                <p className="mb-2 mt-7 text-[16px] font-semibold">Körperdaten <span className="text-[13px] font-medium text-[#686C72]">(Privat – nur für deine Berechnungen)</span></p>
+                {err.sports && <p role="alert" className="mt-3 px-1 text-f14 font-medium text-rot">{err.sports}</p>}
+                <p className="mb-2 mt-7 text-f16 font-semibold">Körperdaten <span className="text-f14 font-medium text-grau">(Privat – nur für deine Berechnungen)</span></p>
                 <BodyDataForm p={profile} set={set} />
               </div>
             )}
             {step === 3 && (
               <motion.div className="flex flex-col gap-3" animate={promptCtl}>
                 {prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} error={err[`p${i}`]} onChange={(v) => setPrompt(i, v)} />)}
-                {err.prompts && <p role="alert" className="px-1 text-[13px] font-medium text-[#D70015]">{err.prompts}</p>}
+                {err.prompts && <p role="alert" className="px-1 text-f14 font-medium text-rot">{err.prompts}</p>}
               </motion.div>
             )}
             {step === 4 && <WatchHub bare value={profile.watch} onConnect={(w) => set({ watch: w })} />}
@@ -3733,19 +1668,14 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         </AnimatePresence>
       </div>
       <div className="relative z-[2] shrink-0 px-5 pt-2" style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), var(--bot)) + 14px)' }}>
-        <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+        <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
           {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? `${APP_NAME} starten` : <>Weiter <ArrowRight size={18} /></>}
         </Press>
-        {step === 4 && !profile.watch && <p className="mt-2 text-center text-[12px] text-[#686C72]">Kann jederzeit später verbunden werden</p>}
+        {step === 4 && !profile.watch && <p className="mt-2 text-center text-f12 text-grau">Kann jederzeit später verbunden werden</p>}
       </div>
     </div>
   );
 }
-
-/* ────────────────────────────────────────────────────────────────────────────
-   18 · APPLE-ÖKOSYSTEM: Kalender (.ics), Karten, Event-Pass (Wallet-Stil), Live Activity
-   ──────────────────────────────────────────────────────────────────────────── */
-const checkCode = (id) => { const h = hashStr(`cadence:${id}`).toString(36).toUpperCase().padStart(7, '0'); return `${h.slice(0, 3)}-${h.slice(3, 7)}`; };
 const greeting = (h = new Date().getHours()) => (h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Guten Tag' : h < 22 ? 'Guten Abend' : 'Gute Nacht');
 const withNames = (ids = []) => ids.map((id) => FACES[id] || (byId(id) || {}).name).filter(Boolean);
 const liveLabel = (s) => {
@@ -3770,7 +1700,7 @@ const QR = memo(function QR({ text, size = 172, label = 'QR-Code für den Check-
 /** Die drei Aktionen jeder Session: Kalender · Karten · Event-Pass */
 function EventActions({ s, dark = false, onPass }) {
   const { saveToCalendar, openPass } = useApp();
-  const tile = `tap flex h-[74px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-center text-[11.5px] font-semibold leading-tight ${dark ? 'bg-white/[0.1] text-white' : 'card text-[#161618]'}`;
+  const tile = `tap flex h-[74px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-center text-f12 font-semibold leading-tight ${dark ? 'bg-white/[0.1] text-white' : 'card text-obsidian'}`;
   return (
     <div className="grid grid-cols-3 gap-2">
       <button type="button" className={tile} onClick={() => saveToCalendar(s)}><CalendarPlus size={19} />In Kalender sichern</button>
@@ -3783,8 +1713,8 @@ function EventActions({ s, dark = false, onPass }) {
 function PassField({ k, v }) {
   return (
     <div className="min-w-0">
-      <span className="block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#686C72]">{k}</span>
-      <span className="mt-0.5 block truncate text-[14.5px] font-semibold">{v}</span>
+      <span className="block text-f12 font-semibold uppercase tracking-[0.08em] text-grau">{k}</span>
+      <span className="mt-0.5 block truncate text-f14 font-semibold">{v}</span>
     </div>
   );
 }
@@ -3797,15 +1727,15 @@ function EventPassSheet({ s, onClose }) {
         <div className="px-5 pt-1">
           <GlassTiltCard className="rounded-[26px]">
           <motion.div initial={{ y: 24, rotateX: 8, opacity: 0 }} animate={{ y: 0, rotateX: 0, opacity: 1 }} transition={{ duration: 0.6, ease: EASE, delay: 0.1 }} style={{ transformPerspective: 900 }}
-            className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(24,26,29,.08),0_24px_50px_-20px_rgba(24,26,29,.35)]">
-            <div className="relative overflow-hidden bg-[#161618] px-5 pb-5 pt-4 text-white">
-              <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(211,220,203,.28), rgba(211,220,203,0) 70%)' }} />
+            className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(22,22,24,.08),0_24px_50px_-20px_rgba(22,22,24,.35)]">
+            <div className="relative overflow-hidden bg-obsidian px-5 pb-5 pt-4 text-white">
+              <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(223,217,205,.28), rgba(223,217,205,0) 70%)' }} />
               <div className="relative flex items-center justify-between">
                 <Wordmark height={13} color="#fff" />
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60">Event-Pass</span>
+                <span className="text-f12 font-semibold uppercase tracking-[0.14em] text-white/60">Event-Pass</span>
               </div>
-              <p className="serif relative mt-5 text-[30px] leading-[1.02]">{p.title}</p>
-              <p className="relative mt-1.5 text-[13.5px] text-white/70">{fullWhen(p.start)}</p>
+              <p className="serif relative mt-5 text-f28 leading-[1.02]">{p.title}</p>
+              <p className="relative mt-1.5 text-f14 text-white/70">{fullWhen(p.start)}</p>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 px-5 pb-4 pt-4">
               <PassField k="Teilnehmer" v={profile.name || 'Du'} />
@@ -3815,20 +1745,20 @@ function EventPassSheet({ s, onClose }) {
               <PassField k="Dauer" v={hm(p.dur || 60)} />
             </div>
             <div className="relative h-[22px]" aria-hidden="true">
-              <span className="absolute -left-[11px] top-0 h-[22px] w-[22px] rounded-full bg-[#FBF9F4]" />
-              <span className="absolute -right-[11px] top-0 h-[22px] w-[22px] rounded-full bg-[#FBF9F4]" />
-              <span className="absolute inset-x-5 top-1/2 border-t-[1.5px] border-dashed border-[rgba(24,26,29,.14)]" />
+              <span className="absolute -left-[11px] top-0 h-[22px] w-[22px] rounded-full bg-papier" />
+              <span className="absolute -right-[11px] top-0 h-[22px] w-[22px] rounded-full bg-papier" />
+              <span className="absolute inset-x-5 top-1/2 border-t-[1.5px] border-dashed border-[rgba(22,22,24,.14)]" />
             </div>
             <div className="flex flex-col items-center px-5 pb-6 pt-2">
               <QR text={`${APP_NAME}:CHECKIN:${p.code}:${p.id}`} />
-              <span className="tnum mt-3 font-mono text-[17px] font-semibold tracking-[0.22em]">{p.code}</span>
-              <span className="mt-1 text-[12px] text-[#686C72]">Check-in-Code</span>
+              <span className="tnum mt-3 font-mono text-f16 font-semibold tracking-[0.22em]">{p.code}</span>
+              <span className="mt-1 text-f12 text-grau">Check-in-Code</span>
             </div>
           </motion.div>
           </GlassTiltCard>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <Press onClick={async () => notify((await copyText(p.code)) ? 'Check-in-Code kopiert' : 'Kopieren nicht möglich', Copy)} className="card flex h-[50px] items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Copy size={16} /> Code kopieren</Press>
-            <Press onClick={() => saveToCalendar(p)} className="ink flex h-[50px] items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><CalendarPlus size={16} /> In Kalender</Press>
+            <Press onClick={async () => notify((await copyText(p.code)) ? 'Check-in-Code kopiert' : 'Kopieren nicht möglich', Copy)} className="card flex h-[50px] items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Copy size={16} /> Code kopieren</Press>
+            <Press onClick={() => saveToCalendar(p)} className="ink flex h-[50px] items-center justify-center gap-2 rounded-full text-f14 font-semibold"><CalendarPlus size={16} /> In Kalender</Press>
           </div>
         </div>
       )}
@@ -3843,15 +1773,15 @@ function SessionRow({ s, past }) {
   return (
     <div className={`card rounded-[24px] p-4 ${past ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-3">
-        <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-[#F1EEE7]"><S.icon size={19} /></span>
+        <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-sand"><S.icon size={19} /></span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15.5px] font-semibold tracking-[-0.01em]">{s.title}</p>
-          <p className="mt-0.5 text-[12.5px] text-[#686C72]">{longWhen(s.start)} · {countdown(s.start - Date.now())}</p>
-          <p className="mt-0.5 truncate text-[12.5px] text-[#686C72]">{s.place}</p>
+          <p className="truncate text-f16 font-semibold tracking-[-0.01em]">{s.title}</p>
+          <p className="mt-0.5 text-f12 text-grau">{longWhen(s.start)} · {countdown(s.start - Date.now())}</p>
+          <p className="mt-0.5 truncate text-f12 text-grau">{s.place}</p>
         </div>
         <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={26} ring />)}</div>
       </div>
-      {names.length > 0 && <p className="mt-2 text-[12.5px] text-[#5E6168]">Mit {names.slice(0, 3).join(', ')}{names.length > 3 ? ` +${names.length - 3}` : ''}</p>}
+      {names.length > 0 && <p className="mt-2 text-f12 text-grau">Mit {names.slice(0, 3).join(', ')}{names.length > 3 ? ` +${names.length - 3}` : ''}</p>}
       {!past && <div className="mt-3"><EventActions s={s} onPass={() => openPass(s)} /></div>}
     </div>
   );
@@ -3867,13 +1797,13 @@ function PlannedSheet({ open, onClose }) {
         {up.map((s) => <SessionRow key={s.id} s={s} />)}
         {!up.length && (
           <div className="card flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
-            <CalendarDays size={30} className="text-[#8E9298]" />
-            <p className="serif mt-3 text-[28px] leading-[1.05]">Noch nichts geplant.</p>
-            <p className="mt-2 text-[14px] leading-snug text-[#6C7178]">Sag bei einem Run in deiner Nähe zu oder schlag im Chat eine Session vor.</p>
-            <Press onClick={() => { onClose(); setTab('community'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><MapIcon size={16} /> Runs entdecken</Press>
+            <CalendarDays size={30} className="text-nebel" />
+            <p className="serif mt-3 text-f28 leading-[1.05]">Noch nichts geplant.</p>
+            <p className="mt-2 text-f14 leading-snug text-grau">Sag bei einem Run in deiner Nähe zu oder schlag im Chat eine Session vor.</p>
+            <Press onClick={() => { onClose(); setTab('community'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><MapIcon size={16} /> Runs entdecken</Press>
           </div>
         )}
-        {past.length > 0 && <p className="mt-3 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Vergangen</p>}
+        {past.length > 0 && <p className="mt-3 px-1 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Vergangen</p>}
         {past.map((s) => <SessionRow key={s.id} s={s} past />)}
       </div>
     </Sheet>
@@ -3889,25 +1819,25 @@ function LiveActivity({ s }) {
   const running = s.start <= now;
   return (
     <motion.div layout initial={{ opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ layout: { duration: 0.45, ease: EASE }, default: spring }}
-      className="relative mx-4 mt-4 overflow-hidden bg-[#161618] text-white shadow-[0_18px_36px_-18px_rgba(24,26,29,.7)]" style={{ borderRadius: 28 }}>
+      className="relative mx-4 mt-4 overflow-hidden bg-obsidian text-white shadow-[0_18px_36px_-18px_rgba(22,22,24,.7)]" style={{ borderRadius: 28 }}>
       <motion.button layout="position" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2.5 py-2.5 pl-2.5 pr-3.5 text-left">
         <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-white/[0.12]"><S.icon size={16} /></span>
-        <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{liveLabel(s)}</span>
-        <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-[#7BE495]"><LiveDot size={6} /> {running ? 'Läuft' : 'Bestätigt'}</span>
+        <span className="min-w-0 flex-1 truncate text-f14 font-semibold">{liveLabel(s)}</span>
+        <span className="flex shrink-0 items-center gap-1.5 text-f12 font-semibold text-sand"><LiveDot size={6} /> {running ? 'Läuft' : 'Bestätigt'}</span>
       </motion.button>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div key="x" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.12 } }} exit={{ opacity: 0, transition: { duration: 0.12 } }} className="px-4 pb-4">
             <div className="flex items-end justify-between gap-3 pt-1">
               <div className="min-w-0">
-                <p className="text-[12px] font-medium text-white/55">{running ? 'Gerade aktiv' : 'Beginnt'}</p>
-                <p className="tnum text-[30px] font-semibold leading-none tracking-[-0.03em]">{running ? 'Jetzt' : countdown(s.start - now)}</p>
+                <p className="text-f12 font-medium text-white/55">{running ? 'Gerade aktiv' : 'Beginnt'}</p>
+                <p className="tnum text-f28 font-semibold leading-none tracking-[-0.03em]">{running ? 'Jetzt' : countdown(s.start - now)}</p>
               </div>
-              <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={30} className="ring-2 ring-[#161618]" />)}</div>
+              <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={30} className="ring-2 ring-obsidian" />)}</div>
             </div>
-            <p className="mt-3 text-[14px] font-semibold">{s.title}</p>
-            <p className="mt-0.5 text-[12.5px] text-white/60">{longWhen(s.start)}{s.pace ? ` · ${s.pace}` : ''}</p>
-            <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-white/60"><MapPin size={12} /> {s.place}{names.length ? ` · mit ${names.slice(0, 2).join(' & ')}` : ''}</p>
+            <p className="mt-3 text-f14 font-semibold">{s.title}</p>
+            <p className="mt-0.5 text-f12 text-white/60">{longWhen(s.start)}{s.pace ? ` · ${s.pace}` : ''}</p>
+            <p className="mt-0.5 flex items-center gap-1 truncate text-f12 text-white/60"><MapPin size={12} /> {s.place}{names.length ? ` · mit ${names.slice(0, 2).join(' & ')}` : ''}</p>
             <div className="mt-3.5"><EventActions s={s} dark /></div>
           </motion.div>
         )}
@@ -3919,7 +1849,7 @@ function LiveActivity({ s }) {
 /* ────────────────────────────────────────────────────────────────────────────
    19 · TAB 1 — HOME („Heute“): Ringe, Pace-Kurve, Communities, Rhythmus-Match
    ──────────────────────────────────────────────────────────────────────────── */
-const RING_COLORS = [['#4A4E55', '#0D0E10'], ['#DCC39C', '#B08D5B'], ['#9DB094', '#5E7158']];
+const RING_COLORS = [['#3D4148', '#161618'], ['#EADFC8', '#8A6A2F'], ['#5E7158', '#5E7158']];
 
 
 /* ── Live-Training: echtes GPS ohne Smartwatch (Distanz, Pace, km/h, Top-Speed, Schritte) ─────────────── */
@@ -4105,13 +2035,13 @@ function LiveSessionSheet({ open, onClose }) {
       {phase === 'recover' && saved ? (
         <div className="px-5 pt-2" data-recover="1">
           <div className="card rim rounded-[24px] p-4">
-            <p className="text-[14px] font-semibold">{sportOf(saved.sport).label} · {shortWhen(saved.state.t0)}</p>
-            <p className="tnum mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em]">{de(saved.state.dist / 1000, 2)} km</p>
-            <p className="tnum mt-1 text-[13px] text-[#686C72]">{clockStr(saved.state.active / 1000)} aufgezeichnet</p>
+            <p className="text-f14 font-semibold">{sportOf(saved.sport).label} · {shortWhen(saved.state.t0)}</p>
+            <p className="tnum mt-1 text-f40 font-semibold leading-none tracking-[-0.03em]">{de(saved.state.dist / 1000, 2)} km</p>
+            <p className="tnum mt-1 text-f14 text-grau">{clockStr(saved.state.active / 1000)} aufgezeichnet</p>
           </div>
-          <Press onClick={() => start(saved)} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><Play size={18} /> Weiter trainieren</Press>
-          <Press onClick={saveOld} disabled={busy} className="soft mt-2 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> So speichern</>}</Press>
-          <Press onClick={() => { reset(); onClose(); }} className="mt-1 flex h-[44px] w-full items-center justify-center rounded-full text-[14px] font-semibold text-[#D70015]">Verwerfen</Press>
+          <Press onClick={() => start(saved)} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={18} /> Weiter trainieren</Press>
+          <Press onClick={saveOld} disabled={busy} className="soft mt-2 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> So speichern</>}</Press>
+          <Press onClick={() => { reset(); onClose(); }} className="mt-1 flex h-[44px] w-full items-center justify-center rounded-full text-f14 font-semibold text-rot">Verwerfen</Press>
         </div>
       ) : phase !== 'live' ? (
         <div className="px-5 pt-2">
@@ -4120,36 +2050,36 @@ function LiveSessionSheet({ open, onClose }) {
               const on = sport === x.id;
               return (
                 <Press key={x.id} scale={0.95} role="radio" aria-checked={on} onClick={() => { if (!on) { fx.tick(); setSport(x.id); } }}
-                  className={`flex h-[78px] flex-col items-center justify-center gap-1.5 rounded-[20px] text-[12px] font-semibold ${on ? 'ink' : 'card rim text-[#3D4148]'}`}>
+                  className={`flex h-[78px] flex-col items-center justify-center gap-1.5 rounded-[20px] text-f12 font-semibold ${on ? 'ink' : 'card rim text-graphit'}`}>
                   <x.icon size={20} />{x.label}
                 </Press>
               );
             })}
           </div>
-          <div className="card rim mt-4 rounded-[24px] p-4 text-[13px] leading-snug text-[#5E6168]">
-            <p className="flex items-center gap-2 text-[14px] font-semibold text-[#161618]"><Navigation size={15} /> Live-GPS mit Jitter-Schutz</p>
+          <div className="card rim mt-4 rounded-[24px] p-4 text-f14 leading-snug text-grau">
+            <p className="flex items-center gap-2 text-f14 font-semibold text-obsidian"><Navigation size={15} /> Live-GPS mit Jitter-Schutz</p>
             <p className="mt-1">Kilometer, aktuelle & Ø-Pace, km/h, Top-Speed und Schritte in Echtzeit – direkt vom iPhone, ohne Uhr. Stehenbleiben erzeugt keine Kilometer. Das Display bleibt während des Trainings an.</p>
           </div>
           <div className="card rim mt-3 rounded-[24px] p-4">
             <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0"><span className="block text-[14px] font-semibold">Gegen Freund laufen (Ghost)</span>
-                <span className="block truncate text-[12px] text-[#686C72]">{ghost ? `${ghost.name} · ${paceStr(ghost.pace)} /km · ${ghost.src}` : 'Live-Vorsprung gegen echtes Tempo'}</span></span>
+              <span className="min-w-0"><span className="block text-f14 font-semibold">Gegen Freund laufen (Ghost)</span>
+                <span className="block truncate text-f12 text-grau">{ghost ? `${ghost.name} · ${paceStr(ghost.pace)} /km · ${ghost.src}` : 'Live-Vorsprung gegen echtes Tempo'}</span></span>
               <Switch on={ghostOn} onChange={(v) => { Haptics.tap(); setGhostOn(v); }} label="Gegen Freund laufen (Ghost)" />
             </div>
             {ghostOn && <div className="noscroll -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1">{ghosts.map((g) => <Chip key={g.id} small active={!!ghost && ghost.id === g.id} onClick={() => setGhostId(g.id)}>{g.name} · {paceStr(g.pace)}</Chip>)}</div>}
           </div>
-          <Press onClick={() => start()} className="ink mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-semibold"><Play size={19} /> Start</Press>
+          <Press onClick={() => start()} className="ink mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
         </div>
       ) : (
         <div className="relative px-5 pt-1">
           <FxBoundary><PaceHorizon pace={!bike && cur > 0.5 && 1000 / cur < 1200 ? 1000 / cur : 0} target={num0(profile.pace)} paused={paused} spm={!bike && secs > 20 ? liveSteps(s) / (secs / 60) : 0} /></FxBoundary>
-          <p className="tnum text-[68px] font-semibold leading-none tracking-[-0.045em]" aria-live="off">{clockStr(secs)}</p>
-          <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#686C72]">{paused ? <><Pause size={12} /> Pausiert</> : <><LiveDot size={6} /> Dauer</>}</p>
+          <p className="tnum text-f40 font-semibold leading-none tracking-[-0.045em]" aria-live="off">{clockStr(secs)}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-f12 text-grau">{paused ? <><Pause size={12} /> Pausiert</> : <><LiveDot size={6} /> Dauer</>}</p>
           <div className="mt-5 grid grid-cols-2 gap-2.5">
             {tiles.map((x) => (
               <div key={x.k} className="card rim rounded-[22px] px-3.5 py-3">
-                <span className="block text-[12px] text-[#686C72]">{x.k}</span>
-                <span className="tnum block text-[30px] font-semibold leading-tight tracking-[-0.03em]">{x.k === 'Kilometer' ? <RollingNumber value={x.v} /> : x.v}{x.u && <span className="ml-1 text-[13px] font-medium text-[#686C72]">{x.u}</span>}</span>
+                <span className="block text-f12 text-grau">{x.k}</span>
+                <span className="tnum block text-f28 font-semibold leading-tight tracking-[-0.03em]">{x.k === 'Kilometer' ? <RollingNumber value={x.v} /> : x.v}{x.u && <span className="ml-1 text-f14 font-medium text-grau">{x.u}</span>}</span>
               </div>
             ))}
           </div>
@@ -4159,36 +2089,36 @@ function LiveSessionSheet({ open, onClose }) {
             const pct = clamp((Number.isFinite(diff) ? diff : 0) / 200, -1, 1) * 44;
             return (
               <div className="card rim mt-2.5 rounded-[22px] px-3.5 py-3">
-                <div className="flex items-center justify-between gap-2 text-[13px]">
+                <div className="flex items-center justify-between gap-2 text-f14">
                   <span className="tnum truncate font-semibold">{ahead ? `+${m} m vor` : `−${m} m hinter`} {ghost.name}</span>
-                  <span className="tnum shrink-0 text-[12px] text-[#686C72]">Ghost {paceStr(pace)} /km</span>
+                  <span className="tnum shrink-0 text-f12 text-grau">Ghost {paceStr(pace)} /km</span>
                 </div>
-                <div className="relative mt-2 h-[10px] overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]">
-                  <span className="absolute inset-y-0 left-1/2 w-px bg-[rgba(24,26,29,.25)]" />
+                <div className="relative mt-2 h-[10px] overflow-hidden rounded-full bg-[rgba(22,22,24,.07)]">
+                  <span className="absolute inset-y-0 left-1/2 w-px bg-[rgba(22,22,24,.25)]" />
                   <div className="absolute inset-0" style={{ transform: `translateX(${pct.toFixed(2)}%)`, transition: 'transform 900ms cubic-bezier(.22,1,.36,1)' }}>
-                    <span className={`absolute left-1/2 top-1/2 h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full ${ahead ? 'bg-[#161618]' : 'bg-[#C2502D]'}`} />
+                    <span className={`absolute left-1/2 top-1/2 h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full ${ahead ? 'bg-obsidian' : 'bg-rot'}`} />
                   </div>
                 </div>
               </div>
             );
           })()}
-          {!ghost && <button type="button" onClick={() => { Haptics.tap(); setGhostOn(true); }} className="tap mt-2.5 text-[12.5px] font-semibold text-[#686C72]">+ Ghost-Pacer zuschalten</button>}
-          {gps === 'denied' && <p className="mt-3 rounded-[14px] bg-[#FDF3E7] px-3 py-2 text-[12.5px] text-[#8A5A1F]">Ohne Standortfreigabe zählen nur Zeit und Bewegungssensor-Schritte. Freigabe in den iOS-Einstellungen.</p>}
+          {!ghost && <button type="button" onClick={() => { Haptics.tap(); setGhostOn(true); }} className="tap mt-2.5 text-f12 font-semibold text-grau">+ Ghost-Pacer zuschalten</button>}
+          {gps === 'denied' && <p className="mt-3 rounded-[14px] bg-sand px-3 py-2 text-f12 text-gold">Ohne Standortfreigabe zählen nur Zeit und Bewegungssensor-Schritte. Freigabe in den iOS-Einstellungen.</p>}
           <div className="mt-6 flex items-center justify-center gap-5">
             <Press scale={0.92} onClick={togglePause} aria-label={paused ? 'Weiter' : 'Pause'} className="soft flex h-[76px] w-[76px] items-center justify-center rounded-full">{paused ? <Play size={28} /> : <Pause size={28} />}</Press>
-            <Press scale={0.92} onClick={() => setConfirm(true)} aria-label="Beenden" className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-[#D70015] text-white shadow-[0_12px_26px_-12px_rgba(215,0,21,.7)]"><Square size={24} fill="currentColor" /></Press>
+            <Press scale={0.92} onClick={() => setConfirm(true)} aria-label="Beenden" className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-rot text-white shadow-[0_12px_26px_-12px_rgba(215,0,21,.7)]"><Square size={24} fill="currentColor" /></Press>
           </div>
-          <p className="mt-2 text-center text-[12px] text-[#686C72]">{paused ? 'Weiter' : 'Pause'} · Beenden</p>
+          <p className="mt-2 text-center text-f12 text-grau">{paused ? 'Weiter' : 'Pause'} · Beenden</p>
           <AnimatePresence>
             {confirm && (
               <motion.div key="confirm" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.28, ease: EASE }}
                 className="card rim mt-5 rounded-[26px] p-4">
-                <p className="text-[16px] font-semibold">Training beenden?</p>
-                <p className="mt-0.5 text-[13px] text-[#686C72]">{de(km, 2)} km · {clockStr(secs)} – wird gespeichert und analysiert.</p>
-                <Press onClick={finish} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> Speichern & analysieren</>}</Press>
+                <p className="text-f16 font-semibold">Training beenden?</p>
+                <p className="mt-0.5 text-f14 text-grau">{de(km, 2)} km · {clockStr(secs)} – wird gespeichert und analysiert.</p>
+                <Press onClick={finish} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> Speichern & analysieren</>}</Press>
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Press onClick={() => setConfirm(false)} className="soft flex h-[44px] items-center justify-center rounded-full text-[14px] font-semibold">Weiter trainieren</Press>
-                  <Press onClick={() => { reset(); onClose(); }} className="flex h-[44px] items-center justify-center rounded-full text-[14px] font-semibold text-[#D70015]">Verwerfen</Press>
+                  <Press onClick={() => setConfirm(false)} className="soft flex h-[44px] items-center justify-center rounded-full text-f14 font-semibold">Weiter trainieren</Press>
+                  <Press onClick={() => { reset(); onClose(); }} className="flex h-[44px] items-center justify-center rounded-full text-f14 font-semibold text-rot">Verwerfen</Press>
                 </div>
               </motion.div>
             )}
@@ -4249,39 +2179,39 @@ function WorkoutSheet({ act, onClose }) {
         <div className="card rim rounded-[26px] p-4">
           <div className="flex items-end justify-between gap-3">
             <div className="leading-tight">
-              <span className="block text-[12px] text-[#686C72]">Anstrengung</span>
-              <span className="tnum text-[44px] font-semibold leading-none tracking-[-0.04em]">{de(r.effort)}<span className="text-[17px] font-medium text-[#686C72]"> / 10</span></span>
+              <span className="block text-f12 text-grau">Anstrengung</span>
+              <span className="tnum text-f40 font-semibold leading-none tracking-[-0.04em]">{de(r.effort)}<span className="text-f16 font-medium text-grau"> / 10</span></span>
             </div>
-            <span className="mb-1 rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ background: `${r.zone.tone}1F`, color: r.zone.tone }}>{r.zone.name}</span>
+            <span className="mb-1 rounded-full px-2.5 py-1 text-f12 font-semibold" style={{ background: `${r.zone.tone}1F`, color: r.zone.tone }}>{r.zone.name}</span>
           </div>
           <div className="mt-3 flex gap-[3px]" role="meter" aria-valuemin={1} aria-valuemax={10} aria-valuenow={r.effort} aria-label={`Anstrengung ${de(r.effort)} von 10`}>
             {Array.from({ length: 10 }, (_, i) => {
               const fill = clamp(r.effort - i, 0, 1);
-              return <span key={i} className="relative h-[8px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill * 100}%`, background: r.zone.tone }} /></span>;
+              return <span key={i} className="relative h-[8px] flex-1 overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill * 100}%`, background: r.zone.tone }} /></span>;
             })}
           </div>
-          <div className="mt-1 flex justify-between text-[10.5px] text-[#686C72]"><span>1 · locker</span><span>10 · maximal</span></div>
+          <div className="mt-1 flex justify-between text-f12 text-grau"><span>1 · locker</span><span>10 · maximal</span></div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {tiles.map((x) => (
             <div key={x.k} className="card rim rounded-[20px] px-3 py-2.5">
-              <span className="block truncate text-[11.5px] text-[#686C72]">{x.k}</span>
-              <span className="tnum block truncate text-[19px] font-semibold tracking-[-0.02em]">{x.v}{x.u && <span className="ml-0.5 text-[11px] font-medium text-[#686C72]">{x.u}</span>}</span>
+              <span className="block truncate text-f12 text-grau">{x.k}</span>
+              <span className="tnum block truncate text-f20 font-semibold tracking-[-0.02em]">{x.v}{x.u && <span className="ml-0.5 text-f12 font-medium text-grau">{x.u}</span>}</span>
             </div>
           ))}
         </div>
         {curve && <ScrubCurve curve={curve} bike={a.sport === 'bike'} />}
         {a.prLabel && num0(a.prWeight) > 0 && (
           <div className="card rim mt-3 flex items-center gap-3 rounded-[22px] p-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#161618] text-white"><Medal size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold">{a.prLabel} · {kgStr(a.prWeight)} × {Math.round(num0(a.prReps)) || 1}</span>
-              <span className="text-[12px] text-[#686C72]">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{num0((profile.body || {}).weight_kg) > 30 ? ` · ${de(e1rm(a.prWeight, a.prReps) / num0(profile.body.weight_kg), 2)}× KG` : ''}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
-            <span className="shrink-0 rounded-full bg-[rgba(24,26,29,.07)] px-2.5 py-1 text-[11.5px] font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-obsidian text-white"><Medal size={18} /></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-f14 font-semibold">{a.prLabel} · {kgStr(a.prWeight)} × {Math.round(num0(a.prReps)) || 1}</span>
+              <span className="text-f12 text-grau">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{num0((profile.body || {}).weight_kg) > 30 ? ` · ${de(e1rm(a.prWeight, a.prReps) / num0(profile.body.weight_kg), 2)}× KG` : ''}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
+            <span className="shrink-0 rounded-full bg-[rgba(22,22,24,.07)] px-2.5 py-1 text-f12 font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
           </div>
         )}
-        <div className="mt-3 rounded-[22px] bg-[#F3F1EC] p-4">
-          <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#686C72]"><Sparkles size={13} /> Coach</p>
-          <p className="mt-1.5 text-[14.5px] leading-[1.45] text-[#2B2E33]">{r.note}</p>
+        <div className="mt-3 rounded-[22px] bg-sand p-4">
+          <p className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau"><Sparkles size={13} /> Coach</p>
+          <p className="mt-1.5 text-f14 leading-[1.45] text-graphit">{r.note}</p>
         </div>
         {CLOUD && !done && (
           <div className="mt-4 flex items-center gap-3">
@@ -4289,16 +2219,16 @@ function WorkoutSheet({ act, onClose }) {
             {proof ? (
               <>
                 <img src={proof.url} alt="Proof-Vorschau" className="h-[56px] w-[56px] shrink-0 rounded-[16px] object-cover" />
-                <span className="min-w-0 flex-1 text-[13px] leading-snug text-[#5E6168]">Foto wird mit dem Puls geteilt · ohne Standort-Daten</span>
+                <span className="min-w-0 flex-1 text-f14 leading-snug text-grau">Foto wird mit dem Puls geteilt · ohne Standort-Daten</span>
                 <IconBtn label="Foto entfernen" size={34} tone="soft" onClick={() => setProof(null)}><X size={15} /></IconBtn>
               </>
             ) : (
-              <Press onClick={() => pick.current && pick.current.click()} className="soft flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Camera size={16} /> Foto als Proof anhängen</Press>
+              <Press onClick={() => pick.current && pick.current.click()} className="soft flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Camera size={16} /> Foto als Proof anhängen</Press>
             )}
           </div>
         )}
         {CLOUD && (
-          <Press onClick={share} disabled={busy || done} className={`mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold ${done ? 'soft text-[#5E7158]' : 'ink'}`}>
+          <Press onClick={share} disabled={busy || done} className={`mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold ${done ? 'soft text-salbei' : 'ink'}`}>
             {busy ? <Loader2 size={18} className="spin" /> : done ? <><CircleCheck size={18} /> Unter „Heute aktiv“ geteilt</> : <><Users size={17} /> Im Freunde-Puls teilen</>}
           </Press>
         )}
@@ -4307,7 +2237,7 @@ function WorkoutSheet({ act, onClose }) {
           title: r.km > 0 ? `${de(r.km, 2)} km` : hm(r.min), subtitle: r.zone.name,
           stats: [r.pace && a.sport !== 'bike' && r.pace < 1800 ? ['Pace', `${paceStr(r.pace)}`] : ['Tempo', `${de(r.kmh)} km/h`], ['Dauer', hm(r.min)], ['Anstrengung', `${de(r.effort)}/10`]],
           tr, username: profile.username,
-        }, notify)} className="soft mt-2 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Share size={16} /> Story-Card teilen</Press>
+        }, notify)} className="soft mt-2 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Share size={16} /> Story-Card teilen</Press>
       </div>
     </Sheet>
   );
@@ -4315,7 +2245,6 @@ function WorkoutSheet({ act, onClose }) {
 
 /* ── Duo-Flammen, Spontan-Status („Heute aktiv“) & Freunde-Puls ─────────────── */
 const PING_TTL = { plan: 12 * 3600000, workout: 48 * 3600000 };
-const agoStr = (ts, now = Date.now()) => { const m = Math.max(0, Math.round((now - ts) / 60000)); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : 'gestern'; };
 const isWeekend = (t = Date.now()) => { const d = new Date(t).getDay(); return d === 0 || d === 6; };
 function usePulse({ uid, active, notify, getFriends, onPeers }) {
   const [pings, setPings] = useState([]);
@@ -4390,7 +2319,7 @@ function StreakBadge({ id }) {
   const s = app && app.pulse ? app.pulse.streaks[id] : null;
   if (!s) return null;
   return (
-    <span data-flame="" className={`tnum inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[11px] font-semibold ${s.lit ? 'bg-[#FFF0E3] text-[#A4501C]' : 'bg-[#F1EEE7] text-[#686C72]'}`}
+    <span data-flame="" className={`tnum inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-[1px] text-f12 font-semibold ${s.lit ? 'bg-sand text-gold' : 'bg-sand text-grau'}`}
       role="img" aria-label={`Gemeinsame Flamme: ${s.weeks} ${s.weeks === 1 ? 'Woche' : 'Wochen'}${s.lit ? '' : ', diese Woche noch offen'}`}>🔥 {s.weeks} Wo.</span>
   );
 }
@@ -4422,13 +2351,13 @@ function PulseCard({ hideEmpty = false, onEmpty, startEdit = false, onDone }) {
   return (
     <motion.section initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.1 }} className="card rim mx-4 mt-4 rounded-[30px] p-[18px]">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[15px] font-semibold"><LiveDot size={6} still={!plans.length} /> Heute aktiv</span>
-        {!mine && <Press scale={0.95} onClick={() => setEdit((e) => !e)} aria-expanded={edit} className={`flex h-[32px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold ${edit ? 'soft' : 'ink'}`}>{edit ? <><X size={13} /> Abbrechen</> : <><Plus size={13} /> Status setzen</>}</Press>}
+        <span className="flex items-center gap-2 text-f16 font-semibold"><LiveDot size={6} still={!plans.length} /> Heute aktiv</span>
+        {!mine && <Press scale={0.95} onClick={() => setEdit((e) => !e)} aria-expanded={edit} className={`flex h-[32px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold ${edit ? 'soft' : 'ink'}`}>{edit ? <><X size={13} /> Abbrechen</> : <><Plus size={13} /> Status setzen</>}</Press>}
       </div>
       {mine && (
-        <div className="mt-3 flex items-center gap-2.5 rounded-[18px] bg-[#F3F1EC] px-3 py-2.5">
+        <div className="mt-3 flex items-center gap-2.5 rounded-[18px] bg-sand px-3 py-2.5">
           {React.createElement(sportOf(mine.sport).icon, { size: 16, className: 'shrink-0' })}
-          <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{mine.label}</span><span className="text-[11.5px] text-[#686C72]">Dein Status · noch {Math.max(1, Math.round((mine.exp - now) / 3600000))} Std. sichtbar</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-f14 font-semibold">{mine.label}</span><span className="text-f12 text-grau">Dein Status · noch {Math.max(1, Math.round((mine.exp - now) / 3600000))} Std. sichtbar</span></span>
           <IconBtn label="Status entfernen" onClick={() => pulse.clearPlan()} size={30} tone="soft"><X size={14} /></IconBtn>
         </div>
       )}
@@ -4440,7 +2369,7 @@ function PulseCard({ hideEmpty = false, onEmpty, startEdit = false, onDone }) {
             </div>
             <div className="mt-2 flex items-end gap-2">
               <div className="min-w-0 flex-1"><Field label="Eigener Status" value={txt} maxLength={80} placeholder="z. B. 18:30 · 7 km locker am Rhein" onChange={(e) => setTxt(e.target.value.slice(0, 80))} /></div>
-              <Press onClick={() => set({ sport: main, label: txt })} disabled={busy || !txt.trim()} className="ink mb-[2px] flex h-[48px] shrink-0 items-center justify-center rounded-full px-4 text-[14px] font-semibold">{busy ? <Loader2 size={16} className="spin" /> : 'Teilen'}</Press>
+              <Press onClick={() => set({ sport: main, label: txt })} disabled={busy || !txt.trim()} className="ink mb-[2px] flex h-[48px] shrink-0 items-center justify-center rounded-full px-4 text-f14 font-semibold">{busy ? <Loader2 size={16} className="spin" /> : 'Teilen'}</Press>
             </div>
           </motion.div>
         )}
@@ -4453,27 +2382,27 @@ function PulseCard({ hideEmpty = false, onEmpty, startEdit = false, onDone }) {
               <div key={x.id} className="flex items-center gap-2.5 border-t hair py-2.5 first:border-t-0">
                 <Avatar src={p.photos[0]} name={p.name} size={36} />
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="flex items-center gap-1.5 truncate text-[14px] font-semibold">{firstName(p.name) || p.name}<StreakBadge id={x.uid} /></span>
-                  <span className="block truncate text-[12.5px] text-[#5E6168]">{x.label}</span>
+                  <span className="flex items-center gap-1.5 truncate text-f14 font-semibold">{firstName(p.name) || p.name}<StreakBadge id={x.uid} /></span>
+                  <span className="block truncate text-f12 text-grau">{x.label}</span>
                 </span>
-                <Press scale={0.94} onClick={() => openChat(x.uid, { draft: `Bin dabei: ${x.label} 🙌` })} className="ink flex h-[32px] shrink-0 items-center rounded-full px-3 text-[12.5px] font-semibold">Bin dabei</Press>
+                <Press scale={0.94} onClick={() => openChat(x.uid, { draft: `Bin dabei: ${x.label} 🙌` })} className="ink flex h-[32px] shrink-0 items-center rounded-full px-3 text-f12 font-semibold">Bin dabei</Press>
               </div>
             );
           })}
         </div>
       )}
-      <div className="my-3.5 h-px bg-[rgba(24,26,29,.07)]" />
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold"><HeartPulse size={14} /> Heute aktiv</p>
+      <div className="my-3.5 h-px bg-[rgba(22,22,24,.07)]" />
+      <p className="flex items-center gap-1.5 text-f14 font-semibold"><HeartPulse size={14} /> Heute aktiv</p>
       {feed.length ? feed.map((x) => {
         const me = x.uid === uid; const p = me ? null : byId(x.uid); const on = x.kudos.includes(uid); const I = sportOf(x.sport).icon;
         return (
           <div key={x.id} data-pulse-row="" className="flex items-center gap-2.5 py-2">
             <Avatar src={me ? profile.photos[0] : p.photos[0]} name={me ? profile.name : p.name} size={36} />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="flex items-center gap-1.5 truncate text-[13.5px] font-semibold">{me ? 'Du' : firstName(p.name) || p.name}{!me && <StreakBadge id={x.uid} />}<I size={13} className="shrink-0 text-[#8E9298]" /><span className="text-[11.5px] font-normal text-[#686C72]">{agoStr(x.at, now)}</span></span>
-              <span className="tnum block truncate text-[12.5px] text-[#5E6168]">{x.label}</span>
+              <span className="flex items-center gap-1.5 truncate text-f14 font-semibold">{me ? 'Du' : firstName(p.name) || p.name}{!me && <StreakBadge id={x.uid} />}<I size={13} className="shrink-0 text-nebel" /><span className="text-f12 font-normal text-grau">{agoStr(x.at, now)}</span></span>
+              <span className="tnum block truncate text-f12 text-grau">{x.label}</span>
             </span>
-            {me ? <span className="tnum shrink-0 text-[12px] text-[#686C72]">{x.kudos.length ? `${x.kudos.length}× Respekt` : ''}</span>
+            {me ? <span className="tnum shrink-0 text-f12 text-grau">{x.kudos.length ? `${x.kudos.length}× Respekt` : ''}</span>
               : <KudosButton on={on} count={x.kudos.length} onFire={(celebrate, el) => {
                 pulse.kudos(x.id);
                 if (celebrate && el) { const row = el.closest('[data-pulse-row]'); const f = row && row.querySelector('[data-flame]'); if (f) { f.classList.remove('flame-pop'); void f.offsetWidth; f.classList.add('flame-pop'); } }
@@ -4482,8 +2411,8 @@ function PulseCard({ hideEmpty = false, onEmpty, startEdit = false, onDone }) {
         );
       }) : (
         <div className="mt-1.5 flex items-center justify-between gap-3">
-          <p className="text-[12.5px] leading-snug text-[#686C72]">{friendIds.length ? 'Abgeschlossene Trainings deiner Freund:innen erscheinen hier – gib Respekt mit einem Tap.' : 'Sobald Freund:innen trainieren, siehst du hier ihre Trainings und Pläne.'}</p>
-          {!friendIds.length && <Press onClick={() => openFriends()} className="soft flex h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold"><UserPlus size={14} /> Finden</Press>}
+          <p className="text-f12 leading-snug text-grau">{friendIds.length ? 'Abgeschlossene Trainings deiner Freund:innen erscheinen hier – gib Respekt mit einem Tap.' : 'Sobald Freund:innen trainieren, siehst du hier ihre Trainings und Pläne.'}</p>
+          {!friendIds.length && <Press onClick={() => openFriends()} className="soft flex h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3 text-f12 font-semibold"><UserPlus size={14} /> Finden</Press>}
         </div>
       )}
     </motion.section>
@@ -4536,12 +2465,12 @@ function RivalryCard({ className = '' }) {
     <div key={r.id} className="flex items-center gap-2.5">
       <Avatar src={r.photo} name={r.name} size={30} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-2 text-[13px]">
-          <span className="flex min-w-0 items-center gap-1 truncate font-semibold">{r.name}{lead && <Crown size={13} className="shrink-0 text-[#C98A2E]" aria-label="Führt" />}{r.id !== 'me' && <StreakBadge id={r.id} />}</span>
-          <span className="tnum shrink-0 font-semibold"><RollingNumber value={fmt(r)} />{sub(r) && <span className="ml-1 text-[11px] font-medium text-[#686C72]">{sub(r)}</span>}</span>
+        <div className="flex items-baseline justify-between gap-2 text-f14">
+          <span className="flex min-w-0 items-center gap-1 truncate font-semibold">{r.name}{lead && <Crown size={13} className="shrink-0 text-gold" aria-label="Führt" />}{r.id !== 'me' && <StreakBadge id={r.id} />}</span>
+          <span className="tnum shrink-0 font-semibold"><RollingNumber value={fmt(r)} />{sub(r) && <span className="ml-1 text-f12 font-medium text-grau">{sub(r)}</span>}</span>
         </div>
-        <div className="mt-1 h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]">
-          <motion.div className="h-full rounded-full" style={{ background: r.id === 'me' ? '#161618' : '#B9BCC1' }} initial={false} animate={{ width: `${clamp(val(r) / maxV, 0, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
+        <div className="mt-1 h-[8px] overflow-hidden rounded-full bg-[rgba(22,22,24,.07)]">
+          <motion.div className="h-full rounded-full" style={{ background: r.id === 'me' ? '#161618' : '#DFD9CD' }} initial={false} animate={{ width: `${clamp(val(r) / maxV, 0, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
         </div>
       </div>
     </div>
@@ -4550,40 +2479,40 @@ function RivalryCard({ className = '' }) {
     <GlassTiltCard className={`rounded-[30px] ${className}`}>
     <section className="card rim rounded-[30px] p-[18px]">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[15px] font-semibold"><Trophy size={15} /> Monats-Rivalität</span>
-        <span className="text-[12px] capitalize text-[#686C72]">{monthName}</span>
+        <span className="flex items-center gap-2 text-f16 font-semibold"><Trophy size={15} /> Monats-Rivalität</span>
+        <span className="text-f12 capitalize text-grau">{monthName}</span>
       </div>
       <Segmented small value={cat} onChange={setCat} label="Kategorie" options={RIVAL_CATS} className="mt-3" />
       {opp ? (
         <>
           <div className="mt-4 flex flex-col gap-3">{[me, opp].sort((a, b) => sorted.indexOf(a) - sorted.indexOf(b)).map((r) => bar(r, sorted[0].id === r.id && val(r) > 0))}</div>
-          {gap && <p className="mt-3 rounded-[14px] bg-[#F3F1EC] px-3 py-2 text-[12.5px] font-medium text-[#3D4148]">{gap}</p>}
+          {gap && <p className="mt-3 rounded-[14px] bg-sand px-3 py-2 text-f12 font-medium text-graphit">{gap}</p>}
           {sorted.length > 2 && (
             <div className="mt-3">
               {sorted.slice(0, 6).map((r, i) => (
-                <div key={r.id} className={`flex items-center gap-2.5 py-1.5 text-[13px] ${r.id === 'me' ? 'font-semibold' : ''}`}>
-                  <span className="tnum w-5 text-center text-[12px] text-[#686C72]">{i + 1}</span>
+                <div key={r.id} className={`flex items-center gap-2.5 py-1.5 text-f14 ${r.id === 'me' ? 'font-semibold' : ''}`}>
+                  <span className="tnum w-5 text-center text-f12 text-grau">{i + 1}</span>
                   <Avatar src={r.photo} name={r.name} size={24} />
                   <span className="flex min-w-0 flex-1 items-center gap-1 truncate">{r.name}{r.id !== 'me' && <StreakBadge id={r.id} />}</span>
                   <span className="tnum shrink-0"><RollingNumber value={fmt(r)} /></span>
                 </div>
               ))}
-              {rank >= 6 && <p className="tnum mt-1 text-[12px] text-[#686C72]">Du: Platz {rank + 1} · {fmt(me)}</p>}
+              {rank >= 6 && <p className="tnum mt-1 text-f12 text-grau">Du: Platz {rank + 1} · {fmt(me)}</p>}
             </div>
           )}
-          {open.length > 0 && <p className="mt-3 text-[12.5px] leading-snug text-[#8A5A1F]">🔥 Noch diese Woche aktiv werden, um eure Flamme mit {open.slice(0, 3).join(', ')} zu halten.</p>}
+          {open.length > 0 && <p className="mt-3 text-f12 leading-snug text-gold">🔥 Noch diese Woche aktiv werden, um eure Flamme mit {open.slice(0, 3).join(', ')} zu halten.</p>}
         </>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-3 gap-2">
             {[['Kilometer', `${de(me.m.km)}`], ['Schritte', Math.round(me.m.steps).toLocaleString('de-DE')], ['Bestpace', me.m.bestPace ? paceStr(me.m.bestPace) : '–']].map(([k, v]) => (
-              <div key={k} className="rounded-[18px] bg-[#F3F1EC] px-3 py-2.5"><span className="block text-[11.5px] text-[#686C72]">{k}</span><span className="tnum text-[18px] font-semibold">{v}</span></div>
+              <div key={k} className="rounded-[18px] bg-sand px-3 py-2.5"><span className="block text-f12 text-grau">{k}</span><span className="tnum text-f20 font-semibold">{v}</span></div>
             ))}
           </div>
-          <Press onClick={() => openFriends()} className="ink mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><AtSign size={16} /> Freund:in per @Name herausfordern</Press>
+          <Press onClick={() => openFriends()} className="ink mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><AtSign size={16} /> Freund:in per @Name herausfordern</Press>
         </>
       )}
-      <Press onClick={story} className="soft mt-3 flex h-[40px] w-full items-center justify-center gap-2 rounded-full text-[13.5px] font-semibold"><Share size={15} /> Story-Card teilen</Press>
+      <Press onClick={story} className="soft mt-3 flex h-[40px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Share size={15} /> Story-Card teilen</Press>
     </section>
     </GlassTiltCard>
   );
@@ -4673,24 +2602,24 @@ function ClubCard({ c, m, onOpen }) {
   const kind = c.source === 'auto' ? c.pace : c.cat === 'gym' ? S.short : CLUB_CATS[c.cat];
   return (
     <button type="button" onClick={onOpen} aria-label={`${c.name} öffnen`}
-      className="tap relative h-[196px] w-[272px] shrink-0 snap-start overflow-hidden rounded-[28px] bg-[#E6E2DA] text-left shadow-[0_14px_30px_-18px_rgba(24,26,29,.45)]">
+      className="tap relative h-[196px] w-[272px] shrink-0 snap-start overflow-hidden rounded-[28px] bg-linie text-left shadow-[0_14px_30px_-18px_rgba(22,22,24,.45)]">
       <Photo id={clubImg(c)} className="absolute inset-0" />
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(24,26,29,.3) 0%,rgba(24,26,29,0) 36%,rgba(24,26,29,.82) 100%)' }} />
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(22,22,24,.3) 0%,rgba(22,22,24,0) 36%,rgba(22,22,24,.82) 100%)' }} />
       <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-        <span className="glass-ph flex h-[26px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold">
+        <span className="glass-ph flex h-[26px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-f12 font-semibold">
           {c.cat === 'race' && c.date ? <><Trophy size={12} /> {raceIn(c.date)}</> : <><S.icon size={12} /> {kind}</>}
         </span>
-        <span className="glass-ph block h-[26px] max-w-[150px] truncate rounded-full px-2.5 text-[11.5px] font-semibold leading-[26px]">{c.price}</span>
+        <span className="glass-ph block h-[26px] max-w-[150px] truncate rounded-full px-2.5 text-f12 font-semibold leading-[26px]">{c.price}</span>
       </div>
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
         <div className="min-w-0 text-white">
-          <p className="line-clamp-2 text-[17px] font-semibold leading-[1.15]">{c.name}</p>
-          <p className="mt-0.5 truncate text-[12px] text-white/80">{where || 'In deiner Nähe'}</p>
-          {c.schedule && <p className="truncate text-[12px] text-white/65">{c.schedule}</p>}
-          {vip > 0 && <span className="tnum mt-1.5 inline-flex h-[22px] items-center gap-1 rounded-full bg-[#EADFC8] px-2 text-[11px] font-semibold text-[#4F3D1C]"><Hourglass size={11} /> VIP-Probezeit · {Math.ceil(vip / 3600000)} h</span>}
+          <p className="line-clamp-2 text-f16 font-semibold leading-[1.15]">{c.name}</p>
+          <p className="mt-0.5 truncate text-f12 text-white/80">{where || 'In deiner Nähe'}</p>
+          {c.schedule && <p className="truncate text-f12 text-white/65">{c.schedule}</p>}
+          {vip > 0 && <span className="tnum mt-1.5 inline-flex h-[22px] items-center gap-1 rounded-full bg-champagner px-2 text-f12 font-semibold text-gold"><Hourglass size={11} /> VIP-Probezeit · {Math.ceil(vip / 3600000)} h</span>}
         </div>
         {m ? (
-          <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold ${m.status === 'pending' ? 'glass-ph' : 'bg-white text-[#161618]'}`}>
+          <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold ${m.status === 'pending' ? 'glass-ph' : 'bg-white text-obsidian'}`}>
             {m.status === 'pending' ? <><Hourglass size={13} /> Angefragt</> : <><Check size={14} className="bold" /> Dabei</>}
           </span>
         ) : (c.priv || c.mode === 'request') ? (
@@ -4717,10 +2646,10 @@ function ClubHub({ sport = 'all' }) {
     <>
       <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
         <div className="min-w-0">
-          <h2 className="text-[21px] font-semibold tracking-[-0.022em]">Communities & Events</h2>
-          <p className="mt-0.5 truncate text-[13px] text-[#686C72]">Clubs, Races & Gyms nahe {profile.city || 'dir'}</p>
+          <h2 className="text-f20 font-semibold tracking-[-0.022em]">Communities & Events</h2>
+          <p className="mt-0.5 truncate text-f14 text-grau">Clubs, Races & Gyms nahe {profile.city || 'dir'}</p>
         </div>
-        <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[13.5px] font-semibold"><Plus size={15} /> Club</Press>
+        <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Club</Press>
       </div>
       <div className="noscroll flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-6 -mb-6">
         {list.map((c, i) => (i === 0
@@ -4728,9 +2657,9 @@ function ClubHub({ sport = 'all' }) {
           : <ClubCard key={c.id} c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} />))}
         {!list.length && (
           <div className="card flex h-[196px] w-full shrink-0 flex-col items-center justify-center gap-1.5 rounded-[28px] px-6 text-center">
-            <p className="text-[15px] font-semibold">Hier ist noch nichts</p>
-            <p className="text-[12.5px] leading-snug text-[#686C72]">Gründe deinen eigenen Club – offen, auf Anfrage oder privat per Einladungslink.</p>
-            <Press onClick={() => hub.setCreating(true)} className="ink mt-2 flex h-[38px] items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold"><Plus size={15} /> Club gründen</Press>
+            <p className="text-f16 font-semibold">Hier ist noch nichts</p>
+            <p className="text-f12 leading-snug text-grau">Gründe deinen eigenen Club – offen, auf Anfrage oder privat per Einladungslink.</p>
+            <Press onClick={() => hub.setCreating(true)} className="ink mt-2 flex h-[38px] items-center gap-1.5 rounded-full px-4 text-f14 font-semibold"><Plus size={15} /> Club gründen</Press>
           </div>
         )}
       </div>
@@ -4749,10 +2678,10 @@ async function shareClub(c, notify) {
 
 const ClubFact = ({ icon: I, label, value, sub, href }) => (
   <div className="card flex min-h-[96px] min-w-0 flex-col rounded-[20px] p-3.5">
-    <span className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]"><I size={13} /> {label}</span>
-    <span className="mt-1 line-clamp-3 break-words text-[14.5px] font-semibold leading-snug">{value}</span>
-    {sub && <span className="mt-0.5 text-[11.5px] leading-snug text-[#686C72]">{sub}</span>}
-    {href && <a href={href} target="_blank" rel="noopener noreferrer" className="mt-auto pt-1.5 text-[12.5px] font-semibold" style={{ color: C.blue }}>In Karten öffnen</a>}
+    <span className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.04em] text-grau"><I size={13} /> {label}</span>
+    <span className="mt-1 line-clamp-3 break-words text-f14 font-semibold leading-snug">{value}</span>
+    {sub && <span className="mt-0.5 text-f12 leading-snug text-grau">{sub}</span>}
+    {href && <a href={href} target="_blank" rel="noopener noreferrer" className="mt-auto pt-1.5 text-f12 font-semibold" style={{ color: C.blue }}>In Karten öffnen</a>}
   </div>
 );
 
@@ -4809,56 +2738,56 @@ function ClubSheet() {
   });
   const doLeave = act(async () => { await hub.leave(c); notify(isPending ? 'Anfrage zurückgezogen' : ext ? 'Ausgetragen' : 'Ausgetreten', Users); });
   const doDelete = act(async () => { if (!del) { setDel(true); return; } await hub.remove(c); notify('Club gelöscht', Trash2); });
-  const big = 'flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold';
+  const big = 'flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold';
   const state = (icon, text, tone) => <div className={`${big} ${tone}`} role="status">{icon}{text}</div>;
   let primary;
   if (owner) primary = <Press onClick={() => shareClub(c, notify)} disabled={!c.code} className={`ink ${big}`}><Share size={17} /> {c.priv ? 'Einladungslink teilen' : 'Club teilen'}</Press>;
-  else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-[#E9EFE5] text-[#4E6248]');
-  else if (isPending) primary = state(<Hourglass size={17} />, 'Anfrage gesendet · wartet auf Freigabe', 'soft !text-[15px]');
+  else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-sand text-salbei');
+  else if (isPending) primary = state(<Hourglass size={17} />, 'Anfrage gesendet · wartet auf Freigabe', 'soft !text-f16');
   else if (ext) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Ticket size={17} /> Teilnehmen & Anmelden</>}</Press>;
   else if (ask) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><UserPlus size={17} /> Beitritt anfragen</>}</Press>;
   else primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Users size={17} /> Beitreten</>}</Press>;
   const link = !ext && (c.ig || c.web) ? (
-    <a href={c.ig ? igUrl : c.web} target="_blank" rel="noopener noreferrer" className="soft flex h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 truncate rounded-full px-4 text-[14.5px] font-semibold">
+    <a href={c.ig ? igUrl : c.web} target="_blank" rel="noopener noreferrer" className="soft flex h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 truncate rounded-full px-4 text-f14 font-semibold">
       {c.ig ? <><AtSign size={15} /> {c.ig} auf Instagram ↗</> : 'Website öffnen ↗'}
     </a>
   ) : null;
-  const share = !owner && c.code ? <Press scale={0.94} onClick={() => shareClub(c, notify)} aria-label="Club teilen" className={`soft flex h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-[14.5px] font-semibold ${link ? '' : 'flex-1'}`}><Share size={16} /> Teilen</Press> : null;
+  const share = !owner && c.code ? <Press scale={0.94} onClick={() => shareClub(c, notify)} aria-label="Club teilen" className={`soft flex h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-f14 font-semibold ${link ? '' : 'flex-1'}`}><Share size={16} /> Teilen</Press> : null;
   const sub = [c.source === 'auto' ? c.pace : CLUB_CATS[c.cat], c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
   return (
     <Sheet open={open} onClose={() => hub.open(null)} title={c.name} subtitle={sub} bodyClass="pb-[190px]"
       footer={(
         <div className="flex flex-col gap-2 px-4 pt-2">
-          {gate && !owner && !isIn && <p className="flex items-center gap-2 rounded-[18px] bg-[#F1EEE7] px-3.5 py-2.5 text-[13px] text-[#3D4148]"><Lock size={14} className="shrink-0 text-[#5E6168]" /><span><span className="font-semibold">Türsteher</span> · {gateLabel(gate)}</span></p>}
-          {gate && vipLeft > 0 && <p className="tnum flex items-center gap-2 rounded-[18px] bg-[#EADFC8] px-3.5 py-2.5 text-[13px] text-[#4F3D1C]"><Hourglass size={14} className="shrink-0" /><span><span className="font-semibold">VIP-Probezeit · noch {Math.ceil(vipLeft / 3600000)} Std.</span> · Ziel: {gateLabel(gate)}</span></p>}
+          {gate && !owner && !isIn && <p className="flex items-center gap-2 rounded-[18px] bg-sand px-3.5 py-2.5 text-f14 text-graphit"><Lock size={14} className="shrink-0 text-grau" /><span><span className="font-semibold">Türsteher</span> · {gateLabel(gate)}</span></p>}
+          {gate && vipLeft > 0 && <p className="tnum flex items-center gap-2 rounded-[18px] bg-champagner px-3.5 py-2.5 text-f14 text-gold"><Hourglass size={14} className="shrink-0" /><span><span className="font-semibold">VIP-Probezeit · noch {Math.ceil(vipLeft / 3600000)} Std.</span> · Ziel: {gateLabel(gate)}</span></p>}
           {primary}
           {(link || share) && <div className="flex gap-2">{link}{share}</div>}
           {owner ? (
-            <button type="button" onClick={doDelete} className="tap h-[36px] text-[13.5px] font-semibold text-[#D70015]">{del ? 'Wirklich löschen? Nochmal tippen' : 'Club löschen'}</button>
+            <button type="button" onClick={doDelete} className="tap h-[36px] text-f14 font-semibold text-rot">{del ? 'Wirklich löschen? Nochmal tippen' : 'Club löschen'}</button>
           ) : (isIn || isPending) ? (
-            <button type="button" onClick={doLeave} disabled={busy} className="tap h-[36px] text-[13.5px] font-semibold text-[#6C7178]">{isPending ? 'Anfrage zurückziehen' : ext ? 'Austragen' : 'Austreten'}</button>
+            <button type="button" onClick={doLeave} disabled={busy} className="tap h-[36px] text-f14 font-semibold text-grau">{isPending ? 'Anfrage zurückziehen' : ext ? 'Austragen' : 'Austreten'}</button>
           ) : null}
         </div>
       )}>
       <div className="px-4 pb-4">
-        <div className="relative h-[168px] overflow-hidden rounded-[26px] bg-[#E6E2DA]">
+        <div className="relative h-[168px] overflow-hidden rounded-[26px] bg-linie">
           <Photo id={clubImg(c)} className="absolute inset-0" eager />
-          <span className="glass-ph absolute left-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold">
+          <span className="glass-ph absolute left-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold">
             {c.cat === 'race' && c.date ? <><Trophy size={13} /> {raceIn(c.date)}</> : <><S.icon size={13} /> {S.label}</>}
           </span>
-          {(c.priv || c.mode === 'request') && <span className="glass-ph absolute right-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold"><Lock size={12} /> {c.priv ? 'Privat' : 'Auf Anfrage'}</span>}
+          {(c.priv || c.mode === 'request') && <span className="glass-ph absolute right-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold"><Lock size={12} /> {c.priv ? 'Privat' : 'Auf Anfrage'}</span>}
         </div>
         <AnimatePresence initial={false}>
           {ext && (banner || isIn) && (
             <motion.div key="reg" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.26, ease: EASE }} role="status"
-              className="mt-4 rounded-[24px] bg-[#161618] p-4 text-white">
-              <p className="flex items-center gap-2 text-[15.5px] font-semibold"><CircleCheck size={18} /> {official ? 'Letzter Schritt: offizielle Anmeldung' : `Du bist in ${APP_NAME} eingetragen`}</p>
-              <p className="mt-1 text-[12.5px] leading-snug text-white/70">{official ? `In ${APP_NAME} sehen alle, dass du dabei bist. Deinen Start- bzw. Kursplatz sicherst du direkt beim Veranstalter.` : 'Buchung, Preise und Zeiten direkt vor Ort beim Anbieter.'}</p>
-              {official && <a href={official} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[48px] items-center justify-center rounded-full bg-white px-4 text-center text-[14.5px] font-semibold text-[#161618]">{officialLabel}</a>}
+              className="mt-4 rounded-[24px] bg-obsidian p-4 text-white">
+              <p className="flex items-center gap-2 text-f16 font-semibold"><CircleCheck size={18} /> {official ? 'Letzter Schritt: offizielle Anmeldung' : `Du bist in ${APP_NAME} eingetragen`}</p>
+              <p className="mt-1 text-f12 leading-snug text-white/70">{official ? `In ${APP_NAME} sehen alle, dass du dabei bist. Deinen Start- bzw. Kursplatz sicherst du direkt beim Veranstalter.` : 'Buchung, Preise und Zeiten direkt vor Ort beim Anbieter.'}</p>
+              {official && <a href={official} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-[48px] items-center justify-center rounded-full bg-white px-4 text-center text-f14 font-semibold text-obsidian">{officialLabel}</a>}
             </motion.div>
           )}
         </AnimatePresence>
-        {c.desc && <p className="mt-4 px-1 text-[14.5px] leading-relaxed text-[#3D4148]">{c.desc}</p>}
+        {c.desc && <p className="mt-4 px-1 text-f14 leading-relaxed text-graphit">{c.desc}</p>}
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <ClubFact icon={CalendarDays} label="Termin" value={c.schedule || '–'} sub={c.date ? raceIn(c.date) : ''} />
           <ClubFact icon={Route} label={c.cat === 'gym' ? 'Programm' : 'Distanz / Pace'} value={c.pace || 'Alle Level'} />
@@ -4869,28 +2798,28 @@ function ClubSheet() {
         <div className="mt-5 flex items-center gap-3 px-1">
           {accepted.length > 0 && (
             <div className="flex shrink-0 -space-x-2">
-              {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-[#FBF9F4]" />; })}
+              {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-papier" />; })}
             </div>
           )}
-          <p className="text-[13.5px] leading-snug text-[#6C7178]">{accepted.length ? `${int(accepted.length)} aus ${APP_NAME} ${ext ? 'sind dabei' : 'im Club'}` : `Noch niemand aus ${APP_NAME} dabei – sei die erste Person.`}</p>
+          <p className="text-f14 leading-snug text-grau">{accepted.length ? `${int(accepted.length)} aus ${APP_NAME} ${ext ? 'sind dabei' : 'im Club'}` : `Noch niemand aus ${APP_NAME} dabei – sei die erste Person.`}</p>
         </div>
         {owner && (
           <div className="mt-6">
-            <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">Offene Anfragen ({pending.length})</p>
+            <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Offene Anfragen ({pending.length})</p>
             {pending.length ? pending.map((x) => {
               const p = who(x.user);
               return (
                 <div key={x.user} className="card mb-2 flex items-center gap-3 rounded-[20px] p-3">
                   <Avatar src={(p.photos || [])[0]} name={p.name || '?'} size={40} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold">{p.name || `${APP_NAME}-Mitglied`}</p>
-                    {p.username && <p className="truncate text-[12.5px] text-[#686C72]">@{p.username}</p>}
+                    <p className="truncate text-f16 font-semibold">{p.name || `${APP_NAME}-Mitglied`}</p>
+                    {p.username && <p className="truncate text-f12 text-grau">@{p.username}</p>}
                   </div>
-                  <Press scale={0.94} onClick={act(async () => { await hub.reject(c, x.user); notify('Anfrage abgelehnt', X); })} className="soft flex h-[34px] shrink-0 items-center rounded-full px-3 text-[13px] font-semibold">Ablehnen</Press>
-                  <Press scale={0.94} onClick={act(async () => { await hub.accept(c, x.user); fx.sync(); notify(`${p.name || 'Neues Mitglied'} ist jetzt dabei`, UserCheck); })} className="ink flex h-[34px] shrink-0 items-center rounded-full px-3 text-[13px] font-semibold">Annehmen</Press>
+                  <Press scale={0.94} onClick={act(async () => { await hub.reject(c, x.user); notify('Anfrage abgelehnt', X); })} className="soft flex h-[34px] shrink-0 items-center rounded-full px-3 text-f14 font-semibold">Ablehnen</Press>
+                  <Press scale={0.94} onClick={act(async () => { await hub.accept(c, x.user); fx.sync(); notify(`${p.name || 'Neues Mitglied'} ist jetzt dabei`, UserCheck); })} className="ink flex h-[34px] shrink-0 items-center rounded-full px-3 text-f14 font-semibold">Annehmen</Press>
                 </div>
               );
-            }) : <p className="px-1 text-[13px] text-[#686C72]">Keine offenen Anfragen.</p>}
+            }) : <p className="px-1 text-f14 text-grau">Keine offenen Anfragen.</p>}
           </div>
         )}
       </div>
@@ -4900,8 +2829,8 @@ function ClubSheet() {
 
 const CLUB_KINDS = [{ id: 'run_club', label: 'Run Club' }, { id: 'race', label: 'Race / Event' }, { id: 'gym', label: 'Gym / Kurs' }, { id: 'community', label: 'Community' }];
 const ClubSwitch = ({ title, sub, on, onChange, disabled = false }) => (
-  <div className="flex items-center justify-between gap-3 border-b border-[rgba(24,26,29,.06)] px-4 py-3 last:border-b-0">
-    <span className="min-w-0"><span className="block text-[15px] font-semibold">{title}</span><span className="block text-[12.5px] leading-snug text-[#686C72]">{sub}</span></span>
+  <div className="flex items-center justify-between gap-3 border-b border-[rgba(22,22,24,.06)] px-4 py-3 last:border-b-0">
+    <span className="min-w-0"><span className="block text-f16 font-semibold">{title}</span><span className="block text-f12 leading-snug text-grau">{sub}</span></span>
     <Switch on={on} onChange={onChange} label={title} disabled={disabled} />
   </div>
 );
@@ -4917,7 +2846,7 @@ function CreateClubSheet() {
   const fail = (k, t) => { setErr({ k, t }); setShake((n) => n + 1); };
   const e = (k) => (err && err.k === k ? err.t : null);
   const sh = (k) => (err && err.k === k ? shake : 0);
-  const label = 'mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]';
+  const label = 'mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau';
   const submit = async () => {
     if (busy) return;
     const name = f.name.trim().replace(/\s+/g, ' '); const ig = f.ig.trim().replace(/^@/, '');
@@ -4944,7 +2873,7 @@ function CreateClubSheet() {
   };
   return (
     <Sheet open={hub.creating} onClose={() => hub.setCreating(false)} title="Club gründen" subtitle="Offen, auf Anfrage oder privat per Link" bodyClass="pb-[120px]"
-      footer={<div className="px-4 pt-2"><Press onClick={submit} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Club erstellen</>}</Press></div>}>
+      footer={<div className="px-4 pt-2"><Press onClick={submit} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Club erstellen</>}</Press></div>}>
       <div className="flex flex-col gap-4 px-4 pb-4">
         <div>
           <p className={label}>Kategorie</p>
@@ -4974,14 +2903,14 @@ function CreateClubSheet() {
         </div>
         <div className="card rounded-[22px] p-4">
           <div className="flex items-center justify-between gap-3">
-            <span className="min-w-0"><span className="block text-[15px] font-semibold">Türsteher aktivieren</span><span className="block text-[12.5px] leading-snug text-[#686C72]">Eintrittsbedingung · geprüft mit echten Trainingsdaten</span></span>
+            <span className="min-w-0"><span className="block text-f16 font-semibold">Türsteher aktivieren</span><span className="block text-f12 leading-snug text-grau">Eintrittsbedingung · geprüft mit echten Trainingsdaten</span></span>
             <Switch on={!!f.gate} onChange={(v) => set({ gate: v ? { type: 'km', value: 20 } : null })} label="Türsteher aktivieren" />
           </div>
           {f.gate && (
             <>
               <Segmented className="mt-3" value={f.gate.type} onChange={(t) => set({ gate: { type: t, value: GATE_PRESETS[t][1] } })} label="Eintrittsbedingung" options={GATE_TYPES} />
               <div className="mt-2 flex flex-wrap gap-1.5">{GATE_PRESETS[f.gate.type].map((v) => <Chip key={v} small active={f.gate.value === v} onClick={() => set({ gate: { ...f.gate, value: v } })}>{gatePreset({ type: f.gate.type, value: v })}</Chip>)}</div>
-              <Press onClick={() => Scenes.play({ type: 'gate', club: f.name.trim() || 'Dein Club', ...gateCheck(f.gate, tr, profile) })} className="soft mt-3 flex h-[42px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-semibold"><Lock size={15} /> Türsteher an mir testen</Press>
+              <Press onClick={() => Scenes.play({ type: 'gate', club: f.name.trim() || 'Dein Club', ...gateCheck(f.gate, tr, profile) })} className="soft mt-3 flex h-[42px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Lock size={15} /> Türsteher an mir testen</Press>
             </>
           )}
         </div>
@@ -4999,8 +2928,8 @@ function PeopleCard() {
       <SectionTitle>In deiner Nähe</SectionTitle>
       <div className="card rim mx-4 rounded-[28px] py-4">
         <div className="px-4">
-          <p className="text-[15px] font-semibold">Neue Leute</p>
-          <p className="text-[12px] text-[#686C72]">Echte {APP_NAME}-Mitglieder{profile.city ? ` · ${profile.city}` : ''}</p>
+          <p className="text-f16 font-semibold">Neue Leute</p>
+          <p className="text-f12 text-grau">Echte {APP_NAME}-Mitglieder{profile.city ? ` · ${profile.city}` : ''}</p>
         </div>
         <div className="noscroll mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4">
           {list.map((p) => {
@@ -5008,14 +2937,14 @@ function PeopleCard() {
             return (
               <div key={p.id} className="flex w-[64px] shrink-0 snap-start flex-col items-center">
                 <div className="relative">
-                  <span className="block rounded-full bg-[rgba(24,26,29,.08)] p-[2px]"><Avatar src={(p.photos || [])[0]} name={p.name} size={56} ring /></span>
+                  <span className="block rounded-full bg-[rgba(22,22,24,.08)] p-[2px]"><Avatar src={(p.photos || [])[0]} name={p.name} size={56} ring /></span>
                   <Press scale={0.85} onClick={() => requestFriend(p)} aria-label={`${p.name} als Freund:in hinzufügen`}
-                    className="absolute -bottom-1 -right-1 flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 border-white bg-[#161618] text-white">
+                    className="absolute -bottom-1 -right-1 flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 border-white bg-obsidian text-white">
                     <Plus size={12} className="bold" />
                   </Press>
                 </div>
-                <p className="mt-2 max-w-full truncate text-[12.5px] font-semibold">{firstName(p.name) || p.name}{p.age ? `, ${p.age}` : ''}</p>
-                <p className="flex items-center gap-1 text-[11px] text-[#686C72]"><S.icon size={10} /> {S.short}</p>
+                <p className="mt-2 max-w-full truncate text-f12 font-semibold">{firstName(p.name) || p.name}{p.age ? `, ${p.age}` : ''}</p>
+                <p className="flex items-center gap-1 text-f12 text-grau"><S.icon size={10} /> {S.short}</p>
               </div>
             );
           })}
@@ -5034,14 +2963,14 @@ function ChallengeCard({ onOpen }) {
   return (
     <Press scale={0.985} onClick={onOpen} className="card rim mx-4 mt-3 block w-[calc(100%-32px)] rounded-[28px] p-4 text-left">
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2 text-[15px] font-semibold"><Trophy size={17} /> Rhythm Week</span>
-        <span className="text-[12px] text-[#686C72]">noch {daysLeft} {daysLeft === 1 ? 'Tag' : 'Tage'}</span>
+        <span className="flex items-center gap-2 text-f16 font-semibold"><Trophy size={17} /> Rhythm Week</span>
+        <span className="text-f12 text-grau">noch {daysLeft} {daysLeft === 1 ? 'Tag' : 'Tage'}</span>
       </div>
-      <p className="mt-1 text-[13px] text-[#6C7178]">Schaffe dein Wochenziel – {goalStr(g)}.</p>
-      <div className="mt-3 h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]">
-        <motion.span className="block h-full origin-left rounded-full bg-[#161618]" initial={{ scaleX: 0 }} animate={{ scaleX: p }} transition={{ duration: 1.2, ease: EASE, delay: 0.3 }} />
+      <p className="mt-1 text-f14 text-grau">Schaffe dein Wochenziel – {goalStr(g)}.</p>
+      <div className="mt-3 h-[8px] overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]">
+        <motion.span className="block h-full origin-left rounded-full bg-obsidian" initial={{ scaleX: 0 }} animate={{ scaleX: p }} transition={{ duration: 1.2, ease: EASE, delay: 0.3 }} />
       </div>
-      <p className="tnum mt-2 text-[12.5px] font-medium">{g.type === 'km' ? `${de(val)} von ${g.value} km` : `${val} von ${g.value} Sessions`} · {Math.round(p * 100)} %</p>
+      <p className="tnum mt-2 text-f12 font-medium">{g.type === 'km' ? `${de(val)} von ${g.value} km` : `${val} von ${g.value} Sessions`} · {Math.round(p * 100)} %</p>
     </Press>
   );
 }
@@ -5057,19 +2986,19 @@ function ChallengeSheet({ open, onClose }) {
     <Sheet open={open} onClose={onClose} title="Rhythm Week" subtitle={`Wochenziel: ${goalStr(g)}`} size="auto">
       <div className="px-4">
         {rows.map((r, i) => (
-          <div key={r.id} className={`flex items-center gap-3 rounded-[18px] px-3 py-2.5 ${r.me ? 'bg-white shadow-[0_6px_18px_-10px_rgba(24,26,29,.3)]' : ''}`}>
-            <span className="tnum w-5 text-[14px] font-semibold text-[#686C72]">{i + 1}</span>
+          <div key={r.id} className={`flex items-center gap-3 rounded-[18px] px-3 py-2.5 ${r.me ? 'bg-white shadow-[0_6px_18px_-10px_rgba(22,22,24,.3)]' : ''}`}>
+            <span className="tnum w-5 text-f14 font-semibold text-grau">{i + 1}</span>
             <Avatar src={r.src} name={r.name} size={38} />
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">{r.name}{r.me && ' (du)'}{!r.me && <StreakBadge id={r.id} />}</p>
-              <div className="mt-1.5 h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]">
-                <motion.span className="block h-full origin-left rounded-full" style={{ background: r.me ? C.ink : '#9DB094' }} initial={{ scaleX: 0 }} animate={{ scaleX: clamp(r.km / goal, 0, 1) }} transition={{ duration: 0.9, ease: EASE, delay: 0.1 + i * 0.06 }} />
+              <p className="flex items-center gap-1.5 truncate text-f14 font-semibold">{r.name}{r.me && ' (du)'}{!r.me && <StreakBadge id={r.id} />}</p>
+              <div className="mt-1.5 h-[6px] overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]">
+                <motion.span className="block h-full origin-left rounded-full" style={{ background: r.me ? C.ink : '#5E7158' }} initial={{ scaleX: 0 }} animate={{ scaleX: clamp(r.km / goal, 0, 1) }} transition={{ duration: 0.9, ease: EASE, delay: 0.1 + i * 0.06 }} />
               </div>
             </div>
-            <span className="tnum w-16 text-right text-[13.5px] font-semibold">{de(r.km)} km</span>
+            <span className="tnum w-16 text-right text-f14 font-semibold">{de(r.km)} km</span>
           </div>
         ))}
-        <p className="mt-4 px-2 text-[12.5px] leading-snug text-[#686C72]">{rows.length > 1 ? `Echte Wochen-Kilometer deiner Freund:innen aus ${APP_NAME} – gemessen an deinem Wochenziel.` : 'Füge Freund:innen per @Name hinzu, um sie in deiner Rhythm Week zu sehen.'}</p>
+        <p className="mt-4 px-2 text-f12 leading-snug text-grau">{rows.length > 1 ? `Echte Wochen-Kilometer deiner Freund:innen aus ${APP_NAME} – gemessen an deinem Wochenziel.` : 'Füge Freund:innen per @Name hinzu, um sie in deiner Rhythm Week zu sehen.'}</p>
       </div>
     </Sheet>
   );
@@ -5089,13 +3018,13 @@ function BrandSplash() {
         <motion.div key="splash" role="presentation" onClick={() => setOn(false)} className="pointer-events-auto absolute inset-0 z-[140] flex items-center justify-center overflow-hidden"
           style={{ background: '#FBF9F4' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.38, ease: SPRING_EASE } }}>
           <motion.span aria-hidden className="absolute h-[340px] w-[340px] rounded-full"
-            style={{ background: 'radial-gradient(circle, rgba(211,220,203,.55) 0%, rgba(234,223,200,.35) 42%, rgba(251,249,244,0) 70%)', willChange: 'transform, opacity' }}
+            style={{ background: 'radial-gradient(circle, rgba(223,217,205,.55) 0%, rgba(234,223,200,.35) 42%, rgba(251,249,244,0) 70%)', willChange: 'transform, opacity' }}
             initial={{ scale: reduce ? 1 : 0.9, opacity: 0 }} animate={reduce ? { opacity: 0.8 } : { scale: [0.9, 1.04, 1], opacity: [0, 0.9, 0.75] }} transition={{ duration: 0.8, ease: SPRING_EASE }} />
           <div className="relative flex flex-col items-center">
             <motion.div initial={{ opacity: 0, y: reduce ? 0 : 10, scale: reduce ? 1 : 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: reduce ? 0.2 : 0.6, ease: SPRING_EASE }}>
               <Wordmark height={40} />
             </motion.div>
-            <motion.p className="serif mt-4 max-w-[260px] text-center text-[18px] leading-snug text-[#3D4148]" initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }}
+            <motion.p className="serif mt-4 max-w-[260px] text-center text-f20 leading-snug text-graphit" initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }}
               transition={{ delay: reduce ? 0.05 : 0.16, duration: reduce ? 0.2 : 0.55, ease: SPRING_EASE }}>
               {(BRAND.TAGLINE_LINES || [BRAND.TAGLINE]).map((l) => <span key={l} className="block">{l}</span>)}
             </motion.p>
@@ -5116,9 +3045,9 @@ function QuietCard({ rows }) {
         const I = r.icon;
         return (
           <div key={r.k} className="flex items-center gap-3 border-t hair py-2.5 first:border-t-0">
-            <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#5E7158]"><I size={15} /></span>
-            <span className="min-w-0 flex-1 text-[13.5px] leading-snug text-[#5E6168]">{r.t}</span>
-            <Press onClick={r.on} className="soft flex h-[32px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold"><Plus size={13} /> {r.b}</Press>
+            <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-sand text-salbei"><I size={15} /></span>
+            <span className="min-w-0 flex-1 text-f14 leading-snug text-grau">{r.t}</span>
+            <Press onClick={r.on} className="soft flex h-[32px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold"><Plus size={13} /> {r.b}</Press>
           </div>
         );
       })}
@@ -5155,8 +3084,8 @@ function HomeHero({ fresh }) {
       <span className="lg5-tint" aria-hidden /><span className="lg5-sheen" aria-hidden />
       {IS_NATIVE && (
         <div className="relative -mt-0.5 mb-2 flex justify-end">
-          {connected ? <span className="flex items-center gap-1.5 text-[11.5px] text-[#686C72]"><LiveDot size={6} /> Apple Health{steps ? ` · ${steps} Schritte` : ''}</span>
-            : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#686C72]"><span className="h-[6px] w-[6px] rounded-full bg-[#B9BCC1]" /> Health verbinden</button>}
+          {connected ? <span className="flex items-center gap-1.5 text-f12 text-grau"><LiveDot size={6} /> Apple Health{steps ? ` · ${steps} Schritte` : ''}</span>
+            : <button type="button" onClick={openWatch} className="flex items-center gap-1.5 text-f12 font-medium text-grau"><span className="h-[6px] w-[6px] rounded-full bg-linie" /> Health verbinden</button>}
         </div>
       )}
       <div className="avh-grid relative">
@@ -5168,8 +3097,8 @@ function HomeHero({ fresh }) {
             <div key={r.key} className="flex items-center gap-2.5" data-stat={tips[r.key]}>
               <span className="h-[26px] w-[4px] shrink-0 rounded-full" style={{ background: `linear-gradient(${RING_COLORS[i][0]},${RING_COLORS[i][1]})` }} />
               <div className="min-w-0 leading-tight">
-                <span className="block text-[11.5px] font-medium text-[#686C72]">{r.label}</span>
-                <span className="tnum whitespace-nowrap text-[17px] font-semibold tracking-[-0.01em]">{r.val}<span className="text-[12.5px] font-medium text-[#686C72]">{r.key === 'pace' ? ` ${r.goal}` : ` / ${r.goal}`}</span></span>
+                <span className="block text-f12 font-medium text-grau">{r.label}</span>
+                <span className="tnum whitespace-nowrap text-f16 font-semibold tracking-[-0.01em]">{r.val}<span className="text-f12 font-medium text-grau">{r.key === 'pace' ? ` ${r.goal}` : ` / ${r.goal}`}</span></span>
               </div>
             </div>
           ))}
@@ -5177,7 +3106,7 @@ function HomeHero({ fresh }) {
         </div>
       </div>
       <DayPulseCard compact bar className="relative mt-4" />
-      <Press onClick={(e) => warp(e && e.currentTarget, openLive)} className="ink avh-cta relative mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15.5px] font-semibold text-white"><Play size={16} className="fill-current" /> {fresh ? 'Ersten 1-km-Lauf starten' : 'Training starten'}</Press>
+      <Press onClick={(e) => warp(e && e.currentTarget, openLive)} className="ink avh-cta relative mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold text-white"><Play size={16} className="fill-current" /> {fresh ? 'Ersten 1-km-Lauf starten' : 'Training starten'}</Press>
     </motion.section>
     </div>
   );
@@ -5197,7 +3126,7 @@ function PactOrbitBox({ className = '' }) {
       mine: num0(a[p.type]), theirs: num0(b[p.type]), sesMine: num0(a.sessions), sesTheirs: num0(b.sessions) };
   }, [p, prog, uid]);
   return (
-    <div className={`relative h-[230px] overflow-hidden rounded-[26px] bg-[#0D0E10] ${className}`}>
+    <div className={`relative h-[230px] overflow-hidden rounded-[26px] bg-obsidian ${className}`}>
       <PactOrbit5D data={data} />
     </div>
   );
@@ -5250,14 +3179,14 @@ function IndexTwin({ onStart }) {
     };
     const nextLine = !NT ? 'Höchster Rang erreicht.' : nextKm && nextKm <= 15 ? `Noch ${de(nextKm)} km mit GPS bis Rang ${capName(NT.name)}` : nextKm ? `Für ${capName(NT.name)} zählt jetzt Regelmäßigkeit – mehr aktive Tage & Wochen` : idx.gateHint ? `${capName(NT.name)}: ${idx.gateHint.replace(/^[A-Z]+:\s*/, '')}` : `Für ${capName(NT.name)} zählen jetzt aktive Tage & Wochen`;
     return {
-      score: idx.score, tierId: T.id, tierName: capName(T.name), tierAccent: T.dark ? '#121314' : T.accent, nextTierName: NT ? capName(NT.name) : '', nextKm: nextKm && nextKm <= 15 ? nextKm : null, gateHint: idx.gateHint, nextLine,
+      score: idx.score, tierId: T.id, tierName: capName(T.name), tierAccent: T.dark ? '#161618' : T.accent, nextTierName: NT ? capName(NT.name) : '', nextKm: nextKm && nextKm <= 15 ? nextKm : null, gateHint: idx.gateHint, nextLine,
       pillars: idx.pillars, verifiedRatio: idx.verifiedRatio, gps30: idx.verified30, km30: idx.km30, activeWeeks12: idx.activeWeeks12, bestPace: idx.bestPace,
       weekKm: tr ? tr.weekKm : 0, avgPace: avg, streak, restDays7, graph,
     };
   }, [acts, uid, pacts, idx, T, NT, nextKm, tr, avg, terr]);
   return (
-    <div className="relative mb-3 h-[min(420px,56vh)] overflow-hidden rounded-[28px] bg-[#0D0E10]">
-      <AthleticTwin5D data={twin} portal={layer} mark={<Wordmark height={14} color="#F4F2EC" />} claim={BRAND.TAGLINE} onStartRun={onStart} />
+    <div className="relative mb-3 h-[min(420px,56vh)] overflow-hidden rounded-[28px] bg-obsidian">
+      <AthleticTwin5D data={twin} portal={layer} mark={<Wordmark height={14} color="#F1EEE7" />} claim={BRAND.TAGLINE} onStartRun={onStart} />
     </div>
   );
 }
@@ -5276,23 +3205,23 @@ function HomeBento() {
   return (
     <>
       <div className="mx-4 mt-3 grid grid-cols-2 gap-3">
-        <LiquidGlass5D as="button" type="button" onClick={() => setSheet('index')} className={tile} aria-label={`Athleten-Index ${idx.score}, Rang ${T.name}`}>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Athleten-Index</span>
+        <button type="button" onClick={() => setSheet('index')} className={tile} aria-label={`Athleten-Index ${idx.score}, Rang ${T.name}`}>
+          <span className="text-f12 font-semibold uppercase tracking-[0.12em] text-grau">Athleten-Index</span>
           <MiniConstellation score={idx.score} className="pointer-events-none absolute right-[14px] top-[34px]" />
-          <span className="tnum mt-auto text-[26px] font-bold leading-none tracking-[-0.03em]">{pad2(idx.score)}<span className="ml-1.5 text-[14px] font-semibold tracking-normal text-[#5E6168]">· {T.name.charAt(0)}{T.name.slice(1).toLowerCase()}</span></span>
-          <span className="mt-3 block h-[6px] overflow-hidden rounded-full bg-[#ECE9E2]">
-            <motion.span className="block h-full origin-left rounded-full bg-[#8FA486]" initial={{ scaleX: 0 }} animate={{ scaleX: clamp(idx.score / 100, 0.02, 1) }} transition={{ duration: reduce ? 0 : 0.9, ease: EASE, delay: reduce ? 0 : 0.35 }} />
+          <span className="tnum mt-auto text-f28 font-bold leading-none tracking-[-0.03em]">{pad2(idx.score)}<span className="ml-1.5 text-f14 font-semibold tracking-normal text-grau">· {T.name.charAt(0)}{T.name.slice(1).toLowerCase()}</span></span>
+          <span className="mt-3 block h-[6px] overflow-hidden rounded-full bg-sand">
+            <motion.span className="block h-full origin-left rounded-full bg-salbei" initial={{ scaleX: 0 }} animate={{ scaleX: clamp(idx.score / 100, 0.02, 1) }} transition={{ duration: reduce ? 0 : 0.9, ease: EASE, delay: reduce ? 0 : 0.35 }} />
           </span>
-        </LiquidGlass5D>
-        <LiquidGlass5D as="button" type="button" onClick={() => setSheet(act ? 'pacts' : 'new')} className={tile} aria-label={act ? `Aktiver Pact gegen ${oname}` : 'Pact starten'}>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">{act ? (act.status === 'pending' ? 'Pact wartet' : 'Aktiver Pact') : 'Pact'}</span>
+        </button>
+        <button type="button" onClick={() => setSheet(act ? 'pacts' : 'new')} className={tile} aria-label={act ? `Aktiver Pact gegen ${oname}` : 'Pact starten'}>
+          <span className="text-f12 font-semibold uppercase tracking-[0.12em] text-grau">{act ? (act.status === 'pending' ? 'Pact wartet' : 'Aktiver Pact') : 'Pact'}</span>
           <MiniPactRings active={!!act && act.status === 'active'} className="pointer-events-none absolute right-[14px] top-[34px]" />
           {act ? (
-            <span className="mt-auto"><span className="block truncate text-[17px] font-bold tracking-[-0.02em]">Du vs. {oname}</span><span className="mt-1 block truncate text-[12.5px] text-[#5E6168]">{stake || act.title}</span></span>
+            <span className="mt-auto"><span className="block truncate text-f16 font-bold tracking-[-0.02em]">Du vs. {oname}</span><span className="mt-1 block truncate text-f12 text-grau">{stake || act.title}</span></span>
           ) : (
-            <span className="mt-auto"><span className="flex items-center gap-1 text-[17px] font-bold tracking-[-0.02em]"><Plus size={17} /> Pact starten</span><span className="mt-1 block text-[12.5px] text-[#5E6168]">Verlierer zahlt Matcha</span></span>
+            <span className="mt-auto"><span className="flex items-center gap-1 text-f16 font-bold tracking-[-0.02em]"><Plus size={17} /> Pact starten</span><span className="mt-1 block text-f12 text-grau">Verlierer zahlt Matcha</span></span>
           )}
-        </LiquidGlass5D>
+        </button>
       </div>
       <Sheet open={sheet === 'index'} onClose={() => setSheet(null)} title="Athleten-Index" subtitle="Rang aus echten Trainings" size="auto">
         <div className="px-4 pb-4"><IndexTwin onStart={() => { setSheet(null); setTimeout(openLive, reduce ? 0 : 380); }} /><AthleteIndexCard watch /></div>
@@ -5310,16 +3239,15 @@ function MatchTeaser({ onOpen, count = 0 }) {
   const { profile } = useApp();
   const live = num0(count) > 0; const city = (profile.city || '').trim();
   return (
-    <section data-noswipe="" className="relative mt-4 h-[460px] overflow-hidden rounded-[32px] bg-[#E6E2DA]" aria-label="Matches freischalten">
+    <section data-noswipe="" className="relative mt-4 h-[460px] overflow-hidden rounded-[32px] bg-linie" aria-label="Matches freischalten">
       <div className="absolute -inset-5" style={{ filter: 'blur(8px) saturate(1.08)', transform: 'translateZ(0)' }}><Photo id={typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`} eager pos="50% 40%" className="absolute inset-0" /></div>
-      <FlutedGlass3D src={ph(typeof window !== 'undefined' && window.CADENCE_LOCAL_IMAGES ? P.sunsetRun : `https://images.unsplash.com/photo-${P.sunsetRun}?auto=format&fit=crop&w=1400&q=82`)} pos="50% 40%" />
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(251,249,244,.05) 25%, rgba(24,26,29,.35) 100%)' }} />
-      <div className="absolute inset-x-4 bottom-4 rounded-[26px] border border-white/60 p-5" style={{ background: 'rgba(251,249,244,.74)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' }}>
-        {live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D3DCCB] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#3F5239]"><LiveDot size={6} /> {city || 'In deiner Nähe'} · Aktiv</span>
-          : <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#4F3D1C]"><Leaf size={11} aria-hidden /> {city ? `${city} · ` : ''}Founding Beta</span>}
-        <h2 className="mt-3 text-[26px] font-bold leading-[1.08] tracking-[-0.03em] [text-wrap:balance]">{live ? 'Athlet:innen in deiner Nähe' : 'Sei von Anfang an dabei'}</h2>
-        <p className="mt-1.5 text-[14px] leading-snug text-[#3D4148]">{live ? '1 Foto + 2 kurze Antworten – in 30 Sek. freischalten.' : `Sichere dir deinen Platz unter den ersten Athlet:innen in ${city || 'deiner Stadt'}.`}</p>
-        <Press onClick={onOpen} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold">{live ? 'Jetzt freischalten' : 'Platz sichern'} <ArrowRight size={16} /></Press>
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(251,249,244,.05) 25%, rgba(22,22,24,.35) 100%)' }} />
+      <div className="absolute inset-x-4 bottom-4 rounded-[26px] border border-white/60 p-5" style={{ background: '#FBF9F4' }}>
+        {live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-linie px-2.5 py-1 text-f12 font-semibold uppercase tracking-[0.1em] text-salbei"><LiveDot size={6} /> {city || 'In deiner Nähe'} · Aktiv</span>
+          : <span className="inline-flex items-center gap-1.5 rounded-full bg-champagner px-2.5 py-1 text-f12 font-semibold uppercase tracking-[0.1em] text-gold"><Leaf size={11} aria-hidden /> {city ? `${city} · ` : ''}Founding Beta</span>}
+        <h2 className="mt-3 text-f28 font-bold leading-[1.08] tracking-[-0.03em] [text-wrap:balance]">{live ? 'Athlet:innen in deiner Nähe' : 'Sei von Anfang an dabei'}</h2>
+        <p className="mt-1.5 text-f14 leading-snug text-graphit">{live ? '1 Foto + 2 kurze Antworten – in 30 Sek. freischalten.' : `Sichere dir deinen Platz unter den ersten Athlet:innen in ${city || 'deiner Stadt'}.`}</p>
+        <Press onClick={onOpen} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{live ? 'Jetzt freischalten' : 'Platz sichern'} <ArrowRight size={16} /></Press>
       </div>
     </section>
   );
@@ -5341,12 +3269,12 @@ function HomeTab() {
         <div className="flex-1" />
         <IconBtn label={planned ? `Geplant: ${planned} Sessions` : 'Geplant'} onClick={openPlanned} className="relative">
           <CalendarDays size={19} />
-          {planned > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#161618] px-1 text-[10px] font-bold text-white">{planned}</span>}
+          {planned > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-bold text-white">{planned}</span>}
         </IconBtn>
       </div>
       <div className="mt-5 px-5">
-        <p className="text-[14px] font-medium text-[#686C72]">{greeting()}, {firstName(profile.name) || 'du'} · {longDate()}</p>
-        <h1 className="text-[36px] font-bold leading-[1.05] tracking-[-0.035em]">Heute</h1>
+        <p className="text-f14 font-medium text-grau">{greeting()}, {firstName(profile.name) || 'du'} · {longDate()}</p>
+        <h1 className="text-f40 font-bold leading-[1.05] tracking-[-0.035em]">Heute</h1>
       </div>
       <AnimatePresence>{upcoming && <LiveActivity key={upcoming.id} s={upcoming} />}</AnimatePresence>
       <HomeHero fresh={fresh} />
@@ -5358,9 +3286,9 @@ function HomeTab() {
           {(friendIds || []).length > 0 && num0(training && (profile.goal && profile.goal.type === 'sessions' ? training.sessions : training.weekKm)) > 0 && <ChallengeCard onOpen={() => setChallenge(true)} />}
         </>
       )}
-      <div data-glint="" className="relative mx-auto mt-12 flex w-fit flex-col items-center gap-2 rounded-[22px] px-6 py-2 text-[#686C72]">
-        <Wordmark height={11} color="#A7ABB1" />
-        <p className="serif text-[17px]">{BRAND.TAGLINE}</p>
+      <div data-glint="" className="relative mx-auto mt-12 flex w-fit flex-col items-center gap-2 rounded-[22px] px-6 py-2 text-grau">
+        <Wordmark height={11} color="#8E9298" />
+        <p className="serif text-f16">{BRAND.TAGLINE}</p>
       </div>
       </div>
       <ChallengeSheet open={challenge} onClose={() => setChallenge(false)} />
@@ -5395,10 +3323,10 @@ function drawStylizedTile(ctx, { x, y, z }, size, r) {
       const rnd = mulberry32(hashStr(`${i}:${j}`)); const kind = rnd();
       const ox = i * CELL, oy = j * CELL;
       if (kind < 0.13) {
-        ctx.fillStyle = '#DDE6D3'; ctx.beginPath();
+        ctx.fillStyle = '#DFD9CD'; ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(ox + 80, oy + 80, CELL - 160, CELL - 160, 140); else ctx.rect(ox + 80, oy + 80, CELL - 160, CELL - 160);
         ctx.fill();
-        if (z >= 14) { ctx.strokeStyle = '#F4F1EA'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(ox + 140, oy + CELL * 0.7); ctx.bezierCurveTo(ox + CELL * 0.4, oy + CELL * 0.2, ox + CELL * 0.6, oy + CELL * 0.9, ox + CELL - 140, oy + CELL * 0.35); ctx.stroke(); }
+        if (z >= 14) { ctx.strokeStyle = '#F1EEE7'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(ox + 140, oy + CELL * 0.7); ctx.bezierCurveTo(ox + CELL * 0.4, oy + CELL * 0.2, ox + CELL * 0.6, oy + CELL * 0.9, ox + CELL - 140, oy + CELL * 0.35); ctx.stroke(); }
         continue;
       }
       if (z < 13) continue;
@@ -5406,7 +3334,7 @@ function drawStylizedTile(ctx, { x, y, z }, size, r) {
       ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, CELL, CELL); ctx.clip();
       ctx.translate(ox + CELL / 2, oy + CELL / 2); ctx.rotate(ang);
       if (z >= 15) {
-        ctx.fillStyle = '#E7E2D8';
+        ctx.fillStyle = '#DFD9CD';
         for (let a = -CELL; a < CELL; a += gap) for (let b = -CELL; b < CELL; b += gap) {
           const h = hashStr(`${i}:${j}:${a}:${b}`) % 100; if (h < 18) continue;
           ctx.fillRect(a + 14, b + 14, gap - 28, gap - 28);
@@ -5423,9 +3351,9 @@ function drawStylizedTile(ctx, { x, y, z }, size, r) {
     for (let j = j0; j <= j1; j++) { ctx.moveTo(x0 - 10, j * CELL); ctx.lineTo(x0 + span + 10, j * CELL); }
     ctx.stroke();
   };
-  major(Math.max(26, 2.6 * s), '#E3DCCF'); major(Math.max(18, 1.6 * s), '#FFFFFF');
+  major(Math.max(26, 2.6 * s), '#DFD9CD'); major(Math.max(18, 1.6 * s), '#FFFFFF');
   const P_RIV = 9000; const k0 = Math.floor(y0 / P_RIV) - 1, k1 = Math.floor((y0 + span) / P_RIV) + 1;
-  ctx.strokeStyle = '#CADDE3'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(170, 2.8 * s);
+  ctx.strokeStyle = '#F1EEE7'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(170, 2.8 * s);
   for (let k = k0; k <= k1; k++) {
     if (hashStr(`r${k}`) % 3 === 0) continue;
     ctx.beginPath();
@@ -5454,8 +3382,8 @@ function MarkerPin({ item, selected }) {
     const S = sportOf(item.sport);
     return (
       <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2">
-        <div className="flex h-[28px] max-w-[150px] items-center gap-1 rounded-full border border-[rgba(24,26,29,.75)] bg-[rgba(251,249,244,.96)] pl-1 pr-2.5 text-[11.5px] font-semibold text-[#161618] shadow-[0_6px_14px_-6px_rgba(24,26,29,.35)]">
-          <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full bg-[#161618] text-white"><S.icon size={11} /></span>
+        <div className="flex h-[28px] max-w-[150px] items-center gap-1 rounded-full border border-[rgba(22,22,24,.75)] bg-[rgba(251,249,244,.96)] pl-1 pr-2.5 text-f12 font-semibold text-obsidian shadow-[0_6px_14px_-6px_rgba(22,22,24,.35)]">
+          <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full bg-obsidian text-white"><S.icon size={11} /></span>
           <span className="truncate">{item.title}</span>
         </div>
       </div>
@@ -5464,7 +3392,7 @@ function MarkerPin({ item, selected }) {
   if (item.kind === 'spot') {
     return (
       <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2" title="Läufer-Spot">
-        <div className="flex h-[26px] items-center gap-1 rounded-full border border-white bg-[rgba(233,239,229,.92)] px-2 text-[11px] font-semibold text-[#4E6248] shadow-[0_6px_14px_-6px_rgba(24,26,29,.35)]">
+        <div className="flex h-[26px] items-center gap-1 rounded-full border border-white bg-[rgba(241,238,231,.92)] px-2 text-f12 font-semibold text-salbei shadow-[0_6px_14px_-6px_rgba(22,22,24,.35)]">
           <Footprints size={11} /> {item.count}
         </div>
       </div>
@@ -5475,14 +3403,14 @@ function MarkerPin({ item, selected }) {
     <div className="absolute left-0 top-0" style={{ transform: 'translate(-50%, -100%)' }}>
       <motion.div className="flex flex-col items-center" style={{ transformOrigin: '50% 100%' }}
         initial={item.fresh ? { y: -40, opacity: 0 } : false} animate={{ y: selected ? -10 : 0, scale: selected ? 1.12 : 1, opacity: 1 }} transition={spring}>
-        <span className={`pin flex h-[34px] items-center gap-1.5 rounded-full pl-[5px] pr-2.5 text-[12.5px] font-semibold ${selected ? 'pin-sel' : ''}`}>
-          <span className={`flex h-[24px] w-[24px] items-center justify-center rounded-full ${selected ? 'bg-white/[0.14]' : item.mine ? 'bg-[#161618] text-white' : 'bg-[#F1EEE7]'}`}><S.icon size={13} /></span>
+        <span className={`pin flex h-[34px] items-center gap-1.5 rounded-full pl-[5px] pr-2.5 text-f12 font-semibold ${selected ? 'pin-sel' : ''}`}>
+          <span className={`flex h-[24px] w-[24px] items-center justify-center rounded-full ${selected ? 'bg-white/[0.14]' : item.mine ? 'bg-obsidian text-white' : 'bg-sand'}`}><S.icon size={13} /></span>
           <span className="tnum">{item.going}</span>
-          {item.joined && <Check size={12} className={`bold ${selected ? 'text-[#7BE495]' : 'text-[#34C759]'}`} />}
+          {item.joined && <Check size={12} className={`bold ${selected ? 'text-sand' : 'text-salbei'}`} />}
         </span>
-        <svg width="12" height="7" viewBox="0 0 12 7" className="-mt-px" aria-hidden="true"><path d="M0 0h12L7.2 5.8a1.6 1.6 0 0 1-2.4 0Z" fill={selected ? C.ink : '#F3F1EB'} /></svg>
+        <svg width="12" height="7" viewBox="0 0 12 7" className="-mt-px" aria-hidden="true"><path d="M0 0h12L7.2 5.8a1.6 1.6 0 0 1-2.4 0Z" fill={selected ? C.ink : '#F1EEE7'} /></svg>
       </motion.div>
-      <motion.span className="absolute left-1/2 top-full -ml-[7px] -mt-[3px] block h-[6px] w-[14px] rounded-[50%] bg-[rgba(24,26,29,.22)]" animate={{ scale: selected ? 1.5 : 1, opacity: selected ? 0.6 : 1 }} transition={spring} aria-hidden="true" />
+      <motion.span className="absolute left-1/2 top-full -ml-[7px] -mt-[3px] block h-[6px] w-[14px] rounded-[50%] bg-[rgba(22,22,24,.22)]" animate={{ scale: selected ? 1.5 : 1, opacity: selected ? 0.6 : 1 }} transition={spring} aria-hidden="true" />
     </div>
   );
 }
@@ -5635,7 +3563,7 @@ function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd
     (Array.isArray(hexes) ? hexes : []).slice(0, 600).forEach((h) => {
       if (!h || !Number.isInteger(h.q) || !Number.isInteger(h.r)) return;
       const st = h.mine ? { color: '#161618', weight: 1.6, opacity: 0.75, fillColor: '#161618', fillOpacity: 0.2 }
-        : h.friend ? { color: '#5E6369', weight: 1.2, opacity: 0.55, fillColor: '#7E838A', fillOpacity: 0.14, dashArray: '4 4' }
+        : h.friend ? { color: '#686C72', weight: 1.2, opacity: 0.55, fillColor: '#8E9298', fillOpacity: 0.14, dashArray: '4 4' }
           : { color: '#161618', weight: 1, opacity: 0.22, fillColor: '#161618', fillOpacity: 0.05 };
       L.polygon(hexPolygon(h.q, h.r), { ...st, interactive: false, smoothFactor: 0.5 }).addTo(g);
     });
@@ -5661,7 +3589,7 @@ function PeopleStack({ ids, size = 28, max = 4 }) {
   return (
     <span className="flex items-center">
       <span className="flex -space-x-2">{ids.slice(0, max).map((id) => { const p = PEERS.get(id); return <Avatar key={id} src={p ? p.photos[0] : faceSrc(id)} name={p ? p.name : FACES[id] || ''} size={size} ring />; })}</span>
-      {extra > 0 && <span className="tnum ml-1.5 text-[12px] font-semibold text-[#686C72]">+{extra}</span>}
+      {extra > 0 && <span className="tnum ml-1.5 text-f12 font-semibold text-grau">+{extra}</span>}
     </span>
   );
 }
@@ -5674,22 +3602,22 @@ function PreviewCard({ ev, onClose, onOpen }) {
     <motion.div className="card frost rim pointer-events-auto mx-3 rounded-[28px] p-3.5" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }} transition={{ duration: 0.4, ease: EASE }}
       drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(e, i) => { if (i.offset.y > 60) onClose(); }}>
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 text-left">
-        <span className="relative h-[58px] w-[58px] shrink-0 overflow-hidden rounded-[16px] bg-[#E6E2DA]"><Photo id={ev.img} className="absolute inset-0" /></span>
+        <span className="relative h-[58px] w-[58px] shrink-0 overflow-hidden rounded-[16px] bg-linie"><Photo id={ev.img} className="absolute inset-0" /></span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#686C72]"><S.icon size={12} /> {S.label}{ev.mine && ' · Deine Session'}</span>
-          <span className="block truncate text-[16.5px] font-semibold tracking-[-0.015em]">{ev.title}</span>
-          <span className="block truncate text-[12.5px] text-[#6C7178]">{shortWhen(ev.start)} · {fmtDist(ev.away)} entfernt</span>
+          <span className="flex items-center gap-1.5 text-f12 font-semibold text-grau"><S.icon size={12} /> {S.label}{ev.mine && ' · Deine Session'}</span>
+          <span className="block truncate text-f16 font-semibold tracking-[-0.015em]">{ev.title}</span>
+          <span className="block truncate text-f12 text-grau">{shortWhen(ev.start)} · {fmtDist(ev.away)} entfernt</span>
         </span>
-        <ChevronRight size={18} className="shrink-0 text-[#8E9298]" />
+        <ChevronRight size={18} className="shrink-0 text-nebel" />
       </button>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <span className="rounded-full bg-[#F1EEE7] px-2.5 py-1 text-[11.5px] font-semibold">{ev.pace}</span>
-        <span className="rounded-full bg-[#F1EEE7] px-2.5 py-1 text-[11.5px] font-semibold">{ev.level}</span>
-        {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-[#F3EADB] px-2.5 py-1 text-[11.5px] font-semibold text-[#8A6A3D]">{ev.drink === 'matcha' ? <><Leaf size={12} /> Post-Run-Matcha</> : <><Coffee size={12} /> Post-Run-Coffee</>}</span>}
+        <span className="rounded-full bg-sand px-2.5 py-1 text-f12 font-semibold">{ev.pace}</span>
+        <span className="rounded-full bg-sand px-2.5 py-1 text-f12 font-semibold">{ev.level}</span>
+        {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-sand px-2.5 py-1 text-f12 font-semibold text-gold">{ev.drink === 'matcha' ? <><Leaf size={12} /> Post-Run-Matcha</> : <><Coffee size={12} /> Post-Run-Coffee</>}</span>}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-[12px] text-[#686C72]">{ev.going}/{ev.max}</span></span>
-        <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-[14px] font-semibold ${ev.joined ? 'bg-[#E9EFE5] text-[#4E6248]' : 'ink'}`}>
+        <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-f12 text-grau">{ev.going}/{ev.max}</span></span>
+        <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-f14 font-semibold ${ev.joined ? 'bg-sand text-salbei' : 'ink'}`}>
           {ev.joined ? <><Check size={15} className="bold" /> Dabei</> : 'Dabei'}
         </Press>
       </div>
@@ -5720,52 +3648,52 @@ function EventSheet({ ev, onClose }) {
   return (
     <Sheet open={!!ev} onClose={onClose} label={e.title} header={
       <div className="flex items-center justify-between px-4 pb-1 pt-0.5">
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#686C72]"><S.icon size={14} /> {S.label}{mine ? ' · Deine Session' : ''}</span>
+        <span className="flex items-center gap-1.5 text-f14 font-semibold text-grau"><S.icon size={14} /> {S.label}{mine ? ' · Deine Session' : ''}</span>
         <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
       </div>
     }>
       <div className="px-4">
-        <div className="relative h-[180px] overflow-hidden rounded-[26px] bg-[#E6E2DA]">
+        <div className="relative h-[180px] overflow-hidden rounded-[26px] bg-linie">
           <Photo id={e.img} className="absolute inset-0" />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(24,26,29,0) 40%,rgba(24,26,29,.65))' }} />
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(22,22,24,0) 40%,rgba(22,22,24,.65))' }} />
           <div className="absolute bottom-3 left-4 right-4 text-white">
-            <p className="text-[12.5px] font-medium text-white/80">{fullWhen(e.start)}</p>
-            <p className="serif text-[30px] leading-[1.02]">{e.title}</p>
+            <p className="text-f12 font-medium text-white/80">{fullWhen(e.start)}</p>
+            <p className="serif text-f28 leading-[1.02]">{e.title}</p>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[[/km/.test(e.dist || '') ? 'Distanz' : 'Dauer', e.dist || `${e.dur || 60} min`],
             e.sport === 'run' || e.sport === 'trail' ? ['Pace-Gruppe', e.pace] : e.sport === 'bike' ? ['Tempo', e.pace] : ['Freie Plätze', String(Math.max(0, (e.max || 0) - going))],
             ['Level', e.level]].map(([k, v]) => (
-            <div key={k} className="card rounded-[18px] px-2 py-2.5"><span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">{k}</span><span className="mt-0.5 block truncate text-[13.5px] font-semibold">{v}</span></div>
+            <div key={k} className="card rounded-[18px] px-2 py-2.5"><span className="block text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{k}</span><span className="mt-0.5 block truncate text-f14 font-semibold">{v}</span></div>
           ))}
         </div>
         <div className="card mt-3 flex items-center gap-3 rounded-[20px] p-3">
           <Avatar src={host.src} name={host.name} size={40} />
-          <div className="min-w-0 flex-1"><p className="text-[12px] text-[#686C72]">Host</p><p className="truncate text-[15px] font-semibold">{host.name}</p></div>
-          {e.away != null && <span className="flex items-center gap-1 text-[12.5px] text-[#6C7178]"><MapPin size={13} /> {fmtDist(e.away)}</span>}
+          <div className="min-w-0 flex-1"><p className="text-f12 text-grau">Host</p><p className="truncate text-f16 font-semibold">{host.name}</p></div>
+          {e.away != null && <span className="flex items-center gap-1 text-f12 text-grau"><MapPin size={13} /> {fmtDist(e.away)}</span>}
         </div>
-        <p className="mt-3 px-1 text-[14.5px] leading-relaxed text-[#3D4148]">{e.desc}</p>
-        <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px] text-[#6C7178]"><Navigation size={13} /> {place}</p>
-        {e.coffee && <p className="mt-1.5 flex items-center gap-1.5 px-1 text-[13px] text-[#8A6A3D]">{e.drink === 'matcha' ? <Leaf size={13} /> : <Coffee size={13} />} Danach gemeinsam {e.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</p>}
+        <p className="mt-3 px-1 text-f14 leading-relaxed text-graphit">{e.desc}</p>
+        <p className="mt-2 flex items-center gap-1.5 px-1 text-f14 text-grau"><Navigation size={13} /> {place}</p>
+        {e.coffee && <p className="mt-1.5 flex items-center gap-1.5 px-1 text-f14 text-gold">{e.drink === 'matcha' ? <Leaf size={13} /> : <Coffee size={13} />} Danach gemeinsam {e.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</p>}
         <div className="mt-4 flex items-center justify-between px-1">
           <PeopleStack ids={e.people} size={32} max={5} />
-          <span className="tnum text-[13px] font-medium text-[#6C7178]">{going} von {e.max} dabei</span>
+          <span className="tnum text-f14 font-medium text-grau">{going} von {e.max} dabei</span>
         </div>
         <div className="mt-4">
           {joined ? (
             <div className="flex gap-2">
-              <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-[#E9EFE5] text-[15.5px] font-semibold text-[#4E6248]"><CircleCheck size={18} /> {mine ? 'Du bist Host' : 'Du bist dabei'}</span>
-              {!mine && <Press onClick={() => leaveEvent(e.id)} className="card flex h-[52px] items-center rounded-full px-5 text-[14.5px] font-semibold text-[#D70015]">Absagen</Press>}
+              <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-sand text-f16 font-semibold text-salbei"><CircleCheck size={18} /> {mine ? 'Du bist Host' : 'Du bist dabei'}</span>
+              {!mine && <Press onClick={() => leaveEvent(e.id)} className="card flex h-[52px] items-center rounded-full px-5 text-f14 font-semibold text-rot">Absagen</Press>}
             </div>
           ) : (
-            <Press data-ticket="Dabei" onClick={() => joinEvent({ ...e, place })} className="ink flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><Check size={18} className="bold" /> Dabei sein</Press>
+            <Press data-ticket="Dabei" onClick={() => joinEvent({ ...e, place })} className="ink flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Check size={18} className="bold" /> Dabei sein</Press>
           )}
         </div>
         <div className="mt-3"><EventActions s={asSession} onPass={joined ? undefined : () => joinEvent({ ...e, place }, { openPass: true })} /></div>
         {friendIds.length > 0 && e.start > Date.now() && (
           <div className="mt-5">
-            <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Freund:innen einladen</p>
+            <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Freund:innen einladen</p>
             <div className="noscroll -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
               {friendIds.map((fid) => {
                 const p = byId(fid); if (!p) return null; const sent = invited.includes(fid);
@@ -5773,16 +3701,16 @@ function EventSheet({ ev, onClose }) {
                   <button key={fid} type="button" disabled={sent} onClick={() => { inviteToSession(fid, { ...asSession, place }); setInvited((x) => [...x, fid]); }}
                     className="tap flex w-[60px] shrink-0 flex-col items-center gap-1" aria-label={sent ? `${p.name} eingeladen` : `${p.name} zur Session einladen`}>
                     <span className="relative"><Avatar src={p.photos[0]} name={p.name} size={46} />
-                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-[#34C759] text-white' : 'bg-[#161618] text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
+                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-salbei text-white' : 'bg-obsidian text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
                     </span>
-                    <span className="w-full truncate text-center text-[11.5px] font-medium">{sent ? 'Eingeladen' : p.name}</span>
+                    <span className="w-full truncate text-center text-f12 font-medium">{sent ? 'Eingeladen' : p.name}</span>
                   </button>
                 );
               })}
             </div>
           </div>
         )}
-        {mine && <button type="button" onClick={() => { deleteUserEvent(e.id); onClose(); }} className="tap mx-auto mt-4 flex items-center gap-1.5 px-4 py-2 text-[14px] font-medium text-[#D70015]"><Trash2 size={15} /> Session löschen</button>}
+        {mine && <button type="button" onClick={() => { deleteUserEvent(e.id); onClose(); }} className="tap mx-auto mt-4 flex items-center gap-1.5 px-4 py-2 text-f14 font-medium text-rot"><Trash2 size={15} /> Session löschen</button>}
       </div>
     </Sheet>
   );
@@ -5814,21 +3742,21 @@ function CreateEventSheet({ at, onClose, onCreate }) {
   };
   return (
     <Sheet open={!!at} onClose={onClose} bodyClass="pb-[120px]" title="Session erstellen" subtitle={at ? `Treffpunkt: ${de(at.lat, 4)}, ${de(at.lng, 4)}` : ''}
-      footer={<div className="px-4 pt-2"><Press onClick={submit} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"><MapPin size={18} /> Session veröffentlichen</Press></div>}>
+      footer={<div className="px-4 pt-2"><Press onClick={submit} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><MapPin size={18} /> Session veröffentlichen</Press></div>}>
       <div className="flex flex-col gap-4 px-4 pb-4">
         <Field label="Titel" value={f.title} onChange={(e) => set({ title: e.target.value.slice(0, 40) })} error={err && err.includes('Titel') ? err : null} shake={shake} placeholder="z. B. Sunrise Run" />
         <div>
-          <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">Sport</p>
+          <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Sport</p>
           <div className="flex flex-wrap gap-2">{SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k, dist: k === 'run' || k === 'trail' ? '8 km' : k === 'bike' ? '40 km' : '60 min' })}>{SPORTS[k].short}</Chip>)}</div>
         </div>
         {paceBased && (
           <div className="card rounded-[22px] p-4">
-            <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#686C72]">Pace-Gruppe</span><span className="tnum text-[17px] font-semibold">{paceStr(f.pace - 10)}–{paceStr(f.pace + 10)} /km</span></div>
+            <div className="flex items-baseline justify-between"><span className="text-f14 font-semibold text-grau">Pace-Gruppe</span><span className="tnum text-f16 font-semibold">{paceStr(f.pace - 10)}–{paceStr(f.pace + 10)} /km</span></div>
             <Slider value={f.pace} min={220} max={470} step={5} onChange={(v) => set({ pace: v })} label="Pace-Gruppe" valueText={`${paceStr(f.pace)} pro Kilometer`} />
           </div>
         )}
         <div>
-          <p className="mb-2 px-1 text-[12.5px] font-semibold uppercase tracking-[0.04em] text-[#686C72]">Wann</p>
+          <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Wann</p>
           <div className="noscroll -mx-4 flex gap-2 overflow-x-auto px-4">{days.map((d) => <Chip key={d.i} small active={f.day === d.i} onClick={() => set({ day: d.i })}>{d.label}</Chip>)}</div>
           <div className="mt-3 flex gap-3">
             <Field className="flex-1" label="Uhrzeit" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} error={err && !err.includes('Titel') ? err : null} shake={err && !err.includes('Titel') ? shake : 0} />
@@ -5837,15 +3765,15 @@ function CreateEventSheet({ at, onClose, onCreate }) {
         </div>
         <Field label="Treffpunkt (optional)" value={f.place} onChange={(e) => set({ place: e.target.value.slice(0, 48) })} placeholder="z. B. Am Brunnen, Haupteingang" />
         <div className="card flex items-center justify-between rounded-[20px] px-4 py-3">
-          <span><span className="block text-[15px] font-semibold">Teilnehmer</span><span className="text-[12.5px] text-[#686C72]">inklusive dir</span></span>
+          <span><span className="block text-f16 font-semibold">Teilnehmer</span><span className="text-f12 text-grau">inklusive dir</span></span>
           <span className="flex items-center gap-3">
             <IconBtn label="Weniger" tone="soft" size={34} onClick={() => set({ max: Math.max(2, f.max - 1) })}><Minus size={16} /></IconBtn>
-            <span className="tnum w-6 text-center text-[17px] font-semibold">{f.max}</span>
+            <span className="tnum w-6 text-center text-f16 font-semibold">{f.max}</span>
             <IconBtn label="Mehr" tone="soft" size={34} onClick={() => set({ max: Math.min(40, f.max + 1) })}><Plus size={16} /></IconBtn>
           </span>
         </div>
         <div className="card flex items-center justify-between rounded-[20px] px-4 py-3">
-          <span className="flex items-center gap-2.5">{f.drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}<span><span className="block text-[15px] font-semibold">Danach: Kaffee oder Matcha</span><span className="text-[12.5px] text-[#686C72]">Danach gemeinsam {f.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</span></span></span>
+          <span className="flex items-center gap-2.5">{f.drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}<span><span className="block text-f16 font-semibold">Danach: Kaffee oder Matcha</span><span className="text-f12 text-grau">Danach gemeinsam {f.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</span></span></span>
           <Switch on={f.coffee} onChange={(v) => { set({ coffee: v }); if (v) Scenes.play({ type: 'drink', kind: f.drink === 'matcha' ? 'matcha' : 'coffee', text: 'Nach dem Event' }); }} label="Post-Run-Drink" />
         </div>
         {f.coffee && <div className="-mt-1 flex justify-end px-1"><DrinkToggle value={f.drink === 'matcha' ? 'matcha' : 'coffee'} onChange={(k) => set({ drink: k })} text="Nach dem Event" /></div>}
@@ -5860,15 +3788,15 @@ function EventListRow({ ev, onOpen }) {
   return (
     <div data-torque="" className="card relative flex items-center gap-3 rounded-[24px] p-3">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-[18px] bg-[#E6E2DA]"><Photo id={ev.img} className="absolute inset-0" /></span>
+        <span className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-[18px] bg-linie"><Photo id={ev.img} className="absolute inset-0" /></span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1 text-[11.5px] font-semibold text-[#686C72]"><S.icon size={12} /> {shortWhen(ev.start)}</span>
-          <span className="block truncate text-[15.5px] font-semibold tracking-[-0.01em]">{ev.title}</span>
-          <span className="block truncate text-[12.5px] text-[#6C7178]">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? (ev.drink === 'matcha' ? ' · Matcha' : ' · Coffee') : ''}</span>
+          <span className="flex items-center gap-1 text-f12 font-semibold text-grau"><S.icon size={12} /> {shortWhen(ev.start)}</span>
+          <span className="block truncate text-f16 font-semibold tracking-[-0.01em]">{ev.title}</span>
+          <span className="block truncate text-f12 text-grau">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? (ev.drink === 'matcha' ? ' · Matcha' : ' · Coffee') : ''}</span>
         </span>
       </button>
       <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} aria-label={ev.joined ? 'Zugesagt' : `Bei ${ev.title} dabei sein`}
-        className={`flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold ${ev.joined ? 'bg-[#E9EFE5] text-[#4E6248]' : 'ink'}`}>
+        className={`flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold ${ev.joined ? 'bg-sand text-salbei' : 'ink'}`}>
         {ev.joined ? <Check size={14} className="bold" /> : 'Dabei'}
       </Press>
     </div>
@@ -6010,7 +3938,7 @@ function CommunityTab({ active }) {
   };
   const statusChip = status === 'stylized' ? 'Stilisierte Karte' : origin.approx ? `Ungefährer Standort · ${home.city || 'Wohnort'}` : null;
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[#EEEBE4]">
+    <div className="absolute inset-0 overflow-hidden bg-sand">
       <div className={`absolute inset-0 transition-opacity duration-300 ${view === 'map' ? 'opacity-100' : 'pointer-events-none opacity-0'}`} aria-hidden={view !== 'map'}>
         <LeafletMap home={home} user={me} approx={!!origin.approx} items={items} selectedId={sel} onSelect={select} onMoveEnd={onMoveEnd} apiRef={api} onStatus={setStatus} hexes={hexes} />
         {view === 'map' && <PactSheet open={quiet === 'pact'} onClose={() => setQuiet(null)} />}
@@ -6018,25 +3946,25 @@ function CommunityTab({ active }) {
         <AnimatePresence>
           {(status === 'loading' || status === 'loading-tiles') && (
             <motion.div key="sk" className="skel absolute inset-0 flex items-center justify-center" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>
-              <span className="chrome relative z-[1] flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium text-[#5E6168]"><Loader2 size={15} className="spin" /> Karte wird geladen …</span>
+              <span className="chrome relative z-[1] flex items-center gap-2 rounded-full px-4 py-2 text-f14 font-medium text-grau"><Loader2 size={15} className="spin" /> Karte wird geladen …</span>
             </motion.div>
           )}
         </AnimatePresence>
         {status === 'error' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center px-10 text-center">
-            <MapIcon size={30} className="text-[#8E9298]" />
-            <p className="mt-3 text-[15px] font-semibold">Karte nicht verfügbar</p>
-            <p className="mt-1 text-[13px] text-[#686C72]">Ohne Internet kann die Karte nicht geladen werden. Alle Runs findest du in der Liste.</p>
-            <Press onClick={() => setView('list')} className="ink mt-4 flex h-[42px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold"><List size={16} /> Zur Liste</Press>
+            <MapIcon size={30} className="text-nebel" />
+            <p className="mt-3 text-f16 font-semibold">Karte nicht verfügbar</p>
+            <p className="mt-1 text-f14 text-grau">Ohne Internet kann die Karte nicht geladen werden. Alle Runs findest du in der Liste.</p>
+            <Press onClick={() => setView('list')} className="ink mt-4 flex h-[42px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><List size={16} /> Zur Liste</Press>
           </div>
         )}
         <AnimatePresence>
           {draft && (
             <motion.div key="draft" className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <motion.div className="-mt-[46px] flex flex-col items-center" initial={{ y: -30 }} animate={{ y: 0 }} transition={spring}>
-                <span className="ink flex h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Plus size={15} /> Treffpunkt</span>
-                <span className="h-[14px] w-[2px] rounded-full bg-[#161618]" />
-                <span className="h-[8px] w-[8px] rounded-full border-2 border-white bg-[#161618] shadow" />
+                <span className="ink flex h-[40px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Treffpunkt</span>
+                <span className="h-[14px] w-[2px] rounded-full bg-obsidian" />
+                <span className="h-[8px] w-[8px] rounded-full border-2 border-white bg-obsidian shadow" />
               </motion.div>
             </motion.div>
           )}
@@ -6047,8 +3975,8 @@ function CommunityTab({ active }) {
           <div className="mb-4"><FxBoundary><CommunityVessel /></FxBoundary></div>
           <div className="-mx-4 mb-8"><ClubHub sport={filter} /><PactTipFeed className="mt-6" hideEmpty onEmpty={setPactEmpty} /></div>
           <div className="flex items-baseline justify-between px-1 pb-3">
-            <h1 className="text-[28px] font-bold tracking-[-0.03em]">In deiner Nähe</h1>
-            <span className="tnum text-[13px] text-[#686C72]">{list.length} Sessions · {NEARBY_KM} km</span>
+            <h1 className="text-f28 font-bold tracking-[-0.03em]">In deiner Nähe</h1>
+            <span className="tnum text-f14 text-grau">{list.length} Sessions · {NEARBY_KM} km</span>
           </div>
           <div className="flex flex-col gap-2.5">
             {list.map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}
@@ -6064,17 +3992,17 @@ function CommunityTab({ active }) {
         </div>
       )}
       {/* Kopfbereich: Suche, Ansicht, Filter */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[20] px-3" style={{ paddingTop: 'calc(var(--top) + 4px)', ...(view === 'list' ? { background: 'rgba(251,249,244,.94)', backdropFilter: 'blur(18px) saturate(1.3)', WebkitBackdropFilter: 'blur(18px) saturate(1.3)', borderBottom: '1px solid rgba(24,26,29,.06)' } : {}) }}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[20] px-3" style={{ paddingTop: 'calc(var(--top) + 4px)', ...(view === 'list' ? { background: '#FBF9F4', borderBottom: '1px solid rgba(22,22,24,.06)' } : {}) }}>
         <div className="flex items-center gap-2">
           <form onSubmit={runSearch} className="chrome rim searchbox pointer-events-auto flex h-[46px] flex-1 items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
-            <Search size={17} className="shrink-0 text-[#6C7178]" />
+            <Search size={17} className="shrink-0 text-grau" />
             <input value={q} onChange={(e) => { setQ(e.target.value); setResults(null); }} onFocus={() => setSearchOpen(true)} placeholder="Stadt oder Ort suchen"
-              aria-label="Stadt oder Ort suchen" enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
-            {searchOpen && <button type="button" onClick={() => { setSearchOpen(false); setResults(null); }} className="tap shrink-0 px-2 text-[14px] font-medium text-[#6C7178]">Abbrechen</button>}
+              aria-label="Stadt oder Ort suchen" enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" />
+            {searchOpen && <button type="button" onClick={() => { setSearchOpen(false); setResults(null); }} className="tap shrink-0 px-2 text-f14 font-medium text-grau">Abbrechen</button>}
           </form>
           <IconBtn label={friendReqs ? `Freunde finden · ${friendReqs} neue Anfragen` : 'Freunde finden'} className="pointer-events-auto relative" size={46} onClick={() => openFriends()}>
             <UserPlus size={19} />
-            {friendReqs > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#0A84FF] px-1 text-[10px] font-bold text-white">{friendReqs}</span>}
+            {friendReqs > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-gold px-1 text-f12 font-bold text-white">{friendReqs}</span>}
           </IconBtn>
           <IconBtn label={view === 'map' ? 'Als Liste anzeigen' : 'Karte anzeigen'} className="pointer-events-auto" size={46} onClick={() => { setView((v) => (v === 'map' ? 'list' : 'map')); setSel(null); setDraft(false); }}>
             {view === 'map' ? <List size={19} /> : <MapIcon size={19} />}
@@ -6084,21 +4012,21 @@ function CommunityTab({ active }) {
           {searchOpen && (
             <motion.div key="res" className="card pointer-events-auto mt-2 overflow-hidden rounded-[22px]" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease: EASE }}>
               <button type="button" onClick={() => { setSearchOpen(false); locate(true); }} className="tap flex w-full items-center gap-3 px-4 py-3 text-left">
-                <span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-[#0A84FF] text-white"><Navigation size={15} /></span>
-                <span className="text-[15px] font-medium">Mein Standort</span>
+                <span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-gold text-white"><Navigation size={15} /></span>
+                <span className="text-f16 font-medium">Mein Standort</span>
               </button>
               {(results || Geo.suggest(q)).map((r) => (
                 <button key={`${r.name}${r.lat}`} type="button" onClick={() => goTo(r)} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left">
-                  <span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-[#F1EEE7]"><MapPin size={15} /></span>
-                  <span className="min-w-0"><span className="block truncate text-[15px] font-medium">{r.name}</span><span className="block truncate text-[12px] text-[#686C72]">{r.detail}</span></span>
+                  <span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-sand"><MapPin size={15} /></span>
+                  <span className="min-w-0"><span className="block truncate text-f16 font-medium">{r.name}</span><span className="block truncate text-f12 text-grau">{r.detail}</span></span>
                 </button>
               ))}
               {q.trim().length >= 2 && !results && (
-                <button type="button" onClick={runSearch} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left text-[14.5px] font-medium text-[#0A84FF]">
+                <button type="button" onClick={runSearch} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left text-f14 font-medium text-gold">
                   {searching ? <Loader2 size={16} className="spin" /> : <Search size={16} />} „{q.trim()}“ suchen
                 </button>
               )}
-              {results && !results.length && <p className="border-t hair px-4 py-3 text-[13.5px] text-[#686C72]">Kein Ort gefunden{SANDBOXED ? ' – in der Vorschau ist nur die Offline-Ortsliste verfügbar' : ''}.</p>}
+              {results && !results.length && <p className="border-t hair px-4 py-3 text-f14 text-grau">Kein Ort gefunden{SANDBOXED ? ' – in der Vorschau ist nur die Offline-Ortsliste verfügbar' : ''}.</p>}
             </motion.div>
           )}
         </AnimatePresence>
@@ -6112,7 +4040,7 @@ function CommunityTab({ active }) {
       {view === 'map' && (
         <div className="pointer-events-none absolute inset-x-0 z-[20]" style={{ bottom: 'calc(var(--bot) + 80px)' }}>
           <div className="mb-2.5 flex items-end justify-between px-3">
-            <span className="min-w-0">{statusChip && !draft && <span className="chrome flex h-[30px] max-w-[230px] items-center gap-1.5 truncate rounded-full px-3 text-[11.5px] font-medium text-[#5E6168]"><Info size={13} className="shrink-0" /> <span className="truncate">{statusChip}</span></span>}</span>
+            <span className="min-w-0">{statusChip && !draft && <span className="chrome flex h-[30px] max-w-[230px] items-center gap-1.5 truncate rounded-full px-3 text-f12 font-medium text-grau"><Info size={13} className="shrink-0" /> <span className="truncate">{statusChip}</span></span>}</span>
             <span className="flex items-center gap-2">
               <IconBtn label={terr3d ? '3D-Revier schließen' : 'Reviere in 3D'} className="pointer-events-auto" size={46} onClick={() => setTerr3d((v) => !v)}><Hexagon size={19} /></IconBtn>
               <IconBtn label="Auf meinen Standort zentrieren" className="pointer-events-auto" size={46} onClick={() => locate(true)}><LocateFixed size={19} /></IconBtn>
@@ -6121,8 +4049,8 @@ function CommunityTab({ active }) {
           <AnimatePresence mode="wait">
             {draft ? (
               <motion.div key="d" className="pointer-events-auto flex gap-2 px-3" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}>
-                <Press onClick={() => setDraft(false)} className="card flex h-[52px] items-center rounded-full px-5 text-[15px] font-semibold">Abbrechen</Press>
-                <Press onClick={() => setCreateAt(api.current ? api.current.center() : me)} className="ink flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Check size={17} className="bold" /> Treffpunkt hier</Press>
+                <Press onClick={() => setDraft(false)} className="card flex h-[52px] items-center rounded-full px-5 text-f16 font-semibold">Abbrechen</Press>
+                <Press onClick={() => setCreateAt(api.current ? api.current.center() : me)} className="ink flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Check size={17} className="bold" /> Treffpunkt hier</Press>
               </motion.div>
             ) : selEv ? (
               <PreviewCard key={`p${selEv.id}`} ev={selEv} onClose={() => setSel(null)} onOpen={() => openEvent(selEv)} />
@@ -6130,11 +4058,11 @@ function CommunityTab({ active }) {
               <TerritoryLegend key="t" hexes={hexes} />
             ) : (
               <motion.div key="c" className="flex justify-center" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
-                <Press onClick={startCreate} className="ink pointer-events-auto flex h-[48px] items-center gap-2 rounded-full px-5 text-[15px] font-semibold"><Plus size={18} /> Session erstellen</Press>
+                <Press onClick={startCreate} className="ink pointer-events-auto flex h-[48px] items-center gap-2 rounded-full px-5 text-f16 font-semibold"><Plus size={18} /> Session erstellen</Press>
               </motion.div>
             )}
           </AnimatePresence>
-          {draft && <p className="mt-2 text-center text-[12.5px] font-medium text-[#5E6168]">Verschiebe die Karte, um den Treffpunkt zu wählen</p>}
+          {draft && <p className="mt-2 text-center text-f12 font-medium text-grau">Verschiebe die Karte, um den Treffpunkt zu wählen</p>}
         </div>
       )}
       <CreateEventSheet at={createAt} onClose={() => setCreateAt(null)} onCreate={create} />
@@ -6169,11 +4097,11 @@ function MatchBar({ ids, onOpen }) {
         const p = byId(id);
         return (
           <button key={id} type="button" onClick={() => onOpen(id)} className="tap flex w-[52px] shrink-0 flex-col items-center gap-1.5" aria-label={`Chat mit ${p.name} starten`}>
-            <span className="relative rounded-full p-[3px]" style={{ background: 'linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.5))', boxShadow: '0 6px 14px -6px rgba(24,26,29,.3), inset 0 0 0 .5px rgba(24,26,29,.06)' }}>
+            <span className="relative rounded-full p-[3px]" style={{ background: 'linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.5))', boxShadow: '0 6px 14px -6px rgba(22,22,24,.3), inset 0 0 0 .5px rgba(22,22,24,.06)' }}>
               <Avatar src={p.photos[0]} name={p.name} size={44} />
-              {p.online && <span className="absolute bottom-[2px] right-[2px] h-[11px] w-[11px] rounded-full border-2 border-white bg-[#34C759]" />}
+              {p.online && <span className="absolute bottom-[2px] right-[2px] h-[11px] w-[11px] rounded-full border-2 border-white bg-salbei" />}
             </span>
-            <span className="w-full truncate text-center text-[11.5px] font-medium">{p.name}</span>
+            <span className="w-full truncate text-center text-f12 font-medium">{p.name}</span>
           </button>
         );
       })}
@@ -6186,20 +4114,20 @@ function ProposalCard({ m, partner, onAccept }) {
   const mine = m.from === 'me'; const ok = m.status === 'accepted';
   const d = new Date(s.start);
   return (
-    <div className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-[#161618] text-white' : 'card'}`}>
+    <div className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-obsidian text-white' : 'card'}`}>
       <div className="px-4 pb-3 pt-3.5">
-        <span className={`flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${mine ? 'text-white/55' : 'text-[#686C72]'}`}><S.icon size={12} /> Session-Vorschlag</span>
-        <p className="serif mt-1 text-[25px] leading-[1.02]">{WDL[d.getDay()]} · {timeStr(d)}</p>
-        <p className={`mt-1 text-[13.5px] font-medium ${mine ? 'text-white/85' : 'text-[#3D4148]'}`}>{s.title}</p>
-        <p className={`mt-0.5 flex items-center gap-1 truncate text-[12px] ${mine ? 'text-white/55' : 'text-[#686C72]'}`}><MapPin size={11} /> {s.place}</p>
+        <span className={`flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.08em] ${mine ? 'text-white/55' : 'text-grau'}`}><S.icon size={12} /> Session-Vorschlag</span>
+        <p className="serif mt-1 text-f28 leading-[1.02]">{WDL[d.getDay()]} · {timeStr(d)}</p>
+        <p className={`mt-1 text-f14 font-medium ${mine ? 'text-white/85' : 'text-graphit'}`}>{s.title}</p>
+        <p className={`mt-0.5 flex items-center gap-1 truncate text-f12 ${mine ? 'text-white/55' : 'text-grau'}`}><MapPin size={11} /> {s.place}</p>
       </div>
       <div className={`border-t px-3 py-2.5 ${mine ? 'border-white/10' : 'hair'}`}>
         {ok ? (
-          <span className={`flex h-[36px] items-center justify-center gap-1.5 rounded-full text-[13.5px] font-semibold ${mine ? 'bg-white/10 text-[#7BE495]' : 'bg-[#E9EFE5] text-[#4E6248]'}`}><CircleCheck size={15} /> Bestätigt</span>
+          <span className={`flex h-[36px] items-center justify-center gap-1.5 rounded-full text-f14 font-semibold ${mine ? 'bg-white/10 text-sand' : 'bg-sand text-salbei'}`}><CircleCheck size={15} /> Bestätigt</span>
         ) : mine ? (
-          <span className="flex h-[36px] items-center justify-center gap-1.5 text-[13px] font-medium text-white/60"><Hourglass size={14} /> Wartet auf {partner.name}</span>
+          <span className="flex h-[36px] items-center justify-center gap-1.5 text-f14 font-medium text-white/60"><Hourglass size={14} /> Wartet auf {partner.name}</span>
         ) : (
-          <Press onClick={onAccept} className="ink flex h-[36px] w-full items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold"><Check size={15} className="bold" /> Zusagen</Press>
+          <Press onClick={onAccept} className="ink flex h-[36px] w-full items-center justify-center gap-1.5 rounded-full text-f14 font-semibold"><Check size={15} className="bold" /> Zusagen</Press>
         )}
       </div>
     </div>
@@ -6211,7 +4139,7 @@ function VibeSwitch() {
   const on = useVibeFirst();
   return (
     <Press scale={0.95} onClick={() => { setVibeFirst(!on); Haptics.micro(); }} aria-pressed={on} aria-label={on ? 'Vibe First ausschalten' : 'Vibe First: Fotos erst freiwischen'}
-      className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold ${on ? 'ink' : 'card rim text-[#3D4148]'}`}>
+      className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold ${on ? 'ink' : 'card rim text-graphit'}`}>
       <Waves size={13} /> Vibe First
     </Press>
   );
@@ -6262,10 +4190,10 @@ function ChatView({ id, bodyRef, pact = false }) {
     <div className="px-3 pb-3 pt-2">
       <div className="mb-4 flex flex-col items-center pt-2 text-center">
         <Avatar src={p.photos[0]} name={p.name} size={64} />
-        <p className="mt-2 flex items-center gap-1.5 text-[16px] font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}</p>
-        <p className="text-[12.5px] text-[#686C72]">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
-        {pz ? <p className="tnum mt-2 inline-flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F3D1C]"><Zap size={12} /> Mit {Math.abs(pz.amt)} XP Priorität gesendet</p>
-          : p.pulseYou ? <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#EADFC8] px-2.5 py-1 text-[11.5px] font-semibold text-[#4F3D1C]"><Zap size={12} /> Hat dir einen Puls gesendet</p> : null}
+        <p className="mt-2 flex items-center gap-1.5 text-f16 font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}</p>
+        <p className="text-f12 text-grau">{c.score} % Rhythmus-Match · {sharedLine(profile, p)}</p>
+        {pz ? <p className="tnum mt-2 inline-flex items-center gap-1 rounded-full bg-champagner px-2.5 py-1 text-f12 font-semibold text-gold"><Zap size={12} /> Mit {Math.abs(pz.amt)} XP Priorität gesendet</p>
+          : p.pulseYou ? <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-champagner px-2.5 py-1 text-f12 font-semibold text-gold"><Zap size={12} /> Hat dir einen Puls gesendet</p> : null}
       </div>
       <FxBoundary><ChatPact peer={id} /></FxBoundary>
       {!msgs.length && <ActionFirst id={id} p={p} autoPact={pact} />}
@@ -6277,20 +4205,20 @@ function ChatView({ id, bodyRef, pact = false }) {
         const session = m.type === 'proposal' && m.status === 'accepted' ? sessions.find((s) => s.ref === `${id}:${m.id}`) : null;
         return (
           <React.Fragment key={m.id}>
-            {sep && <p className="my-3 text-center text-[11.5px] font-medium text-[#686C72]">{dayDiff(m.ts) === 0 ? 'Heute' : dayDiff(m.ts) === -1 ? 'Gestern' : `${WDL[new Date(m.ts).getDay()]}, ${new Date(m.ts).getDate()}. ${MON[new Date(m.ts).getMonth()]}`} {timeStr(m.ts)}</p>}
+            {sep && <p className="my-3 text-center text-f12 font-medium text-grau">{dayDiff(m.ts) === 0 ? 'Heute' : dayDiff(m.ts) === -1 ? 'Gestern' : `${WDL[new Date(m.ts).getDay()]}, ${new Date(m.ts).getDate()}. ${MON[new Date(m.ts).getMonth()]}`} {timeStr(m.ts)}</p>}
             {m.type === 'system' ? (
-              <p className="my-2 text-center text-[12px] text-[#686C72]">{m.text}</p>
+              <p className="my-2 text-center text-f12 text-grau">{m.text}</p>
             ) : (
               <motion.div className={`flex ${mine ? 'justify-end' : 'justify-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
                 {m.type === 'proposal' ? (
                   <div className="flex flex-col items-end gap-1.5" style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
                     <ProposalCard m={m} partner={p} onAccept={() => acceptProposal(id, m.id)} />
-                    {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-[12px] font-semibold text-[#0A84FF]"><Ticket size={13} /> Event-Pass öffnen</button>}
+                    {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-f12 font-semibold text-gold"><Ticket size={13} /> Event-Pass öffnen</button>}
                   </div>
                 ) : (
-                  <span data-torque="" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-[15.5px] leading-[1.3] ${mine ? 'bg-[#161618] text-white' : 'chrome text-[#161618]'}`}
+                  <span data-torque="" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-f16 leading-[1.3] ${mine ? 'bg-obsidian text-white' : 'chrome text-obsidian'}`}
                     style={{ borderRadius: 20, borderBottomRightRadius: mine && tail ? 6 : 20, borderBottomLeftRadius: !mine && tail ? 6 : 20 }}>
-                    {m.context && <span className={`mb-1 block border-l-2 pl-2 text-[12.5px] ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(24,26,29,.2)] text-[#686C72]'}`}>{m.context}</span>}
+                    {m.context && <span className={`mb-1 block border-l-2 pl-2 text-f12 ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(22,22,24,.2)] text-grau'}`}>{m.context}</span>}
                     {m.text}
                   </span>
                 )}
@@ -6303,7 +4231,7 @@ function ChatView({ id, bodyRef, pact = false }) {
         {typing[id] && (
           <motion.div key="t" className="mb-2 flex" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <span className="chrome flex h-[34px] items-center gap-1 rounded-[18px] rounded-bl-[6px] px-3.5" aria-label={`${p.name} schreibt`}>
-              <span className="dot1 h-[6px] w-[6px] rounded-full bg-[#7E838A]" /><span className="dot2 h-[6px] w-[6px] rounded-full bg-[#7E838A]" /><span className="dot3 h-[6px] w-[6px] rounded-full bg-[#7E838A]" />
+              <span className="dot1 h-[6px] w-[6px] rounded-full bg-nebel" /><span className="dot2 h-[6px] w-[6px] rounded-full bg-nebel" /><span className="dot3 h-[6px] w-[6px] rounded-full bg-nebel" />
             </span>
           </motion.div>
         )}
@@ -6317,8 +4245,8 @@ const DRINKS = { coffee: { label: 'Coffee', de: 'Kaffee' }, matcha: { label: 'Ma
 const drinkOf = (t) => { const x = String(t || ''); return /matcha/i.test(x) ? 'matcha' : /kaffee|coffee/i.test(x) ? 'coffee' : /smoothie/i.test(x) ? 'smoothie' : /frühstück|croissant/i.test(x) ? 'breakfast' : /route/i.test(x) ? 'route' : null; };
 const FILL = {
   coffee: { title: 'Kaffee', sub: 'Frisch gebrüht' },
-  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#B9C8AE', bot: '#8EA283', foam: '#EEF1E6', straw: '#5E7158', ice: true },
-  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#E3B0A6', bot: '#B5717A', foam: '#F5E7DD', straw: '#8C4F59', ice: false },
+  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F1EEE7', bot: '#5E7158', foam: '#F1EEE7', straw: '#5E7158', ice: true },
+  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#F1EEE7', bot: '#D70015', foam: '#F1EEE7', straw: '#D70015', ice: false },
   breakfast: { title: 'Frühstück', sub: 'Frisch aus dem Ofen' },
   route: { title: 'Route', sub: 'Gewinner:in wählt die Strecke' },
 };
@@ -6326,11 +4254,11 @@ const sundayIdea = (drink) => ({ sport: 'run', title: `Sunday Run + ${(DRINKS[dr
 const duelText = (name) => `Revier-Duell, ${name || 'du'}: Wer holt diese Woche mehr Zonen in unserem Viertel? Wer verliert, gibt Kaffee oder Matcha aus.`;
 function DrinkToggle({ value, onChange, text = '', className = '' }) {
   return (
-    <span role="radiogroup" aria-label="Danach: Kaffee oder Matcha" className={`flex shrink-0 rounded-full bg-[#F3F1EC] p-[3px] ${className}`}>
+    <span role="radiogroup" aria-label="Danach: Kaffee oder Matcha" className={`flex shrink-0 rounded-full bg-sand p-[3px] ${className}`}>
       {['coffee', 'matcha'].map((k) => (
         <button key={k} type="button" role="radio" aria-checked={value === k}
           onClick={(e) => { e.stopPropagation(); if (value === k) return; onChange(k); Scenes.play({ type: 'drink', kind: k, text }); }}
-          className={`tap h-[28px] rounded-full px-2.5 text-[12px] font-semibold ${value === k ? 'bg-white text-[#161618] shadow-[0_1px_3px_rgba(24,26,29,.12)]' : 'text-[#686C72]'}`}>{DRINKS[k].label}</button>
+          className={`tap h-[28px] rounded-full px-2.5 text-f12 font-semibold ${value === k ? 'bg-white text-obsidian shadow-[0_1px_3px_rgba(22,22,24,.12)]' : 'text-grau'}`}>{DRINKS[k].label}</button>
       ))}
     </span>
   );
@@ -6344,15 +4272,15 @@ function ActionFirst({ id, p, autoPact = false }) {
   const once = (kind, fn) => () => { if (Date.now() - last.current < 800) return; last.current = Date.now(); Haptics.tap(); Analytics.track(EV.ICEBREAKER_TAPPED, { kind, drink }); fn(); };
   const name = firstName(p.name) || 'du';
   const D = DRINKS[drink];
-  const row = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#161618]';
+  const row = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sand text-obsidian';
   return (
     <div className="mb-4 px-1">
-      <p className="text-center text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Weniger schreiben. Mehr erleben.</p>
+      <p className="text-center text-f12 font-semibold uppercase tracking-[0.12em] text-grau">Weniger schreiben. Mehr erleben.</p>
       <div className="mt-3 flex flex-col gap-2">
         <div className="card flex items-center gap-2 rounded-[22px] p-3.5">
           <Press scale={0.97} onClick={once('sunday_run', () => { proposeSession(id, sundayIdea(drink)); Scenes.play({ type: 'drink', kind: drink, text: `Sunday Run + ${D.label} vorgeschlagen` }); })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
             <span className={row}>{drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}</span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold leading-snug">Sunday Run + {D.label}</span><span className="block truncate text-[12.5px] text-[#686C72]">So · 9:30 · 6 km, danach {D.de}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-f14 font-semibold leading-snug">Sunday Run + {D.label}</span><span className="block truncate text-f12 text-grau">So · 9:30 · 6 km, danach {D.de}</span></span>
           </Press>
           <DrinkToggle value={drink} onChange={setDrink} text="Für den Sunday Run" />
         </div>
@@ -6360,8 +4288,8 @@ function ActionFirst({ id, p, autoPact = false }) {
           [Swords, 'Revier-Duell herausfordern', 'Wer holt diese Woche mehr Zonen?', once('revier_duel', () => sendText(id, duelText(name)))]].map(([I, t, sub, fn]) => (
           <Press key={t} scale={0.97} onClick={fn} className="card flex items-center gap-3 rounded-[22px] p-3.5 text-left">
             <span className={row}><I size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold leading-snug">{t}</span><span className="block truncate text-[12.5px] text-[#686C72]">{sub}</span></span>
-            <ArrowRight size={16} className="shrink-0 text-[#8E9298]" />
+            <span className="min-w-0 flex-1"><span className="block text-f14 font-semibold leading-snug">{t}</span><span className="block truncate text-f12 text-grau">{sub}</span></span>
+            <ArrowRight size={16} className="shrink-0 text-nebel" />
           </Press>
         ))}
       </div>
@@ -6378,7 +4306,7 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
   const F = FILL[kind] || FILL.coffee;
   const T = reduce ? { duration: 0 } : { duration: 1.2, ease: EASE };
   const steam = (xs, y0) => xs.map((x, i) => (
-    <motion.path key={x} d={`M${x} ${y0} c-3 -4 3 -6 0 -10 s3 -6 0 -9`} stroke="#B9B2A8" strokeWidth="1.4" strokeLinecap="round"
+    <motion.path key={x} d={`M${x} ${y0} c-3 -4 3 -6 0 -10 s3 -6 0 -9`} stroke="#DFD9CD" strokeWidth="1.4" strokeLinecap="round"
       initial={{ opacity: 0, y: 4 }} animate={reduce ? { opacity: 0.7, y: 0 } : { opacity: [0, 0.85, 0], y: [4, -5] }}
       transition={reduce ? { duration: 0 } : { delay: 0.8 + i * 0.28, duration: 1.3, repeat: Infinity, repeatDelay: 0.15 }} />
   ));
@@ -6386,22 +4314,22 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
   if (kind === 'breakfast') return (
     <svg {...box}>
       <defs>
-        <radialGradient id={`bw${uid}`}><stop offset="0" stopColor="#F3D9A8" stopOpacity=".9" /><stop offset="1" stopColor="#F3D9A8" stopOpacity="0" /></radialGradient>
-        <linearGradient id={`bc${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E9B872" /><stop offset="1" stopColor="#C98B45" /></linearGradient>
+        <radialGradient id={`bw${uid}`}><stop offset="0" stopColor="#EADFC8" stopOpacity=".9" /><stop offset="1" stopColor="#EADFC8" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`bc${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#EADFC8" /><stop offset="1" stopColor="#8A6A2F" /></linearGradient>
       </defs>
       <motion.circle cx="32" cy="52" r="28" fill={`url(#bw${uid})`} initial={{ opacity: reduce ? 0.8 : 0 }} animate={{ opacity: 0.8 }} transition={{ delay: reduce ? 0 : 0.5, duration: reduce ? 0 : 0.8 }} />
-      <ellipse cx="32" cy="64" rx="26" ry="7" fill="#F3F1EC" stroke="#C9C4BA" strokeWidth="1.4" />
+      <ellipse cx="32" cy="64" rx="26" ry="7" fill="#F1EEE7" stroke="#DFD9CD" strokeWidth="1.4" />
       <motion.g initial={{ y: reduce ? 0 : -16, opacity: reduce ? 1 : 0 }} animate={{ y: 0, opacity: 1 }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 18, delay: 0.15 }}>
-        <path d="M11 56 C 15 40, 49 40, 53 56 C 47 51, 41 53, 32 59 C 23 53, 17 51, 11 56 Z" fill={`url(#bc${uid})`} stroke="#A8763E" strokeWidth="1.2" strokeLinejoin="round" />
-        <path d="M23 46 L26.5 56 M32 43.5 V58 M41 46 L37.5 56" stroke="#A8763E" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" />
+        <path d="M11 56 C 15 40, 49 40, 53 56 C 47 51, 41 53, 32 59 C 23 53, 17 51, 11 56 Z" fill={`url(#bc${uid})`} stroke="#8A6A2F" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M23 46 L26.5 56 M32 43.5 V58 M41 46 L37.5 56" stroke="#8A6A2F" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" />
       </motion.g>
       {steam([26, 38], 38)}
     </svg>
   );
   if (kind === 'route') return (
     <svg {...box}>
-      <rect x="6" y="10" width="52" height="62" rx="12" fill="#F3F1EC" />
-      <path d="M6 44 H58 M30 10 V72" stroke="#E6E1D8" strokeWidth="1.2" />
+      <rect x="6" y="10" width="52" height="62" rx="12" fill="#F1EEE7" />
+      <path d="M6 44 H58 M30 10 V72" stroke="#DFD9CD" strokeWidth="1.2" />
       <circle cx="16" cy="62" r="3.2" fill="#161618" />
       <motion.path d="M16 62 C 24 48, 12 40, 28 34 S 46 30, 46 22" stroke="#161618" strokeWidth="2.2" strokeLinecap="round"
         initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={T} />
@@ -6417,7 +4345,7 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
     <svg {...box}>
       <defs>
         <clipPath id={`dc${uid}`}><path d={glassy ? glass : cup} /></clipPath>
-        <linearGradient id={`dg${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={glassy ? F.top : '#6B4632'} /><stop offset="1" stopColor={glassy ? F.bot : '#4A2F22'} /></linearGradient>
+        <linearGradient id={`dg${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={glassy ? F.top : '#8A6A2F'} /><stop offset="1" stopColor={glassy ? F.bot : '#8A6A2F'} /></linearGradient>
       </defs>
       {!glassy && steam([26, 34], 27)}
       <g clipPath={`url(#dc${uid})`}>
@@ -6440,7 +4368,7 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
           ) : (
             <>
               <rect x="8" y="38" width="48" height="40" fill={`url(#dg${uid})`} />
-              <motion.path d="M-8 38 q6 -3 12 0 t12 0 t12 0 t12 0 t12 0 t12 0 V42 H-8 Z" fill="#C9A27C"
+              <motion.path d="M-8 38 q6 -3 12 0 t12 0 t12 0 t12 0 t12 0 t12 0 V42 H-8 Z" fill="#EADFC8"
                 animate={reduce ? undefined : { x: [0, -12] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'linear' }} />
             </>
           )}
@@ -6449,14 +4377,14 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
       </g>
       {glassy ? (
         <>
-          <path d={glass} stroke="#9AA39A" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d={glass} stroke="#8E9298" strokeWidth="1.6" strokeLinejoin="round" />
           <path d="M39 5 L34 44" stroke={F.straw} strokeWidth="2.2" strokeLinecap="round" />
         </>
       ) : (
         <>
           <path d={cup} stroke="#8E9298" strokeWidth="1.6" strokeLinejoin="round" />
           <path d="M49 40 h4 a7 7 0 0 1 0 14 h-4" stroke="#8E9298" strokeWidth="1.6" />
-          <path d="M5 76 H55" stroke="#C9C4BA" strokeWidth="2" strokeLinecap="round" />
+          <path d="M5 76 H55" stroke="#DFD9CD" strokeWidth="2" strokeLinecap="round" />
         </>
       )}
     </svg>
@@ -6494,14 +4422,14 @@ function GateBarrier({ ok, reduce }) {
   const d = (v) => (reduce ? 0 : v);
   return (
     <motion.div className="relative h-[120px] w-[204px]" animate={ok || reduce ? undefined : { x: [0, -12, 11, -8, 6, -3, 0] }} transition={{ delay: 0.25, duration: 0.5, ease: 'easeOut' }}>
-      {ok && <motion.span aria-hidden className="absolute left-1/2 top-1/2 -ml-[120px] -mt-[120px] h-[240px] w-[240px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(169,188,159,.6), rgba(211,220,203,0) 68%)' }}
+      {ok && <motion.span aria-hidden className="absolute left-1/2 top-1/2 -ml-[120px] -mt-[120px] h-[240px] w-[240px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(241,238,231,.6), rgba(223,217,205,0) 68%)' }}
         initial={{ opacity: 0, scale: reduce ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: d(0.55), duration: d(0.8), ease: EASE }} />}
-      <span className="absolute bottom-[8px] left-[12px] right-[12px] h-[6px] rounded-full bg-[rgba(24,26,29,.10)]" />
-      <span className="absolute bottom-[14px] left-[24px] h-[78px] w-[14px] rounded-[7px] bg-[#161618]" />
-      <span className="absolute bottom-[14px] right-[26px] h-[64px] w-[10px] rounded-[5px] bg-[#C9C4BA]" />
+      <span className="absolute bottom-[8px] left-[12px] right-[12px] h-[6px] rounded-full bg-[rgba(22,22,24,.10)]" />
+      <span className="absolute bottom-[14px] left-[24px] h-[78px] w-[14px] rounded-[7px] bg-obsidian" />
+      <span className="absolute bottom-[14px] right-[26px] h-[64px] w-[10px] rounded-[5px] bg-linie" />
       <motion.span className="absolute left-[31px] top-[34px] h-[12px] w-[152px] origin-left rounded-full" style={{ background: 'repeating-linear-gradient(90deg,#161618 0 16px,#FBF9F4 16px 30px)', boxShadow: '0 0 0 1.5px #161618' }}
         initial={{ rotate: 0 }} animate={{ rotate: ok ? -78 : 0 }} transition={{ delay: d(0.35), duration: d(0.9), ease: EASE }} />
-      <span className="absolute left-[22px] top-[31px] h-[18px] w-[18px] rounded-full bg-[#161618] ring-4 ring-[#FBF9F4]" />
+      <span className="absolute left-[22px] top-[31px] h-[18px] w-[18px] rounded-full bg-obsidian ring-4 ring-papier" />
     </motion.div>
   );
 }
@@ -6539,7 +4467,7 @@ function SceneHost() {
     const go = sc.onVip; sceneSeq += 1; setSc({ ...sc, ok: true, vip: true, k: sceneSeq });
     if (typeof go === 'function') Promise.resolve().then(go).catch(() => {});
   };
-  const glass = { background: 'rgba(251,249,244,.62)', backdropFilter: 'blur(22px) saturate(1.4)', WebkitBackdropFilter: 'blur(22px) saturate(1.4)' };
+  const glass = { background: 'rgba(251,249,244,.96)' };
   return createPortal(
     <AnimatePresence>
       {sc && sc.type === 'drink' && (
@@ -6547,7 +4475,7 @@ function SceneHost() {
           initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
           <button type="button" onClick={close} aria-label="Schließen" className="chrome rim pointer-events-auto flex items-center gap-3.5 rounded-[26px] py-3 pl-3.5 pr-5 text-left">
             <DrinkFill kind={sc.kind} size={42} />
-            <span className="min-w-0"><span className="block text-[15px] font-semibold">{(FILL[sc.kind] || FILL.coffee).title}</span><span className="block max-w-[210px] truncate text-[12.5px] text-[#5E6168]">{sc.text || (FILL[sc.kind] || FILL.coffee).sub}</span></span>
+            <span className="min-w-0"><span className="block text-f16 font-semibold">{(FILL[sc.kind] || FILL.coffee).title}</span><span className="block max-w-[210px] truncate text-f12 text-grau">{sc.text || (FILL[sc.kind] || FILL.coffee).sub}</span></span>
           </button>
         </motion.div>
       )}
@@ -6555,19 +4483,19 @@ function SceneHost() {
         <motion.div key={sc.k} role="status" aria-live="polite" onClick={close} className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center px-8 text-center" style={glass}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
           <div className="relative h-[132px] w-[132px]">
-            <motion.span aria-hidden className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(169,188,159,.6), rgba(211,220,203,0) 70%)' }}
+            <motion.span aria-hidden className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, rgba(241,238,231,.6), rgba(223,217,205,0) 70%)' }}
               initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1.5, opacity: 0.75 }} transition={{ delay: d(0.35), duration: d(0.9), ease: EASE }} />
-            <motion.span className="absolute inset-[10px] flex items-center justify-center rounded-full bg-[#FBF9F4] shadow-[0_24px_44px_-20px_rgba(24,26,29,.45),inset_0_0_0_1px_rgba(255,255,255,.9)]"
+            <motion.span className="absolute inset-[10px] flex items-center justify-center rounded-full bg-papier shadow-[0_24px_44px_-20px_rgba(22,22,24,.45),inset_0_0_0_1px_rgba(255,255,255,.9)]"
               initial={reduce ? false : { scale: 1.6, opacity: 0, rotate: -16 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 26, delay: 0.12 }}>
               <svg width="112" height="112" viewBox="0 0 112 112" className="absolute inset-0" aria-hidden="true">
-                <motion.circle cx="56" cy="56" r="49" stroke="#A9BC9F" strokeWidth="2.2" fill="none" transform="rotate(-90 56 56)" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ delay: d(0.3), duration: d(0.7), ease: EASE }} />
+                <motion.circle cx="56" cy="56" r="49" stroke="#F1EEE7" strokeWidth="2.2" fill="none" transform="rotate(-90 56 56)" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ delay: d(0.3), duration: d(0.7), ease: EASE }} />
               </svg>
-              <Signature size={36} className="text-[#5E7158]" />
+              <Signature size={36} className="text-salbei" />
             </motion.span>
           </div>
-          <motion.p className="serif mt-7 text-[38px] leading-none" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.5), duration: 0.6, ease: EASE }}>Pact besiegelt</motion.p>
-          <motion.p className="mt-2.5 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.65) }}>{sc.sub}</motion.p>
-          {sc.who && <motion.p className="mt-1 text-[12.5px] text-[#686C72]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.75) }}>Startet, sobald {sc.who} gegenzeichnet</motion.p>}
+          <motion.p className="serif mt-7 text-f40 leading-none" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.5), duration: 0.6, ease: EASE }}>Pact besiegelt</motion.p>
+          <motion.p className="mt-2.5 text-f16 text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.65) }}>{sc.sub}</motion.p>
+          {sc.who && <motion.p className="mt-1 text-f12 text-grau" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.75) }}>Startet, sobald {sc.who} gegenzeichnet</motion.p>}
         </motion.div>
       )}
       {sc && sc.type === 'puls' && (
@@ -6575,14 +4503,14 @@ function SceneHost() {
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
           <div className="relative flex h-[120px] w-[120px] items-center justify-center">
             {!reduce && [0, 0.2, 0.4].map((dl, i) => (
-              <motion.span key={dl} aria-hidden className="absolute inset-0 rounded-full" style={{ border: `2px solid ${i === 1 ? '#C9A962' : '#8FA486'}` }}
+              <motion.span key={dl} aria-hidden className="absolute inset-0 rounded-full" style={{ border: `2px solid ${i === 1 ? '#EADFC8' : '#5E7158'}` }}
                 initial={{ scale: 0.4, opacity: 0.9 }} animate={{ scale: 3.2, opacity: 0 }} transition={{ delay: dl, duration: 1.2, ease: [0.2, 0.7, 0.3, 1] }} />
             ))}
-            <motion.span className="relative flex h-[84px] w-[84px] items-center justify-center rounded-full text-[#161618]" style={{ background: 'radial-gradient(circle at 35% 30%, #EADFC8, #C9A962 58%, #8FA486)' }}
+            <motion.span className="relative flex h-[84px] w-[84px] items-center justify-center rounded-full text-obsidian" style={{ background: 'radial-gradient(circle at 35% 30%, #EADFC8, #EADFC8 58%, #5E7158)' }}
               initial={{ scale: reduce ? 1 : 0.5 }} animate={{ scale: reduce ? 1 : [0.5, 1.12, 1] }} transition={{ duration: 0.55, ease: EASE }}><Zap size={34} /></motion.span>
           </div>
-          <motion.p className="serif mt-8 text-[34px] leading-[1.08]" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.35), duration: 0.5, ease: EASE }}>Direkter Puls gesendet</motion.p>
-          <motion.p className="tnum mt-2 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.5) }}>{sc.price} XP eingesetzt · Du stehst ganz oben{sc.name ? ` bei ${sc.name}` : ''}</motion.p>
+          <motion.p className="serif mt-8 text-f40 leading-[1.08]" initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.35), duration: 0.5, ease: EASE }}>Direkter Puls gesendet</motion.p>
+          <motion.p className="tnum mt-2 text-f16 text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.5) }}>{sc.price} XP eingesetzt · Du stehst ganz oben{sc.name ? ` bei ${sc.name}` : ''}</motion.p>
         </motion.div>
       )}
       {sc && sc.type === 'gate' && (
@@ -6590,23 +4518,23 @@ function SceneHost() {
           className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center px-8 text-center" style={glass}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
           <GateBarrier ok={sc.ok} reduce={reduce} />
-          <motion.p className={`mt-6 text-[12px] font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-[#5E7158]' : 'text-[#686C72]'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
-          <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok && !sc.vip ? 'text-[38px]' : sc.vip ? 'text-[32px]' : 'text-[28px]'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.vip ? 'VIP-Probezeit aktiv' : sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
-          <motion.p className="mt-2 text-[15px] text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.7) }}>{sc.vip ? `48h · ${sc.gtype === 'km' ? 'Hol dir die fehlenden km' : 'Erfüll das Ziel in der Zeit'}` : sc.ok ? (sc.ask ? 'Deine Anfrage geht jetzt an den Club' : 'Willkommen im Club') : sc.meta}</motion.p>
+          <motion.p className={`mt-6 text-f12 font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-salbei' : 'text-grau'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
+          <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok && !sc.vip ? 'text-f40' : sc.vip ? 'text-f28' : 'text-f28'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.vip ? 'VIP-Probezeit aktiv' : sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
+          <motion.p className="mt-2 text-f16 text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.7) }}>{sc.vip ? `48h · ${sc.gtype === 'km' ? 'Hol dir die fehlenden km' : 'Erfüll das Ziel in der Zeit'}` : sc.ok ? (sc.ask ? 'Deine Anfrage geht jetzt an den Club' : 'Willkommen im Club') : sc.meta}</motion.p>
           {!sc.ok && (
             <motion.div className="mt-5 w-full max-w-[290px]" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.8), duration: 0.5, ease: EASE }}>
-              <div className="h-[8px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(num0(sc.progress), 0, 1) * 100)}>
-                <motion.div className="h-full origin-left rounded-full bg-[#5E7158]" initial={{ scaleX: reduce ? clamp(num0(sc.progress), 0, 1) : 0 }} animate={{ scaleX: clamp(num0(sc.progress), 0, 1) }} transition={{ delay: d(0.95), duration: d(0.8), ease: EASE }} />
+              <div className="h-[8px] overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(num0(sc.progress), 0, 1) * 100)}>
+                <motion.div className="h-full origin-left rounded-full bg-salbei" initial={{ scaleX: reduce ? clamp(num0(sc.progress), 0, 1) : 0 }} animate={{ scaleX: clamp(num0(sc.progress), 0, 1) }} transition={{ delay: d(0.95), duration: d(0.8), ease: EASE }} />
               </div>
-              <p className="tnum mt-1.5 text-right text-[12px] text-[#686C72]">{Math.round(clamp(num0(sc.progress), 0, 1) * 100)} % geschafft</p>
-              <Press onClick={() => { close(); setTimeout(openLive, reduce ? 0 : 380); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
+              <p className="tnum mt-1.5 text-right text-f12 text-grau">{Math.round(clamp(num0(sc.progress), 0, 1) * 100)} % geschafft</p>
+              <Press onClick={() => { close(); setTimeout(openLive, reduce ? 0 : 380); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
               {VIP_ON && sc.clubId && (
                 <>
-                  <Press onClick={vipGo} disabled={xp < VIP_COST} className="tnum mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#EADFC8] px-4 text-[#4F3D1C] disabled:opacity-50"><Ticket size={16} /><span className="text-left leading-tight"><span className="block text-[14px] font-semibold">Mit {VIP_COST} XP VIP-Einlass</span><span className="block text-[11.5px] opacity-80">48h Probezeit</span></span></Press>
-                  {xp < VIP_COST && <p className="tnum mt-1 text-[12px] text-[#686C72]">Noch {VIP_COST - xp} XP nötig</p>}
+                  <Press onClick={vipGo} disabled={xp < VIP_COST} className="tnum mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-champagner px-4 text-gold disabled:opacity-50"><Ticket size={16} /><span className="text-left leading-tight"><span className="block text-f14 font-semibold">Mit {VIP_COST} XP VIP-Einlass</span><span className="block text-f12 opacity-80">48h Probezeit</span></span></Press>
+                  {xp < VIP_COST && <p className="tnum mt-1 text-f12 text-grau">Noch {VIP_COST - xp} XP nötig</p>}
                 </>
               )}
-              <button type="button" onClick={close} className="tap mt-1 h-[40px] w-full text-[13.5px] font-semibold text-[#5E6168]">Später</button>
+              <button type="button" onClick={close} className="tap mt-1 h-[40px] w-full text-f14 font-semibold text-grau">Später</button>
             </motion.div>
           )}
         </motion.div>
@@ -6614,13 +4542,13 @@ function SceneHost() {
       {sc && sc.type === 'glow' && (
         <motion.div key={sc.k} role="status" aria-live="polite" onClick={close} className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center overflow-hidden px-8 text-center" style={{ background: 'rgba(251,249,244,.72)' }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
-          <motion.span aria-hidden className="absolute inset-x-0 -bottom-[20%] h-[140%]" style={{ background: 'linear-gradient(to top, rgba(211,220,203,.98) 0%, rgba(233,228,218,.9) 45%, rgba(251,249,244,0) 100%)' }}
+          <motion.span aria-hidden className="absolute inset-x-0 -bottom-[20%] h-[140%]" style={{ background: 'linear-gradient(to top, rgba(223,217,205,.98) 0%, rgba(241,238,231,.9) 45%, rgba(251,249,244,0) 100%)' }}
             initial={reduce ? false : { y: '70%' }} animate={{ y: '0%' }} transition={{ duration: 1.4, ease: EASE }} />
           <motion.div className="relative" initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.7, ease: EASE }}>
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/60 text-[#5E7158]"><Zap size={24} /></span>
-            <p className="mt-5 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#5E7158]">Afterglow aktiv</p>
-            <p className="tnum serif mt-1 text-[64px] leading-none text-[#161618]">{sc.clock}</p>
-            <p className="mt-3 text-[15px] text-[#3D4148]">Du steigst im Sweat-Rank nach oben</p>
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/60 text-salbei"><Zap size={24} /></span>
+            <p className="mt-5 text-f12 font-semibold uppercase tracking-[0.14em] text-salbei">Afterglow aktiv</p>
+            <p className="tnum serif mt-1 text-f40 leading-none text-obsidian">{sc.clock}</p>
+            <p className="mt-3 text-f16 text-graphit">Du steigst im Sweat-Rank nach oben</p>
           </motion.div>
         </motion.div>
       )}
@@ -6641,18 +4569,18 @@ function Composer({ id, initialTray = false, draft = '' }) {
   const sentAt = useRef(0);
   const send = () => { const t = text.trim(); if (!t || Date.now() - sentAt.current < 400) return; sentAt.current = Date.now(); sendText(id, t); setText(''); };
   return (
-    <div className="border-t hair bg-[rgba(252,251,248,.92)] px-3 pt-2">
+    <div className="border-t hair bg-[rgba(251,249,244,.92)] px-3 pt-2">
       <AnimatePresence initial={false}>
         {tray && (
           <motion.div key="tray" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.28, ease: EASE }} className="noscroll -mx-3 mb-2 flex gap-2.5 overflow-x-auto px-3 pb-1">
-            {!ideas.length && <p className="px-1 py-3 text-[13.5px] text-[#686C72]">Alle Vorschläge sind schon in deinem Kalender.</p>}
+            {!ideas.length && <p className="px-1 py-3 text-f14 text-grau">Alle Vorschläge sind schon in deinem Kalender.</p>}
             {ideas.map((s) => {
               const S = SPORTS[s.sport] || SPORTS.run; const d = new Date(s.start);
               return (
                 <Press key={s.title + s.start} scale={0.97} onClick={() => { proposeSession(id, s); setTray(false); }} className="card flex w-[210px] shrink-0 flex-col rounded-[20px] p-3 text-left">
-                  <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#686C72]"><S.icon size={12} /> Session vorschlagen</span>
-                  <span className="mt-1 text-[15px] font-semibold tracking-[-0.01em]">{WDL[d.getDay()]} · {timeStr(d)}</span>
-                  <span className="truncate text-[13px] text-[#5E6168]">{s.title}</span>
+                  <span className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.08em] text-grau"><S.icon size={12} /> Session vorschlagen</span>
+                  <span className="mt-1 text-f16 font-semibold tracking-[-0.01em]">{WDL[d.getDay()]} · {timeStr(d)}</span>
+                  <span className="truncate text-f14 text-grau">{s.title}</span>
                 </Press>
               );
             })}
@@ -6661,15 +4589,15 @@ function Composer({ id, initialTray = false, draft = '' }) {
       </AnimatePresence>
       <div className="flex items-end gap-2">
         <motion.button type="button" onClick={() => setTray((t) => !t)} aria-expanded={tray} aria-label="Session vorschlagen" animate={{ rotate: tray ? 45 : 0 }} transition={spring}
-          className="mb-[3px] flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[rgba(24,26,29,.07)] text-[#161618]">
+          className="mb-[3px] flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[rgba(22,22,24,.07)] text-obsidian">
           <Plus size={20} />
         </motion.button>
-        <div className="flex min-h-[44px] flex-1 items-end rounded-[22px] border border-[rgba(24,26,29,.1)] bg-white pl-3.5 pr-1 transition-colors focus-within:border-[rgba(24,26,29,.32)]">
+        <div className="flex min-h-[44px] flex-1 items-end rounded-[22px] border border-[rgba(22,22,24,.1)] bg-white pl-3.5 pr-1 transition-colors focus-within:border-[rgba(22,22,24,.32)]">
           <textarea ref={ta} value={text} rows={1} onChange={(e) => setText(e.target.value.slice(0, 600))} placeholder={`Nachricht an ${p.name}`} aria-label="Nachricht"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
-            className="max-h-[110px] flex-1 resize-none bg-transparent py-[11px] text-[16px] leading-[1.3] outline-none" />
+            className="max-h-[110px] flex-1 resize-none bg-transparent py-[11px] text-f16 leading-[1.3] outline-none" />
           <Press scale={0.88} onClick={send} disabled={!text.trim()} aria-label="Senden"
-            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-[#161618] text-white' : 'bg-[rgba(24,26,29,.08)] text-[#686C72]'}`}>
+            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-obsidian text-white' : 'bg-[rgba(22,22,24,.08)] text-grau'}`}>
             <ArrowUp size={18} className="bold" />
           </Press>
         </div>
@@ -6697,20 +4625,20 @@ function MessagesSheet({ open, chatId, propose = false, pact = false, draft = ''
           <IconBtn label="Zurück zu allen Nachrichten" onClick={() => onChat(null)} size={36} tone="soft"><ChevronLeft size={19} /></IconBtn>
           <Avatar src={p.photos[0]} name={p.name} size={36} />
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="flex items-center gap-1.5 truncate text-[16px] font-semibold">{p.name}<StreakBadge id={p.id} /></p>
+            <p className="flex items-center gap-1.5 truncate text-f16 font-semibold">{p.name}<StreakBadge id={p.id} /></p>
             {pulse.streaks[p.id] && !pulse.streaks[p.id].lit && isWeekend()
-              ? <p className="truncate text-[12px] text-[#8A5A1F]">Noch diese Woche aktiv werden, um eure 🔥-Flamme zu halten</p>
-              : <p className="flex items-center gap-1 truncate text-[12px] text-[#686C72]">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>}
+              ? <p className="truncate text-f12 text-gold">Noch diese Woche aktiv werden, um eure 🔥-Flamme zu halten</p>
+              : <p className="flex items-center gap-1 truncate text-f12 text-grau">{p.online ? <><LiveDot size={6} still /> Aktiv</> : p.dist != null ? `${fmtDist(p.dist)} entfernt` : p.username ? `@${p.username}` : p.city}</p>}
           </div>
           <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={34} tone="soft"><Ellipsis size={18} /></IconBtn>
           <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2 px-4 pb-2">
-          <h2 className="flex-1 text-[26px] font-bold tracking-[-0.03em]">Nachrichten</h2>
+          <h2 className="flex-1 text-f28 font-bold tracking-[-0.03em]">Nachrichten</h2>
           <IconBtn label={friendReqs ? `Freunde finden · ${friendReqs} neue Anfragen` : 'Freunde finden'} onClick={() => openFriends()} size={34} tone="soft" className="relative">
             <UserPlus size={17} />
-            {friendReqs > 0 && <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-white bg-[#0A84FF] px-1 text-[9.5px] font-bold text-white">{friendReqs}</span>}
+            {friendReqs > 0 && <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-white bg-gold px-1 text-f12 font-bold text-white">{friendReqs}</span>}
           </IconBtn>
           <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
         </div>
@@ -6725,7 +4653,7 @@ function MessagesSheet({ open, chatId, propose = false, pact = false, draft = ''
           <motion.div key="list" initial={{ x: -40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -40, opacity: 0 }} transition={{ duration: 0.36, ease: EASE }}>
             {ids.length ? (
               <>
-                <p className="px-4 pb-2 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">{dating ? 'Matches' : 'Trainingspartner'}{hasFriends ? ' & Freund:innen' : ''}</p>
+                <p className="px-4 pb-2 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{dating ? 'Matches' : 'Trainingspartner'}{hasFriends ? ' & Freund:innen' : ''}</p>
                 <MatchBar ids={ids} onOpen={onChat} />
                 <div className="mt-3 px-2">
                   {ids.map((cid) => {
@@ -6735,12 +4663,12 @@ function MessagesSheet({ open, chatId, propose = false, pact = false, draft = ''
                         <Avatar src={q.photos[0]} name={q.name} size={52} />
                         <div className="min-w-0 flex-1 border-b hair pb-2.5">
                           <div className="flex items-baseline justify-between gap-2">
-                            <span className={`truncate text-[16px] ${un ? 'font-bold' : 'font-semibold'}`}>{q.name}</span>
-                            <span className="shrink-0 text-[12px] text-[#686C72]">{chatTime(m ? m.ts : chatSince(data, cid))}</span>
+                            <span className={`truncate text-f16 ${un ? 'font-bold' : 'font-semibold'}`}>{q.name}</span>
+                            <span className="shrink-0 text-f12 text-grau">{chatTime(m ? m.ts : chatSince(data, cid))}</span>
                           </div>
-                          <p className={`mt-0.5 line-clamp-2 text-[13.5px] leading-snug ${un ? 'font-medium text-[#161618]' : 'text-[#686C72]'}`}>{msgPreview(m, q.name)}</p>
+                          <p className={`mt-0.5 line-clamp-2 text-f14 leading-snug ${un ? 'font-medium text-obsidian' : 'text-grau'}`}>{msgPreview(m, q.name)}</p>
                         </div>
-                        {un && <span className="h-[10px] w-[10px] shrink-0 rounded-full bg-[#0A84FF]" aria-label="Ungelesen" />}
+                        {un && <span className="h-[10px] w-[10px] shrink-0 rounded-full bg-gold" aria-label="Ungelesen" />}
                       </button>
                     );
                   })}
@@ -6748,11 +4676,11 @@ function MessagesSheet({ open, chatId, propose = false, pact = false, draft = ''
               </>
             ) : (
               <div className="mx-4 mt-6 flex flex-col items-center rounded-[28px] px-6 py-10 text-center card">
-                <ChatGlyph size={34} className="text-[#8E9298]" />
-                <p className="serif mt-3 text-[28px] leading-[1.05]">Noch keine Matches.</p>
-                <p className="mt-2 text-[14px] text-[#6C7178]">Sobald jemand deinen Rhythmus teilt, könnt ihr hier schreiben und Sessions planen.</p>
-                <Press onClick={() => { onClose(); setTab('matches'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><MetroIcon size={17} /> Profile entdecken</Press>
-                <Press onClick={() => openFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold"><UserPlus size={16} /> Freunde per @Name finden</Press>
+                <ChatGlyph size={34} className="text-nebel" />
+                <p className="serif mt-3 text-f28 leading-[1.05]">Noch keine Matches.</p>
+                <p className="mt-2 text-f14 text-grau">Sobald jemand deinen Rhythmus teilt, könnt ihr hier schreiben und Sessions planen.</p>
+                <Press onClick={() => { onClose(); setTab('matches'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><MetroIcon size={17} /> Profile entdecken</Press>
+                <Press onClick={() => openFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><UserPlus size={16} /> Freunde per @Name finden</Press>
               </div>
             )}
           </motion.div>
@@ -6784,14 +4712,14 @@ function sweatOf(p, c, now = Date.now()) {
 function SweatRow({ p, me, now }) {
   const c = compat(me, p).score; const s = sweatOf(p, c, now);
   const T = s.tier && INDEX_TIERS.find((t) => t.id === s.tier);
-  const chip = 'flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold';
+  const chip = 'flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold';
   return (
     <div className="mb-4 flex max-h-[30px] flex-wrap gap-1.5 overflow-hidden" aria-label="Sweat-Rank">
-      {s.live && <span className={`${chip} bg-[#D3DCCB] text-[#5E7158]`}><Zap size={13} /> Live-Energie</span>}
-      {s.fresh && !s.live && <span className={`${chip} bg-[#D3DCCB] text-[#5E7158]`}>Aktiv in 48 h</span>}
-      {s.km > 0 && <span className={`${chip} tnum bg-[#F3F1EC] text-[#5E6168]`}>{de(s.km)} km/W</span>}
-      {T && <span className={`${chip} bg-[#F3F1EC] text-[#5E6168]`}>{T.name.charAt(0)}{T.name.slice(1).toLowerCase()}</span>}
-      <span className={`${chip} tnum bg-[#F3F1EC] text-[#5E6168]`}>{num0(c)} % Match</span>
+      {s.live && <span className={`${chip} bg-linie text-salbei`}><Zap size={13} /> Live-Energie</span>}
+      {s.fresh && !s.live && <span className={`${chip} bg-linie text-salbei`}>Aktiv in 48 h</span>}
+      {s.km > 0 && <span className={`${chip} tnum bg-sand text-grau`}>{de(s.km)} km/W</span>}
+      {T && <span className={`${chip} bg-sand text-grau`}>{T.name.charAt(0)}{T.name.slice(1).toLowerCase()}</span>}
+      <span className={`${chip} tnum bg-sand text-grau`}>{num0(c)} % Match</span>
     </div>
   );
 }
@@ -6820,7 +4748,7 @@ function dailyProfiles(profile, data, now = Date.now()) {
 function LikeButton({ onClick, label }) {
   return (
     <Press scale={0.86} onClick={onClick} aria-label={label} title={label}
-      className="chrome rim absolute bottom-3.5 right-3.5 z-[2] flex h-[46px] w-[46px] items-center justify-center rounded-full text-[#161618]">
+      className="chrome rim absolute bottom-3.5 right-3.5 z-[2] flex h-[46px] w-[46px] items-center justify-center rounded-full text-obsidian">
       <Heart size={20} />
     </Press>
   );
@@ -6828,8 +4756,8 @@ function LikeButton({ onClick, label }) {
 function PromptCard({ p, onLike }) {
   return (
     <div className="card rim relative rounded-[28px] px-5 pb-6 pt-5">
-      <p className="pr-12 text-[13.5px] font-medium text-[#686C72]">{p.q}</p>
-      <p className="serif mt-2 pr-10 text-[29px] leading-[1.08]">{p.a}</p>
+      <p className="pr-12 text-f14 font-medium text-grau">{p.q}</p>
+      <p className="serif mt-2 pr-10 text-f28 leading-[1.08]">{p.a}</p>
       {onLike && <LikeButton onClick={onLike} label="Diesen Prompt liken" />}
     </div>
   );
@@ -6837,10 +4765,10 @@ function PromptCard({ p, onLike }) {
 /** fit: Höhe aus dem Größen-Container (Matches-Scroller), damit das Titelbild nie unter den Aktionsbuttons endet */
 function PhotoBlock({ id, onLike, children, tall = false, fit = false, pos = '50% 30%', name }) {
   return (
-    <div className={`relative overflow-hidden rounded-[30px] bg-[#E6E2DA] shadow-[0_18px_36px_-24px_rgba(24,26,29,.5)] ${fit ? '' : tall ? 'aspect-[4/5]' : 'aspect-[5/6]'}`}
+    <div className={`relative overflow-hidden rounded-[30px] bg-linie shadow-[0_18px_36px_-24px_rgba(22,22,24,.5)] ${fit ? '' : tall ? 'aspect-[4/5]' : 'aspect-[5/6]'}`}
       style={fit ? { height: 'min(125cqw, max(300px, calc(100cqh - 46px)))' } : undefined}>
       {id ? <Photo id={id} className="absolute inset-0" pos={pos} /> : (
-        <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(150deg,#EFE6D6,#D9DFD2)' }}><span className="serif text-[96px] text-[#5E6168]/70">{initials(name)}</span></div>
+        <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(150deg,#DFD9CD,#DFD9CD)' }}><span className="serif text-f40 text-grau/70">{initials(name)}</span></div>
       )}
       {children}
       {onLike && <LikeButton onClick={onLike} label="Dieses Foto liken" />}
@@ -6856,16 +4784,16 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
   const blocks = [
     <PhotoBlock key="h" id={p.photos[0]} name={p.name} tall fit={fit} onLike={like({ kind: 'photo', id: p.photos[0] })}>
       {!preview && <FxBoundary><VibeVeil id={String(p.id)} /></FxBoundary>}
-      <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(24,26,29,0) 45%,rgba(24,26,29,.75) 100%)' }} />
-      {c && <span className="absolute left-3.5 top-3.5 flex h-[30px] items-center gap-1.5 rounded-full bg-white/95 px-3 text-[12px] font-semibold shadow-[0_6px_16px_-8px_rgba(24,26,29,.5)]"><Activity size={13} /> {c.score} % Rhythmus-Match</span>}
+      <div className="pointer-events-none absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(22,22,24,0) 45%,rgba(22,22,24,.75) 100%)' }} />
+      {c && <span className="absolute left-3.5 top-3.5 flex h-[30px] items-center gap-1.5 rounded-full bg-white/95 px-3 text-f12 font-semibold shadow-[0_6px_16px_-8px_rgba(22,22,24,.5)]"><Activity size={13} /> {c.score} % Rhythmus-Match</span>}
       {onMore && <button type="button" onClick={onMore} aria-label={`Optionen für ${p.name}: melden oder blockieren`} className="glass-ph tap absolute right-3.5 top-3.5 z-[2] flex h-[32px] w-[32px] items-center justify-center rounded-full"><Ellipsis size={18} /></button>}
       <div className="glass-ph absolute bottom-3.5 left-3.5 right-[70px] rounded-[22px] px-3.5 py-3">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-[24px] font-semibold leading-none tracking-[-0.02em]">{p.name}{p.age ? `, ${p.age}` : ''}</span>
+          <span className="truncate text-f28 font-semibold leading-none tracking-[-0.02em]">{p.name}{p.age ? `, ${p.age}` : ''}</span>
           
         </div>
-        <p className="mt-1 truncate text-[13px] text-white/80">{p.label}{p.dist != null ? ` · ${fmtDist(p.dist)} entfernt` : p.city ? ` · ${p.city}` : ''}</p>
-        {c && <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium"><Activity size={12} className="shrink-0" /><span className="truncate">{sharedLine(me, p)}</span></p>}
+        <p className="mt-1 truncate text-f14 text-white/80">{p.label}{p.dist != null ? ` · ${fmtDist(p.dist)} entfernt` : p.city ? ` · ${p.city}` : ''}</p>
+        {c && <p className="mt-1.5 flex items-center gap-1.5 text-f12 font-medium"><Activity size={12} className="shrink-0" /><span className="truncate">{sharedLine(me, p)}</span></p>}
       </div>
     </PhotoBlock>,
   ];
@@ -6873,12 +4801,12 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
   blocks.push(
     <div key="st" className="card rim rounded-[26px] px-4 py-3.5">
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#5E6168]"><Activity size={14} /> {p.watch === null ? 'Selbst angegeben' : 'Aus Apple Health gelesen'}</span>
-        <span className="text-[11.5px] text-[#686C72]">letzte 4 Wochen</span>
+        <span className="flex items-center gap-1.5 text-f12 font-semibold text-grau"><Activity size={14} /> {p.watch === null ? 'Selbst angegeben' : 'Aus Apple Health gelesen'}</span>
+        <span className="text-f12 text-grau">letzte 4 Wochen</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {[['Woche', p.weekly], ['Ø-Pace', `${paceStr(p.pace)} /km`], ['Ziel', p.goal]].map(([k, v]) => (
-          <div key={k} className="min-w-0"><span className="block text-[11px] text-[#686C72]">{k}</span><span className="tnum block text-[14px] font-semibold leading-tight [overflow-wrap:anywhere]">{v}</span></div>
+          <div key={k} className="min-w-0"><span className="block text-f12 text-grau">{k}</span><span className="tnum block text-f14 font-semibold leading-tight [overflow-wrap:anywhere]">{v}</span></div>
         ))}
       </div>
       {c && <FxBoundary><ResonanceOrb mine={num0(me.pace)} theirs={num0(p.pace)} score={c.score} name={firstName(p.name) || p.name} /></FxBoundary>}
@@ -6888,9 +4816,9 @@ function ProfileFlow({ p, me, mode, onLike, onMore, preview = false, fit = false
   if (prompts[1]) blocks.push(<PromptCard key="p1" p={prompts[1]} onLike={like({ kind: 'prompt', p: prompts[1] })} />);
   blocks.push(
     <div key="b" className="flex flex-wrap gap-2 px-1">
-      {p.basics.map(([I, t]) => <span key={t} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3 text-[13px] text-[#3D4148]"><I size={14} /> {t}</span>)}
+      {p.basics.map(([I, t]) => <span key={t} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3 text-f14 text-graphit"><I size={14} /> {t}</span>)}
       {p.sports.map((s) => (
-        <span key={s} className={`flex h-[34px] items-center gap-1.5 rounded-full px-3 text-[13px] ${shared.includes(s) && !preview ? 'ink font-semibold' : 'card text-[#3D4148]'}`}>{shared.includes(s) && !preview && <Sparkles size={12} />}{SPORTS[s].label}</span>
+        <span key={s} className={`flex h-[34px] items-center gap-1.5 rounded-full px-3 text-f14 ${shared.includes(s) && !preview ? 'ink font-semibold' : 'card text-graphit'}`}>{shared.includes(s) && !preview && <Sparkles size={12} />}{SPORTS[s].label}</span>
       ))}
     </div>,
   );
@@ -6911,17 +4839,17 @@ function CommentSheet({ ctx, onClose, onSend, dating }) {
     <Sheet open={!!ctx} onClose={onClose} size="auto" title={c ? `${dating ? 'Like' : 'Anfrage'} an ${c.profile.name}` : ''}
       left={c ? <Avatar src={c.profile.photos[0]} name={c.profile.name} size={32} /> : null}>
       {c && (
-        <form className="px-4" onSubmit={(e) => { e.preventDefault(); const tk = e.currentTarget.querySelector('.card, .relative'); splitGlass(tk, text.trim() || (c.kind === 'prompt' ? c.p.a : (dating ? 'Like' : 'Anfrage'))); onSend(text.trim()); }}>
+        <form className="px-4" onSubmit={(e) => { e.preventDefault(); onSend(text.trim()); }}>
           {c.kind === 'prompt' ? (
-            <div className="card rounded-[22px] px-4 py-3.5"><p className="text-[12px] text-[#686C72]">{c.p.q}</p><p className="serif mt-1 text-[22px] leading-[1.1]">{c.p.a}</p></div>
+            <div className="card rounded-[22px] px-4 py-3.5"><p className="text-f12 text-grau">{c.p.q}</p><p className="serif mt-1 text-f20 leading-[1.1]">{c.p.a}</p></div>
           ) : (
-            <div className="relative h-[150px] overflow-hidden rounded-[22px] bg-[#E6E2DA]"><Photo id={c.id} className="absolute inset-0" pos="50% 30%" /></div>
+            <div className="relative h-[150px] overflow-hidden rounded-[22px] bg-linie"><Photo id={c.id} className="absolute inset-0" pos="50% 30%" /></div>
           )}
           <div className="noscroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
             {(c.kind === 'prompt' ? ['Erzähl mir mehr!', 'Klingt nach meinem Sonntag.', 'Wann ist der nächste Lauf?'] : ['Wo ist das?', 'Starkes Bild!', 'Lust auf eine Session?']).map((q) => <Chip key={q} small onClick={() => setText(q)}>{q}</Chip>)}
           </div>
           <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 300))} rows={2} aria-label="Kommentar" placeholder="Kommentar hinzufügen (optional)" className="field mt-3" />
-          <Press type="submit" className="ink mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold">
+          <Press type="submit" className="ink mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
             {dating ? <Heart size={17} /> : <Send size={17} />} {text.trim() ? 'Mit Kommentar senden' : dating ? 'Like senden' : 'Anfrage senden'}
           </Press>
         </form>
@@ -6937,25 +4865,25 @@ function FilterSheet({ open, onClose }) {
   const { total } = dailyProfiles(profile, data);
   return (
     <Sheet open={open} onClose={onClose} size="auto" title="Filter" subtitle={`${total} ${total === 1 ? 'Profil passt' : 'Profile passen'}`}
-      right={<button type="button" onClick={() => setData((d) => ({ ...d, filters: null }))} className="tap px-2 text-[14px] font-semibold text-[#0A84FF]">Zurücksetzen</button>}>
+      right={<button type="button" onClick={() => setData((d) => ({ ...d, filters: null }))} className="tap px-2 text-f14 font-semibold text-gold">Zurücksetzen</button>}>
       <div className="flex flex-col gap-3 px-4">
         <div className="card rounded-[22px] p-4">
-          <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#686C72]">Umkreis</span><span className="tnum text-[17px] font-semibold">{f.radius} km</span></div>
+          <div className="flex items-baseline justify-between"><span className="text-f14 font-semibold text-grau">Umkreis</span><span className="tnum text-f16 font-semibold">{f.radius} km</span></div>
           <Slider value={f.radius} min={1} max={25} step={1} onChange={(v) => set({ radius: v })} label="Umkreis" valueText={`${f.radius} Kilometer`} />
         </div>
         <div className="card rounded-[22px] p-4">
-          <p className="mb-2.5 text-[13px] font-semibold text-[#686C72]">Sportart</p>
+          <p className="mb-2.5 text-f14 font-semibold text-grau">Sportart</p>
           <div className="flex flex-wrap gap-2">
             <Chip small active={f.sport === 'all'} onClick={() => set({ sport: 'all' })}>Alle</Chip>
             {SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k })}>{SPORTS[k].short}</Chip>)}
           </div>
         </div>
         <div className="card rounded-[22px] p-4">
-          <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold text-[#686C72]">Pace</span><span className="tnum text-[17px] font-semibold">{paceStr(f.pace[0])} – {paceStr(f.pace[1])} /km</span></div>
+          <div className="flex items-baseline justify-between"><span className="text-f14 font-semibold text-grau">Pace</span><span className="tnum text-f16 font-semibold">{paceStr(f.pace[0])} – {paceStr(f.pace[1])} /km</span></div>
           <RangeSlider lo={f.pace[0]} hi={f.pace[1]} min={210} max={480} step={5} label="Pace" fmt={(v) => `${paceStr(v)} pro Kilometer`} onChange={(v) => set({ pace: v })} />
-          <div className="flex justify-between text-[11.5px] text-[#686C72]"><span>3:30</span><span>8:00</span></div>
+          <div className="flex justify-between text-f12 text-grau"><span>3:30</span><span>8:00</span></div>
         </div>
-        <Press onClick={onClose} className="ink mt-1 flex h-[52px] w-full items-center justify-center rounded-full text-[16px] font-semibold">{total ? `${Math.min(4, total)} Profile für heute zeigen` : 'Fertig'}</Press>
+        <Press onClick={onClose} className="ink mt-1 flex h-[52px] w-full items-center justify-center rounded-full text-f16 font-semibold">{total ? `${Math.min(4, total)} Profile für heute zeigen` : 'Fertig'}</Press>
       </div>
     </Sheet>
   );
@@ -6965,11 +4893,11 @@ function FilterSheet({ open, onClose }) {
 function MatchCard({ src, name, side }) {
   const reduce = useReducedMotion();
   return (
-    <motion.span className="relative block rounded-[28px] bg-white/80 p-[5px] shadow-[0_30px_50px_-24px_rgba(24,26,29,.55),0_2px_8px_rgba(24,26,29,.08)] ring-1 ring-white backdrop-blur-md"
+    <motion.span className="relative block rounded-[28px] bg-white/80 p-[5px] shadow-[0_30px_50px_-24px_rgba(22,22,24,.55),0_2px_8px_rgba(22,22,24,.08)] ring-1 ring-white"
       initial={{ x: side * 130, opacity: 0, rotate: side * 12 }} animate={{ x: 0, opacity: 1, rotate: side * 6 }} transition={reduce ? { duration: 0 } : { duration: 0.95, ease: EASE, delay: 0.1 }}>
-      <span className="relative block h-[172px] w-[126px] overflow-hidden rounded-[23px] bg-[#E6E2DA]">
+      <span className="relative block h-[172px] w-[126px] overflow-hidden rounded-[23px] bg-linie">
         {src ? <Photo id={src} className="absolute inset-0" pos="50% 30%" eager /> : (
-          <span className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(150deg,#EFE6D6,#D9DFD2)' }}><span className="serif text-[52px] text-[#5E6168]/70">{initials(name)}</span></span>
+          <span className="absolute inset-0 flex items-center justify-center" style={{ background: 'linear-gradient(150deg,#DFD9CD,#DFD9CD)' }}><span className="serif text-f40 text-grau/70">{initials(name)}</span></span>
         )}
       </span>
     </motion.span>
@@ -6984,14 +4912,14 @@ function MatchOverlay({ p, onAction, onClose }) {
   if (!layer) return null;
   const c = p ? compat(profile, p) : null;
   const d = (v) => (reduce ? 0 : v);
-  const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F1EC] text-[#161618]';
+  const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sand text-obsidian';
   return createPortal(
     <AnimatePresence>
       {p && (
         <motion.div key="mo" role="dialog" aria-modal="true" aria-label="Rhythmus-Match" className="ambient pointer-events-auto absolute inset-0 z-[90] flex flex-col items-center justify-center overflow-y-auto px-7 text-center"
           style={{ paddingTop: 'var(--top)', paddingBottom: 'calc(var(--bot) + 8px)' }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
-          <motion.span aria-hidden className="pointer-events-none absolute left-1/2 top-[30%] -ml-[170px] -mt-[170px] h-[340px] w-[340px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(169,188,159,.5), rgba(211,220,203,0) 66%)' }}
+          <motion.span aria-hidden className="pointer-events-none absolute left-1/2 top-[30%] -ml-[170px] -mt-[170px] h-[340px] w-[340px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(241,238,231,.5), rgba(223,217,205,0) 66%)' }}
             initial={{ opacity: 0, scale: reduce ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: d(1.0), duration: d(0.8), ease: EASE }} />
           <div className="relative flex shrink-0 items-center justify-center gap-[38px]">
             <svg aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-[1] -ml-[170px] -mt-[22px]" width="340" height="44" viewBox="0 0 340 44" fill="none">
@@ -7002,25 +4930,25 @@ function MatchOverlay({ p, onAction, onClose }) {
             <MatchCard src={profile.photos[0]} name={profile.name} side={-1} />
             <MatchCard src={p.photos[0]} name={p.name} side={1} />
           </div>
-          <motion.p className="tnum mt-8 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#5E7158]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.15) }}>{c.score} % · {sharedLine(profile, p)}</motion.p>
-          <motion.h3 className="serif mt-2 text-[42px] leading-none" initial={{ opacity: 0, y: reduce ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(1.2), duration: 0.7, ease: EASE }}>Rhythmus-Match.</motion.h3>
-          <motion.p className="mt-2.5 text-[14.5px] leading-snug text-[#3D4148]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.35) }}>Du und {firstName(p.name) || p.name} habt euch gegenseitig ausgewählt.</motion.p>
+          <motion.p className="tnum mt-8 text-f12 font-semibold uppercase tracking-[0.14em] text-salbei" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.15) }}>{c.score} % · {sharedLine(profile, p)}</motion.p>
+          <motion.h3 className="serif mt-2 text-f40 leading-none" initial={{ opacity: 0, y: reduce ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(1.2), duration: 0.7, ease: EASE }}>Rhythmus-Match.</motion.h3>
+          <motion.p className="mt-2.5 text-f14 leading-snug text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(1.35) }}>Du und {firstName(p.name) || p.name} habt euch gegenseitig ausgewählt.</motion.p>
           <motion.div className="mt-6 flex w-full flex-col gap-2" initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(1.8), duration: 0.5, ease: EASE }}>
             <div className="card flex items-center gap-2 rounded-[22px] p-3">
               <Press scale={0.97} onClick={() => onAction('sunday_run', drink)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <span className={icon}>{drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}</span>
-                <span className="min-w-0 truncate text-[14.5px] font-semibold">Sunday Run + {DRINKS[drink].label}</span>
+                <span className="min-w-0 truncate text-f14 font-semibold">Sunday Run + {DRINKS[drink].label}</span>
               </Press>
               <DrinkToggle value={drink} onChange={setDrink} text="Für den Sunday Run" />
             </div>
             {[[Sparkles, '7-Tage-Duo-Pact starten', 'duo_pact'], [Swords, 'Revier-Duell herausfordern', 'revier_duel']].map(([I, t, k]) => (
               <Press key={k} scale={0.97} onClick={() => onAction(k)} className="card flex items-center gap-3 rounded-[22px] p-3 text-left">
                 <span className={icon}><I size={18} /></span>
-                <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{t}</span>
-                <ArrowRight size={16} className="shrink-0 text-[#8E9298]" />
+                <span className="min-w-0 flex-1 truncate text-f14 font-semibold">{t}</span>
+                <ArrowRight size={16} className="shrink-0 text-nebel" />
               </Press>
             ))}
-            <button type="button" onClick={onClose} className="tap mt-1 h-[42px] w-full text-center text-[14px] font-semibold text-[#5E6168]">Weiter entdecken</button>
+            <button type="button" onClick={onClose} className="tap mt-1 h-[42px] w-full text-center text-f14 font-semibold text-grau">Weiter entdecken</button>
           </motion.div>
         </motion.div>
       )}
@@ -7038,23 +4966,23 @@ function EmptyDay({ total, onFilters, onFriends }) {
       <MetronomeA size={64} swing={1} />
       {total ? (
         <>
-          <p className="serif mt-6 text-[33px] leading-[1.05]">Dein Rhythmus für heute ist komplett.</p>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-[#6C7178]">Neue Profile um 08:00 Uhr – kuratiert nach Pace, Zielen und Sportarten.</p>
+          <p className="serif mt-6 text-f28 leading-[1.05]">Dein Rhythmus für heute ist komplett.</p>
+          <p className="mt-3 text-f14 leading-relaxed text-grau">Neue Profile um 08:00 Uhr – kuratiert nach Pace, Zielen und Sportarten.</p>
           <div className="mt-6 flex items-end gap-1.5" aria-label={`Noch ${h} Stunden, ${m} Minuten`}>
             {[[h, 'Std.'], [m, 'Min.'], [s, 'Sek.']].map(([v, l], i) => (
               <React.Fragment key={l}>
-                {i > 0 && <span className="pb-6 text-[26px] font-light text-[#686C72]">:</span>}
-                <span className="flex flex-col items-center"><span className="tnum flex h-[58px] w-[62px] items-center justify-center rounded-[18px] bg-[#F3F1EC] text-[30px] font-semibold tracking-[-0.02em]">{pad2(v)}</span><span className="mt-1.5 text-[11px] font-medium text-[#686C72]">{l}</span></span>
+                {i > 0 && <span className="pb-6 text-f28 font-light text-grau">:</span>}
+                <span className="flex flex-col items-center"><span className="tnum flex h-[58px] w-[62px] items-center justify-center rounded-[18px] bg-sand text-f28 font-semibold tracking-[-0.02em]">{pad2(v)}</span><span className="mt-1.5 text-f12 font-medium text-grau">{l}</span></span>
               </React.Fragment>
             ))}
           </div>
         </>
       ) : (
         <>
-          <p className="serif mt-6 text-[33px] leading-[1.05]">{CLOUD ? 'Noch niemand in deinem Rhythmus.' : 'Keine Profile für diese Filter.'}</p>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-[#6C7178]">{CLOUD ? 'Erweitere Umkreis oder Pace-Bereich – oder lade Freund:innen per @Name ein. Neue Profile erscheinen hier automatisch.' : `Erweitere Umkreis oder Pace-Bereich – ${APP_NAME} kuratiert dann sofort neu.`}</p>
-          <Press onClick={onFilters} className="ink mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold"><SlidersHorizontal size={16} /> Filter anpassen</Press>
-          {CLOUD && onFriends && <Press onClick={() => onFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-[14px] font-semibold"><UserPlus size={16} /> Freunde finden</Press>}
+          <p className="serif mt-6 text-f28 leading-[1.05]">{CLOUD ? 'Noch niemand in deinem Rhythmus.' : 'Keine Profile für diese Filter.'}</p>
+          <p className="mt-3 text-f14 leading-relaxed text-grau">{CLOUD ? 'Erweitere Umkreis oder Pace-Bereich – oder lade Freund:innen per @Name ein. Neue Profile erscheinen hier automatisch.' : `Erweitere Umkreis oder Pace-Bereich – ${APP_NAME} kuratiert dann sofort neu.`}</p>
+          <Press onClick={onFilters} className="ink mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><SlidersHorizontal size={16} /> Filter anpassen</Press>
+          {CLOUD && onFriends && <Press onClick={() => onFriends()} className="card mt-2.5 flex h-[44px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><UserPlus size={16} /> Freunde finden</Press>}
         </>
       )}
     </motion.div>
@@ -7121,12 +5049,12 @@ function XpChip({ className = '', onInfo }) {
     return () => c.stop();
   }, [xp, reduce, mv]);
   return (
-    <span role="status" aria-label={`${xp} Scout-XP`} className={`tnum relative inline-flex h-[30px] shrink-0 items-center gap-1 rounded-full bg-[#D3DCCB] px-3 text-[12.5px] font-semibold text-[#3F5239] ${className}`}>
+    <span role="status" aria-label={`${xp} Scout-XP`} className={`tnum relative inline-flex h-[30px] shrink-0 items-center gap-1 rounded-full bg-linie px-3 text-f12 font-semibold text-salbei ${className}`}>
       <Zap size={13} aria-hidden /><motion.span aria-hidden>{txt}</motion.span><span aria-hidden>XP</span>{onInfo && <Info size={12} aria-hidden className="ml-0.5 opacity-70" />}
       {onInfo && <button type="button" onClick={onInfo} aria-label="Was sind Scout-XP?" className="absolute inset-0 rounded-full" />}
       <AnimatePresence>
         {delta && (
-          <motion.span key={delta.k} aria-hidden className={`pointer-events-none absolute -top-1 right-2 text-[12.5px] font-bold ${delta.d > 0 ? 'text-[#5E7158]' : 'text-[#874A2E]'}`}
+          <motion.span key={delta.k} aria-hidden className={`pointer-events-none absolute -top-1 right-2 text-f12 font-bold ${delta.d > 0 ? 'text-salbei' : 'text-gold'}`}
             initial={{ y: 0, opacity: 0 }} animate={{ y: reduce ? 0 : -26, opacity: [0, 1, 0] }} transition={{ duration: 1.2, ease: EASE }} onAnimationComplete={() => setDelta(null)}>
             {delta.d > 0 ? `+${delta.d}` : `−${Math.abs(delta.d)}`}
           </motion.span>
@@ -7137,10 +5065,10 @@ function XpChip({ className = '', onInfo }) {
 }
 /* Nachfrage-Puls: Preis aus Aktivität, Rang & Live-Energie (Sweat-Rank) – bewusst NICHT aus Likes */
 const PULS_TIERS = [
-  { id: 'normal', lo: 0, hi: 35, min: 50, max: 70, name: 'Normale Nachfrage', label: 'Normal', bg: '#F3F1EC', fg: '#3D4148' },
-  { id: 'gefragt', lo: 35, hi: 60, min: 100, max: 140, name: 'Gefragt', label: '↗ Gefragt', bg: '#D3DCCB', fg: '#3F5239' },
-  { id: 'hoch', lo: 60, hi: 85, min: 160, max: 210, name: 'Hohe Nachfrage', label: '⚡ Hohe Nachfrage', bg: '#EADFC8', fg: '#5A4520' },
-  { id: 'top', lo: 85, hi: 120, min: 240, max: 300, name: 'Extrem gefragt', label: '✦ Extrem gefragt', bg: '#161618', fg: '#E3CC94' },
+  { id: 'normal', lo: 0, hi: 35, min: 50, max: 70, name: 'Normale Nachfrage', label: 'Normal', bg: '#F1EEE7', fg: '#3D4148' },
+  { id: 'gefragt', lo: 35, hi: 60, min: 100, max: 140, name: 'Gefragt', label: '↗ Gefragt', bg: '#DFD9CD', fg: '#5E7158' },
+  { id: 'hoch', lo: 60, hi: 85, min: 160, max: 210, name: 'Hohe Nachfrage', label: '⚡ Hohe Nachfrage', bg: '#EADFC8', fg: '#8A6A2F' },
+  { id: 'top', lo: 85, hi: 120, min: 240, max: 300, name: 'Extrem gefragt', label: '✦ Extrem gefragt', bg: '#161618', fg: '#EADFC8' },
 ];
 function pulsPrice(p, c, now = Date.now()) {
   const s = sweatOf(p, c, now);
@@ -7182,14 +5110,14 @@ function PulsBar({ p, me, now, liked, onSent, onLive, onTips }) {
         {(hint || info) && (
           <motion.div key={hint ? 'hint' : 'info'} role={hint ? 'alert' : 'dialog'} aria-label={hint ? 'Zu wenig XP' : `Warum genau ${q.price} XP?`}
             initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}
-            className="chrome rim pointer-events-auto w-full max-w-[360px] rounded-[22px] p-3.5 text-[13px] leading-snug text-[#3D4148]">
+            className="chrome rim pointer-events-auto w-full max-w-[360px] rounded-[22px] p-3.5 text-f14 leading-snug text-graphit">
             {hint ? (
               <>
                 <p><span className="font-semibold">{q.T.name} ({q.price} XP)</span> · Dir fehlen noch <span className="tnum font-semibold">{miss} XP</span> – lauf 1 Runde oder setz auf Pacts.</p>
                 <div className="mt-2.5 flex items-center gap-2">
-                  <Press onClick={() => { setHint(false); onLive(); }} className="ink flex h-[36px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Play size={14} /> Live-GPS</Press>
-                  <Press onClick={() => { setHint(false); onTips(); }} className="soft flex h-[36px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Target size={14} /> Pact-Tipp</Press>
-                  <button type="button" onClick={() => setHint(false)} aria-label="Schließen" className="tap ml-auto h-[36px] w-[36px] rounded-full text-[#8E9298]"><X size={15} className="mx-auto" /></button>
+                  <Press onClick={() => { setHint(false); onLive(); }} className="ink flex h-[36px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Play size={14} /> Live-GPS</Press>
+                  <Press onClick={() => { setHint(false); onTips(); }} className="soft flex h-[36px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Target size={14} /> Pact-Tipp</Press>
+                  <button type="button" onClick={() => setHint(false)} aria-label="Schließen" className="tap ml-auto h-[36px] w-[36px] rounded-full text-nebel"><X size={15} className="mx-auto" /></button>
                 </div>
               </>
             ) : (
@@ -7198,9 +5126,9 @@ function PulsBar({ p, me, now, liked, onSent, onLive, onTips }) {
                 <dl className="tnum mt-1.5 space-y-0.5">
                   <div className="flex justify-between"><dt>Basis</dt><dd>50 XP</dd></div>
                   <div className="flex justify-between"><dt>Nachfrage & Aktivität</dt><dd>+{q.price - 50} XP</dd></div>
-                  <div className="flex justify-between border-t border-[rgba(24,26,29,.1)] pt-1 font-semibold"><dt>{q.T.name}</dt><dd>= {q.price} XP</dd></div>
+                  <div className="flex justify-between border-t border-[rgba(22,22,24,.1)] pt-1 font-semibold"><dt>{q.T.name}</dt><dd>= {q.price} XP</dd></div>
                 </dl>
-                <p className="mt-2 text-[12px] text-[#5E6168]">Aus {q.parts.join(' · ')}. Berechnet aus Aktivität, Rang und Live-Energie – nicht aus Likes. Gleiche Regel für alle.</p>
+                <p className="mt-2 text-f12 text-grau">Aus {q.parts.join(' · ')}. Berechnet aus Aktivität, Rang und Live-Energie – nicht aus Likes. Gleiche Regel für alle.</p>
               </>
             )}
           </motion.div>
@@ -7209,17 +5137,17 @@ function PulsBar({ p, me, now, liked, onSent, onLive, onTips }) {
       <div className="pointer-events-auto flex items-center gap-2">
         <button type="button" onPointerDown={down} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}
           aria-label={`Puls an ${p.name} für ${q.price} XP senden – gedrückt halten`} aria-disabled={!enough}
-          className="relative flex h-[48px] select-none items-center gap-2 overflow-hidden rounded-full pl-4 pr-5 text-left shadow-[0_10px_24px_-14px_rgba(24,26,29,.5)]"
+          className="relative flex h-[48px] select-none items-center gap-2 overflow-hidden rounded-full pl-4 pr-5 text-left shadow-[0_10px_24px_-14px_rgba(22,22,24,.5)]"
           style={{ background: q.T.bg, color: q.T.fg, opacity: enough ? 1 : 0.75, touchAction: 'none', WebkitTouchCallout: 'none' }}>
-          <motion.span aria-hidden className="absolute inset-0 origin-left" style={{ background: q.T.id === 'top' ? 'rgba(227,204,148,.24)' : 'rgba(24,26,29,.1)' }}
+          <motion.span aria-hidden className="absolute inset-0 origin-left" style={{ background: q.T.id === 'top' ? 'rgba(234,223,200,.24)' : 'rgba(22,22,24,.1)' }}
             initial={false} animate={{ scaleX: hold ? 1 : 0 }} transition={{ duration: hold && !reduce ? 0.6 : 0.15, ease: 'linear' }} />
           <Zap size={17} className="relative" aria-hidden />
           <span className="relative leading-tight">
-            <span className="tnum block text-[14.5px] font-semibold">Puls · {q.price} XP</span>
-            <span className="block text-[11.5px] opacity-80">{sent ? 'Puls bereits gesendet' : enough ? `${q.T.label} · halten` : `${q.T.label} · noch ${miss} XP`}</span>
+            <span className="tnum block text-f14 font-semibold">Puls · {q.price} XP</span>
+            <span className="block text-f12 opacity-80">{sent ? 'Puls bereits gesendet' : enough ? `${q.T.label} · halten` : `${q.T.label} · noch ${miss} XP`}</span>
           </span>
         </button>
-        <button type="button" onClick={openInfo} aria-expanded={info} aria-label={`Warum genau ${q.price} XP?`} className="chrome rim tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-[#5E6168]"><Info size={17} /></button>
+        <button type="button" onClick={openInfo} aria-expanded={info} aria-label={`Warum genau ${q.price} XP?`} className="chrome rim tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-grau"><Info size={17} /></button>
       </div>
     </div>
   );
@@ -7228,14 +5156,14 @@ function FeedInfo({ stale, onClose }) {
   const reduce = useReducedMotion();
   return (
     <motion.div role="dialog" aria-label="So funktioniert der Feed" initial={{ opacity: 0, y: reduce ? 0 : -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22, ease: EASE }}
-      className="card rim relative mt-3 rounded-[22px] p-4 pr-11 text-[13px] leading-snug text-[#3D4148]">
-      <button type="button" onClick={onClose} aria-label="Schließen" className="tap absolute right-2 top-2 h-8 w-8 rounded-full text-[#8E9298]"><X size={15} className="mx-auto" /></button>
+      className="card rim relative mt-3 rounded-[22px] p-4 pr-11 text-f14 leading-snug text-graphit">
+      <button type="button" onClick={onClose} aria-label="Schließen" className="tap absolute right-2 top-2 h-8 w-8 rounded-full text-nebel"><X size={15} className="mx-auto" /></button>
       <p className="flex items-center gap-1.5 font-semibold"><Footprints size={14} /> Kein Pay-to-Win</p>
-      <p className="mt-0.5 text-[#5E6168]">{stale ? 'Dein letztes Training ist über 48 h her. ' : ''}Der Feed sortiert nach echter Bewegung. Geh 15 Min raus, um wieder nach oben zu steigen.</p>
+      <p className="mt-0.5 text-grau">{stale ? 'Dein letztes Training ist über 48 h her. ' : ''}Der Feed sortiert nach echter Bewegung. Geh 15 Min raus, um wieder nach oben zu steigen.</p>
       {PULS_ON && <p className="mt-3 flex items-center gap-1.5 font-semibold"><Zap size={14} /> Puls mit Scout-XP</p>}
-      {PULS_ON && <p className="mt-0.5 text-[#5E6168]">Ein Puls setzt dich in den Anfragen nach oben – der Preis hängt von Aktivität & Rang des Profils ab, nicht von Likes.</p>}
+      {PULS_ON && <p className="mt-0.5 text-grau">Ein Puls setzt dich in den Anfragen nach oben – der Preis hängt von Aktivität & Rang des Profils ab, nicht von Likes.</p>}
       <p className="mt-3 flex items-center gap-1.5 font-semibold"><Heart size={14} /> Connect</p>
-      <p className="mt-0.5 text-[#5E6168]">Ein Like pro Profil. Wenn ihr euch beide wollt, öffnet sich der Chat.</p>
+      <p className="mt-0.5 text-grau">Ein Like pro Profil. Wenn ihr euch beide wollt, öffnet sich der Chat.</p>
     </motion.div>
   );
 }
@@ -7288,20 +5216,20 @@ function MatchesTab({ active }) {
     <>
       <div ref={scroller} className="noscroll absolute inset-0 overflow-y-auto overscroll-contain px-4" style={{ containerType: 'size', paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 300px)' }}>
         {glow ? (
-          <div role="status" className="mb-4 flex items-center gap-3 rounded-[24px] bg-[#D3DCCB] px-4 py-3 text-[#5E7158]">
+          <div role="status" className="mb-4 flex items-center gap-3 rounded-[24px] bg-linie px-4 py-3 text-salbei">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/55"><Zap size={17} /></span>
-            <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug">Afterglow aktiv<span className="block text-[12px] opacity-80">Frisch vom Training – der beste Moment für ein Match</span></span>
-            <span className="tnum shrink-0 text-[17px] font-bold tracking-[-0.02em]" aria-label={`Noch ${glowClock} Minuten`}>{glowClock}</span>
+            <span className="min-w-0 flex-1 text-f14 font-medium leading-snug">Afterglow aktiv<span className="block text-f12 opacity-80">Frisch vom Training – der beste Moment für ein Match</span></span>
+            <span className="tnum shrink-0 text-f16 font-bold tracking-[-0.02em]" aria-label={`Noch ${glowClock} Minuten`}>{glowClock}</span>
           </div>
         ) : null}
         <div className="flex items-end justify-between gap-3 px-1">
           <div className="min-w-0">
-            <div className="mb-1.5 flex min-w-0 items-center gap-2 text-[13px] font-medium text-[#686C72]">
-              <Press scale={0.95} onClick={toggleMode} aria-label={`Modus wechseln – aktuell ${dating ? 'Sport & Dating' : 'Nur Sport'}`} className="card rim flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold text-[#3D4148]">{dating ? 'Sport & Dating' : 'Nur Sport'} ⇄</Press>
+            <div className="mb-1.5 flex min-w-0 items-center gap-2 text-f14 font-medium text-grau">
+              <Press scale={0.95} onClick={toggleMode} aria-label={`Modus wechseln – aktuell ${dating ? 'Sport & Dating' : 'Nur Sport'}`} className="card rim flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold text-graphit">{dating ? 'Sport & Dating' : 'Nur Sport'} ⇄</Press>
               {!locked && <VibeSwitch />}
-              {glow ? <span className="truncate font-semibold text-[#5E7158]">Live-Energie</span> : todays.length > 0 && !locked ? <span className="tnum truncate">{Math.min(idx + 1, todays.length)} von {todays.length}</span> : null}
+              {glow ? <span className="truncate font-semibold text-salbei">Live-Energie</span> : todays.length > 0 && !locked ? <span className="tnum truncate">{Math.min(idx + 1, todays.length)} von {todays.length}</span> : null}
             </div>
-            <h1 className="truncate text-[34px] font-bold leading-[1.05] tracking-[-0.035em]">{dating ? 'Matches' : 'Trainingspartner'}</h1>
+            <h1 className="truncate text-f40 font-bold leading-[1.05] tracking-[-0.035em]">{dating ? 'Matches' : 'Trainingspartner'}</h1>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 pb-0.5"><IconBtn label="So funktioniert der Feed" onClick={() => setInfo((o) => !o)} tone="card"><Info size={18} /></IconBtn><IconBtn label="Filter" onClick={() => setFilters(true)} tone="card"><SlidersHorizontal size={18} /></IconBtn></div>
         </div>
@@ -7329,7 +5257,7 @@ function MatchesTab({ active }) {
           <motion.div key={burst} className="pointer-events-none absolute inset-0 z-[55] flex items-center justify-center" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.8, delay: 0.25 }}>
             <Shockwave3D />
             <motion.span initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: [0.3, 1.2, 1.05], opacity: [0, 1, 1] }} transition={{ duration: 0.5, ease: EASE }}
-              className="chrome rim flex h-[108px] w-[108px] items-center justify-center rounded-full"><Heart size={44} className="fill-[#161618] text-[#161618]" /></motion.span>
+              className="chrome rim flex h-[108px] w-[108px] items-center justify-center rounded-full"><Heart size={44} className="fill-obsidian text-obsidian" /></motion.span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -7338,7 +5266,7 @@ function MatchesTab({ active }) {
       {current && !locked && (
         <div className="pointer-events-none absolute inset-x-0 z-[50] flex items-center justify-between px-6" style={{ bottom: 'calc(var(--bot) + 88px)' }}>
           <Press scale={0.88} onClick={() => doPass(current)} aria-label={`${current.name} überspringen`} className="card rim pointer-events-auto flex h-[60px] w-[60px] items-center justify-center rounded-full"><X size={24} /></Press>
-          <Press scale={0.94} onClick={() => doLike(current)} className="ink pointer-events-auto flex h-[60px] items-center gap-2 rounded-full px-7 text-[15px] font-semibold tracking-[0.06em]">
+          <Press scale={0.94} onClick={() => doLike(current)} className="ink pointer-events-auto flex h-[60px] items-center gap-2 rounded-full px-7 text-f16 font-semibold tracking-[0.06em]">
             {dating ? <>CONNECT <Heart size={18} /></> : <>TRAINIEREN <MetroIcon size={18} /></>}
           </Press>
         </div>
@@ -7373,24 +5301,24 @@ async function shareProfile(profile, notify) {
 /** Freundes-Pass: QR-Code zum schnellen Adden (öffnet die App mit ?add=@username). */
 function AddPass({ profile }) {
   return (
-    <div className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(24,26,29,.08),0_24px_50px_-20px_rgba(24,26,29,.35)]">
-      <div className="relative overflow-hidden bg-[#161618] px-5 pb-4 pt-4 text-white">
-        <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(211,220,203,.28), rgba(211,220,203,0) 70%)' }} />
+    <div className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(22,22,24,.08),0_24px_50px_-20px_rgba(22,22,24,.35)]">
+      <div className="relative overflow-hidden bg-obsidian px-5 pb-4 pt-4 text-white">
+        <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(223,217,205,.28), rgba(223,217,205,0) 70%)' }} />
         <div className="relative flex items-center justify-between">
           <Wordmark height={12} color="#fff" />
-          <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/60">Freundes-Pass</span>
+          <span className="text-f12 font-semibold uppercase tracking-[0.14em] text-white/60">Freundes-Pass</span>
         </div>
         <div className="relative mt-4 flex items-center gap-3">
           <Avatar src={profile.photos[0]} name={profile.name} size={46} />
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate text-[18px] font-semibold">{profile.name || 'Du'}</p>
-            <p className="truncate text-[13.5px] text-white/65">@{profile.username}</p>
+            <p className="flex items-center gap-1.5 truncate text-f20 font-semibold">{profile.name || 'Du'}</p>
+            <p className="truncate text-f14 text-white/65">@{profile.username}</p>
           </div>
         </div>
       </div>
       <div className="flex flex-col items-center px-5 pb-5 pt-4">
         <QR text={profileLink(profile.username)} size={160} label={`QR-Code, um @${profile.username} auf ${APP_NAME} zu adden`} />
-        <span className="mt-2.5 text-center text-[12px] text-[#686C72]">Mit der iPhone-Kamera scannen, um dich zu adden</span>
+        <span className="mt-2.5 text-center text-f12 text-grau">Mit der iPhone-Kamera scannen, um dich zu adden</span>
       </div>
     </div>
   );
@@ -7402,8 +5330,8 @@ function PersonRow({ p, children, onOpen }) {
       <button type="button" onClick={onOpen} disabled={!onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <Avatar src={p.photos[0]} name={p.name} size={46} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 truncate text-[15.5px] font-semibold">{p.name}<StreakBadge id={p.id} /></span>
-          <span className="block truncate text-[12.5px] text-[#686C72]">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
+          <span className="flex items-center gap-1.5 truncate text-f16 font-semibold">{p.name}<StreakBadge id={p.id} /></span>
+          <span className="block truncate text-f12 text-grau">{p.username ? `@${p.username}` : ''}{p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}</span>
         </span>
       </button>
       {children}
@@ -7438,10 +5366,10 @@ function FriendsSheet({ open, query = '', onClose }) {
   const chatWith = (id) => { onClose(); setTimeout(() => openChat(id), 260); };
   const action = (p) => {
     const f = friends[p.id];
-    if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><Send size={14} /> Chat</Press>;
-    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold">Annehmen</Press>;
-    if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(24,26,29,.06)] px-3.5 text-[13px] font-semibold text-[#686C72]"><Clock size={13} /> Angefragt</span>;
-    return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"><UserPlus size={14} /> Adden</Press>;
+    if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Send size={14} /> Chat</Press>;
+    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>;
+    if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(22,22,24,.06)] px-3.5 text-f14 font-semibold text-grau"><Clock size={13} /> Angefragt</span>;
+    return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><UserPlus size={14} /> Adden</Press>;
   };
   const more = (p) => <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={32} tone="soft"><Ellipsis size={17} /></IconBtn>;
   const list = (res || []).filter((p) => !blocked[p.id]);
@@ -7449,30 +5377,30 @@ function FriendsSheet({ open, query = '', onClose }) {
     <Sheet open={open} onClose={onClose} title="Freunde finden" subtitle="Per @Benutzername oder Name">
       <div className="px-4">
         <div className="chrome rim searchbox flex h-[46px] items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
-          <Search size={17} className="shrink-0 text-[#6C7178]" />
+          <Search size={17} className="shrink-0 text-grau" />
           <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="@benutzername oder Name" aria-label="Personen suchen" enterKeyHint="search"
-            autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
-          {busy ? <Loader2 size={16} className="spin mr-2.5 shrink-0 text-[#8E9298]" /> : q && <button type="button" onClick={() => setQ('')} aria-label="Suche leeren" className="tap flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-[#686C72]"><X size={16} /></button>}
+            autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" />
+          {busy ? <Loader2 size={16} className="spin mr-2.5 shrink-0 text-nebel" /> : q && <button type="button" onClick={() => setQ('')} aria-label="Suche leeren" className="tap flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-grau"><X size={16} /></button>}
         </div>
       </div>
       {res !== null ? (
-        <div className="card mx-4 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+        <div className="card mx-4 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
           {list.map((p) => <PersonRow key={p.id} p={p}>{action(p)}{more(p)}</PersonRow>)}
-          {!list.length && !busy && <p className="px-4 py-6 text-center text-[14px] text-[#686C72]">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
+          {!list.length && !busy && <p className="px-4 py-6 text-center text-f14 text-grau">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
           {!list.length && busy && <div className="flex items-center gap-3 px-4 py-3"><Skeleton className="h-[46px] w-[46px] rounded-full" /><Skeleton className="h-[14px] w-[50%] rounded-full" /></div>}
         </div>
       ) : (
         <>
           {incoming.length > 0 && (
             <section className="mt-5">
-              <p className="mb-2 flex items-center gap-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Anfragen <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0A84FF] px-1 text-[10.5px] font-bold text-white">{incoming.length}</span></p>
-              <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+              <p className="mb-2 flex items-center gap-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Anfragen <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-f12 font-bold text-white">{incoming.length}</span></p>
+              <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
                 {incoming.map((id) => {
                   const p = byId(id);
                   return (
                     <PersonRow key={id} p={p}>
-                      <Press onClick={() => respondFriend(id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold">Annehmen</Press>
-                      <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-[13px] font-semibold text-[#686C72]">Ablehnen</Press>
+                      <Press onClick={() => respondFriend(id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>
+                      <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-f14 font-semibold text-grau">Ablehnen</Press>
                     </PersonRow>
                   );
                 })}
@@ -7480,24 +5408,24 @@ function FriendsSheet({ open, query = '', onClose }) {
             </section>
           )}
           <section className="mt-5">
-            <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Deine Freund:innen{accepted.length ? ` · ${accepted.length}` : ''}</p>
-            <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+            <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Deine Freund:innen{accepted.length ? ` · ${accepted.length}` : ''}</p>
+            <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
               {accepted.map((id) => { const p = byId(id); return <PersonRow key={id} p={p} onOpen={() => chatWith(id)}>{action(p)}{more(p)}</PersonRow>; })}
-              {!accepted.length && <p className="px-4 py-5 text-[14px] leading-snug text-[#686C72]">Noch keine Freund:innen. Suche nach einem @Namen oder teile deinen Pass – angenommene Freund:innen erscheinen sofort in deinen Chats.</p>}
+              {!accepted.length && <p className="px-4 py-5 text-f14 leading-snug text-grau">Noch keine Freund:innen. Suche nach einem @Namen oder teile deinen Pass – angenommene Freund:innen erscheinen sofort in deinen Chats.</p>}
             </div>
           </section>
           <section className="mt-5 px-4">
             {profile.username ? (
               <>
                 <div className="flex gap-2.5">
-                  <Press onClick={() => shareProfile(profile, notify)} className="ink flex h-[48px] flex-1 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Share size={16} /> @{profile.username} teilen</Press>
-                  <Press onClick={() => setPass((v) => !v)} aria-expanded={pass} className="card flex h-[48px] items-center justify-center gap-2 rounded-full px-4 text-[14.5px] font-semibold"><QrCode size={16} /> Pass</Press>
+                  <Press onClick={() => shareProfile(profile, notify)} className="ink flex h-[48px] flex-1 items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Share size={16} /> @{profile.username} teilen</Press>
+                  <Press onClick={() => setPass((v) => !v)} aria-expanded={pass} className="card flex h-[48px] items-center justify-center gap-2 rounded-full px-4 text-f14 font-semibold"><QrCode size={16} /> Pass</Press>
                 </div>
                 <AnimatePresence initial={false}>
                   {pass && <motion.div key="pass" className="mt-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35, ease: EASE }}><AddPass profile={profile} /></motion.div>}
                 </AnimatePresence>
               </>
-            ) : <p className="px-1 text-[13px] text-[#686C72]">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
+            ) : <p className="px-1 text-f14 text-grau">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
           </section>
         </>
       )}
@@ -7527,34 +5455,34 @@ function UserActionsSheet({ target, onClose }) {
       <div className="px-4">
         {view === 'menu' && (
           <>
-            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
               <SettingRow icon={Flag} title="Nutzer melden" sub="Fake-Profil, Spam oder unangemessenes Verhalten" onClick={() => setView('report')} />
               <SettingRow icon={Ban} title="Nutzer blockieren" sub="Verschwindet überall: Matches, Suche, Karte, Chat" danger onClick={() => setView('block')} />
             </div>
-            <Press onClick={onClose} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
+            <Press onClick={onClose} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
           </>
         )}
         {view === 'report' && (
           <>
-            <p className="mb-3 px-1 text-[13.5px] leading-snug text-[#5E6168]">Warum meldest du dieses Profil? Meldungen sind anonym und werden innerhalb von 24 Stunden geprüft.</p>
-            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">
+            <p className="mb-3 px-1 text-f14 leading-snug text-grau">Warum meldest du dieses Profil? Meldungen sind anonym und werden innerhalb von 24 Stunden geprüft.</p>
+            <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">
               {REPORT_REASONS.map((r) => <SettingRow key={r.id} icon={r.icon} title={r.label} sub={r.sub} onClick={busy ? undefined : () => report(r.id)} />)}
             </div>
-            <Press onClick={() => setView('menu')} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">{busy ? <Loader2 size={17} className="spin" /> : 'Zurück'}</Press>
+            <Press onClick={() => setView('menu')} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={17} className="spin" /> : 'Zurück'}</Press>
           </>
         )}
         {view === 'reported' && (
           <>
-            <p className="mb-4 px-1 text-[14px] leading-relaxed text-[#3D4148]">Wir prüfen die Meldung innerhalb von 24 Stunden und entfernen Inhalte, die gegen unsere Richtlinien verstoßen. Möchtest du {p.name} zusätzlich blockieren?</p>
-            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Auch blockieren</>}</Press>
-            <Press onClick={onClose} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Fertig</Press>
+            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">Wir prüfen die Meldung innerhalb von 24 Stunden und entfernen Inhalte, die gegen unsere Richtlinien verstoßen. Möchtest du {p.name} zusätzlich blockieren?</p>
+            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Auch blockieren</>}</Press>
+            <Press onClick={onClose} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press>
           </>
         )}
         {view === 'block' && (
           <>
-            <p className="mb-4 px-1 text-[14px] leading-relaxed text-[#3D4148]">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Matches, Suche, Karte und Chats. Die Person wird nicht benachrichtigt.</p>
-            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Blockieren</>}</Press>
-            <Press onClick={() => setView('menu')} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
+            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Matches, Suche, Karte und Chats. Die Person wird nicht benachrichtigt.</p>
+            <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Blockieren</>}</Press>
+            <Press onClick={() => setView('menu')} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
           </>
         )}
       </div>
@@ -7611,8 +5539,8 @@ function LegalSheet({ doc, onClose }) {
         <div className="px-5 pb-2">
           {d.sections.map(([h, t], i) => (
             <section key={h} className={i ? 'mt-5' : 'mt-1'}>
-              <h3 className="text-[15px] font-semibold tracking-[-0.01em]"><span className="tnum text-[#686C72]">{i + 1}.</span> {h}</h3>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-[#3D4148]">{t}</p>
+              <h3 className="text-f16 font-semibold tracking-[-0.01em]"><span className="tnum text-grau">{i + 1}.</span> {h}</h3>
+              <p className="mt-1.5 text-f14 leading-relaxed text-graphit">{t}</p>
             </section>
           ))}
         </div>
@@ -7624,7 +5552,7 @@ function LegalSheet({ doc, onClose }) {
 /* ────────────────────────────────────────────────────────────────────────────
    23 · TAB 4 — PROFIL: Statistik (aus der Watch) & Profil-Editor mit Einstellungen
    ──────────────────────────────────────────────────────────────────────────── */
-const ZONE_RAMP = ['#161618', '#3D4148', '#6C7178', '#9DB094', '#C9D5C1'];
+const ZONE_RAMP = ['#161618', '#3D4148', '#686C72', '#5E7158', '#DFD9CD'];
 function PerformanceChart({ tr }) {
   const [range, setRange] = useState('week');
   const [sel, setSel] = useState(null);
@@ -7642,10 +5570,10 @@ function PerformanceChart({ tr }) {
   return (
     <section className="card rim mt-3 rounded-[28px] p-4">
       <div className="flex items-start justify-between gap-3">
-        <div><p className="text-[15px] font-semibold">Leistung</p><p className="text-[12px] text-[#686C72]">Distanz pro Tag · {range === 'week' ? 'letzte 7 Tage' : 'letzte 30 Tage'}</p></div>
+        <div><p className="text-f16 font-semibold">Leistung</p><p className="text-f12 text-grau">Distanz pro Tag · {range === 'week' ? 'letzte 7 Tage' : 'letzte 30 Tage'}</p></div>
         <Segmented small value={range} onChange={setRange} label="Zeitraum" options={[{ value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }]} className="w-[138px] shrink-0" />
       </div>
-      <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-[28px] font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-[14px] text-[#686C72]">km · {active} Einheiten · <span className="inline-flex items-center gap-1"><svg width="14" height="2" aria-hidden="true"><line x1="0" x2="14" y1="1" y2="1" stroke="#161618" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></span></div>
+      <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-f28 font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-f14 text-grau">km · {active} Einheiten · <span className="inline-flex items-center gap-1"><svg width="14" height="2" aria-hidden="true"><line x1="0" x2="14" y1="1" y2="1" stroke="#161618" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></span></div>
       <div ref={ref} className="relative mt-1 w-full" style={{ height: h }}>
         {w > 0 && (
           <svg width={w} height={h} className="absolute inset-0 touch-none" onPointerDown={pick} onPointerMove={(e) => e.buttons && pick(e)} role="img" aria-label={`Distanz pro Tag, insgesamt ${de(total)} Kilometer`}>
@@ -7653,7 +5581,7 @@ function PerformanceChart({ tr }) {
             <line x1="0" x2={w} y1={yOf(avg)} y2={yOf(avg)} stroke="#161618" strokeOpacity=".35" strokeDasharray="3 4" />
             {data.map((v, i) => {
               const x = i * (bw + gap); const y = v > 0 ? yOf(v) : base - 2; const bh = base - y; const on = sel === i; const today = i === n - 1;
-              const fill = on || (sel == null && today) ? '#161618' : v > 0 ? '#B9BDB3' : '#E4E1DA';
+              const fill = on || (sel == null && today) ? '#161618' : v > 0 ? '#DFD9CD' : '#DFD9CD';
               return (
                 <g key={`${range}-${i}`}>
                   <motion.rect x={x} width={bw} rx={Math.min(4, bw / 2)} fill={fill} fillOpacity={sel != null && !on ? 0.5 : 1} initial={{ y: base, height: 0 }} animate={{ y, height: bh }} transition={{ duration: 0.8, ease: EASE, delay: i * (range === 'week' ? 0.05 : 0.012) }} />
@@ -7665,7 +5593,7 @@ function PerformanceChart({ tr }) {
           </svg>
         )}
         {sel != null && w > 0 && (
-          <div className="chrome pointer-events-none absolute rounded-[12px] px-2.5 py-1 text-center text-[12px] font-semibold" style={{ left: clamp(sel * (bw + gap) + bw / 2 - 46, 0, w - 92), top: Math.max(0, yOf(data[sel]) - 34), width: 92 }}>
+          <div className="chrome pointer-events-none absolute rounded-[12px] px-2.5 py-1 text-center text-f12 font-semibold" style={{ left: clamp(sel * (bw + gap) + bw / 2 - 46, 0, w - 92), top: Math.max(0, yOf(data[sel]) - 34), width: 92 }}>
             <span className="tnum">{data[sel] > 0 ? `${de(data[sel])} km` : 'Ruhetag'}</span>
           </div>
         )}
@@ -7679,25 +5607,25 @@ function HRZones({ tr }) {
   const notes = ['Maximale Belastung – kurze Sprints und Finishs.', 'Schwellentraining verschiebt deine Laktatgrenze nach oben.', 'Tempoläufe: zügig, aber kontrolliert.', `Grundlage: ${Math.round((tr.zones[3].min / total) * 100)} % deiner Zeit – die Basis für jedes Ziel.`, 'Regeneration: lockere Läufe und Mobility.'];
   return (
     <section className="card rim mt-3 rounded-[28px] p-4">
-      <p className="text-[15px] font-semibold">Herzfrequenz-Zonen</p>
-      <p className="text-[12px] text-[#686C72]">Letzte 7 Tage · {hm(total)} Training</p>
+      <p className="text-f16 font-semibold">Herzfrequenz-Zonen</p>
+      <p className="text-f12 text-grau">Letzte 7 Tage · {hm(total)} Training</p>
       <div className="mt-3 flex flex-col gap-1">
         {tr.zones.map((z, i) => {
           const pct = Math.round((z.min / total) * 100); const on = sel === i;
           return (
-            <button key={z.z} type="button" onClick={() => setSel(i)} aria-pressed={on} className={`rounded-[16px] px-2.5 py-2 text-left transition-colors ${on ? 'bg-[#F3F1EC]' : ''}`}>
-              <span className="flex items-baseline justify-between gap-2 text-[12.5px]">
-                <span><span className="tnum mr-2 font-semibold">{z.z}</span>{z.name}<span className="ml-1.5 text-[#686C72]">{z.bpm} bpm</span></span>
-                <span className="tnum shrink-0 text-[#5E6168]">{hm(z.min)} · {pct} %</span>
+            <button key={z.z} type="button" onClick={() => setSel(i)} aria-pressed={on} className={`rounded-[16px] px-2.5 py-2 text-left transition-colors ${on ? 'bg-sand' : ''}`}>
+              <span className="flex items-baseline justify-between gap-2 text-f12">
+                <span><span className="tnum mr-2 font-semibold">{z.z}</span>{z.name}<span className="ml-1.5 text-grau">{z.bpm} bpm</span></span>
+                <span className="tnum shrink-0 text-grau">{hm(z.min)} · {pct} %</span>
               </span>
-              <span className="mt-1.5 block h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.06)]">
+              <span className="mt-1.5 block h-[6px] overflow-hidden rounded-full bg-[rgba(22,22,24,.06)]">
                 <motion.span className="block h-full origin-left rounded-full" style={{ background: ZONE_RAMP[i], width: `${(z.min / top) * 100}%` }} initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 1, ease: EASE, delay: i * 0.06 }} />
               </span>
             </button>
           );
         })}
       </div>
-      <p className="mt-2 px-2.5 text-[12.5px] leading-snug text-[#6C7178]">{notes[sel]}</p>
+      <p className="mt-2 px-2.5 text-f12 leading-snug text-grau">{notes[sel]}</p>
     </section>
   );
 }
@@ -7706,17 +5634,17 @@ function Badge3D({ b }) {
   return (
     <button type="button" onClick={() => b.on && setFlip((f) => !f)} className="flex flex-col items-center gap-2" style={{ perspective: 700 }} aria-label={b.on ? `${b.title}: ${b.back}` : `${b.title}: noch gesperrt – ${b.hint}`}>
       <motion.div className="relative h-[84px] w-[84px]" style={{ transformStyle: 'preserve-3d' }} animate={{ rotateY: flip ? 180 : 0 }} whileTap={{ scale: 0.94 }} transition={{ type: 'spring', stiffness: 180, damping: 18 }}>
-        <div className="absolute inset-0 rounded-full" style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', background: b.on ? 'conic-gradient(from 210deg,#D9D3C7,#FFFFFF 18%,#CFC8BA 34%,#F4F1EA 52%,#BDB5A6 68%,#FFFFFF 84%,#D9D3C7)' : '#ECE9E2', boxShadow: b.on ? '0 14px 24px -12px rgba(24,26,29,.45), inset 0 0 0 1px rgba(255,255,255,.8)' : 'inset 0 0 0 1px rgba(24,26,29,.06)' }}>
-          <div className={`absolute inset-[7px] flex items-center justify-center rounded-full ${b.on ? 'bg-[#161618] text-white' : 'bg-[#E4E1DA] text-[#686C72]'}`} style={b.on ? { boxShadow: 'inset 0 2px 6px rgba(255,255,255,.18), inset 0 -6px 12px rgba(0,0,0,.5)' } : undefined}>
+        <div className="absolute inset-0 rounded-full" style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', background: b.on ? 'conic-gradient(from 210deg,#DFD9CD,#FFFFFF 18%,#DFD9CD 34%,#F1EEE7 52%,#DFD9CD 68%,#FFFFFF 84%,#DFD9CD)' : '#F1EEE7', boxShadow: b.on ? '0 14px 24px -12px rgba(22,22,24,.45), inset 0 0 0 1px rgba(255,255,255,.8)' : 'inset 0 0 0 1px rgba(22,22,24,.06)' }}>
+          <div className={`absolute inset-[7px] flex items-center justify-center rounded-full ${b.on ? 'bg-obsidian text-white' : 'bg-linie text-grau'}`} style={b.on ? { boxShadow: 'inset 0 2px 6px rgba(255,255,255,.18), inset 0 -6px 12px rgba(22,22,24,.5)' } : undefined}>
             {b.on ? <b.icon size={28} /> : <Lock size={20} />}
           </div>
         </div>
-        <div className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-[#161618] px-2.5 text-center text-white" style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}>
-          <span className="text-[10.5px] font-semibold leading-tight">{b.back}</span>
+        <div className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-obsidian px-2.5 text-center text-white" style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}>
+          <span className="text-f12 font-semibold leading-tight">{b.back}</span>
         </div>
       </motion.div>
-      <span className="text-center text-[12px] font-semibold leading-tight">{b.title}</span>
-      {!b.on && <span className="-mt-1.5 text-center text-[10.5px] leading-tight text-[#686C72]">{b.hint}</span>}
+      <span className="text-center text-f12 font-semibold leading-tight">{b.title}</span>
+      {!b.on && <span className="-mt-1.5 text-center text-f12 leading-tight text-grau">{b.hint}</span>}
     </button>
   );
 }
@@ -7746,29 +5674,6 @@ function GlassTiltCard({ children, className = '', touch = 'pan-y' }) {
     <motion.div className={className} whileTap={reduce ? undefined : { scale: 0.985 }} transition={{ type: 'spring', stiffness: 420, damping: 32 }} onTap={() => Haptics.tap()}>
       <div ref={ref} className="gtilt relative h-full" style={{ touchAction: touch, borderRadius: 'inherit' }}>{children}</div>
     </motion.div>
-  );
-}
-/** Mechanischer Zahlen-Roller: Ziffern rollen per translateY ein (Baseline bleibt dank Platzhalter-Ziffer exakt) */
-const ROLL_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-function RollingNumber({ value, className = '' }) {
-  const reduce = useReducedMotion();
-  const s = value == null || (typeof value === 'number' && !Number.isFinite(value)) ? '–' : String(value);
-  const chars = [...s];
-  return (
-    <span className={`tnum ${className}`} aria-label={s}>
-      {chars.map((ch, i) => {
-        const k = chars.length - i;
-        if (!/[0-9]/.test(ch)) return <span key={`c${k}`} aria-hidden="true">{ch}</span>;
-        return (
-          <span key={`d${k}`} aria-hidden="true" className="relative inline-block" style={{ clipPath: 'inset(0 0 0 0)', lineHeight: '1.12em' }}>
-            <span style={{ visibility: 'hidden' }}>{ch}</span>
-            <span className="absolute left-0 top-0 flex w-full flex-col items-center" style={{ transform: `translateY(-${(+ch * 1.12).toFixed(2)}em)`, transition: reduce ? 'none' : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
-              {ROLL_DIGITS.map((x) => <span key={x} style={{ height: '1.12em', lineHeight: '1.12em' }}>{x}</span>)}
-            </span>
-          </span>
-        );
-      })}
-    </span>
   );
 }
 /** Hold-to-Kudos: Tap gibt Respekt sofort; 450 ms Halten füllt den Tinten-Ring, Haptik + 6-Partikel-Impuls */
@@ -7806,7 +5711,7 @@ function KudosButton({ on, count, onFire }) {
         <HandHeart size={15} />
         <span ref={burst} className="kburst" aria-hidden="true">{[0, 60, 120, 180, 240, 300].map((a) => <i key={a} style={{ '--a': `${a}deg` }} />)}</span>
       </button>
-      <span className="tnum min-w-[10px] text-[12.5px] font-semibold text-[#3D4148]">{count > 0 ? count : ''}</span>
+      <span className="tnum min-w-[10px] text-f12 font-semibold text-graphit">{count > 0 ? count : ''}</span>
     </span>
   );
 }
@@ -7838,8 +5743,8 @@ function RhythmCard({ tr, className = '' }) {
   return (
     <section className={`card rim rounded-[28px] px-4 pb-3 pt-3.5 ${className}`}>
       <div className="flex items-center justify-between">
-        <p className="text-[15px] font-semibold">Rhythmus-Signatur</p>
-        <span className="text-[12px] text-[#686C72]">{has ? '30 Tage · aus deinen Trainings' : 'Atmet ruhig – bis zum ersten Training'}</span>
+        <p className="text-f16 font-semibold">Rhythmus-Signatur</p>
+        <span className="text-f12 text-grau">{has ? '30 Tage · aus deinen Trainings' : 'Atmet ruhig – bis zum ersten Training'}</span>
       </div>
       <svg viewBox="0 0 340 64" className="mt-1 block h-[64px] w-full overflow-visible" preserveAspectRatio="none" aria-hidden="true">
         <g className="rsig">{paths.map((d, i) => <path key={i} d={d} fill="none" stroke="#161618" strokeOpacity={[1, 0.35, 0.12][i]} strokeWidth={[1.6, 1.2, 1][i]} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}</g>
@@ -7856,24 +5761,24 @@ function PassStamps() {
   if (!list.length) return null; // leerer Pass wird erst mit dem ersten Club sichtbar
   return (
     <section className="mt-5">
-      <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Dein {APP_NAME}-Pass{list.length ? ` · ${list.length}` : ''}</p>
+      <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Dein {APP_NAME}-Pass{list.length ? ` · ${list.length}` : ''}</p>
       <div className="noscroll flex gap-3 overflow-x-auto px-4 pb-2">
         {list.map(({ c, at }) => {
           const race = c.cat === 'race'; const rot = (hashStr(c.id) % 11) - 5; const m = mon(race ? c.date : at);
           return (
             <button key={c.id} type="button" onClick={() => hub.open(c.id)} aria-label={`${c.name} öffnen`}
-              className={`stamp tap flex shrink-0 flex-col items-center justify-center px-3 text-center text-[#161618] ${race ? 'h-[96px] w-[148px] rounded-[30px]' : 'h-[104px] w-[104px] rounded-full'}`}
+              className={`stamp tap flex shrink-0 flex-col items-center justify-center px-3 text-center text-obsidian ${race ? 'h-[96px] w-[148px] rounded-[30px]' : 'h-[104px] w-[104px] rounded-full'}`}
               style={{ transform: `rotate(${rot}deg)` }}>
-              <span className="text-[8.5px] font-bold uppercase tracking-[0.18em] opacity-70">{race ? 'Race' : CLUB_CATS[c.cat] || 'Club'}</span>
-              <span className="serif mt-0.5 line-clamp-2 text-[13.5px] leading-[1.05]">{c.name}</span>
-              <span className="mt-1 truncate text-[9.5px] font-semibold uppercase tracking-[0.1em] opacity-70">{[c.city, m].filter(Boolean).join(' · ')}</span>
+              <span className="text-f12 font-bold uppercase tracking-[0.18em] opacity-70">{race ? 'Race' : CLUB_CATS[c.cat] || 'Club'}</span>
+              <span className="serif mt-0.5 line-clamp-2 text-f14 leading-[1.05]">{c.name}</span>
+              <span className="mt-1 truncate text-f12 font-semibold uppercase tracking-[0.1em] opacity-70">{[c.city, m].filter(Boolean).join(' · ')}</span>
             </button>
           );
         })}
         {!list.length && (
           <div className="flex items-center gap-3 px-1">
-            <span className="stamp stamp-empty flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full text-center text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#686C72]">Erster<br />Stempel</span>
-            <span className="text-[12.5px] leading-snug text-[#686C72]">Tritt einem Club bei oder melde dich zu einem Race an – jeder bestätigte Beitritt prägt hier einen Stempel.</span>
+            <span className="stamp stamp-empty flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full text-center text-f12 font-bold uppercase tracking-[0.14em] text-grau">Erster<br />Stempel</span>
+            <span className="text-f12 leading-snug text-grau">Tritt einem Club bei oder melde dich zu einem Race an – jeder bestätigte Beitritt prägt hier einen Stempel.</span>
           </div>
         )}
       </div>
@@ -8017,14 +5922,14 @@ function GymPRCard({ acts }) {
   if (!list.length) return null;
   return (
     <div className="card rim mt-3 rounded-[26px] p-4">
-      <p className="flex items-center gap-1.5 text-[15px] font-semibold"><Medal size={15} /> Gym-PRs</p>
-      <p className="text-[12px] text-[#686C72]">Bester Satz je Übung · geschätztes 1RM (Epley)</p>
+      <p className="flex items-center gap-1.5 text-f16 font-semibold"><Medal size={15} /> Gym-PRs</p>
+      <p className="text-f12 text-grau">Bester Satz je Übung · geschätztes 1RM (Epley)</p>
       <div className="mt-2">
         {list.map((p, i) => (
           <div key={p.label} className={`flex items-center gap-3 py-2 ${i ? 'border-t hair' : ''}`}>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{p.label}</span>
-              <span className="text-[12px] text-[#686C72]">{kgStr(p.w)} × {p.reps} · {new Date(p.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</span></span>
-            <span className="tnum text-[17px] font-semibold tracking-[-0.02em]">{kgStr(p.v)}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-f14 font-semibold">{p.label}</span>
+              <span className="text-f12 text-grau">{kgStr(p.w)} × {p.reps} · {new Date(p.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</span></span>
+            <span className="tnum text-f16 font-semibold tracking-[-0.02em]">{kgStr(p.v)}</span>
           </div>
         ))}
       </div>
@@ -8034,13 +5939,13 @@ function GymPRCard({ acts }) {
 
 /* ── Prestige-Index (Hard-Challenge, 7 Stufen) ─────────────────────────────── */
 const INDEX_TIERS = [
-  { id: 'bronze', name: 'BRONZE', min: 0, max: 19, dark: false, bg: 'linear-gradient(145deg,#F5F1EB 0%,#EAE2D7 55%,#DFD4C5 100%)', border: 'rgba(138,108,82,0.26)', accent: '#7D5D43', bar: '#8C6B4F', badge: 'Stufe I' },
-  { id: 'silber', name: 'SILBER', min: 20, max: 39, dark: false, bg: 'linear-gradient(145deg,#F9FAFC 0%,#EFF2F6 55%,#E2E7EF 100%)', border: 'rgba(105,118,136,0.26)', accent: '#475569', bar: '#64748B', badge: 'Stufe II' },
-  { id: 'gold', name: 'GOLD', min: 40, max: 59, dark: false, bg: 'linear-gradient(145deg,#FBF9F2 0%,#F3ECDB 55%,#E8DEC3 100%)', border: 'rgba(156,130,72,0.32)', accent: '#8A6F32', bar: '#A38642', badge: 'Stufe III' },
-  { id: 'platin', name: 'PLATIN', min: 60, max: 74, dark: false, bg: 'linear-gradient(145deg,#FFFFFF 0%,#F2F5FA 50%,#E4EAF3 100%)', border: 'rgba(116,134,162,0.40)', accent: '#1E293B', bar: '#334155', badge: 'Stufe IV' },
-  { id: 'titan', name: 'TITAN', min: 75, max: 87, dark: true, bg: 'linear-gradient(145deg,#2E323A 0%,#21252C 55%,#181B21 100%)', border: 'rgba(216,224,236,0.24)', accent: '#DDE3EC', bar: '#C8D2E0', badge: 'Stufe V' },
-  { id: 'obsidian', name: 'OBSIDIAN', min: 88, max: 95, dark: true, bg: 'linear-gradient(145deg,#0E121B 0%,#151D2E 48%,#090C12 100%)', border: 'rgba(165,198,245,0.42)', accent: '#C4DCFF', bar: '#9CC2F8', badge: 'Stufe VI' },
-  { id: 'apex', name: 'APEX', min: 96, max: 100, dark: true, bg: 'linear-gradient(145deg,#070708 0%,#16120B 48%,#050506 100%)', border: 'rgba(232,199,122,0.68)', accent: '#F3D892', bar: '#E8C77A', badge: 'End-Level' },
+  { id: 'bronze', name: 'BRONZE', min: 0, max: 19, dark: false, bg: 'linear-gradient(145deg,#F1EEE7 0%,#DFD9CD 55%,#DFD9CD 100%)', border: 'rgba(138,106,47,0.26)', accent: '#8A6A2F', bar: '#8A6A2F', badge: 'Stufe I' },
+  { id: 'silber', name: 'SILBER', min: 20, max: 39, dark: false, bg: 'linear-gradient(145deg,#FFFFFF 0%,#FFFFFF 55%,#F1EEE7 100%)', border: 'rgba(104,108,114,0.26)', accent: '#8A6A2F', bar: '#8A6A2F', badge: 'Stufe II' },
+  { id: 'gold', name: 'GOLD', min: 40, max: 59, dark: false, bg: 'linear-gradient(145deg,#FBF9F4 0%,#F1EEE7 55%,#DFD9CD 100%)', border: 'rgba(138,106,47,0.32)', accent: '#8A6A2F', bar: '#8A6A2F', badge: 'Stufe III' },
+  { id: 'platin', name: 'PLATIN', min: 60, max: 74, dark: false, bg: 'linear-gradient(145deg,#FFFFFF 0%,#FFFFFF 50%,#F1EEE7 100%)', border: 'rgba(138,106,47,0.40)', accent: '#8A6A2F', bar: '#8A6A2F', badge: 'Stufe IV' },
+  { id: 'titan', name: 'TITAN', min: 75, max: 87, dark: true, bg: 'linear-gradient(145deg,#3D4148 0%,#161618 55%,#161618 100%)', border: 'rgba(241,238,231,0.24)', accent: '#F1EEE7', bar: '#DFD9CD', badge: 'Stufe V' },
+  { id: 'obsidian', name: 'OBSIDIAN', min: 88, max: 95, dark: true, bg: 'linear-gradient(145deg,#161618 0%,#161618 48%,#161618 100%)', border: 'rgba(241,238,231,0.42)', accent: '#FFFFFF', bar: '#F1EEE7', badge: 'Stufe VI' },
+  { id: 'apex', name: 'APEX', min: 96, max: 100, dark: true, bg: 'linear-gradient(145deg,#161618 0%,#161618 48%,#161618 100%)', border: 'rgba(234,223,200,0.68)', accent: '#EADFC8', bar: '#EADFC8', badge: 'End-Level' },
 ];
 const TIER_IDS = INDEX_TIERS.map((t) => t.id);
 const tierRank = (id) => Math.max(0, TIER_IDS.indexOf(id));
@@ -8155,7 +6060,7 @@ function BodyDataForm({ p, set }) {
   const ph = calcPhysiology({ ...b, age: p && p.age });
   return (
     <div className="flex flex-col gap-3">
-      <p className="flex items-start gap-1.5 rounded-[16px] bg-[#F3F1EC] px-3 py-2.5 text-[12.5px] leading-snug text-[#5E6168]"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat – wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
+      <p className="flex items-start gap-1.5 rounded-[16px] bg-sand px-3 py-2.5 text-f12 leading-snug text-grau"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat – wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
       <div className="grid grid-cols-2 gap-2.5">
         <Field label="Größe (cm)" inputMode="numeric" value={b.height_cm || ''} placeholder="178" onChange={(e) => put({ height_cm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
         <Field label="Gewicht (kg)" inputMode="decimal" value={b.weight_kg || ''} placeholder="74" onChange={(e) => put({ weight_kg: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5) })} />
@@ -8163,12 +6068,12 @@ function BodyDataForm({ p, set }) {
       <Segmented value={['male', 'female', 'diverse'].includes(b.sex) ? b.sex : 'male'} onChange={(v) => put({ sex: v })} label="Geschlecht" options={[{ value: 'male', label: 'Männlich' }, { value: 'female', label: 'Weiblich' }, { value: 'diverse', label: 'Divers' }]} />
       <Field label="Ruhepuls (optional, bpm)" inputMode="numeric" value={b.resting_hr || ''} placeholder="58" onChange={(e) => put({ resting_hr: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
       <div>
-        <p className="mb-1.5 px-1 text-[12px] font-semibold text-[#686C72]">Trainingsfokus</p>
+        <p className="mb-1.5 px-1 text-f12 font-semibold text-grau">Trainingsfokus</p>
         <div className="flex flex-wrap gap-1.5">{BODY_FOCI.map(([v, l]) => <Chip key={v} small active={(b.goal_focus || 'hybrid') === v} onClick={() => put({ goal_focus: v })}>{l}</Chip>)}</div>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         {[['Grundumsatz', ph.bmr ? ph.bmr.toLocaleString('de-DE') : '–', 'kcal'], ['Tagesbedarf', ph.tdee ? ph.tdee.toLocaleString('de-DE') : '–', 'kcal'], ['Max-Puls', String(ph.hrMax), 'bpm']].map(([k, v, u]) => (
-          <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-2 py-2.5"><span className="tnum block text-[17px] font-semibold">{v}<span className="ml-0.5 text-[10.5px] font-medium text-[#686C72]">{u}</span></span><span className="text-[11px] text-[#686C72]">{k}</span></div>
+          <div key={k} className="rounded-[16px] bg-[rgba(22,22,24,.05)] px-2 py-2.5"><span className="tnum block text-f16 font-semibold">{v}<span className="ml-0.5 text-f12 font-medium text-grau">{u}</span></span><span className="text-f12 text-grau">{k}</span></div>
         ))}
       </div>
     </div>
@@ -8178,32 +6083,32 @@ function BodyDataForm({ p, set }) {
 /** Prestige-Karte: Quiet-Luxury-Material je Stufe (Satin · Liquid Glass · gebürstetes Titan · Eis-Rauchglas · Sovereign Noir) */
 function PrestigeCard({ idx, tier, score, big = false, details = false }) {
   const t = tier || INDEX_TIERS[0]; const apex = t.id === 'apex';
-  const ink = t.dark ? '#F4F1EA' : '#161618';
+  const ink = t.dark ? '#F1EEE7' : '#161618';
   const P4 = idx && idx.pillars ? idx.pillars : { vol: 0, consistency: 0, performance: 0, intensity: 0 };
   const rows = [['Volumen', P4.vol], ['Konstanz', P4.consistency], ['Leistung', P4.performance], ['Intensität', P4.intensity]];
   const sc = clamp(Math.round(num0(Number.isFinite(score) ? score : idx ? idx.score : 0)), 0, 100);
   const card = (
     <section className={`pcard pm-${t.id} rounded-[28px] ${big ? 'p-[22px]' : 'p-[18px]'}`}
-      style={{ background: t.bg, color: ink, boxShadow: `inset 0 0 0 1px ${t.border}, inset 0 1px 0 rgba(255,255,255,${t.dark ? 0.08 : 0.8}), 0 16px 32px -20px rgba(24,26,29,${t.dark ? 0.6 : 0.3})` }}>
+      style={{ background: t.bg, color: ink, boxShadow: `inset 0 0 0 1px ${t.border}, inset 0 1px 0 rgba(255,255,255,${t.dark ? 0.08 : 0.8}), 0 16px 32px -20px rgba(22,22,24,${t.dark ? 0.6 : 0.3})` }}>
       {apex && <MetronomeA size={big ? 190 : 150} color={t.accent} className="pcard-wm pointer-events-none absolute -bottom-6 -right-4" />}
       <div className="relative z-[2] flex items-start gap-4">
         <div className="shrink-0">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.2em]" style={{ opacity: 0.58 }}>Athleten-Index</p>
-          <p className={`tnum mt-1 font-semibold leading-[0.9] tracking-[-0.05em] ${big ? 'text-[76px]' : 'text-[64px]'}`}
-            style={{ color: apex ? t.accent : undefined, textShadow: apex ? '0 0 24px rgba(243,216,146,.30), 0 1px 0 rgba(0,0,0,.6)' : t.dark ? '0 1px 0 rgba(0,0,0,.55)' : '0 1px 0 rgba(255,255,255,.8)' }}><RollingNumber value={String(sc).padStart(2, '0')} /></p>
-          <p className="mt-1.5 text-[12px] font-bold uppercase tracking-[0.18em]" style={{ color: t.accent }}>{t.name}</p>
-          <p className="text-[11px] font-medium" style={{ opacity: 0.58 }}>{t.badge}</p>
+          <p className="text-f12 font-bold uppercase tracking-[0.2em]" style={{ opacity: 0.58 }}>Athleten-Index</p>
+          <p className={`tnum mt-1 font-semibold leading-[0.9] tracking-[-0.05em] ${big ? 'text-f40' : 'text-f40'}`}
+            style={{ color: apex ? t.accent : undefined, textShadow: apex ? '0 0 24px rgba(234,223,200,.30), 0 1px 0 rgba(22,22,24,.6)' : t.dark ? '0 1px 0 rgba(22,22,24,.55)' : '0 1px 0 rgba(255,255,255,.8)' }}><RollingNumber value={String(sc).padStart(2, '0')} /></p>
+          <p className="mt-1.5 text-f12 font-bold uppercase tracking-[0.18em]" style={{ color: t.accent }}>{t.name}</p>
+          <p className="text-f12 font-medium" style={{ opacity: 0.58 }}>{t.badge}</p>
         </div>
         <div className="min-w-0 flex-1 pt-1">
           {rows.map(([l, v]) => (
             <div key={l} className="mb-[7px]">
-              <div className="flex justify-between text-[11px] font-semibold"><span style={{ opacity: 0.6 }}>{l}</span><span className="tnum">{clamp(Math.round(num0(v)), 0, 100)}</span></div>
-              <div className="mt-[3px] h-[3px] overflow-hidden rounded-full" style={{ background: t.dark ? 'rgba(255,255,255,.13)' : 'rgba(24,26,29,.10)' }}>
+              <div className="flex justify-between text-f12 font-semibold"><span style={{ opacity: 0.6 }}>{l}</span><span className="tnum">{clamp(Math.round(num0(v)), 0, 100)}</span></div>
+              <div className="mt-[3px] h-[3px] overflow-hidden rounded-full" style={{ background: t.dark ? 'rgba(255,255,255,.13)' : 'rgba(22,22,24,.10)' }}>
                 <span className="block h-full origin-left rounded-full" style={{ background: t.bar || t.accent, transform: `scaleX(${clamp(num0(v) / 100, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} />
               </div>
             </div>
           ))}
-          {details && <p className="mt-1 flex items-center justify-end gap-0.5 text-[11.5px] font-semibold" style={{ opacity: 0.66 }}>Details <ChevronRight size={13} /></p>}
+          {details && <p className="mt-1 flex items-center justify-end gap-0.5 text-f12 font-semibold" style={{ opacity: 0.66 }}>Details <ChevronRight size={13} /></p>}
         </div>
       </div>
     </section>
@@ -8293,7 +6198,7 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
           {info && (
             <motion.button type="button" key="info" onClick={() => setInfo(false)} aria-label="Info schließen"
               initial={reduce ? false : { opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.18 }}
-              className="ink absolute right-4 top-0 z-20 w-[248px] origin-top-right rounded-[20px] px-4 py-3 text-left text-[12.5px] leading-snug shadow-[0_18px_40px_-18px_rgba(24,26,29,.7)]">
+              className="ink absolute right-4 top-0 z-20 w-[248px] origin-top-right rounded-[20px] px-4 py-3 text-left text-f12 leading-snug shadow-[0_18px_40px_-18px_rgba(22,22,24,.7)]">
               <span className="block">· 4 Werte je 0–100, Index = Mittelwert</span>
               <span className="mt-1 block">· Nur echte Einheiten der letzten 30–90 Tage</span>
               <span className="mt-1 block">· Hohe Stufen brauchen GPS-/Watch-Belege</span>
@@ -8302,62 +6207,62 @@ function IndexDetailSheet({ open, onClose, idx, tier }) {
         </AnimatePresence>
         <GlassTiltCard className="rounded-[28px]"><PrestigeCard idx={idx} tier={tier} big /></GlassTiltCard>
         <div className="mt-3 px-1">
-          <div className="flex justify-between text-[12.5px] font-semibold"><span>{next ? `Noch ${toNext} bis ${next.name}` : 'Höchste Stufe'}</span><span className="tnum text-[#686C72]">{idx.score}/100</span></div>
-          <div className="mt-1.5 h-[4px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#161618]" style={{ transform: `scaleX(${prog})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+          <div className="flex justify-between text-f12 font-semibold"><span>{next ? `Noch ${toNext} bis ${next.name}` : 'Höchste Stufe'}</span><span className="tnum text-grau">{idx.score}/100</span></div>
+          <div className="mt-1.5 h-[4px] overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]"><span className="block h-full origin-left rounded-full bg-obsidian" style={{ transform: `scaleX(${prog})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(24,26,29,.06)] px-3 py-1.5 text-[12.5px] font-semibold"><ShieldCheck size={14} /> Verifiziert · <span className="tnum">{Math.round(clamp(num0(idx.verifiedRatio), 0, 1) * 100)} %</span></span>
-          {idx.gateHint && <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(194,80,45,.08)] px-3 py-1.5 text-[12.5px] font-semibold text-[#8A3A1E]"><Lock size={13} /> {idx.gateHint}</span>}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(22,22,24,.06)] px-3 py-1.5 text-f12 font-semibold"><ShieldCheck size={14} /> Verifiziert · <span className="tnum">{Math.round(clamp(num0(idx.verifiedRatio), 0, 1) * 100)} %</span></span>
+          {idx.gateHint && <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(215,0,21,.08)] px-3 py-1.5 text-f12 font-semibold text-rot"><Lock size={13} /> {idx.gateHint}</span>}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {pillars.map(([k, v, f]) => (
             <div key={k} className="card rim rounded-[20px] px-3.5 py-3">
-              <div className="flex items-baseline justify-between gap-2"><span className="text-[12.5px] font-semibold text-[#5E6168]">{k}</span><span className="tnum text-[21px] font-semibold leading-none tracking-[-0.02em]">{clamp(Math.round(num0(v)), 0, 100)}</span></div>
-              <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full bg-[#161618]" style={{ transform: `scaleX(${clamp(num0(v) / 100, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
-              <p className="mt-1.5 truncate text-[11.5px] text-[#686C72]">{f}</p>
+              <div className="flex items-baseline justify-between gap-2"><span className="text-f12 font-semibold text-grau">{k}</span><span className="tnum text-f20 font-semibold leading-none tracking-[-0.02em]">{clamp(Math.round(num0(v)), 0, 100)}</span></div>
+              <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]"><span className="block h-full origin-left rounded-full bg-obsidian" style={{ transform: `scaleX(${clamp(num0(v) / 100, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+              <p className="mt-1.5 truncate text-f12 text-grau">{f}</p>
             </div>
           ))}
         </div>
         <div className="card rim mt-3 rounded-[24px] p-4">
-          <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-[14.5px] font-semibold"><HeartPulse size={15} /> Körper & Physiologie</span>
-            <button type="button" onClick={() => setEditBody((v) => !v)} className="tap text-[12.5px] font-semibold text-[#686C72]">{editBody || !ph.ready ? 'Schließen' : 'Bearbeiten'}</button></div>
+          <div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-f14 font-semibold"><HeartPulse size={15} /> Körper & Physiologie</span>
+            <button type="button" onClick={() => setEditBody((v) => !v)} className="tap text-f12 font-semibold text-grau">{editBody || !ph.ready ? 'Schließen' : 'Bearbeiten'}</button></div>
           {(editBody || !ph.ready) && <div className="mt-3"><BodyDataForm p={profile} set={setProfile} /></div>}
           {ph.ready && !editBody && (
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               {[['Grundumsatz', ph.bmr.toLocaleString('de-DE'), 'kcal'], ['Tagesbedarf', ph.tdee.toLocaleString('de-DE'), 'kcal'], ['Aktiv · 7 T.', Math.round(num0(kcal7)).toLocaleString('de-DE'), 'kcal'],
                 ['Erholung', recLeft > 0.5 ? String(Math.round(recLeft)) : 'erholt', recLeft > 0.5 ? 'Std.' : ''], ['VO2max', vo2 ? de(vo2) : '—', vo2 ? 'ml/kg' : ''], ['Relativkraft', relBest ? `${de(relBest, 2)}×` : '—', relBest ? 'KG' : '']].map(([k, v, u]) => (
-                <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] px-1.5 py-2.5"><span className="tnum block truncate text-[16px] font-semibold">{v}{u && <span className="ml-0.5 text-[10px] font-medium text-[#686C72]">{u}</span>}</span><span className="text-[11px] text-[#686C72]">{k}</span></div>
+                <div key={k} className="rounded-[16px] bg-[rgba(22,22,24,.05)] px-1.5 py-2.5"><span className="tnum block truncate text-f16 font-semibold">{v}{u && <span className="ml-0.5 text-f12 font-medium text-grau">{u}</span>}</span><span className="text-f12 text-grau">{k}</span></div>
               ))}
             </div>
           )}
-          <p className="mt-3 text-[12.5px] font-semibold">Puls-Zonen <span className="font-medium text-[#686C72]">· Max {ph.hrMax} · Ruhe {ph.rhr}</span></p>
+          <p className="mt-3 text-f12 font-semibold">Puls-Zonen <span className="font-medium text-grau">· Max {ph.hrMax} · Ruhe {ph.rhr}</span></p>
           {ph.zones.map((z, i) => (
-            <div key={z.z} className="mt-1.5 flex items-center gap-2.5 text-[12.5px]">
+            <div key={z.z} className="mt-1.5 flex items-center gap-2.5 text-f12">
               <span className="w-7 font-semibold">{z.z}</span>
-              <span className="h-[6px] flex-1 overflow-hidden rounded-full bg-[rgba(24,26,29,.07)]"><span className="block h-full origin-left rounded-full bg-[#161618]" style={{ transform: `scaleX(${0.2 + i * 0.2})`, opacity: 0.35 + i * 0.16 }} /></span>
-              <span className="w-[86px] text-[#686C72]">{z.label}</span>
+              <span className="h-[6px] flex-1 overflow-hidden rounded-full bg-[rgba(22,22,24,.07)]"><span className="block h-full origin-left rounded-full bg-obsidian" style={{ transform: `scaleX(${0.2 + i * 0.2})`, opacity: 0.35 + i * 0.16 }} /></span>
+              <span className="w-[86px] text-grau">{z.label}</span>
               <span className="tnum w-[70px] text-right font-semibold">{z.min}–{z.max}</span>
             </div>
           ))}
         </div>
-        <p className="mb-2 mt-5 px-1 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Stufen</p>
+        <p className="mb-2 mt-5 px-1 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Stufen</p>
         <div className="noscroll -mx-4 flex snap-x gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1" data-nodrag>
           {INDEX_TIERS.map((t) => {
             const got = tierRank(t.id) <= unlocked; const cur = t.id === tier.id;
             return got ? (
               <button key={t.id} type="button" data-tier={t.id} onClick={() => { Haptics.tap(); setShow(t.id); }} aria-label={`${t.name} – Aufstieg erneut ansehen`}
-                className={`tap relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left ${cur ? 'ring-2 ring-[#161618] ring-offset-2 ring-offset-[#FBF9F4]' : ''}`}
-                style={{ background: t.bg, color: t.dark ? '#F4F1EA' : '#161618', boxShadow: `inset 0 0 0 1px ${t.border}` }}>
-                <span className="block text-[11.5px] font-bold tracking-[0.14em]" style={{ color: t.accent }}>{t.name}</span>
-                <span className="block text-[10.5px] opacity-70">ab {t.min}</span>
-                <span className="absolute bottom-2 left-3 text-[10px] font-semibold opacity-80">{cur ? 'Aktuell' : 'Erreicht'}</span>
+                className={`tap relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left ${cur ? 'ring-2 ring-obsidian ring-offset-2 ring-offset-[#FBF9F4]' : ''}`}
+                style={{ background: t.bg, color: t.dark ? '#F1EEE7' : '#161618', boxShadow: `inset 0 0 0 1px ${t.border}` }}>
+                <span className="block text-f12 font-bold tracking-[0.14em]" style={{ color: t.accent }}>{t.name}</span>
+                <span className="block text-f12 opacity-70">ab {t.min}</span>
+                <span className="absolute bottom-2 left-3 text-f12 font-semibold opacity-80">{cur ? 'Aktuell' : 'Erreicht'}</span>
               </button>
             ) : (
               <button key={t.id} type="button" data-tier={t.id} data-locked="true" onClick={(e) => denied(e, t)} aria-label={`${t.name} gesperrt – ab ${t.min} Punkten`}
-                className="tier-lock relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left text-[#8C9096]">
+                className="tier-lock relative h-[78px] w-[112px] shrink-0 snap-start overflow-hidden rounded-[18px] px-3 py-2.5 text-left text-nebel">
                 <Lock size={14} />
-                <span className="mt-1.5 block text-[11.5px] font-bold tracking-[0.14em]">{t.name}</span>
-                <span className="block text-[10.5px]">ab {t.min}</span>
+                <span className="mt-1.5 block text-f12 font-bold tracking-[0.14em]">{t.name}</span>
+                <span className="block text-f12">ab {t.min}</span>
               </button>
             );
           })}
@@ -8448,7 +6353,7 @@ function TierUnlockOverlay({ tierId, idx, onClose }) {
   return createPortal(
     <motion.div className="fixed inset-0 z-[400] flex flex-col items-center justify-center px-6 text-center" role="dialog" aria-modal="true" aria-label={`Freigeschaltet: ${t.name}`}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.3 }}
-      style={{ background: 'rgba(10,11,14,.78)', backdropFilter: 'blur(22px) saturate(1.2)', WebkitBackdropFilter: 'blur(22px) saturate(1.2)' }}>
+      style={{ background: 'rgba(22,22,24,.94)' }}>
       <div ref={stage} className="tu-stage">
         <div className={`tu-fx ${phase === 0 ? 'tu-tense' : 'tu-wave'}`} aria-hidden="true">
           <span style={phase === 0 ? undefined : { borderColor: t.accent }} />
@@ -8466,11 +6371,11 @@ function TierUnlockOverlay({ tierId, idx, onClose }) {
         </div>
       </div>
       <div className={`relative mt-8 flex w-full max-w-[360px] flex-col items-center ${phase >= 2 ? 'tu-rise' : 'pointer-events-none opacity-0'}`} aria-hidden={phase < 2}>
-        <p className="text-[11.5px] font-bold uppercase tracking-[0.3em] text-white/55">Freigeschaltet</p>
-        <h2 className="mt-1 text-[40px] font-bold leading-none tracking-[0.16em]" style={{ color: t.dark ? t.accent : '#FBF9F4' }}>{t.name}</h2>
+        <p className="text-f12 font-bold uppercase tracking-[0.3em] text-white/55">Freigeschaltet</p>
+        <h2 className="mt-1 text-f40 font-bold leading-none tracking-[0.16em]" style={{ color: t.dark ? t.accent : '#FBF9F4' }}>{t.name}</h2>
         <div className="mt-7 flex w-full flex-col gap-2.5">
-          <Press onClick={share} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-white/10 text-[15px] font-semibold text-white" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.22)' }}><Share size={16} /> Als Story teilen</Press>
-          <Press onClick={onClose} className="flex h-[50px] w-full items-center justify-center rounded-full bg-[#FBF9F4] text-[15px] font-semibold text-[#161618]">Weiter</Press>
+          <Press onClick={share} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-white/10 text-f16 font-semibold text-white" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.22)' }}><Share size={16} /> Als Story teilen</Press>
+          <Press onClick={onClose} className="flex h-[50px] w-full items-center justify-center rounded-full bg-papier text-f16 font-semibold text-obsidian">Weiter</Press>
         </div>
       </div>
     </motion.div>,
@@ -8518,11 +6423,11 @@ function UnlockCard({ className = '' }) {
   };
   return (
     <section className={`card rim rounded-[30px] p-[18px] ${className}`} aria-label="Profil freischalten">
-      <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">Profil freischalten · {(hasPhoto ? 1 : 0) + Math.min(2, done.length)} von 3</p>
-      <h2 className="mt-1.5 text-[24px] font-bold leading-[1.1] tracking-[-0.03em]">1 Foto + 2 kurze Antworten → Matches freischalten</h2>
-      <p className="mt-1.5 text-[13.5px] leading-snug text-[#5E6168]">Dauert eine Minute. Erst dann siehst du Profile – und andere sehen dich.</p>
+      <p className="text-f12 font-semibold uppercase tracking-[0.12em] text-grau">Profil freischalten · {(hasPhoto ? 1 : 0) + Math.min(2, done.length)} von 3</p>
+      <h2 className="mt-1.5 text-f28 font-bold leading-[1.1] tracking-[-0.03em]">1 Foto + 2 kurze Antworten → Matches freischalten</h2>
+      <p className="mt-1.5 text-f14 leading-snug text-grau">Dauert eine Minute. Erst dann siehst du Profile – und andere sehen dich.</p>
       {!hasPhoto && (
-        <Press onClick={() => input.current && input.current.click()} disabled={busy} className="soft mt-4 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold">
+        <Press onClick={() => input.current && input.current.click()} disabled={busy} className="soft mt-4 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold">
           {busy ? <Loader2 size={17} className="spin" /> : <Camera size={17} />} Foto hinzufügen
         </Press>
       )}
@@ -8530,8 +6435,8 @@ function UnlockCard({ className = '' }) {
       {done.length < 2 && (
         <div className="mt-3 flex flex-col gap-2.5">
           {prompts.map((x, i) => <PromptEditor key={i} idx={i} value={x} exclude={prompts[1 - i].q} onChange={(v) => setPrompts((ps) => ps.map((o, j) => (j === i ? { q: v.q, a: String(v.a || '').slice(0, 140) } : o)))} />)}
-          {err && <p role="alert" className="px-1 text-[13px] font-medium text-[#D70015]">{err}</p>}
-          <Press onClick={save} className="ink flex h-[48px] items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold">Antworten speichern <ArrowRight size={17} /></Press>
+          {err && <p role="alert" className="px-1 text-f14 font-medium text-rot">{err}</p>}
+          <Press onClick={save} className="ink flex h-[48px] items-center justify-center gap-2 rounded-full text-f14 font-semibold">Antworten speichern <ArrowRight size={17} /></Press>
         </div>
       )}
     </section>
@@ -8548,11 +6453,11 @@ function PhotoNudge({ className = '' }) {
     try { const url = await uploadProfilePhoto(f, uid); setProfile({ photos: [url] }); notify('Profilfoto gespeichert – du bist jetzt im Matching sichtbar', CircleCheck); } catch (x) { notify(photoErr(x), Camera); } finally { setBusy(false); }
   };
   return (
-    <div className={`ink flex items-center gap-3 rounded-[26px] p-4 shadow-[0_18px_36px_-22px_rgba(24,26,29,.7)] ${className}`}>
+    <div className={`ink flex items-center gap-3 rounded-[26px] p-4 shadow-[0_18px_36px_-22px_rgba(22,22,24,.7)] ${className}`}>
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10"><Camera size={20} /></span>
-      <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold leading-snug">Lade mindestens 1 Foto hoch</span><span className="block text-[12.5px] leading-snug text-white/70">Erst dann bist du im Matching sichtbar.</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-f14 font-semibold leading-snug">Lade mindestens 1 Foto hoch</span><span className="block text-f12 leading-snug text-white/70">Erst dann bist du im Matching sichtbar.</span></span>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <Press onClick={() => input.current && input.current.click()} disabled={busy} className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[#FBF9F4] px-3.5 text-[13.5px] font-semibold text-[#161618]">{busy ? <Loader2 size={15} className="spin" /> : <><Plus size={15} /> Foto</>}</Press>
+      <Press onClick={() => input.current && input.current.click()} disabled={busy} className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-papier px-3.5 text-f14 font-semibold text-obsidian">{busy ? <Loader2 size={15} className="spin" /> : <><Plus size={15} /> Foto</>}</Press>
     </div>
   );
 }
@@ -8595,17 +6500,17 @@ function ProofStrip() {
       <SectionTitle sub="Echte Fotos deiner Freund:innen · 48 Std.">Proof</SectionTitle>
       <div className="noscroll flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 pb-1">
         {latest && (
-          <button type="button" onClick={() => openWorkout(latest)} className="stamp-empty tap flex h-[132px] w-[100px] shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-[22px] border-[1.5px] px-2 text-center text-[#686C72]">
-            <Camera size={19} /><span className="text-[11.5px] font-semibold leading-tight">Proof zum letzten Training</span>
+          <button type="button" onClick={() => openWorkout(latest)} className="stamp-empty tap flex h-[132px] w-[100px] shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-[22px] border-[1.5px] px-2 text-center text-grau">
+            <Camera size={19} /><span className="text-f12 font-semibold leading-tight">Proof zum letzten Training</span>
           </button>
         )}
         {list.map((x) => (
           <button key={x.id} type="button" onClick={() => setOpen(x.id)} aria-label={`Proof von ${who(x)}: ${x.label}`}
-            className="tap relative h-[132px] w-[100px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-[#E9E6DF] shadow-[0_10px_22px_-14px_rgba(24,26,29,.45)]">
+            className="tap relative h-[132px] w-[100px] shrink-0 snap-start overflow-hidden rounded-[22px] bg-sand shadow-[0_10px_22px_-14px_rgba(22,22,24,.45)]">
             <ProofImg url={x.photo} className="absolute inset-0 h-full w-full object-cover" />
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgba(24,26,29,.72)] to-transparent px-2 pb-2 pt-6 text-left text-white">
-              <span className="block truncate text-[11.5px] font-semibold">{who(x)}</span>
-              <span className="block truncate text-[10px] opacity-80">{agoStr(x.at, now)}</span>
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgba(22,22,24,.72)] to-transparent px-2 pb-2 pt-6 text-left text-white">
+              <span className="block truncate text-f12 font-semibold">{who(x)}</span>
+              <span className="block truncate text-f12 opacity-80">{agoStr(x.at, now)}</span>
             </span>
           </button>
         ))}
@@ -8658,17 +6563,17 @@ function ScrubCurve({ curve, bike }) {
   return (
     <div className="card rim mt-3 rounded-[24px] p-4">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[14px] font-semibold">{bike ? 'Tempo-Verlauf' : 'Pace-Verlauf'}</p>
-        <p ref={lab} className="tnum truncate text-[12px] text-[#686C72]" aria-live="polite">{idle}</p>
+        <p className="text-f14 font-semibold">{bike ? 'Tempo-Verlauf' : 'Pace-Verlauf'}</p>
+        <p ref={lab} className="tnum truncate text-f12 text-grau" aria-live="polite">{idle}</p>
       </div>
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-[96px] w-full select-none" style={{ touchAction: 'pan-y' }} role="img" aria-label={`${bike ? 'Tempo' : 'Pace'}-Verlauf über die Strecke`}
         onPointerDown={(e) => at(e.clientX)} onPointerMove={(e) => at(e.clientX)} onPointerLeave={leave} onPointerCancel={leave}>
-        <path d={geo.area} fill="rgba(24,26,29,.06)" />
+        <path d={geo.area} fill="rgba(22,22,24,.06)" />
         <path d={geo.d} fill="none" stroke="#161618" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className={reduce ? '' : 'scrub-draw'} />
-        <line ref={line} x1="0" x2="0" y1="4" y2={H} stroke="rgba(24,26,29,.35)" strokeWidth="1" style={{ opacity: 0 }} />
+        <line ref={line} x1="0" x2="0" y1="4" y2={H} stroke="rgba(22,22,24,.35)" strokeWidth="1" style={{ opacity: 0 }} />
         <circle ref={dot} cx="0" cy="0" r="4.5" fill="#161618" stroke="#FBF9F4" strokeWidth="2" style={{ opacity: 0 }} />
       </svg>
-      <div className="mt-1 flex justify-between text-[10.5px] text-[#686C72]"><span>Start</span><span>{de(geo.pts[geo.pts.length - 1][0], 1)} km</span></div>
+      <div className="mt-1 flex justify-between text-f12 text-grau"><span>Start</span><span>{de(geo.pts[geo.pts.length - 1][0], 1)} km</span></div>
     </div>
   );
 }
@@ -8693,10 +6598,10 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
     <button ref={ref} type="button" disabled={disabled || busy} aria-label={`${label} – gedrückt halten`}
       onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
       onClick={(e) => { if (e.detail === 0 && !disabled && !busy) fire(); }}
-      className={`sign relative flex h-[56px] w-full select-none items-center justify-center overflow-hidden rounded-full bg-[rgba(24,26,29,.07)] text-[15.5px] font-semibold text-[#161618] disabled:opacity-50 ${className}`}>
+      className={`sign relative flex h-[56px] w-full select-none items-center justify-center overflow-hidden rounded-full bg-[rgba(22,22,24,.07)] text-f16 font-semibold text-obsidian disabled:opacity-50 ${className}`}>
       <span className="flex items-center gap-2"><Signature size={18} /> {label}</span>
-      <svg className="sign-ring" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11.5" fill="none" stroke="rgba(169,188,159,.32)" strokeWidth="2.5" /><circle className="r" pathLength="1" cx="15" cy="15" r="11.5" fill="none" stroke="#A9BC9F" strokeWidth="2.5" strokeLinecap="round" transform="rotate(-90 15 15)" /></svg>
-      <span className="sign-ink absolute inset-0 flex items-center justify-center gap-2 bg-[#161618] text-white" aria-hidden="true">
+      <svg className="sign-ring" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11.5" fill="none" stroke="rgba(241,238,231,.32)" strokeWidth="2.5" /><circle className="r" pathLength="1" cx="15" cy="15" r="11.5" fill="none" stroke="#F1EEE7" strokeWidth="2.5" strokeLinecap="round" transform="rotate(-90 15 15)" /></svg>
+      <span className="sign-ink absolute inset-0 flex items-center justify-center gap-2 bg-obsidian text-white" aria-hidden="true">
         {busy ? <Loader2 size={18} className="spin" /> : <Signature size={18} />} {label}
         <svg className="pointer-events-none absolute bottom-[9px] left-1/2 h-[10px] w-[120px] -translate-x-1/2" viewBox="0 0 120 10" fill="none"><path className="sign-path" pathLength="1" d="M2 7c10-8 16 4 24-1s10-5 16 0 12 2 18-2 10 4 18 1 14-4 22-1 10 2 18-1" stroke="rgba(255,255,255,.75)" strokeWidth="1.4" strokeLinecap="round" /></svg>
       </span>
@@ -8707,30 +6612,8 @@ function HoldToSign({ label, onSign, disabled = false, className = '' }) {
 /* Pacts: verbindliche 1v1-Wetten unter Freund:innen (Supabase, RLS + Status-Trigger) */
 const PACT_TYPES = [{ value: 'sessions', label: 'Sessions' }, { value: 'km', label: 'Kilometer' }, { value: 'steps', label: 'Schritte' }];
 const PACT_PRESETS = { sessions: [2, 3, 4, 5], km: [10, 20, 30, 50], steps: [50000, 70000, 100000] };
-const PACT_STAKES = ['Verlierer zahlt Kaffee', 'Verlierer zahlt Matcha', 'Verlierer zahlt Smoothie', 'Verlierer zahlt Frühstück', 'Verlierer wählt die nächste Route'];
 const DUEL_LINK = 'link';
 const pactVal = (type, v) => (type === 'km' ? `${de(num0(v))} km` : type === 'steps' ? `${Math.round(num0(v)).toLocaleString('de-DE')} Schritte` : `${Math.round(num0(v))} ${Math.round(num0(v)) === 1 ? 'Session' : 'Sessions'}`);
-const tipSubjectFromRow = (r) => {
-  if (!r || typeof r.pact_id !== 'string' || typeof r.subject_id !== 'string') return null;
-  const ends = Date.parse(r.ends_at); if (!Number.isFinite(ends)) return null;
-  return {
-    key: `${r.pact_id}:${r.subject_id}`, pid: r.pact_id, sid: r.subject_id, name: String(r.subject_name || 'Athlet:in').slice(0, 40), photo: safeUrl(r.subject_photo) ? r.subject_photo : null,
-    title: String(r.title || '').slice(0, 80), type: ['sessions', 'km', 'steps'].includes(r.target_type) ? r.target_type : 'sessions', target: Math.max(0, num0(r.target_value)),
-    stake: String(r.stake || '').slice(0, 80), ends, done: { sessions: num0(r.sessions), km: num0(r.km), steps: num0(r.steps) },
-  };
-};
-const tipCommentFromRow = (r) => (r && typeof r.id === 'string' && typeof r.user_id === 'string' && typeof r.body === 'string'
-  ? { id: r.id, pid: r.pact_id, sid: r.subject_id, user: r.user_id, name: String(r.author_name || 'Athlet:in').slice(0, 40), body: r.body.slice(0, 280), at: Date.parse(r.created_at) || Date.now() } : null);
-const pactFromRow = (r) => {
-  if (!r || typeof r.id !== 'string' || typeof r.creator_id !== 'string' || typeof r.opponent_id !== 'string') return null;
-  const ends = Date.parse(r.ends_at); const starts = Date.parse(r.starts_at);
-  if (!Number.isFinite(ends)) return null;
-  return {
-    id: r.id, creator: r.creator_id, opponent: r.opponent_id, title: String(r.title || '').slice(0, 80), type: ['sessions', 'km', 'steps'].includes(r.target_type) ? r.target_type : 'sessions',
-    target: Math.max(0, Number(r.target_value) || 0), stake: String(r.stake || '').slice(0, 80), status: ['pending', 'active', 'completed', 'declined'].includes(r.status) ? r.status : 'pending',
-    starts: Number.isFinite(starts) ? starts : Date.now(), ends, pub: r.is_public === true,
-  };
-};
 function usePacts({ uid, active, notify }) {
   const [list, setList] = useState([]); const [prog, setProg] = useState({});
   const who = useRef(uid); who.current = uid; const busy = useRef(false); const cb = useRef(notify); cb.current = notify;
@@ -8819,53 +6702,53 @@ function PactSheet({ open, onClose, vs = null, hero = null }) {
         {!invite && hero}
         {invite ? (
           <div className="pb-2" data-duel-ready="1">
-            <div className="rounded-[22px] bg-[#F3F1EC] p-4">
-              <p className="flex items-center gap-2 text-[15px] font-semibold"><Swords size={16} /> Duell-Link bereit</p>
-              <p className="mt-1 text-[13.5px] leading-snug text-[#3D4148]">{title} · {st}</p>
-              <p className="mt-2 break-all rounded-[14px] bg-white px-3 py-2 text-[12.5px] text-[#5E6168]">{invite.url}</p>
+            <div className="rounded-[22px] bg-sand p-4">
+              <p className="flex items-center gap-2 text-f16 font-semibold"><Swords size={16} /> Duell-Link bereit</p>
+              <p className="mt-1 text-f14 leading-snug text-graphit">{title} · {st}</p>
+              <p className="mt-2 break-all rounded-[14px] bg-white px-3 py-2 text-f12 text-grau">{invite.url}</p>
             </div>
-            <p className="mt-3 text-[12.5px] leading-snug text-[#5E6168]">Gilt 7 Tage und nur für eine Person. Wer annimmt, wird automatisch deine Freund:in – der Pact startet sofort.</p>
-            <Press onClick={shareInvite} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Share size={17} /> Link teilen</Press>
-            <button type="button" onClick={onClose} className="tap mt-2 h-[40px] w-full text-center text-[13.5px] font-semibold text-[#5E6168]">Fertig</button>
+            <p className="mt-3 text-f12 leading-snug text-grau">Gilt 7 Tage und nur für eine Person. Wer annimmt, wird automatisch deine Freund:in – der Pact startet sofort.</p>
+            <Press onClick={shareInvite} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={17} /> Link teilen</Press>
+            <button type="button" onClick={onClose} className="tap mt-2 h-[40px] w-full text-center text-f14 font-semibold text-grau">Fertig</button>
           </div>
         ) : (
           <>
-            <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#6E7278]">Gegen</p>
+            <p className="text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Gegen</p>
             {vsId ? (
               <div className="mt-2 flex">
-                <span className="ink flex items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-[13.5px] font-semibold"><Avatar src={(vs.photos || [])[0]} name={vs.name} size={28} />{vsName}</span>
+                <span className="ink flex items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-f14 font-semibold"><Avatar src={(vs.photos || [])[0]} name={vs.name} size={28} />{vsName}</span>
               </div>
             ) : (<>
-            {!friends.length && <p className="mt-1 text-[13px] leading-snug text-[#5E6168]">Noch keine Freund:innen hier? Fordere per Link heraus – wer annimmt, wird automatisch deine Freund:in.</p>}
+            {!friends.length && <p className="mt-1 text-f14 leading-snug text-grau">Noch keine Freund:innen hier? Fordere per Link heraus – wer annimmt, wird automatisch deine Freund:in.</p>}
             <div className="noscroll -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
               <Press scale={0.95} onClick={() => setOpp(DUEL_LINK)} aria-pressed={opp === DUEL_LINK}
-                className={`flex h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold ${opp === DUEL_LINK ? 'ink' : 'card'}`}><Swords size={15} /> Per Link</Press>
+                className={`flex h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold ${opp === DUEL_LINK ? 'ink' : 'card'}`}><Swords size={15} /> Per Link</Press>
               {friends.map((p) => (
                 <Press key={p.id} scale={0.95} onClick={() => setOpp(p.id)} aria-pressed={opp === p.id}
-                  className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-[13.5px] font-semibold ${opp === p.id ? 'ink' : 'card'}`}>
+                  className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-f14 font-semibold ${opp === p.id ? 'ink' : 'card'}`}>
                   <Avatar src={(p.photos || [])[0]} name={p.name} size={28} />{firstName(p.name) || p.name}
                 </Press>
               ))}
             </div>
             </>)}
-            <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Ziel</p>
+            <p className="mt-4 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Ziel</p>
             <Segmented className="mt-2" value={type} onChange={(v) => { setType(v); setTarget(PACT_PRESETS[v][1]); }} label="Pact-Art" options={PACT_TYPES} />
             <div className="mt-2 flex flex-wrap gap-1.5">{PACT_PRESETS[type].map((v) => <Chip key={v} small active={target === v} onClick={() => setTarget(v)}>{pactVal(type, v)}</Chip>)}</div>
             <div className="mt-2 flex gap-1.5">{[3, 7, 14].map((d) => <Chip key={d} small active={days === d} onClick={() => setDays(d)}>{d} Tage</Chip>)}</div>
-            <p className="mt-4 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">Einsatz</p>
+            <p className="mt-4 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Einsatz</p>
             <div className="mt-2 flex flex-wrap gap-1.5">{PACT_STAKES.map((s) => <Chip key={s} small active={!own.trim() && stake === s} onClick={() => { setStake(s); setOwn(''); const k = drinkOf(s); if (k) Scenes.play({ type: 'drink', kind: k, text: s }); }}>{s.replace('Verlierer ', '')}</Chip>)}</div>
             <Field className="mt-2" label="Eigener Einsatz (optional)" value={own} onChange={(e) => setOwn(e.target.value.slice(0, 80))} placeholder="z. B. Verlierer putzt die Laufschuhe" />
             {opp && opp !== DUEL_LINK && !(vsId && opp === vsId && !vsFriend) && (
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-[20px] bg-[#F3F1EC] px-4 py-3">
-                <span className="min-w-0"><span className="block text-[14px] font-semibold">Öffentlich tippen lassen</span><span className="block text-[12px] leading-snug text-[#686C72]">Vorname, Ziel & Fortschritt für die Community – erst wenn die Gegenseite annimmt</span></span>
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-[20px] bg-sand px-4 py-3">
+                <span className="min-w-0"><span className="block text-f14 font-semibold">Öffentlich tippen lassen</span><span className="block text-f12 leading-snug text-grau">Vorname, Ziel & Fortschritt für die Community – erst wenn die Gegenseite annimmt</span></span>
                 <Switch on={pub} onChange={setPub} label="Öffentlich tippen lassen" />
               </div>
             )}
-            <div className="mt-4 rounded-[20px] bg-[#F3F1EC] px-4 py-3 text-[13.5px] leading-snug text-[#3D4148]">
+            <div className="mt-4 rounded-[20px] bg-sand px-4 py-3 text-f14 leading-snug text-graphit">
               <span className="font-semibold">{title}</span> gegen {opp === DUEL_LINK ? 'die Person, die deinen Link annimmt' : (vsId && opp === vsId ? vsName : firstName((byId(opp) || {}).name)) || 'deine:n Freund:in'} · {st}
             </div>
             <HoldToSign className="mt-4" label={vsId && opp === vsId ? `Halten · Pact an ${vsName} senden` : opp === DUEL_LINK ? 'Halten · Duell-Link erstellen' : 'Halten zum Unterschreiben'} disabled={!opp} onSign={sign} />
-            <p className="mt-2 text-center text-[11.5px] text-[#6E7278]">Zählt ab der Annahme · sichtbar sind nur Summen, keine einzelnen Trainings</p>
+            <p className="mt-2 text-center text-f12 text-grau">Zählt ab der Annahme · sichtbar sind nur Summen, keine einzelnen Trainings</p>
           </>
         )}
       </div>
@@ -8893,20 +6776,20 @@ function DuelInviteSheet({ duel, onClose }) {
     <Sheet open={!!duel} onClose={() => onClose(false)} size="auto" title="Herausforderung" subtitle={duel ? `${duel.inviter_name} fordert dich heraus` : ''}>
       {duel && (
         <div className="px-5 pb-2" data-duel-invite="1">
-          <div className="rounded-[22px] bg-[#F3F1EC] p-4">
-            <p className="text-[17px] font-semibold tracking-[-0.01em]">{pactVal(duel.target_type, duel.target_value)} in {num0(duel.days)} Tagen</p>
-            <p className="mt-1 text-[13.5px] text-[#3D4148]">Einsatz: {duel.stake}</p>
+          <div className="rounded-[22px] bg-sand p-4">
+            <p className="text-f16 font-semibold tracking-[-0.01em]">{pactVal(duel.target_type, duel.target_value)} in {num0(duel.days)} Tagen</p>
+            <p className="mt-1 text-f14 text-graphit">Einsatz: {duel.stake}</p>
           </div>
-          <p className="mt-3 text-[12.5px] leading-snug text-[#5E6168]">Mit dem Annehmen werdet ihr Freund:innen und der Pact startet sofort. Es zählen nur echte Trainings; sichtbar sind nur Summen.</p>
+          <p className="mt-3 text-f12 leading-snug text-grau">Mit dem Annehmen werdet ihr Freund:innen und der Pact startet sofort. Es zählen nur echte Trainings; sichtbar sind nur Summen.</p>
           <HoldToSign className="mt-4" label="Halten zum Annehmen" onSign={accept} />
-          <button type="button" onClick={() => onClose(false)} className="tap mt-2 h-[40px] w-full text-center text-[13.5px] font-semibold text-[#5E6168]">Nicht jetzt</button>
+          <button type="button" onClick={() => onClose(false)} className="tap mt-2 h-[40px] w-full text-center text-f14 font-semibold text-grau">Nicht jetzt</button>
         </div>
       )}
     </Sheet>
   );
 }
 /* ── Pact-Tipp: öffentliche Community-Tipps & Kommentare (nur echte, öffentlich freigegebene Pacts) ── */
-const TIP = { pass: { label: 'Zieht durch', bar: '#8FA486', soft: '#D3DCCB', ink: '#3F5239', on: '#5E7158' }, fail: { label: 'Knickt ein', bar: '#C98B6B', soft: '#F1DED3', ink: '#874A2E', on: '#B0664A' } };
+const TIP = { pass: { label: 'Zieht durch', bar: '#5E7158', soft: '#DFD9CD', ink: '#5E7158', on: '#5E7158' }, fail: { label: 'Knickt ein', bar: '#8A6A2F', soft: '#DFD9CD', ink: '#8A6A2F', on: '#D70015' } };
 const tipLeft = (s) => {
   const have = num0(s.done[s.type]); const left = Math.max(0, s.target - have);
   if (left <= 0) return 'Ziel erreicht';
@@ -8972,13 +6855,13 @@ function PactTipFeed({ className = '', hideEmpty = false, onEmpty }) {
   return (
     <section id="pact-tipp" className={className} aria-label="Pact-Tipp">
       <div className="flex items-end justify-between gap-3 px-5">
-        <div className="min-w-0"><h2 className="text-[22px] font-bold tracking-[-0.025em]">Pact-Tipp</h2><p className="text-[13px] text-[#686C72]">Öffentliche Pacts · tipp mit, kommentier mit</p></div>
+        <div className="min-w-0"><h2 className="text-f20 font-bold tracking-[-0.025em]">Pact-Tipp</h2><p className="text-f14 text-grau">Öffentliche Pacts · tipp mit, kommentier mit</p></div>
         <XpChip className="mb-0.5" />
       </div>
       {!list.length ? (
         <div className="card rim mx-4 mt-3 flex items-center gap-3 rounded-[22px] px-4 py-3">
-          <span className="min-w-0 flex-1 text-[13.5px] text-[#5E6168]">Gerade kein öffentlicher Pact</span>
-          <Press onClick={() => setNewPact(true)} className="ink flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] font-semibold"><Plus size={14} /> Pact starten</Press>
+          <span className="min-w-0 flex-1 text-f14 text-grau">Gerade kein öffentlicher Pact</span>
+          <Press onClick={() => setNewPact(true)} className="ink flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold"><Plus size={14} /> Pact starten</Press>
         </div>
       ) : (
         <div className="noscroll mt-3 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-1">
@@ -9019,23 +6902,23 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
       <div className="flex items-center gap-3">
         <Avatar src={sub.photo} name={sub.name} size={44} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold">{sub.name} · {sub.title}</p>
-          <p className="truncate text-[12.5px] text-[#5E6168]">{tipLeft(sub)} · {tipEnds(sub.ends)}</p>
+          <p className="truncate text-f16 font-semibold">{sub.name} · {sub.title}</p>
+          <p className="truncate text-f12 text-grau">{tipLeft(sub)} · {tipEnds(sub.ends)}</p>
         </div>
       </div>
-      <p className="mt-2 truncate text-[12.5px] text-[#686C72]">Einsatz: {sub.stake.replace(/^Verlierer(:in)?\s*/i, '')}</p>
+      <p className="mt-2 truncate text-f12 text-grau">Einsatz: {sub.stake.replace(/^Verlierer(:in)?\s*/i, '')}</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {['pass', 'fail'].map((v) => {
           const C = TIP[v]; const on = mine === v;
           return (
             <div key={v} className="relative">
               <motion.button type="button" animate={ctl[v]} whileTap={reduce || self ? undefined : { scale: 0.94 }} onClick={() => tap(v)} disabled={self} aria-pressed={on}
-                className="h-[46px] w-full rounded-full text-[14.5px] font-semibold disabled:opacity-50" style={{ background: on ? C.on : C.soft, color: on ? '#FFFFFF' : C.ink }}>
+                className="h-[46px] w-full rounded-full text-f14 font-semibold disabled:opacity-50" style={{ background: on ? C.on : C.soft, color: on ? '#FFFFFF' : C.ink }}>
                 {C.label}
               </motion.button>
               <AnimatePresence>
                 {burst && burst.v === v && (
-                  <motion.span key={burst.k} aria-hidden className="pointer-events-none absolute inset-x-0 -top-1 text-center text-[12px] font-bold" style={{ color: C.ink }}
+                  <motion.span key={burst.k} aria-hidden className="pointer-events-none absolute inset-x-0 -top-1 text-center text-f12 font-bold" style={{ color: C.ink }}
                     initial={{ y: 0, opacity: 0 }} animate={{ y: reduce ? 0 : -30, opacity: [0, 1, 0] }} transition={{ duration: 0.9, ease: EASE }} onAnimationComplete={() => setBurst(null)}>+10 Scout-XP</motion.span>
                 )}
               </AnimatePresence>
@@ -9043,20 +6926,20 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
           );
         })}
       </div>
-      <div className="mt-3 h-[8px] overflow-hidden rounded-full" style={{ background: total ? TIP.fail.bar : '#E9E4DA' }} role="img" aria-label={total ? `${pct} Prozent zieht durch, ${100 - pct} Prozent knickt ein, ${total} Stimmen` : 'Noch keine Tipps'}>
+      <div className="mt-3 h-[8px] overflow-hidden rounded-full" style={{ background: total ? TIP.fail.bar : '#F1EEE7' }} role="img" aria-label={total ? `${pct} Prozent zieht durch, ${100 - pct} Prozent knickt ein, ${total} Stimmen` : 'Noch keine Tipps'}>
         <motion.div className="h-full origin-left" style={{ background: TIP.pass.bar }} initial={false} animate={{ scaleX: total ? share : 0 }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 170, damping: 24 }} />
       </div>
-      <p className="tnum mt-1.5 flex justify-between text-[12px] text-[#686C72]">
+      <p className="tnum mt-1.5 flex justify-between text-f12 text-grau">
         <span>{total ? `${pct} % · ${100 - pct} %` : self ? 'Das bist du – die Community tippt' : 'Sei der erste Tipp'}</span><span>{total} {total === 1 ? 'Stimme' : 'Stimmen'}</span>
       </p>
       <AnimatePresence initial={false}>
         {mine && !self && !stake && (
           <motion.div key="stake" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: reduce ? 0 : 0.3, ease: EASE }} className="overflow-hidden">
-            <p className="mt-3 text-[12px] font-semibold text-[#5E6168]">XP auf „{TIP[mine].label}“ setzen?</p>
+            <p className="mt-3 text-f12 font-semibold text-grau">XP auf „{TIP[mine].label}“ setzen?</p>
             <div className="mt-1.5 grid grid-cols-2 gap-2">
               {[[20, 45], [50, 115]].map(([a, w]) => (
                 <Press key={a} onClick={() => doStake(a)} disabled={xp < a} aria-label={`${a} XP setzen, möglicher Gewinn ${w} XP`}
-                  className="tnum flex h-[46px] flex-col items-center justify-center rounded-[18px] bg-[#EADFC8] px-2 leading-tight text-[#4F3D1C] disabled:opacity-45"><span className="text-[13px] font-semibold">{a} XP setzen</span><span className="text-[11.5px] opacity-80">→ {w} XP</span></Press>
+                  className="tnum flex h-[46px] flex-col items-center justify-center rounded-[18px] bg-champagner px-2 leading-tight text-gold disabled:opacity-45"><span className="text-f14 font-semibold">{a} XP setzen</span><span className="text-f12 opacity-80">→ {w} XP</span></Press>
               ))}
             </div>
           </motion.div>
@@ -9064,16 +6947,16 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
       </AnimatePresence>
       {stake && (
         <div className="relative mt-3">
-          <p className="tnum inline-flex rounded-full bg-[#EADFC8] px-3 py-1.5 text-[12px] font-semibold text-[#4F3D1C]">{stake.res ? RES[stake.res] : `Dein Einsatz: ${stake.amt} XP · mögl. Gewinn: ${stake.win} XP`}</p>
+          <p className="tnum inline-flex rounded-full bg-champagner px-3 py-1.5 text-f12 font-semibold text-gold">{stake.res ? RES[stake.res] : `Dein Einsatz: ${stake.amt} XP · mögl. Gewinn: ${stake.win} XP`}</p>
           <AnimatePresence>
             {kick && (
-              <motion.span key={kick.k} aria-hidden className="pointer-events-none absolute left-3 -top-1 text-[12.5px] font-bold text-[#874A2E]"
+              <motion.span key={kick.k} aria-hidden className="pointer-events-none absolute left-3 -top-1 text-f12 font-bold text-gold"
                 initial={{ y: 0, opacity: 0 }} animate={{ y: reduce ? 0 : -26, opacity: [0, 1, 0] }} transition={{ duration: 1, ease: EASE }} onAnimationComplete={() => setKick(null)}>−{kick.a}</motion.span>
             )}
           </AnimatePresence>
         </div>
       )}
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="tap mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-[#3D4148]">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="tap mt-2 flex items-center gap-1.5 text-f14 font-semibold text-graphit">
         <MessageCircle size={15} /> {comments.length} {comments.length === 1 ? 'Kommentar' : 'Kommentare'}<ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <AnimatePresence initial={false}>
@@ -9085,19 +6968,19 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
                   const v = voteOf(c.user);
                   return (
                     <motion.li key={c.id} layout={!reduce} initial={reduce ? false : { opacity: 0, x: 18 }} animate={{ opacity: c.pending ? 0.6 : 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.28, ease: EASE }} className="flex gap-2.5 py-1.5">
-                      <span className="mt-[6px] h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: v ? TIP[v].on : '#D5D2CB' }} aria-hidden />
+                      <span className="mt-[6px] h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: v ? TIP[v].on : '#DFD9CD' }} aria-hidden />
                       <span className="min-w-0 flex-1">
-                        <span className="text-[12.5px] font-semibold">{c.user === uid ? 'Du' : c.name}</span>
-                        {oracle && oracle(c.user) && <span className="ml-1 inline-flex h-[17px] items-center rounded-full px-1.5 align-[1px] text-[10.5px] font-semibold text-[#4F3D1C]" style={{ background: 'linear-gradient(90deg,#EADFC8,#D3DCCB)' }}>Orakel</span>}
-                        <span className="text-[11.5px] text-[#686C72]"> · {v ? `tippt „${TIP[v].label}“` : 'ohne Tipp'} · {agoStr(c.at)}</span>
-                        <span className="block break-words text-[13.5px] leading-snug text-[#3D4148]">{c.body}</span>
+                        <span className="text-f12 font-semibold">{c.user === uid ? 'Du' : c.name}</span>
+                        {oracle && oracle(c.user) && <span className="ml-1 inline-flex h-[17px] items-center rounded-full px-1.5 align-[1px] text-f12 font-semibold text-gold" style={{ background: 'linear-gradient(90deg,#EADFC8,#DFD9CD)' }}>Orakel</span>}
+                        <span className="text-f12 text-grau"> · {v ? `tippt „${TIP[v].label}“` : 'ohne Tipp'} · {agoStr(c.at)}</span>
+                        <span className="block break-words text-f14 leading-snug text-graphit">{c.body}</span>
                       </span>
-                      {!c.pending && (c.user === uid || self) && <button type="button" onClick={() => onDelete(c)} aria-label="Kommentar löschen" className="tap mt-0.5 h-6 w-6 shrink-0 rounded-full text-[#8E9298]"><X size={13} className="mx-auto" /></button>}
+                      {!c.pending && (c.user === uid || self) && <button type="button" onClick={() => onDelete(c)} aria-label="Kommentar löschen" className="tap mt-0.5 h-6 w-6 shrink-0 rounded-full text-nebel"><X size={13} className="mx-auto" /></button>}
                     </motion.li>
                   );
                 })}
               </AnimatePresence>
-              {!comments.length && <li className="py-1.5 text-[13px] text-[#686C72]">Noch still hier. Mach den Anfang.</li>}
+              {!comments.length && <li className="py-1.5 text-f14 text-grau">Noch still hier. Mach den Anfang.</li>}
             </ul>
           </motion.div>
         )}
@@ -9107,7 +6990,7 @@ function TipCard({ sub, uid, mine, tips, comments, voteOf, onVote, onSend, onDel
       </div>
       <form className="mt-2 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
         <input value={text} onChange={(e) => setText(e.target.value.slice(0, 280))} placeholder="Öffentlich kommentieren …" aria-label={`Kommentar zu ${sub.name}`} maxLength={280}
-          className="h-[40px] min-w-0 flex-1 rounded-full bg-[#F3F1EC] px-4 text-[14px] outline-none placeholder:text-[#8E9298]" />
+          className="h-[40px] min-w-0 flex-1 rounded-full bg-sand px-4 text-f14 outline-none placeholder:text-nebel" />
         <Press onClick={() => submit(text)} disabled={!text.trim()} aria-label="Senden" className="ink flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full disabled:opacity-40"><Send size={16} /></Press>
       </form>
     </article>
@@ -9144,7 +7027,7 @@ function DayPulseCard({ className = '', compact = false, bar = false }) {
     const next = [...rest.filter((x) => x !== today), today].slice(-120);
     try { localStorage.setItem(restKey(uid), JSON.stringify(next)); } catch { /* privater Modus */ }
     setRest(next); setJust(true); Haptics.success(); XpBus.ping(); Analytics.track(EV.DAY_PULSE, { streak: before + 1 });
-    try { window.dispatchEvent(new CustomEvent('avran:rest')); shockFrom(ref.current, 'obsidian'); } catch { /* alte Browser */ }
+    try { window.dispatchEvent(new CustomEvent('avran:rest')); } catch { /* alte Browser */ }
   };
   const down = (e) => {
     if (pulsed || capped || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -9160,43 +7043,43 @@ function DayPulseCard({ className = '', compact = false, bar = false }) {
     try { if (navigator.vibrate) navigator.vibrate(0); } catch { /* ignore */ }
   };
   return (
-    <section ref={ref} className={`dp relative overflow-hidden ${bar ? 'rounded-full bg-[#F3F1EC] py-1.5 pl-1.5 pr-4' : compact ? 'card rim rounded-[22px] px-3 py-2.5' : 'card rim rounded-[30px] p-[18px]'} ${className}`} aria-label="Ruhetag sichern">
-      {just && !reduce && <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2" style={{ background: 'linear-gradient(90deg, rgba(211,220,203,0), rgba(211,220,203,.95), rgba(211,220,203,0))' }}
+    <section ref={ref} className={`dp relative overflow-hidden ${bar ? 'rounded-full bg-sand py-1.5 pl-1.5 pr-4' : compact ? 'card rim rounded-[22px] px-3 py-2.5' : 'card rim rounded-[30px] p-[18px]'} ${className}`} aria-label="Ruhetag sichern">
+      {just && !reduce && <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2" style={{ background: 'linear-gradient(90deg, rgba(223,217,205,0), rgba(223,217,205,.95), rgba(223,217,205,0))' }}
         initial={{ x: '0%' }} animate={{ x: '320%' }} transition={{ duration: 0.8, ease: EASE }} />}
       <div className={`relative flex items-center ${bar ? 'gap-3' : 'gap-4'}`}>
         <button type="button" disabled={pulsed || capped} aria-label={pulsed ? 'Ruhetag gesichert' : 'Ruhetag sichern – gedrückt halten'}
           onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => { if (e.detail === 0 && !pulsed && !capped) finish(); }}
-          className={`sign relative flex shrink-0 items-center justify-center rounded-full text-[#3F5239] disabled:cursor-default ${bar ? 'h-[34px] w-[34px] bg-white' : compact ? 'h-[44px] w-[44px] bg-[#F3F1EC]' : 'h-[64px] w-[64px] bg-[#F3F1EC]'}`}>
+          className={`sign relative flex shrink-0 items-center justify-center rounded-full text-salbei disabled:cursor-default ${bar ? 'h-[34px] w-[34px] bg-white' : compact ? 'h-[44px] w-[44px] bg-sand' : 'h-[64px] w-[64px] bg-sand'}`}>
           <span className="dp-wave" /><span className="dp-wave w2" /><span className="dp-wave w3" />
           <HoldDial ref={dial} done={pulsed} />
           {pulsed ? (
             <motion.span initial={just && !reduce ? { scale: 0.2, opacity: 0, rotate: -20 } : false} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 620, damping: 20 }}><Check size={bar ? 17 : compact ? 21 : 28} className="bold" /></motion.span>
-          ) : <Activity size={bar ? 16 : compact ? 19 : 24} className={bar ? 'text-[#7F9877]' : undefined} />}
+          ) : <Activity size={bar ? 16 : compact ? 19 : 24} className={bar ? 'text-salbei' : undefined} />}
         </button>
         <div className="min-w-0 flex-1">
           {bar ? (
-            <p className="truncate text-[14px] font-semibold">{pulsed ? 'Ruhetag gesichert' : capped ? 'Heute zählt Bewegung' : 'Ruhetag sichern'}{!pulsed && !capped && <span className="font-normal text-[#686C72]"> · 1 s halten</span>}</p>
+            <p className="truncate text-f14 font-semibold">{pulsed ? 'Ruhetag gesichert' : capped ? 'Heute zählt Bewegung' : 'Ruhetag sichern'}{!pulsed && !capped && <span className="font-normal text-grau"> · 1 s halten</span>}</p>
           ) : compact ? (
-            <p className="text-[14px] font-semibold leading-snug">{pulsed ? 'Ruhetag gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Ruhetag? Hier sichern'}
-              <span className="block text-[12px] font-normal text-[#686C72]">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Zwei Ruhetage in Folge' : '1 Sekunde gedrückt halten'}</span></p>
+            <p className="text-f14 font-semibold leading-snug">{pulsed ? 'Ruhetag gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Ruhetag? Hier sichern'}
+              <span className="block text-f12 font-normal text-grau">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Zwei Ruhetage in Folge' : '1 Sekunde gedrückt halten'}</span></p>
           ) : (<>
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-[#686C72]">{pulsed ? 'Ruhetag gesichert' : capped ? 'Zwei Ruhetage in Folge' : 'Ruhetag?'}</p>
-          <p className="mt-0.5 text-[16px] font-semibold leading-snug">{pulsed ? 'Ruhetag gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Regeneration zählt · Ruhetag sichern'}</p>
-          <p className="mt-0.5 text-[12.5px] text-[#686C72]">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Die Serie braucht heute ein Training.' : '1 Sekunde halten'}</p>
+          <p className="text-f12 font-semibold uppercase tracking-[0.12em] text-grau">{pulsed ? 'Ruhetag gesichert' : capped ? 'Zwei Ruhetage in Folge' : 'Ruhetag?'}</p>
+          <p className="mt-0.5 text-f16 font-semibold leading-snug">{pulsed ? 'Ruhetag gesichert · Serie lebt' : capped ? 'Heute zählt Bewegung' : 'Regeneration zählt · Ruhetag sichern'}</p>
+          <p className="mt-0.5 text-f12 text-grau">{pulsed ? 'Morgen wieder bewegen' : capped ? 'Die Serie braucht heute ein Training.' : '1 Sekunde halten'}</p>
           </>)}
         </div>
-        {bar ? <span className="tnum shrink-0 text-[13.5px] font-semibold text-[#3D4148]">{streak} {streak === 1 ? 'Tag' : 'Tage'}</span> : (
+        {bar ? <span className="tnum shrink-0 text-f14 font-semibold text-graphit">{streak} {streak === 1 ? 'Tag' : 'Tage'}</span> : (
         <div className="shrink-0 text-right">
-          <span className={`relative block overflow-hidden font-bold tracking-[-0.02em] ${compact ? 'h-[24px] text-[20px] leading-[24px]' : 'h-[30px] text-[26px] leading-[30px]'}`}>
+          <span className={`relative block overflow-hidden font-bold tracking-[-0.02em] ${compact ? 'h-[24px] text-f20 leading-[24px]' : 'h-[30px] text-f28 leading-[30px]'}`}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={streak} className="tnum block" initial={reduce ? false : { y: '100%', opacity: 0 }} animate={{ y: '0%', opacity: 1 }} exit={reduce ? { opacity: 0 } : { y: '-100%', opacity: 0 }} transition={{ duration: 0.18, ease: [0.2, 0.9, 0.3, 1.2] }}>{streak}</motion.span>
             </AnimatePresence>
           </span>
-          <span className="block text-[11.5px] text-[#686C72]">{streak === 1 ? 'Tag' : 'Tage'}</span>
+          <span className="block text-f12 text-grau">{streak === 1 ? 'Tag' : 'Tage'}</span>
         </div>)}
       </div>
-      {capped && !compact && <Press onClick={openLive} className="ink relative mt-3 flex h-[44px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Play size={15} /> Training starten</Press>}
+      {capped && !compact && <Press onClick={openLive} className="ink relative mt-3 flex h-[44px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Play size={15} /> Training starten</Press>}
     </section>
   );
 }
@@ -9212,22 +7095,22 @@ function PactsCard({ className = '' }) {
   return (
     <section className={`card rim rounded-[30px] p-[18px] ${className}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[15px] font-semibold"><Signature size={16} /> Pacts</span>
-        <Press onClick={() => setSheet(true)} className="soft flex h-[32px] items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold"><Plus size={14} /> {friendIds.length ? 'Neuer Pact' : 'Herausfordern'}</Press>
+        <span className="flex items-center gap-2 text-f16 font-semibold"><Signature size={16} /> Pacts</span>
+        <Press onClick={() => setSheet(true)} className="soft flex h-[32px] items-center gap-1 rounded-full px-3 text-f12 font-semibold"><Plus size={14} /> {friendIds.length ? 'Neuer Pact' : 'Herausfordern'}</Press>
       </div>
-      {!list.length && <p className="mt-2 text-[13px] leading-snug text-[#5E6168]">{friendIds.length ? 'Wette verbindlich gegen eine:n Freund:in – Sessions, Kilometer oder Schritte. Per Halten unterschrieben, gewertet aus echten Trainings.' : 'Fordere jemanden per Link heraus – Sessions, Kilometer oder Schritte. Gewertet wird nur echtes Training.'}</p>}
+      {!list.length && <p className="mt-2 text-f14 leading-snug text-grau">{friendIds.length ? 'Wette verbindlich gegen eine:n Freund:in – Sessions, Kilometer oder Schritte. Per Halten unterschrieben, gewertet aus echten Trainings.' : 'Fordere jemanden per Link heraus – Sessions, Kilometer oder Schritte. Gewertet wird nur echtes Training.'}</p>}
       {list.map((p) => {
         const mine = p.creator === uid; const other = mine ? p.opponent : p.creator;
         if (p.status === 'pending') {
           return (
-            <div key={p.id} className="mt-3 rounded-[22px] bg-[#F3F1EC] p-3.5">
-              <p className="text-[14px] font-semibold">{p.title}</p>
-              <p className="text-[12.5px] text-[#686C72]">{mine ? `Wartet auf ${name(other)}` : `${name(other)} fordert dich heraus`} · {p.stake}</p>
-              {p.pub && <p className="mt-0.5 text-[12px] font-medium text-[#4E6248]">Öffentlicher Pact · Vorname, Ziel & Fortschritt sieht die Community</p>}
-              {mine ? <button type="button" onClick={() => pacts.remove(p.id).catch(() => {})} className="tap mt-2 text-[12.5px] font-semibold text-[#686C72]">Zurückziehen</button> : (
+            <div key={p.id} className="mt-3 rounded-[22px] bg-sand p-3.5">
+              <p className="text-f14 font-semibold">{p.title}</p>
+              <p className="text-f12 text-grau">{mine ? `Wartet auf ${name(other)}` : `${name(other)} fordert dich heraus`} · {p.stake}</p>
+              {p.pub && <p className="mt-0.5 text-f12 font-medium text-salbei">Öffentlicher Pact · Vorname, Ziel & Fortschritt sieht die Community</p>}
+              {mine ? <button type="button" onClick={() => pacts.remove(p.id).catch(() => {})} className="tap mt-2 text-f12 font-semibold text-grau">Zurückziehen</button> : (
                 <div className="mt-2.5">
                   <HoldToSign label="Halten zum Gegenzeichnen" onSign={() => pacts.accept(p.id)} />
-                  <button type="button" onClick={() => pacts.decline(p.id).catch(() => {})} className="tap mt-2 w-full text-center text-[12.5px] font-semibold text-[#686C72]">Ablehnen</button>
+                  <button type="button" onClick={() => pacts.decline(p.id).catch(() => {})} className="tap mt-2 w-full text-center text-f12 font-semibold text-grau">Ablehnen</button>
                 </div>
               )}
             </div>
@@ -9237,18 +7120,18 @@ function PactsCard({ className = '' }) {
         const left = Math.max(0, p.ends - now); const dLeft = Math.ceil(left / 86400000);
         const result = p.status === 'completed' ? (a >= T && b >= T ? 'Beide geschafft – Pact erfüllt' : a === b ? 'Unentschieden' : a > b ? `Du gewinnst · ${p.stake.replace('Verlierer ', `${name(other)} `)}` : `${name(other)} gewinnt · ${p.stake.replace('Verlierer ', 'Du ')}`) : null;
         return (
-          <div key={p.id} className="mt-3 rounded-[22px] bg-[#F3F1EC] p-3.5">
+          <div key={p.id} className="mt-3 rounded-[22px] bg-sand p-3.5">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="truncate text-[14px] font-semibold">{p.title}</p>
-              <span className="tnum shrink-0 text-[12px] text-[#686C72]">{result ? 'beendet' : dLeft <= 1 ? 'letzter Tag' : `noch ${dLeft} Tage`}</span>
+              <p className="truncate text-f14 font-semibold">{p.title}</p>
+              <span className="tnum shrink-0 text-f12 text-grau">{result ? 'beendet' : dLeft <= 1 ? 'letzter Tag' : `noch ${dLeft} Tage`}</span>
             </div>
             {[[uid, a], [other, b]].map(([id, v]) => (
               <div key={id} className="mt-2">
-                <div className="flex justify-between text-[12px]"><span className="font-semibold">{name(id)}</span><span className="tnum text-[#5E6168]">{pactVal(p.type, v)}</span></div>
-                <div className="mt-1 h-[6px] overflow-hidden rounded-full bg-[rgba(24,26,29,.08)]"><span className="block h-full origin-left rounded-full" style={{ background: id === uid ? '#8FB399' : '#D6BE8A', transform: `scaleX(${clamp(v / T, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
+                <div className="flex justify-between text-f12"><span className="font-semibold">{name(id)}</span><span className="tnum text-grau">{pactVal(p.type, v)}</span></div>
+                <div className="mt-1 h-[6px] overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]"><span className="block h-full origin-left rounded-full" style={{ background: id === uid ? '#5E7158' : '#EADFC8', transform: `scaleX(${clamp(v / T, 0, 1)})`, transition: 'transform .9s cubic-bezier(.22,1,.36,1)' }} /></div>
               </div>
             ))}
-            <p className="mt-2 text-[12px] text-[#686C72]">{result || p.stake}</p>
+            <p className="mt-2 text-f12 text-grau">{result || p.stake}</p>
             {p.status === 'completed' && p.stake && a !== b && !(a >= T && b >= T) && <FxBoundary><Kintsugi uid={uid} id={String(p.id)} /></FxBoundary>}
           </div>
         );
@@ -9265,19 +7148,19 @@ function LocalRewards() {
     .sort((a, b) => Number(!!(hub.mine[b.id])) - Number(!!(hub.mine[a.id])) || (a.away || 0) - (b.away || 0)).slice(0, 8), [hub]);
   if (!list.length) return null; // ohne Partner kein leerer Kasten
   return (
-    <div className="mx-4 mt-3 rounded-[22px] border border-[rgba(24,26,29,.08)] px-4 py-3">
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold"><Gift size={14} /> Local Rewards</p>
+    <div className="mx-4 mt-3 rounded-[22px] border border-[rgba(22,22,24,.08)] px-4 py-3">
+      <p className="flex items-center gap-1.5 text-f14 font-semibold"><Gift size={14} /> Local Rewards</p>
       {list.length ? list.map((c) => {
         const m = hub.mine[c.id] && hub.mine[c.id].status === 'accepted';
         return (
           <button key={c.id} type="button" onClick={() => hub.open(c.id)} className="tap flex w-full items-center gap-3 py-2 text-left">
-            <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">{c.perk}</span>
-              <span className="block truncate text-[11.5px] text-[#686C72]">{c.name} · {m ? 'für dich freigeschaltet' : c.away != null ? `bei Beitritt · ${fmtDist(c.away)}` : 'bei Beitritt'}</span></span>
-            <ChevronRight size={15} className="shrink-0 text-[#8E9298]" />
+            <span className="min-w-0 flex-1"><span className="block truncate text-f14 font-semibold">{c.perk}</span>
+              <span className="block truncate text-f12 text-grau">{c.name} · {m ? 'für dich freigeschaltet' : c.away != null ? `bei Beitritt · ${fmtDist(c.away)}` : 'bei Beitritt'}</span></span>
+            <ChevronRight size={15} className="shrink-0 text-nebel" />
           </button>
         );
       }) : (
-        <p className="mt-1 text-[12px] leading-snug text-[#686C72]">Noch keine Vorteile in deiner Nähe. Clubs, Gyms & Races können beim Anlegen einen Vorteil für Pass-Inhaber:innen hinterlegen – er erscheint dann hier.</p>
+        <p className="mt-1 text-f12 leading-snug text-grau">Noch keine Vorteile in deiner Nähe. Clubs, Gyms & Races können beim Anlegen einen Vorteil für Pass-Inhaber:innen hinterlegen – er erscheint dann hier.</p>
       )}
     </div>
   );
@@ -9287,16 +7170,16 @@ function PlusPreview() {
   const [on, setOn] = useState(() => { try { return localStorage.getItem('cadence.v2.plus') === '1'; } catch { return false; } });
   const set = (v) => { setOn(v); try { localStorage.setItem('cadence.v2.plus', v ? '1' : '0'); } catch { /* privater Modus */ } };
   return (
-    <section className="metal relative mx-4 mt-6 overflow-hidden rounded-[26px] p-[18px] text-[#161618]">
+    <section className="metal relative mx-4 mt-6 overflow-hidden rounded-[26px] p-[18px] text-obsidian">
       <div className="flex items-center justify-between">
-        <p className="text-[17px] font-semibold tracking-[-0.01em]">{APP_NAME}<span className="align-super text-[12px]">+</span></p>
-        <span className="rounded-full bg-[rgba(24,26,29,.08)] px-2 py-[2px] text-[10.5px] font-bold uppercase tracking-[0.12em] opacity-70">Vorschau</span>
+        <p className="text-f16 font-semibold tracking-[-0.01em]">{APP_NAME}<span className="align-super text-f12">+</span></p>
+        <span className="rounded-full bg-[rgba(22,22,24,.08)] px-2 py-[2px] text-f12 font-bold uppercase tracking-[0.12em] opacity-70">Vorschau</span>
       </div>
       {[['Ghost-Bibliothek', 'Gegen jede eigene Bestzeit laufen'], ['Revier-Historie', 'Wer dein Hex wann erobert hat'], ['Tiefen-Analyse', 'Splits, Zonen & Formkurve']].map(([t, s]) => (
-        <p key={t} className="mt-2 text-[13px] leading-snug"><span className="font-semibold">{t}</span><span className="opacity-60"> · {s}</span></p>
+        <p key={t} className="mt-2 text-f14 leading-snug"><span className="font-semibold">{t}</span><span className="opacity-60"> · {s}</span></p>
       ))}
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-[rgba(24,26,29,.1)] pt-3">
-        <span className="text-[12px] leading-snug opacity-70">Kein Abo, keine Zahlung – nur eine Vormerkung auf diesem Gerät.</span>
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-[rgba(22,22,24,.1)] pt-3">
+        <span className="text-f12 leading-snug opacity-70">Kein Abo, keine Zahlung – nur eine Vormerkung auf diesem Gerät.</span>
         <Switch on={on} onChange={set} label={`Bei Start von ${BRAND.APP_PLUS_NAME} erinnern`} />
       </div>
     </section>
@@ -9398,26 +7281,26 @@ function TerritoryWatchCard({ className = '', compact = false }) {
       <button type="button" onClick={() => go(state === 'empty' ? 'live' : 'map')} aria-label="Revier-Wache öffnen" data-watch={state}
         className={`card rim tap flex h-[56px] w-[calc(100%-2rem)] items-center gap-2.5 rounded-[22px] px-4 text-left ${className}`}>
         <Hexagon size={16} className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">Revier-Wache · <span className="tnum">{held ? `${held} ${held === 1 ? 'Zone' : 'Zonen'} aktiv` : 'noch kein Revier'}</span></span>
-        {extra && <span className={`shrink-0 text-[12.5px] font-semibold ${lost ? 'text-[#D70015]' : 'text-[#B25E09]'}`}>{extra}</span>}
-        <ChevronRight size={16} className="shrink-0 text-[#8E9298]" />
+        <span className="min-w-0 flex-1 truncate text-f14 font-semibold">Revier-Wache · <span className="tnum">{held ? `${held} ${held === 1 ? 'Zone' : 'Zonen'} aktiv` : 'noch kein Revier'}</span></span>
+        {extra && <span className={`shrink-0 text-f12 font-semibold ${lost ? 'text-rot' : 'text-gold'}`}>{extra}</span>}
+        <ChevronRight size={16} className="shrink-0 text-nebel" />
       </button>
     );
   }
   return (
     <section className={`card rim rounded-[30px] p-[18px] ${className}`} aria-label="Revier-Wache" data-watch={state}>
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[15px] font-semibold"><Hexagon size={16} /> Revier-Wache</span>
-        {held > 0 && <span className="tnum text-[13px] font-semibold text-[#5E6168]">{held} {held === 1 ? 'Revier' : 'Reviere'}</span>}
+        <span className="flex items-center gap-2 text-f16 font-semibold"><Hexagon size={16} /> Revier-Wache</span>
+        {held > 0 && <span className="tnum text-f14 font-semibold text-grau">{held} {held === 1 ? 'Revier' : 'Reviere'}</span>}
       </div>
-      <p className="mt-2 flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
-        {(state === 'lost' || state === 'fading') && <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${state === 'lost' ? 'bg-[#D70015]' : 'bg-[#B25E09]'}`} />}
+      <p className="mt-2 flex items-center gap-2 text-f16 font-semibold tracking-[-0.01em]">
+        {(state === 'lost' || state === 'fading') && <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${state === 'lost' ? 'bg-rot' : 'bg-gold'}`} />}
         {copy[0]}
       </p>
-      <p className="mt-1 text-[13px] leading-snug text-[#5E6168]">{copy[1]}</p>
+      <p className="mt-1 text-f14 leading-snug text-grau">{copy[1]}</p>
       <div className="mt-3 flex gap-2">
-        {copy[2] && <Press onClick={() => go('run')} className="ink flex h-[42px] flex-1 items-center justify-center gap-2 rounded-full text-[14px] font-semibold"><Play size={15} /> {copy[2]}</Press>}
-        {state !== 'empty' && <Press onClick={() => go('map')} className={`soft flex h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-[14px] font-semibold ${copy[2] ? '' : 'flex-1'}`}><MapIcon size={15} /> Karte</Press>}
+        {copy[2] && <Press onClick={() => go('run')} className="ink flex h-[42px] flex-1 items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Play size={15} /> {copy[2]}</Press>}
+        {state !== 'empty' && <Press onClick={() => go('map')} className={`soft flex h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-f14 font-semibold ${copy[2] ? '' : 'flex-1'}`}><MapIcon size={15} /> Karte</Press>}
       </div>
     </section>
   );
@@ -9428,14 +7311,14 @@ function TerritoryLegend({ hexes }) {
   return (
     <motion.div className="pointer-events-auto mx-3" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
       <div className="chrome rounded-[24px] p-4">
-        <p className="flex items-center gap-1.5 text-[14.5px] font-semibold"><Hexagon size={15} /> Reviere in deiner Nähe</p>
+        <p className="flex items-center gap-1.5 text-f14 font-semibold"><Hexagon size={15} /> Reviere in deiner Nähe</p>
         <div className="mt-2 grid grid-cols-3 gap-2 text-center">
           {[['Deine', mine], ['Freund:innen', fr], ['Gesamt', hexes.length]].map(([k, v]) => (
-            <div key={k} className="rounded-[16px] bg-[rgba(24,26,29,.05)] py-2"><span className="tnum block text-[19px] font-semibold">{v}</span><span className="text-[11px] text-[#686C72]">{k}</span></div>
+            <div key={k} className="rounded-[16px] bg-[rgba(22,22,24,.05)] py-2"><span className="tnum block text-f20 font-semibold">{v}</span><span className="text-f12 text-grau">{k}</span></div>
           ))}
         </div>
-        <p className="mt-2 text-[12px] leading-snug text-[#686C72]">Jede Live-GPS-Strecke sichert 350-m-Felder. Start & Ziel (je 400 m) bleiben privat, Fremde sehen keine Namen.</p>
-        <Press onClick={openLive} className="ink mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Play size={16} /> Revier-Lauf starten</Press>
+        <p className="mt-2 text-f12 leading-snug text-grau">Jede Live-GPS-Strecke sichert 350-m-Felder. Start & Ziel (je 400 m) bleiben privat, Fremde sehen keine Namen.</p>
+        <Press onClick={openLive} className="ink mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Play size={16} /> Revier-Lauf starten</Press>
       </div>
     </motion.div>
   );
@@ -9452,17 +7335,17 @@ async function exportStoryCard(spec, notify) {
     if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('120px "Instrument Serif"').catch(() => null), new Promise((r) => setTimeout(r, 800))]);
     const W = 1080, H = 1920; const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d'); if (!ctx) throw new Error('canvas');
-    const dark = !!spec.dark; const ink = dark ? '#FBF9F4' : '#161618'; const sub = dark ? 'rgba(251,249,244,.6)' : 'rgba(24,26,29,.55)';
+    const dark = !!spec.dark; const ink = dark ? '#FBF9F4' : '#161618'; const sub = dark ? 'rgba(251,249,244,.6)' : 'rgba(22,22,24,.55)';
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    (dark ? ['#2B2E33', '#161618', '#0E0F11'] : ['#FCFBF8', '#FBF9F4', '#E9E5DC']).forEach((c, i) => bg.addColorStop(i / 2, c));
+    (dark ? ['#3D4148', '#161618', '#161618'] : ['#FBF9F4', '#FBF9F4', '#F1EEE7']).forEach((c, i) => bg.addColorStop(i / 2, c));
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     const glow = ctx.createRadialGradient(W * 0.78, H * 0.2, 0, W * 0.78, H * 0.2, 700);
-    glow.addColorStop(0, dark ? 'rgba(211,220,203,.18)' : 'rgba(255,255,255,.95)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+    glow.addColorStop(0, dark ? 'rgba(223,217,205,.18)' : 'rgba(255,255,255,.95)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
     // Glas-Panel
     canvasRound(ctx, 72, 380, W - 144, 1180, 72);
     ctx.fillStyle = dark ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.62)'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = dark ? 'rgba(255,255,255,.14)' : 'rgba(24,26,29,.08)'; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = dark ? 'rgba(255,255,255,.14)' : 'rgba(22,22,24,.08)'; ctx.stroke();
     // Wortmarke + großes Metronom-A als Wasserzeichen
     const wmH = 62; const k = wmH / WM_H; const wmW = WM_W * k;
     ctx.save(); ctx.translate((W - wmW) / 2, 170); ctx.scale(k, k); ctx.translate(-WM_X, 0); ctx.fillStyle = ink;
@@ -9504,9 +7387,6 @@ async function exportStoryCard(spec, notify) {
     return true;
   } catch { if (notify) notify('Story-Card konnte nicht erstellt werden', Info); return false; }
 }
-
-/* ── Trainings-Säulen als Image-Accordion: reines Flex-Grow per CSS-Transition, keine layout-Projektion ─────────────── */
-const num0 = (v) => (Number.isFinite(+v) ? +v : 0);
 function PillarAccordion({ tr, profile }) {
   const [on, setOn] = useState(0);
   const g = (profile && profile.goal) || { type: 'km', value: 42 };
@@ -9529,14 +7409,14 @@ function PillarAccordion({ tr, profile }) {
             className="relative min-w-0 overflow-hidden rounded-[22px] text-left"
             style={{ flexGrow: act ? 3.4 : 1, flexBasis: 0, transition: 'flex-grow 420ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
             <Photo id={x.img} className="absolute inset-0" />
-            <span aria-hidden className="absolute inset-0" style={{ background: act ? 'linear-gradient(180deg,rgba(24,26,29,.05),rgba(24,26,29,.72))' : 'rgba(24,26,29,.42)' }} />
+            <span aria-hidden className="absolute inset-0" style={{ background: act ? 'linear-gradient(180deg,rgba(22,22,24,.05),rgba(22,22,24,.72))' : 'rgba(22,22,24,.42)' }} />
             <span className="absolute bottom-3 left-3 right-3 text-white"
               style={{ opacity: act ? 1 : 0, transform: `translateY(${act ? 0 : 8}px)`, transition: 'opacity 260ms ease 140ms, transform 360ms cubic-bezier(0.22, 1, 0.36, 1) 120ms' }}>
-              <span className="block text-[11.5px] font-semibold uppercase tracking-[0.08em] opacity-80">{x.k}</span>
-              <span className="tnum block text-[30px] font-semibold leading-tight tracking-[-0.03em]">{x.v}<span className="ml-1 text-[13px] font-medium opacity-80">{x.u}</span></span>
-              <span className="block truncate text-[12px] opacity-80">{x.s}</span>
+              <span className="block text-f12 font-semibold uppercase tracking-[0.08em] opacity-80">{x.k}</span>
+              <span className="tnum block text-f28 font-semibold leading-tight tracking-[-0.03em]">{x.v}<span className="ml-1 text-f14 font-medium opacity-80">{x.u}</span></span>
+              <span className="block truncate text-f12 opacity-80">{x.s}</span>
             </span>
-            <span aria-hidden className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-white [writing-mode:vertical-rl] rotate-180"
+            <span aria-hidden className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-f12 font-semibold text-white [writing-mode:vertical-rl] rotate-180"
               style={{ opacity: act ? 0 : 0.9, transition: 'opacity 200ms ease' }}>{x.k}</span>
           </button>
         );
@@ -9563,20 +7443,20 @@ function GoalCompare({ tr, profile }) {
   const move = (e) => { if (drag.current) fromX(e.clientX); };
   const up = () => { drag.current = null; };
   const side = (dark, label, val, unit, sub, sub2) => (
-    <div className={`absolute inset-0 flex flex-col justify-between p-4 ${dark ? 'ink' : 'bg-[#F3F1EC] text-[#161618]'} ${dark ? '' : 'items-end text-right'}`}>
-      <span className={`text-[11.5px] font-semibold uppercase tracking-[0.08em] ${dark ? 'text-white/70' : 'text-[#686C72]'}`}>{label}</span>
+    <div className={`absolute inset-0 flex flex-col justify-between p-4 ${dark ? 'ink' : 'bg-sand text-obsidian'} ${dark ? '' : 'items-end text-right'}`}>
+      <span className={`text-f12 font-semibold uppercase tracking-[0.08em] ${dark ? 'text-white/70' : 'text-grau'}`}>{label}</span>
       <div>
-        <span className="tnum block text-[38px] font-semibold leading-none tracking-[-0.04em]">{val}<span className={`ml-1 text-[14px] font-medium ${dark ? 'text-white/70' : 'text-[#686C72]'}`}>{unit}</span></span>
-        <span className={`mt-1 block text-[12.5px] ${dark ? 'text-white/75' : 'text-[#5E6168]'}`}>{sub}</span>
-        <span className={`tnum block text-[12.5px] ${dark ? 'text-white/75' : 'text-[#5E6168]'}`}>{sub2}</span>
+        <span className="tnum block text-f40 font-semibold leading-none tracking-[-0.04em]">{val}<span className={`ml-1 text-f14 font-medium ${dark ? 'text-white/70' : 'text-grau'}`}>{unit}</span></span>
+        <span className={`mt-1 block text-f12 ${dark ? 'text-white/75' : 'text-grau'}`}>{sub}</span>
+        <span className={`tnum block text-f12 ${dark ? 'text-white/75' : 'text-grau'}`}>{sub2}</span>
       </div>
     </div>
   );
   return (
     <section className="card rim mt-3 rounded-[28px] p-3">
       <div className="flex items-center justify-between px-1 pb-2">
-        <p className="text-[15px] font-semibold">Wochenziel vs. Aktuell</p>
-        <span className="tnum text-[12px] text-[#686C72]">{pct} % erreicht</span>
+        <p className="text-f16 font-semibold">Wochenziel vs. Aktuell</p>
+        <span className="tnum text-f12 text-grau">{pct} % erreicht</span>
       </div>
       <div ref={card} className="cmp relative h-[164px] select-none overflow-hidden rounded-[22px]" style={{ '--split': '50%', touchAction: 'pan-y' }} data-anim="0">
         {side(false, 'Ziel', isKm ? de(goal, 0) : String(goal), isKm ? 'km' : 'Sessions', 'pro Woche', `Ziel-Pace ${paceStr(tPace)} /km`)}
@@ -9584,19 +7464,19 @@ function GoalCompare({ tr, profile }) {
           {side(true, 'Aktuell', isKm ? de(cur) : String(cur), isKm ? 'km' : 'Sessions', cur > 0 ? 'letzte 7 Tage' : 'Starte dein erstes Training', hasPace ? `Ø-Pace ${paceStr(tr.avgPace)} /km` : 'Noch keine Lauf-Pace')}
         </div>
         <div className="cmp-handle pointer-events-none absolute inset-0">
-          <div className="absolute inset-y-0 left-0 w-px -translate-x-1/2 bg-white/80 shadow-[0_0_0_.5px_rgba(24,26,29,.15)]" />
+          <div className="absolute inset-y-0 left-0 w-px -translate-x-1/2 bg-white/80 shadow-[0_0_0_.5px_rgba(22,22,24,.15)]" />
           <div role="slider" aria-label="Vergleich verschieben" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} tabIndex={0}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
             onKeyDown={(e) => { if (e.key === 'ArrowLeft') setSplit(15, true); if (e.key === 'ArrowRight') setSplit(85, true); }}
-            className="pointer-events-auto absolute left-0 top-1/2 flex h-[44px] w-[26px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-white/85 shadow-[0_6px_16px_-6px_rgba(24,26,29,.45)]"
+            className="pointer-events-auto absolute left-0 top-1/2 flex h-[44px] w-[26px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-white/85 shadow-[0_6px_16px_-6px_rgba(22,22,24,.45)]"
             style={{ touchAction: 'none' }}>
-            <span className="h-[18px] w-[2px] rounded-full bg-[#161618]/40" />
+            <span className="h-[18px] w-[2px] rounded-full bg-obsidian/40" />
           </div>
         </div>
       </div>
       <div className="mt-2 flex justify-between px-1">
-        <button type="button" onClick={() => { Haptics.tap(); setSplit(85, true); }} className="tap rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#161618]">← Aktuell</button>
-        <button type="button" onClick={() => { Haptics.tap(); setSplit(15, true); }} className="tap rounded-full px-2.5 py-1 text-[12.5px] font-semibold text-[#161618]">Ziel →</button>
+        <button type="button" onClick={() => { Haptics.tap(); setSplit(85, true); }} className="tap rounded-full px-2.5 py-1 text-f12 font-semibold text-obsidian">← Aktuell</button>
+        <button type="button" onClick={() => { Haptics.tap(); setSplit(15, true); }} className="tap rounded-full px-2.5 py-1 text-f12 font-semibold text-obsidian">Ziel →</button>
       </div>
     </section>
   );
@@ -9608,10 +7488,10 @@ function StatsView() {
     return (
       <>
       <div data-torque="" className="card rim relative mx-4 mt-4 flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
-        <Watch size={30} className="text-[#8E9298]" />
-        <p className="serif mt-3 text-[28px] leading-[1.05]">{IS_NATIVE ? 'Deine Statistik wartet auf deine Uhr.' : 'Deine Statistik startet mit deinem ersten GPS-Lauf.'}</p>
-        <p className="mt-2 text-[14px] text-[#6C7178]">{IS_NATIVE ? 'Verbinde Apple Health, um Kilometer, Pace und Trainingszeit zu sehen.' : 'Starte deinen ersten GPS-Lauf – nur echte Läufe zählen für Rang, Pacts und Reviere.'}</p>
-        <Press onClick={IS_NATIVE ? openWatch : openLive} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-[14.5px] font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Play size={16} /> Ersten GPS-Lauf starten</>}</Press>
+        <Watch size={30} className="text-nebel" />
+        <p className="serif mt-3 text-f28 leading-[1.05]">{IS_NATIVE ? 'Deine Statistik wartet auf deine Uhr.' : 'Deine Statistik startet mit deinem ersten GPS-Lauf.'}</p>
+        <p className="mt-2 text-f14 text-grau">{IS_NATIVE ? 'Verbinde Apple Health, um Kilometer, Pace und Trainingszeit zu sehen.' : 'Starte deinen ersten GPS-Lauf – nur echte Läufe zählen für Rang, Pacts und Reviere.'}</p>
+        <Press onClick={IS_NATIVE ? openWatch : openLive} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold">{IS_NATIVE ? <><Watch size={16} /> Health verbinden</> : <><Play size={16} /> Ersten GPS-Lauf starten</>}</Press>
       </div>
       <RhythmCard tr={tr} className="mx-4 mt-3" />
       <div className="px-4"><PillarAccordion tr={tr} profile={profile} /><GoalCompare tr={tr} profile={profile} /></div>
@@ -9643,9 +7523,9 @@ function StatsView() {
       <div className="mt-3 grid grid-cols-2 gap-3">
         {kpis.map((k) => (
           <div key={k.label} data-torque="" className="card rim relative rounded-[24px] p-3.5">
-            <span className="flex items-center gap-1.5 text-[12px] text-[#686C72]"><k.icon size={13} /> {k.label}</span>
-            <span className="tnum mt-1 block text-[27px] font-semibold leading-tight tracking-[-0.02em]">{k.val}<span className="ml-1 text-[13px] font-medium text-[#686C72]">{k.unit}</span></span>
-            <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-[#5E7158]"><TrendingUp size={11} /> {k.delta}</span>
+            <span className="flex items-center gap-1.5 text-f12 text-grau"><k.icon size={13} /> {k.label}</span>
+            <span className="tnum mt-1 block text-f28 font-semibold leading-tight tracking-[-0.02em]">{k.val}<span className="ml-1 text-f14 font-medium text-grau">{k.unit}</span></span>
+            <span className="mt-0.5 flex items-center gap-1 text-f12 text-salbei"><TrendingUp size={11} /> {k.delta}</span>
           </div>
         ))}
       </div>
@@ -9655,21 +7535,21 @@ function StatsView() {
       <PerformanceChart tr={tr} />
       {tr.hasHr && <HRZones tr={tr} />}
       <section data-torque="" className="card rim relative mt-3 rounded-[28px] p-4">
-        <p className="text-[15px] font-semibold">Persönliche Rekorde</p>
+        <p className="text-f16 font-semibold">Persönliche Rekorde</p>
         <div className="mt-2">
           {tr.records.map((r, i) => (
             <div key={r.name} className={`flex items-center gap-3 py-2.5 ${i ? 'border-t hair' : ''}`}>
-              <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#F1EEE7]"><r.icon size={16} /></span>
-              <span className="flex-1"><span className="block text-[14.5px] font-medium">{r.name}</span><span className="text-[12px] text-[#686C72]">{r.when}</span></span>
-              {r.fresh && <span className="rounded-full bg-[#161618] px-2 py-0.5 text-[10.5px] font-bold text-white">NEU</span>}
-              <span className="tnum text-[17px] font-semibold">{r.val}</span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-sand"><r.icon size={16} /></span>
+              <span className="flex-1"><span className="block text-f14 font-medium">{r.name}</span><span className="text-f12 text-grau">{r.when}</span></span>
+              {r.fresh && <span className="rounded-full bg-obsidian px-2 py-0.5 text-f12 font-bold text-white">NEU</span>}
+              <span className="tnum text-f16 font-semibold">{r.val}</span>
             </div>
           ))}
         </div>
       </section>
       <section data-torque="" className="card rim relative mt-3 rounded-[28px] p-4 pb-5">
-        <p className="text-[15px] font-semibold">Abzeichen</p>
-        <p className="text-[12px] text-[#686C72]">Tippe auf ein Abzeichen für Details.</p>
+        <p className="text-f16 font-semibold">Abzeichen</p>
+        <p className="text-f12 text-grau">Tippe auf ein Abzeichen für Details.</p>
         <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-5">{badges.map((b) => <Badge3D key={b.id} b={b} />)}</div>
       </section>
     </motion.div>
@@ -9701,12 +7581,12 @@ function PrivacyZoneRow({ uid, notify }) {
   return (
     <div>
       <SettingRow icon={ShieldCheck} title="Privatzone" sub={z ? `${z.r >= 1000 ? '1 km' : `${z.r} m`} · nur auf diesem Gerät` : 'Aus · Reviere um dein Zuhause schützen'}
-        right={busy ? <Loader2 size={17} className="spin text-[#6E7278]" /> : <Switch on={!!z} label="Privatzone" onChange={toggle} />} />
+        right={busy ? <Loader2 size={17} className="spin text-grau" /> : <Switch on={!!z} label="Privatzone" onChange={toggle} />} />
       {z ? (
         <div className="flex gap-2 px-4 pb-3" role="group" aria-label="Radius der Privatzone">
           {[500, 1000].map((r) => (
             <Press key={r} onClick={() => save({ ...z, r })} aria-pressed={z.r === r}
-              className={`h-[34px] flex-1 rounded-full text-[13px] font-semibold ${z.r === r ? 'bg-[#161618] text-white' : 'bg-[#F1EEE7] text-[#3A3D42]'}`}>{r >= 1000 ? '1 km' : `${r} m`}</Press>
+              className={`h-[34px] flex-1 rounded-full text-f14 font-semibold ${z.r === r ? 'bg-obsidian text-white' : 'bg-sand text-graphit'}`}>{r >= 1000 ? '1 km' : `${r} m`}</Press>
           ))}
         </div>
       ) : null}
@@ -9716,9 +7596,9 @@ function PrivacyZoneRow({ uid, notify }) {
 const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
   const inner = (
     <>
-      <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${danger ? 'bg-[#FDE8E7] text-[#D70015]' : 'bg-[#F1EEE7]'}`}><I size={17} /></span>
-      <span className="min-w-0 flex-1 text-left"><span className={`block text-[15px] font-medium ${danger ? 'text-[#D70015]' : ''}`}>{title}</span>{sub && <span className="block truncate text-[12.5px] text-[#686C72]">{sub}</span>}</span>
-      {right !== undefined ? right : onClick ? <ChevronRight size={17} className="text-[#8E9298]" /> : null}
+      <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${danger ? 'bg-sand text-rot' : 'bg-sand'}`}><I size={17} /></span>
+      <span className="min-w-0 flex-1 text-left"><span className={`block text-f16 font-medium ${danger ? 'text-rot' : ''}`}>{title}</span>{sub && <span className="block truncate text-f12 text-grau">{sub}</span>}</span>
+      {right !== undefined ? right : onClick ? <ChevronRight size={17} className="text-nebel" /> : null}
     </>
   );
   return onClick
@@ -9727,8 +7607,8 @@ const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
 };
 const Group = ({ title, children }) => (
   <section className="mt-6">
-    {title && <p className="mb-2 px-5 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#686C72]">{title}</p>}
-    <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(24,26,29,.07)]">{children}</div>
+    {title && <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{title}</p>}
+    <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">{children}</div>
   </section>
 );
 
@@ -9758,19 +7638,19 @@ function AccountsSheet({ open, onClose }) {
             <div key={a.id} className={i ? 'border-t hair' : ''}>
               <button type="button" onClick={() => pick(a)} className="tap flex w-full items-center gap-3 px-4 py-3 text-left">
                 <Avatar src={a.photo} name={a.name || a.email || '?'} size={42} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15.5px] font-semibold">{a.name || 'Ohne Namen'}</span><span className="flex items-center gap-1 truncate text-[12.5px] text-[#686C72]">{a.provider === 'apple' ? <><AppleLogo size={11} /> Apple-ID</> : a.email}</span></span>
-                {a.id === uid ? <span className="flex items-center gap-1 text-[12.5px] font-semibold text-[#34C759]"><Check size={14} className="bold" /> Aktiv</span> : <ChevronRight size={17} className="text-[#8E9298]" />}
+                <span className="min-w-0 flex-1"><span className="block truncate text-f16 font-semibold">{a.name || 'Ohne Namen'}</span><span className="flex items-center gap-1 truncate text-f12 text-grau">{a.provider === 'apple' ? <><AppleLogo size={11} /> Apple-ID</> : a.email}</span></span>
+                {a.id === uid ? <span className="flex items-center gap-1 text-f12 font-semibold text-salbei"><Check size={14} className="bold" /> Aktiv</span> : <ChevronRight size={17} className="text-nebel" />}
               </button>
               {pwFor === a.id && (
                 <form className="flex items-start gap-2 px-4 pb-3" onSubmit={(e) => { e.preventDefault(); pick(a); }}>
                   <Field className="flex-1" type="password" autoComplete="current-password" placeholder="Passwort" value={pw} onChange={(e) => { setPw(e.target.value); setErr(null); }} error={err} shake={shake} autoFocus />
-                  <Press type="submit" disabled={busy} className="ink flex h-[52px] items-center rounded-full px-4 text-[14.5px] font-semibold">{busy ? <Loader2 size={16} className="spin" /> : 'Wechseln'}</Press>
+                  <Press type="submit" disabled={busy} className="ink flex h-[52px] items-center rounded-full px-4 text-f14 font-semibold">{busy ? <Loader2 size={16} className="spin" /> : 'Wechseln'}</Press>
                 </form>
               )}
             </div>
           ))}
         </div>
-        <Press onClick={() => { onClose(); signOut(); }} className="card mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><UserPlus size={17} /> Anderen Account hinzufügen</Press>
+        <Press onClick={() => { onClose(); signOut(); }} className="card mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><UserPlus size={17} /> Anderen Account hinzufügen</Press>
       </div>
     </Sheet>
   );
@@ -9789,7 +7669,7 @@ function MyProfileView({ onPreview, onAccounts }) {
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
       <div className="px-4 pt-4">
         <PhotoPicker photos={profile.photos} onChange={(photos) => setProfile({ photos })} notify={notify} />
-        <Press onClick={onPreview} className="card mt-3 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><Eye size={17} /> So sehen dich andere</Press>
+        <Press onClick={onPreview} className="card mt-3 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Eye size={17} /> So sehen dich andere</Press>
       </div>
       <Group title="Basics">
         <div className="flex flex-col gap-3 p-4">
@@ -9808,7 +7688,7 @@ function MyProfileView({ onPreview, onAccounts }) {
       </Group>
       <Group title="Watch & Sichtbarkeit">
         <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Health verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
-          right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-[#8E9298]" /></span> : undefined} />
+          right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-nebel" /></span> : undefined} />
         <PrivacyZoneRow uid={uid} notify={notify} />
         <div className="p-4">
           <ModePicker value={profile.mode} onChange={(m) => { setProfile({ mode: m }); notify(m === 'dating' ? 'Sport & Dating aktiv' : 'Nur Sport & Community aktiv', m === 'dating' ? Heart : Users); }} />
@@ -9826,21 +7706,21 @@ function MyProfileView({ onPreview, onAccounts }) {
         <SettingRow icon={ShieldCheck} title="Datenschutz" sub={`Welche Daten ${APP_NAME} nutzt – und wofür`} onClick={() => setLegal('privacy')} />
       </Group>
       <div className="mt-6 px-4">
-        <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(215,0,21,.16)] bg-[#FDEDED] text-[15px] font-semibold text-[#D70015]"><Trash2 size={17} /> Account & alle Daten löschen</Press>
+        <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(215,0,21,.16)] bg-sand text-f16 font-semibold text-rot"><Trash2 size={17} /> Account & alle Daten löschen</Press>
       </div>
-      <p className="mt-4 px-6 text-center text-[11.5px] leading-snug text-[#686C72]">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
+      <p className="mt-4 px-6 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
       <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Chats, Matches, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
         <div className="flex flex-col gap-2.5 px-4">
           <Press disabled={deleting} onClick={async () => { setDeleting(true); const ok = await deleteAccount(); setDeleting(false); if (ok) setEditing(null); }}
-            className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white">{deleting ? <Loader2 size={18} className="spin" /> : <><Trash2 size={17} /> Endgültig löschen</>}</Press>
-          <Press disabled={deleting} onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
+            className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{deleting ? <Loader2 size={18} className="spin" /> : <><Trash2 size={17} /> Endgültig löschen</>}</Press>
+          <Press disabled={deleting} onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>
       </Sheet>
       <Sheet open={editing === 'logout'} onClose={() => setEditing(null)} size="auto" title="Abmelden?" subtitle={ds.cloud ? `Deine Daten bleiben in deinem ${APP_NAME}-Konto gespeichert.` : 'Deine Daten bleiben auf diesem Gerät gespeichert.'}>
         <div className="flex flex-col gap-2.5 px-4">
-          <Press onClick={() => { setEditing(null); signOut(); }} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#D70015] text-[16px] font-semibold text-white"><LogOut size={17} /> Abmelden</Press>
-          <Press onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-[15px] font-semibold">Abbrechen</Press>
+          <Press onClick={() => { setEditing(null); signOut(); }} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white"><LogOut size={17} /> Abmelden</Press>
+          <Press onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>
       </Sheet>
     </motion.div>
@@ -9857,28 +7737,28 @@ function ProfileTab() {
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 104px)' }}>
       <div className="flex items-center justify-between gap-2 px-4">
-        <span className="flex items-center gap-1.5"><XpChip onInfo={() => setXpInfo(true)} /><span className="flex h-[30px] items-center whitespace-nowrap rounded-full bg-[#F3F1EC] px-2.5 text-[12.5px] font-semibold text-[#3D4148]" aria-label="Rang"><Trophy size={12} aria-hidden className="mr-1 text-[#8A6A3B]" />{((INDEX_TIERS.find((t) => t.id === profile.tier) || INDEX_TIERS[0]).name).charAt(0)}{((INDEX_TIERS.find((t) => t.id === profile.tier) || INDEX_TIERS[0]).name).slice(1).toLowerCase()}</span></span>
+        <span className="flex items-center gap-1.5"><XpChip onInfo={() => setXpInfo(true)} /><span className="flex h-[30px] items-center whitespace-nowrap rounded-full bg-sand px-2.5 text-f12 font-semibold text-graphit" aria-label="Rang"><Trophy size={12} aria-hidden className="mr-1 text-gold" />{((INDEX_TIERS.find((t) => t.id === profile.tier) || INDEX_TIERS[0]).name).charAt(0)}{((INDEX_TIERS.find((t) => t.id === profile.tier) || INDEX_TIERS[0]).name).slice(1).toLowerCase()}</span></span>
         <WatchPill watch={profile.watch} onClick={openWatch} />
       </div>
       <Sheet open={xpInfo} onClose={() => setXpInfo(false)} title="Scout-XP" subtitle="Für Pact-Tipps & Orakel-Rang" size="auto">
-        <div className="px-5 pb-2 text-[14px] leading-relaxed text-[#3D4148]">
+        <div className="px-5 pb-2 text-f14 leading-relaxed text-graphit">
           <p><b className="font-semibold">Verdienen:</b> GPS-Trainings (bis 30 XP), gesicherte Ruhetage und richtige Pact-Tipps.</p>
           <p className="mt-2"><b className="font-semibold">Einsetzen:</b> Setz XP auf deinen Tipp in öffentlichen Pacts – liegst du richtig, gibt’s mehr zurück. Ab 150 XP aus Tipps wirst du Orakel.</p>
-          <p className="mt-2 text-[12.5px] text-[#686C72]">Beta: Scout-XP sind Spielpunkte ohne Geldwert und werden auf diesem Gerät gespeichert.</p>
+          <p className="mt-2 text-f12 text-grau">Beta: Scout-XP sind Spielpunkte ohne Geldwert und werden auf diesem Gerät gespeichert.</p>
         </div>
       </Sheet>
       <PhotoNudge className="mx-4 mt-2" />
       <div className="mt-2 flex flex-col items-center px-5 text-center">
-        <span className="rounded-full bg-white p-[3px] shadow-[0_16px_32px_-16px_rgba(24,26,29,.45)]"><Avatar src={profile.photos[0]} name={profile.name} size={96} /></span>
-        <h1 className="mt-3 flex items-center justify-center gap-2 text-[28px] font-bold tracking-[-0.03em]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
+        <span className="rounded-full bg-white p-[3px] shadow-[0_16px_32px_-16px_rgba(22,22,24,.45)]"><Avatar src={profile.photos[0]} name={profile.name} size={96} /></span>
+        <h1 className="mt-3 flex items-center justify-center gap-2 text-f28 font-bold tracking-[-0.03em]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
         {profile.username && (
           <div className="mt-1 flex items-center gap-1.5">
-            <span className="text-[15px] font-semibold text-[#3D4148]">@{profile.username}</span>
+            <span className="text-f16 font-semibold text-graphit">@{profile.username}</span>
             <IconBtn label="Profil teilen" onClick={() => shareProfile(profile, notify)} size={30} tone="soft"><Share size={14} /></IconBtn>
             <IconBtn label="Freundes-Pass mit QR-Code" onClick={() => setPass(true)} size={30} tone="soft"><QrCode size={14} /></IconBtn>
           </div>
         )}
-        <p className="mt-0.5 flex items-center gap-1.5 text-[14px] text-[#686C72]"><MapPin size={14} /> {profile.city || 'Ort fehlt'} · {paceStr(profile.pace)} /km · {profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport'}</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {profile.city || 'Ort fehlt'} · {paceStr(profile.pace)} /km · {profile.mode === 'dating' ? 'Sport & Dating' : 'Nur Sport'}</p>
       </div>
       <PassStamps />
       <LocalRewards />
@@ -9893,7 +7773,7 @@ function ProfileTab() {
         {profile.username && (
           <div className="px-5">
             <AddPass profile={profile} />
-            <Press onClick={() => shareProfile(profile, notify)} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold"><Share size={16} /> Link teilen</Press>
+            <Press onClick={() => shareProfile(profile, notify)} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={16} /> Link teilen</Press>
           </div>
         )}
       </Sheet>
@@ -9952,15 +7832,15 @@ class ErrorBoundary extends React.Component {
   render() {
     if (!this.state.error) return this.props.children;
     const msg = String((this.state.error && this.state.error.message) || this.state.error).slice(0, 160);
-    const btn = { height: 50, borderRadius: 999, border: 0, fontSize: 15.5, fontWeight: 600, width: '100%', cursor: 'pointer' };
+    const btn = { height: 50, borderRadius: 999, border: 0, fontSize: 16, fontWeight: 600, width: '100%', cursor: 'pointer' };
     return (
       <div role="alert" style={{ position: 'fixed', inset: 0, background: C.bg, color: C.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 28px', textAlign: 'center', fontFamily: '-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif' }}>
-        <p style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>Kurz aus dem Takt.</p>
-        <p style={{ fontSize: 14.5, color: '#6C7178', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
+        <p style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>Kurz aus dem Takt.</p>
+        <p style={{ fontSize: 14, color: '#686C72', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
         <p style={{ fontSize: 12, color: '#686C72', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
         <div style={{ marginTop: 22, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button type="button" onClick={() => location.reload()} style={{ ...btn, background: C.ink, color: '#fff' }}>Neu laden</button>
-          <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(24,26,29,.06)', color: C.ink }}>Lokalen Cache zurücksetzen</button>
+          <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(22,22,24,.06)', color: C.ink }}>Lokalen Cache zurücksetzen</button>
         </div>
       </div>
     );
@@ -10625,7 +8505,6 @@ function CadenceApp() {
                 {phase === 'app' && profile && data && (
                   <motion.div key="app" data-warp-root="" className="ambient absolute inset-0" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, ease: EASE }}>
                     <TorqueLayer />
-                    <FxBoundary><Avran5DField /></FxBoundary>
                     <SwipeTabs tab={tab} tabs={TAB_IDS} onTab={setTab} onPeek={peekTabs}>
                       {TAB_IDS.map((t) => visited.has(t) && (
                         <TabPane key={t} id={t} active={tab === t}>
@@ -10654,7 +8533,7 @@ function CadenceApp() {
                 <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch" subtitle="Verbinde deinen Rhythmus">
                   <div className="px-5 pt-2">
                     <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify('Apple Health aktiv', Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Apple Health getrennt', Watch); }} />
-                    {IS_NATIVE && profile.watch && <Press onClick={() => hkSync(true)} className="soft mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold"><RotateCcw size={16} /> Jetzt synchronisieren{hk ? ` · ${timeStr(hk.at)}` : ''}</Press>}
+                    {IS_NATIVE && profile.watch && <Press onClick={() => hkSync(true)} className="soft mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><RotateCcw size={16} /> Jetzt synchronisieren{hk ? ` · ${timeStr(hk.at)}` : ''}</Press>}
                     <ActivityLogger />
                   </div>
                 </Sheet>
@@ -10684,7 +8563,7 @@ function CadenceApp() {
       </SheetCtx.Provider>
       {showStatus && <StatusBar light={depth > 0} />}
       {showStatus && <span aria-hidden className="absolute left-1/2 top-[11px] z-[1201] h-[36px] w-[124px] -translate-x-1/2 rounded-full bg-black" />}
-      {showStatus && <span aria-hidden className={`pointer-events-none absolute bottom-[8px] left-1/2 z-[1201] h-[5px] w-[136px] -translate-x-1/2 rounded-full transition-colors duration-300 ${depth > 0 ? 'bg-black/80' : 'bg-[#161618]/85'}`} />}
+      {showStatus && <span aria-hidden className={`pointer-events-none absolute bottom-[8px] left-1/2 z-[1201] h-[5px] w-[136px] -translate-x-1/2 rounded-full transition-colors duration-300 ${depth > 0 ? 'bg-black/80' : 'bg-obsidian/85'}`} />}
     </PhoneFrame>
   );
 }
