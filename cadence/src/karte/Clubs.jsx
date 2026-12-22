@@ -1,4 +1,5 @@
 /* Clubs, Läufe, Wettkämpfe und Studios: ansehen, beitreten, gründen. */
+import { loc, roh, sprache, t, wahl } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Analytics, EV } from '../../analytics.js';
@@ -7,7 +8,7 @@ import {
   UserPlus, Copy, Share, AtSign, UserCheck, Euro, Gift,
 } from 'lucide-react';
 import {
-  APP_NAME, CLOUD, safeUrl, EASE, SPORTS, SPORT_KEYS, raceIn, clamp, de, int, paceStr, startOfDay, hashStr, haversine, fmtDist, 
+  APP_NAME, CLOUD, WD, safeUrl, EASE, SPORTS, SPORT_KEYS, raceIn, clamp, de, int, paceStr, startOfDay, hashStr, haversine, fmtDist, 
   copyText, appleMapsUrl, appUrl, num0,
 } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
@@ -101,7 +102,7 @@ export function useClubHub({ uid, at, active, notify }) {
       // Duplikat-Bereinigung: OpenStreetMap-Einträge, die es schon als echten Club gibt (gleicher Name oder < 120 m bei gleicher Kategorie)
       if (c.source === 'auto' && ((nk && names.has(nk)) || kept.some((k) => k.cat === c.cat && Number.isFinite(k.lat) && Number.isFinite(c.lat) && haversine(k, c) < 0.12))) return;
       ids.add(c.id); if (c.slug) slugs.add(c.slug); if (nk) names.add(nk); kept.push(c);
-      if (c.cat === 'race' && c.date && c.date < today) return; // abgelaufene Races ausblenden
+      if (c.cat === 'race' && (!c.creator || (c.date && c.date < today))) return; // Rennen stehen jetzt unter „Events“
       out.push({ ...c, away: at && c.lat != null && c.lng != null ? haversine(at, c) : null });
     });
     return out.sort((a, b) => (a.away == null ? 1e9 : a.away) - (b.away == null ? 1e9 : b.away));
@@ -144,12 +145,14 @@ export function useClubHub({ uid, at, active, notify }) {
   return { all, mine, ver, byId, openId, open: setOpenId, creating, setCreating, join, leave, create, remove, accept, reject, openCode, count };
 }
 
+/** „Di & Do · 19:00“ in der aktuellen Sprache */
+const wannText = (s) => (sprache() === 'de' ? s : String(s).replace(/\b(So|Mo|Di|Mi|Do|Fr|Sa)\b(?=$|[ ,&/])/g, (x) => WD[['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'].indexOf(x)]));
 function ClubCard({ c, m, onOpen }) {
   const S = SPORTS[c.sport] || SPORTS.run;
   const where = [c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
   const kind = c.source === 'auto' ? c.pace : c.cat === 'gym' ? S.short : CLUB_CATS[c.cat];
   return (
-    <button type="button" onClick={onOpen} aria-label={`${c.name} öffnen`}
+    <button type="button" onClick={onOpen} aria-label={roh(wahl(`${c.name} öffnen`, `Open ${c.name}`, `Ouvrir ${c.name}`))}
       className="tap relative h-[196px] w-[272px] shrink-0 snap-start overflow-hidden rounded-[28px] bg-linie text-left shadow-[0_14px_30px_-18px_rgba(17,17,19,.45)]">
       <Photo id={clubImg(c)} className="absolute inset-0" />
       <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(17,17,19,.3) 0%,rgba(17,17,19,0) 36%,rgba(17,17,19,.82) 100%)' }} />
@@ -161,9 +164,9 @@ function ClubCard({ c, m, onOpen }) {
       </div>
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
         <div className="min-w-0 text-white">
-          <p className="line-clamp-2 text-f16 font-semibold leading-[1.15]">{c.name}</p>
+          <p className="line-clamp-2 text-f16 font-semibold leading-[1.15]" translate="no">{c.name}</p>
           <p className="mt-0.5 truncate text-f12 text-white/80">{where || 'In deiner Nähe'}</p>
-          {c.schedule && <p className="truncate text-f12 text-white/65">{c.schedule}</p>}
+          {c.schedule && <p className="truncate text-f12 text-white/65">{wannText(c.schedule)}</p>}
         </div>
         {m ? (
           <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold ${m.status === 'pending' ? 'glass-ph' : 'bg-white text-obsidian'}`}>
@@ -180,7 +183,6 @@ function ClubCard({ c, m, onOpen }) {
 const ARTEN = [
   { id: 'alle', label: 'Alle', test: () => true },
   { id: 'lauf', label: 'Laufclubs', test: (c) => c.cat === 'run_club' },
-  { id: 'wett', label: 'Wettkämpfe', test: (c) => c.cat === 'race' },
   { id: 'studio', label: 'Studios', test: (c) => c.cat === 'gym' || c.sport === 'hybrid' },
 ];
 export function ClubHub() {
@@ -190,7 +192,7 @@ export function ClubHub() {
     <>
       <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
         <div className="min-w-0">
-          <h2 className="serif text-f28 leading-tight">Clubs und Events</h2>
+          <h2 className="serif text-f28 leading-tight">Clubs</h2>
           <p className="mt-0.5 truncate text-f14 text-grau">{profile.city ? `Rund um ${profile.city}` : 'In deiner Nähe'}</p>
         </div>
         <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Club</Press>
@@ -214,7 +216,7 @@ export function ClubHub() {
 
 async function shareClub(c, notify) {
   const url = `${appUrl()}?club=${encodeURIComponent(c.code)}`;
-  const text = `${c.name} auf ${APP_NAME} – komm mit!`;
+  const text = t(`${c.name} auf ${APP_NAME} – komm mit!`);
   if (navigator.share) {
     try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
@@ -297,7 +299,7 @@ export function ClubSheet() {
   const share = !owner && c.code ? <Press scale={0.94} onClick={() => shareClub(c, notify)} aria-label="Club teilen" className={`soft flex h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-f14 font-semibold ${link ? '' : 'flex-1'}`}><Share size={16} /> Teilen</Press> : null;
   const sub = [c.source === 'auto' ? c.pace : CLUB_CATS[c.cat], c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
   return (
-    <Sheet open={open} onClose={() => hub.open(null)} title={c.name} subtitle={sub} bodyClass="pb-[190px]"
+    <Sheet open={open} onClose={() => hub.open(null)} label={c.name} title={<span translate="no">{c.name}</span>} subtitle={sub} bodyClass="pb-[190px]"
       footer={(
         <div className="flex flex-col gap-2 px-4 pt-2">
           {gate && !owner && !isIn && <p className="flex items-center gap-2 rounded-[18px] bg-dunst px-3.5 py-2.5 text-f14 text-graphit"><Lock size={14} className="shrink-0 text-grau" /><span><span className="font-semibold">Türsteher</span> · {gateLabel(gate)}</span></p>}
@@ -328,9 +330,9 @@ export function ClubSheet() {
             </motion.div>
           )}
         </AnimatePresence>
-        {c.desc && <p className="mt-4 px-1 text-f14 leading-relaxed text-graphit">{c.desc}</p>}
+        {c.desc && <p className="mt-4 px-1 text-f14 leading-relaxed text-graphit" translate="no">{c.desc}</p>}
         <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <ClubFact icon={CalendarDays} label="Termin" value={c.schedule || '–'} sub={c.date ? raceIn(c.date) : ''} />
+          <ClubFact icon={CalendarDays} label="Termin" value={wannText(c.schedule || '–')} sub={c.date ? raceIn(c.date) : ''} />
           <ClubFact icon={Route} label={c.cat === 'gym' ? 'Programm' : 'Distanz / Pace'} value={c.pace || 'Alle Level'} />
           <ClubFact icon={Euro} label="Kosten" value={c.price} sub={ext ? 'Richtwert – finaler Preis beim Veranstalter' : ''} />
           {c.perk && <ClubFact icon={Gift} label={`${APP_NAME}-Pass-Vorteil`} value={c.perk} sub="Mit deinem Pass beim Club einlösen" />}
@@ -377,7 +379,7 @@ const ClubSwitch = ({ title, sub, on, onChange, disabled = false }) => (
 );
 export function CreateClubSheet() {
   const { hub, home, origin, notify, training: tr, profile } = useApp();
-  const blank = () => ({ gate: null, cat: 'run_club', name: '', sport: 'run', schedule: '', date: '', place: '', pace: '', price: 'Kostenlos', perk: '', web: '', ig: '', desc: '', request: false, priv: false, external: false });
+  const blank = () => ({ gate: null, cat: 'run_club', name: '', sport: 'run', schedule: '', date: '', place: '', pace: '', price: t('Kostenlos'), perk: '', web: '', ig: '', desc: '', request: false, priv: false, external: false });
   const [f, setF] = useState(blank);
   const [err, setErr] = useState(null); const [shake, setShake] = useState(0); const [busy, setBusy] = useState(false);
   useEffect(() => { if (hub.creating) { setF(blank()); setErr(null); } }, [hub.creating]);
@@ -404,7 +406,7 @@ export function CreateClubSheet() {
     try {
       const c = await hub.create({
         name, cat: f.cat, sport: f.sport, desc: (f.desc.trim().slice(0, f.gate ? 560 : 600) + (f.gate ? `${f.desc.trim() ? '\n\n' : ''}Türsteher: ${gateLabel(f.gate)}` : '')).slice(0, 600),
-        schedule: (date ? new Date(date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : f.schedule.trim()).slice(0, 120), date,
+        schedule: (date ? new Date(date).toLocaleDateString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : f.schedule.trim()).slice(0, 120), date,
         pace: f.pace.trim().slice(0, 120), price: f.price.trim().slice(0, 60) || 'Kostenlos', mode: f.priv || f.request ? 'request' : f.external && canExt ? 'external' : 'open',
         perk: String(f.perk || '').trim().slice(0, 80), place: f.place.trim().slice(0, 120), city: clubStr(home.city, 80), lat: Math.round(at.lat * 100) / 100, lng: Math.round(at.lng * 100) / 100, ig, web, priv: f.priv,
       });

@@ -6,7 +6,7 @@ import { sportOf } from '../core/basis.jsx';
 import { Haptics, SoundEngine, fx } from '../core/fx.js';
 import { Field, IconBtn, Press, Wordmark } from '../ui/kit.jsx';
 import { inKalender } from './teile.jsx';
-import { gastAus, gastKonto, rundeFehler, tagText, uhrText } from './runden.ts';
+import { gastAus, gastKonto, rundeFehler, tagText, uhrVon } from './runden.ts';
 
 export function RundeSeite({ code, angemeldet, onZu, onKonto, onFertig }) {
   const g0 = gastKonto.lies(); const [r, setR] = useState(undefined); const [name, setName] = useState((g0 && g0.name) || ''); const [err, setErr] = useState(''); const [shake, setShake] = useState(0); const [busy, setBusy] = useState(false);
@@ -22,7 +22,7 @@ export function RundeSeite({ code, angemeldet, onZu, onKonto, onFertig }) {
       ) : (
         <div className="flex flex-1 flex-col px-6 pt-[10vh]">
           <S.icon size={26} /><p className="mt-5 text-f16 text-grau">{r.dabei ? 'Du bist dabei.' : `${r.von} nimmt dich mit.`}</p>
-          <h1 className="serif tnum mt-1 text-f56 leading-[.98]">{tagText(r.start)}<span className="block text-grau">{uhrText(r.start)}</span></h1>
+          <h1 className="serif tnum mt-1 text-f56 leading-[.98]">{tagText(r.start)}<span className="block text-grau">{uhrVon(r)}</span></h1>
           <p className="mt-4 text-f20">{r.title}</p><p className="mt-1 flex items-center gap-1.5 text-f16 text-grau"><MapPin size={16} /> {r.ort || (r.dabei ? `${r.stadt}, Treffpunkt folgt hier` : r.stadt)}</p>
           <div className="mt-auto pt-10">
             {r.dabei ? (

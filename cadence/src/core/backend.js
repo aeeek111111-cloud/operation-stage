@@ -1,4 +1,5 @@
 /* Datenzugriff: lokaler Speicher und Supabase hinter derselben Schnittstelle */
+import { sprache } from '../lib/i18n.js';
 import { MapPin, Activity, Target } from 'lucide-react';
 import {
   SUPABASE_URL, SUPABASE_ANON_KEY, APP_NAME, CLOUD, SUPABASE_ESM, safeUrl, SPORTS, clamp, de, paceStr, dayKey, newId, hashStr, 
@@ -301,6 +302,7 @@ class DataService {
   async listActivities() { return null; }
   async saveActivities() { return true; }
   async coach() { return null; }
+  async importPost() { return null; }
   async uploadPhoto(uid, dataUrl) { return dataUrl; }
   async removePhoto() { return true; }
   async usernameFree(uid, name) {
@@ -769,8 +771,14 @@ class CloudBackend extends DataService {
   async coach(t) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     const sb = await this.client();
-    const antwort = sb.functions.invoke('analyze-workout', { body: t }).then(({ data, error }) => (error ? null : data)).catch(() => null);
+    const antwort = sb.functions.invoke('analyze-workout', { body: { ...t, lang: sprache() } }).then(({ data, error }) => (error ? null : data)).catch(() => null);
     return Promise.race([antwort, new Promise((r) => { setTimeout(() => r(null), 8000); })]);
+  }
+  /** Post auslesen lassen (Edge Function import-social-event). null = nicht eingerichtet oder zu langsam, dann liest die App selbst. */
+  async importPost(p) {
+    const sb = await this.client();
+    const antwort = sb.functions.invoke('import-social-event', { body: p }).then(({ data, error }) => (error ? null : data)).catch(() => null);
+    return Promise.race([antwort, new Promise((r) => { setTimeout(() => r(null), 25000); })]);
   }
   /* Duell-Link: Pact-Einladung für Menschen, die noch nicht befreundet sind */
   async createDuelInvite(f) {

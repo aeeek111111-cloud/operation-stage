@@ -5,6 +5,8 @@
  * Die Ansichten selbst: src/takt (Metronom), src/haus (Stadt, Clubs, Events), src/nachrichten, src/date.
  * Regeln und Rechte entscheidet immer der Server (supabase.sql), nie diese Datei.
  */
+import { loc, useSprache, roh, t, wahl } from './src/lib/i18n.js';
+import { MiniTutorial } from './src/components/MiniTutorial.jsx';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion, useMotionValue, useTransform, animate } from 'framer-motion';
@@ -495,7 +497,7 @@ function ActivityLogger() {
           {LOG_SPORTS.map((id) => <Chip key={id} small active={sport === id} icon={sportOf(id).icon} onClick={() => { setSport(id); setErr(''); }}>{sportOf(id).short}</Chip>)}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <Field label="Kilometer" value={km} inputMode="decimal" placeholder="0,0" onChange={(e) => { setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr(''); }} />
+          <Field label="Kilometer" value={km} inputMode="decimal" placeholder={wahl('0,0', '0.0', '0,0')} onChange={(e) => { setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr(''); }} />
           <Field label="Minuten" value={min} inputMode="numeric" placeholder="45" onChange={(e) => { setMin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} />
         </div>
         {(sport === 'strength' || sport === 'hybrid') && (
@@ -528,7 +530,7 @@ function ActivityLogger() {
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-dunst"><S.icon size={16} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-f14 font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}</span>
-                  <span className="text-f12 text-grau">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
+                  <span className="text-f12 text-grau">{new Date(x.start).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
                 </span>
                 <span className="tnum text-f14 text-grau">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
                 {x.score > 0 && <span className="serif tnum w-9 text-right text-f20" aria-label={`Note ${de(x.score)}`}>{de(x.score)}</span>}
@@ -1139,7 +1141,8 @@ function CadenceApp() {
   const { compact, scale } = useViewport();
   const boot = useMemo(() => ds.snapshot(), []);
   const initialPhase = boot.uid ? (boot.profile.onboarded ? 'app' : 'wizard') : boot.device.introSeen ? 'auth' : 'intro';
-  const [phase, setPhase] = useState(initialPhase);
+  const [phase, setPhase] = useState(initialPhase); useSprache(); // Sprachwechsel zeichnet alles neu
+  const [tutorial, setTutorial] = useState(!boot.device.tutorialSeen); const tutorialZu = useCallback(() => { setTutorial(false); ds.setDevice({ tutorialSeen: true }); }, []);
   const [launch, setLaunch] = useState(initialPhase !== 'intro' && initialPhase !== 'app'); // Launch-Intro bei jedem Start (Onboarding nur für Neue)
   const [uid, setUid] = useState(boot.uid);
   const [profile, setProfileState] = useState(boot.profile);
@@ -1161,6 +1164,7 @@ function CadenceApp() {
   const [hCode, setHCode] = useState(() => linkCode.nimm()); // Link ?haelfte=…
   const [rCode, setRCode] = useState(() => rundeLink.nimm()); const rZu = () => { rundeLink.weg(); setRCode(null); }; // Link ?runde=…
   const [tapScan, setTapScan] = useState(() => tapAusAdresse()); // Link ?tap=… aus dem QR-Code
+  const [perLink] = useState(!!(hCode || rCode || tapScan)); // Wer über einen Link kommt, will zusagen. Die Einführung wartet bis zum nächsten Start.
   const [tapIn, setTapIn] = useState(false); const [runde, setRunde] = useState(null);
   const hZu = () => { linkCode.weg(); setHCode(null); };
   useEffect(() => {
@@ -1515,7 +1519,7 @@ function CadenceApp() {
     const show = () => {
       const p = byId(peer); if (!p) return;
       if (m.type === 'accept') { fx.sync(); notify(`${p.name} hat zugesagt · im Kalender`, CalendarCheck); return; }
-      if (!(chatRef.current.open && chatRef.current.id === peer)) notify(`${p.name}: ${m.type === 'proposal' ? 'Session-Vorschlag' : m.text}`, m.type === 'proposal' ? CalendarPlus : Send);
+      if (!(chatRef.current.open && chatRef.current.id === peer)) notify(roh(`${p.name}: ${m.type === 'proposal' ? t('Session-Vorschlag') : m.text}`), m.type === 'proposal' ? CalendarPlus : Send);
     };
     if (byId(peer)) show(); else ds.fetchPeers([peer], profileRef.current).then(() => { setPeersVer((v) => v + 1); show(); }).catch(() => {});
   };
@@ -1710,7 +1714,7 @@ function CadenceApp() {
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
-    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), hk, hkSync, hub, runden, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
+    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
     openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, takt, openProfil: (v = 'stunden') => setProfilAuf(v),
   };
 
@@ -1776,6 +1780,7 @@ function CadenceApp() {
             {rCode && phase !== 'wizard' && !(launch && phase === 'app') && <div className="absolute inset-0 z-[990]"><RundeSeite key={phase === 'app' ? 'app' : 'gast'} code={rCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { rZu(); setTab('runden'); } : null} onKonto={() => { rZu(); if (phase === 'intro') introDone(); }} onFertig={() => runden.lade()} /></div>}
             {tapScan && phase !== 'wizard' && <div className="absolute inset-0 z-[991]"><TapSeite scan={tapScan} angemeldet={phase === 'app'} onZu={() => setTapScan(null)} onKonto={() => { setTapScan(null); if (phase === 'intro') introDone(); }} onFertig={() => { stunden.lade(); kreis.lade(); }} /></div>}
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
+            <AnimatePresence>{(tutorial === 'ruf' || (tutorial && !perLink && phase !== 'wizard')) && <MiniTutorial key="tutorial" onZu={tutorialZu} />}</AnimatePresence>
             {phase === 'app' && profile && data && (
               <>
                 <ChatSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} />

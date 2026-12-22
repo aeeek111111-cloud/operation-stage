@@ -1,9 +1,10 @@
 /* Ein Chat: Verlauf, Vorschläge für gemeinsame Stunden, Eingabe */
+import { roh, t } from '../lib/i18n.js';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import { Plus, Check, ChevronLeft, MapPin, Ticket, Hourglass, CircleCheck, ArrowUp, Ellipsis } from 'lucide-react';
-import { EASE, spring, SPORTS, WD, WDL, MON, timeStr, dayDiff, firstName } from '../core/basis.jsx';
+import { EASE, spring, SPORTS, WD, WDL, timeStr, dayDiff, firstName, tagMonat } from '../core/basis.jsx';
 
 import { byId } from '../core/backend.js';
 import { useApp, Press, Avatar, IconBtn, Sheet } from '../ui/kit.jsx';
@@ -51,7 +52,7 @@ export const msgPreview = (m, name) => {
   if (!m) return 'Schreib den ersten Satz.';
   if (m.type === 'proposal') return `${m.from === 'me' ? 'Du' : name}: Session · ${WD[new Date(m.session.start).getDay()]} ${timeStr(m.session.start)}`;
   if (m.type === 'system') return m.text;
-  return `${m.from === 'me' ? 'Du: ' : ''}${m.text}`;
+  return roh(`${m.from === 'me' ? `${t('Du:')} ` : ''}${m.text}`);
 };
 export const ART = { training: 'Training', date: 'Date', frueher: 'Von früher' };
 export const artVon = (data, id) => ((data.kontakte || {})[id] || {}).art || (((data.friends || {})[id] || {}).status === 'accepted' ? 'training' : (data.matches || {})[id] ? 'frueher' : 'training');
@@ -122,7 +123,7 @@ function ChatView({ id, bodyRef }) {
         const session = m.type === 'proposal' && m.status === 'accepted' ? sessions.find((s) => s.ref === `${id}:${m.id}`) : null;
         return (
           <React.Fragment key={m.id}>
-            {sep && <p className="my-3 text-center text-f12 font-medium text-grau">{dayDiff(m.ts) === 0 ? 'Heute' : dayDiff(m.ts) === -1 ? 'Gestern' : `${WDL[new Date(m.ts).getDay()]}, ${new Date(m.ts).getDate()}. ${MON[new Date(m.ts).getMonth()]}`} {timeStr(m.ts)}</p>}
+            {sep && <p className="my-3 text-center text-f12 font-medium text-grau">{dayDiff(m.ts) === 0 ? 'Heute' : dayDiff(m.ts) === -1 ? 'Gestern' : `${WDL[new Date(m.ts).getDay()]}, ${tagMonat(m.ts)}`} {timeStr(m.ts)}</p>}
             {m.type === 'system' ? (
               <p className="my-2 text-center text-f12 text-grau">{m.text}</p>
             ) : (
@@ -133,7 +134,7 @@ function ChatView({ id, bodyRef }) {
                     {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-f12 font-semibold text-obsidian"><Ticket size={13} /> Event-Pass öffnen</button>}
                   </div>
                 ) : (
-                  <span data-torque="" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-f16 leading-[1.3] ${mine ? 'bg-obsidian text-white' : 'chrome text-obsidian'}`}
+                  <span data-torque="" translate="no" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-f16 leading-[1.3] ${mine ? 'bg-obsidian text-white' : 'chrome text-obsidian'}`}
                     style={{ borderRadius: 20, borderBottomRightRadius: mine && tail ? 6 : 20, borderBottomLeftRadius: !mine && tail ? 6 : 20 }}>
                     {m.context && <span className={`mb-1 block border-l-2 pl-2 text-f12 ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(17,17,19,.2)] text-grau'}`}>{m.context}</span>}
                     {m.text}

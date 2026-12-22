@@ -1,11 +1,11 @@
 /* Der wahre Satz: fertig formuliert vom Server, nur aus belegten Stunden. Tragen oder wegwerfen, umschreiben geht nicht. */
 import { useState } from 'react';
-import { WD, de, sportOf, timeStr } from '../core/basis.jsx';
+import { de, sportOf, timeStr, tagKurz, mitTag } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
 import { Press, Sheet, useApp } from '../ui/kit.jsx';
 import { STUFEN } from './stunden.ts';
 
-const tagZeit = (ms) => { const d = new Date(ms); return `${WD[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}. · ${timeStr(ms)}`; };
+const tagZeit = (ms) => { const d = new Date(ms); return `${mitTag(d, tagKurz(d))} · ${timeStr(ms)}`; };
 
 export function StundenZeile({ h, stufe, note }) {
   const S = sportOf(h.sport);
@@ -26,7 +26,7 @@ export function SatzFuss({ nurGetragen = false }) {
   const waehle = (tragen) => { (tragen ? fx.sync : fx.tick)(); setHalt(zeig); setAuf(false); stunden.waehleSatz(zeig.id, tragen); setTimeout(() => setHalt(null), 500); };
   return (
     <>
-      {s && <button type="button" onClick={() => setAuf(true)} aria-label={`Dein Satz: ${s.body} ${neu ? 'Tragen oder wegwerfen' : 'Belege ansehen'}`} className="tap mx-auto block max-w-[330px] px-4 pb-3 text-center">
+      {s && <button type="button" onClick={() => setAuf(true)} aria-label={`Dein Satz · ${s.body} · ${neu ? 'Tragen oder wegwerfen' : 'Belege ansehen'}`} className="tap mx-auto block max-w-[330px] px-4 pb-3 text-center">
         {neu && <span className="mb-1 inline-flex h-[24px] items-center rounded-full bg-dunst px-2.5 text-f12 font-semibold text-obsidian">Neu: dein Satz der Woche</span>}
         <span className="serif block text-f16 leading-snug text-obsidian">{s.body}</span>
       </button>}

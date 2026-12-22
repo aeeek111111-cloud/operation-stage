@@ -1,4 +1,5 @@
 /* Karte in der Takt-Ansicht, Runde, Ergebnis und Einladung */
+import { t } from '../lib/i18n.js';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronRight, Copy, Flag, Loader2, UserPlus } from 'lucide-react';
@@ -15,7 +16,7 @@ import { oeffnetAm, standSatz, tagVon, zweiterFehler } from './zweiter.ts';
 async function bringeMit(profile, notify) {
   let code = null; try { code = await ds.createDuelInvite({ title: 'Dein Rivale', type: 'sessions', target: wortVon(profile), stake: '–', days: 7 }); } catch (e) { notify(zweiterFehler(e)); return; }
   if (!code) { notify('Der Link konnte nicht erstellt werden'); return; }
-  const url = `${appUrl()}?duel=${code}`; const text = 'Sieben Tage, du gegen mich. Machst du mit?';
+  const url = `${appUrl()}?duel=${code}`; const text = t('Sieben Tage, du gegen mich. Machst du mit?');
   if (navigator.share) { try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   notify((await copyText(`${text} ${url}`)) ? 'Link kopiert. Er gilt 7 Tage für eine Person.' : 'Link konnte nicht kopiert werden', Copy);
 }
@@ -46,7 +47,7 @@ function RundeSheet({ open, onClose }) {
           {r.ich.sealed ? (
             <div className="mt-4 text-center">
               <p className="text-f14 text-grau">Deine Antwort ist versiegelt. {r.andere.sealed ? `${wer} hat auch geantwortet.` : `${wer} hat noch nicht geantwortet.`}</p>
-              {zeig && <p className="mt-3 rounded-[16px] bg-dunst px-4 py-3 text-left text-f16 leading-snug [overflow-wrap:anywhere]">{r.antwort}</p>}
+              {zeig && <p className="mt-3 rounded-[16px] bg-dunst px-4 py-3 text-left text-f16 leading-snug [overflow-wrap:anywhere]" translate="no">{r.antwort}</p>}
               <div className="mt-2 flex justify-center gap-5"><button type="button" onClick={() => setZeig((x) => !x)} className="tap h-[44px] text-f14 font-medium text-grau">{zeig ? 'Verbergen' : 'Ansehen'}</button><button type="button" onClick={() => { fx.tick(); zweiter.versiegle(r.id, ''); }} className="tap h-[44px] text-f14 font-medium text-grau">Zurückziehen</button></div>
             </div>
           ) : (
@@ -80,8 +81,8 @@ function ErgebnisSheet({ open, onClose }) {
         {l.offen ? (
           <motion.div className="mt-7" initial={false} animate={{ opacity: auf ? 1 : 0, y: auf ? 0 : 14 }} transition={{ duration: 0.7, delay: auf ? 1.1 : 0, ease: EASE }} aria-hidden={!auf}>
             <p className="text-center text-f14 text-grau">{l.frage}</p>
-            <p className="serif mt-4 text-center text-f28 leading-[1.12] [overflow-wrap:anywhere]">„{l.andereAntwort || 'Zurückgezogen.'}“</p><p className="mt-2 text-center text-f14 text-grau">{l.name}</p>
-            {l.antwort && <p className="mt-6 rounded-[18px] bg-dunst px-4 py-3 text-f14 leading-snug text-graphit [overflow-wrap:anywhere]"><span className="text-grau">Du: </span>{l.antwort}</p>}
+            <p className="serif mt-4 text-center text-f28 leading-[1.12] [overflow-wrap:anywhere]" translate={l.andereAntwort ? 'no' : undefined}>„{l.andereAntwort || 'Zurückgezogen.'}“</p><p className="mt-2 text-center text-f14 text-grau">{l.name}</p>
+            {l.antwort && <p className="mt-6 rounded-[18px] bg-dunst px-4 py-3 text-f14 leading-snug text-graphit [overflow-wrap:anywhere]"><span className="text-grau">Du: </span><span translate="no">{l.antwort}</span></p>}
           </motion.div>
         ) : <><p className="serif mt-8 text-center text-f28 leading-[1.1]">{l.gehalten ? 'Du hast dein Ziel geschafft.' : 'Diese Woche hat es nicht ganz gereicht.'}</p><p className="mt-3 text-center text-f14 leading-snug text-grau">{l.gehalten ? 'Für den Reveal braucht es beide. Neue Woche, neuer Rivale.' : 'Neue Woche, neuer Rivale.'}</p></>}
         <div className="mt-auto pt-8">

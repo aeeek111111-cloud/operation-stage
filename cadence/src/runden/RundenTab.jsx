@@ -12,7 +12,11 @@ import { KarteSeite } from '../karte/KarteSeite.jsx';
 import { useNahe } from '../karte/Nahe.jsx';
 import { RundeSheet } from './RundeSheet.jsx';
 import { Plaetze } from './teile.jsx';
-import { LEVEL, standText, tagText, uhrText } from './runden.ts';
+import { LEVEL, standText, tagText, uhrText, uhrVon, wannRunde } from './runden.ts';
+import { EventsTeil } from '../events/EventsTeil.jsx';
+import { EventImport } from '../events/EventImport.jsx';
+import { SportEventSheet } from '../events/SportEventSheet.jsx';
+import { useSportEvents } from '../events/useSportEvents.js';
 
 function OffeneRunde({ r }) {
   const { runden } = useApp(); const [busy, setBusy] = useState(false); const S = sportOf(r.sport);
@@ -30,8 +34,8 @@ function OffeneRunde({ r }) {
 export function MeineRunde({ r, onClick }) {
   const wahl = r.stand === 'vorbei';
   return (
-    <button type="button" onClick={onClick} className="tap card flex w-full items-center gap-4 rounded-[28px] p-5 text-left" aria-label={`${tagText(r.start)}, ${uhrText(r.start)}: ${r.title}`}>
-      <span className="min-w-0 flex-1"><span className="serif tnum block truncate text-f28 leading-tight">{wahl ? 'Wen willst du wiedersehen?' : <>{tagText(r.start)} <span className="text-grau">{uhrText(r.start)}</span></>}</span><span className="mt-0.5 block truncate text-f14 text-grau">{r.fragen ? <span className="font-medium text-obsidian">Kommst du? Bitte bestätigen</span> : wahl ? `${r.title}, ${tagText(r.start)}` : !r.dabei ? 'Platz verfallen, nicht bestätigt' : `${r.title} · ${standText(r)}`}</span></span>
+    <button type="button" onClick={onClick} className="tap card flex w-full items-center gap-4 rounded-[28px] p-5 text-left" aria-label={`${wannRunde(r)}: ${r.title}`}>
+      <span className="min-w-0 flex-1"><span className="serif tnum block truncate text-f28 leading-tight">{wahl ? 'Wen willst du wiedersehen?' : <>{tagText(r.start)} <span className="text-grau">{uhrVon(r)}</span></>}</span><span className="mt-0.5 block truncate text-f14 text-grau">{r.fragen ? <span className="font-medium text-obsidian">Kommst du? Bitte bestätigen</span> : wahl ? `${r.title}, ${tagText(r.start)}` : !r.dabei ? 'Platz verfallen, nicht bestätigt' : `${r.title} · ${standText(r)}`}</span></span>
       {r.fragen ? <span className="h-[10px] w-[10px] rounded-full bg-rot" /> : <ChevronRight size={18} className="shrink-0 text-nebel" />}
     </button>
   );
@@ -40,11 +44,11 @@ export function MeineRunde({ r, onClick }) {
 export const wichtig = (l, now = Date.now()) => l.filter((r) => (r.stand === 'vorbei' ? r.dabei && r.leute.some((p) => !p.ich && !p.gast) : now < r.start + r.dur * 60000));
 
 export function RundenTab({ active }) {
-  const { runden, stunden, openEvent, openRunde, openProfil } = useApp(); const now = useNow(60000); const [karte, setKarte] = useState(false); const { nah } = useNahe(active); const meine = wichtig(runden.meine, now);
+  const { runden, stunden, openEvent, openRunde, openProfil } = useApp(); const now = useNow(60000); const [karte, setKarte] = useState(null); const ev = useSportEvents(active); const [offen, setOffen] = useState(null); const [imp, setImp] = useState(false); const { nah } = useNahe(active); const meine = wichtig(runden.meine, now);
   return (
     <div className="absolute inset-0">
-      <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 124px)' }} aria-hidden={karte}>
-        <Kopf titel="Runden"><IconBtn label="Karte öffnen" onClick={() => setKarte(true)}><MapIcon size={19} /></IconBtn></Kopf>
+      <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 124px)' }} aria-hidden={!!karte}>
+        <Kopf titel="Runden"><IconBtn label="Karte öffnen" onClick={() => setKarte({})}><MapIcon size={19} /></IconBtn></Kopf>
         <p className="px-5 pt-1 text-f14 text-grau">Vier Leute, ein Termin{runden.stadt ? ` · ${runden.stadt}` : ''}</p>
         {stunden.prefs.gender === 'w' && <div className="px-5 pt-4"><Segmented value={runden.frauen ? 'w' : 'a'} onChange={(v) => runden.setFrauen(v === 'w')} label="Welche Runden?" options={[{ value: 'a', label: 'Alle' }, { value: 'w', label: 'Nur Frauen' }]} /></div>}
         {meine.length > 0 && <section className="mt-5 flex flex-col gap-3 px-4" aria-label="Deine Runden">{meine.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</section>}
@@ -54,11 +58,14 @@ export function RundenTab({ active }) {
               : runden.ortFehlt ? <button type="button" onClick={() => openProfil('ich')} className="tap card flex items-center gap-4 rounded-[28px] p-5 text-left"><MapPin size={20} /><span className="flex-1 text-f16 font-medium">Trag deine Stadt ein, dann siehst du deine Runden</span><ChevronRight size={18} className="text-nebel" /></button>
                 : <AnimatePresence initial={false}>{runden.offen.map((r) => <OffeneRunde key={r.id} r={r} />)}</AnimatePresence>}
         </section>
+        <EventsTeil ev={ev} onOpen={(e) => setOffen(e.id)} onKarte={(bereich) => setKarte({ bereich })} onImport={() => setImp(true)} />
         {nah.length > 0 && <section className="mt-9 px-4"><h2 className="serif px-1 pb-3 text-f28">Offene Treffen</h2><div className="flex flex-col gap-2.5">{nah.slice(0, 5).map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}</div></section>}
         <ClubHub />
-        <Press onClick={() => setKarte(true)} className="soft mx-auto mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><Users size={16} /> Clubs auf der Karte</Press>
+        <Press onClick={() => setKarte({})} className="soft mx-auto mt-6 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><Users size={16} /> Clubs auf der Karte</Press>
       </div>
-      <AnimatePresence>{karte && <KarteSeite key="karte" onClose={() => setKarte(false)} />}</AnimatePresence>
+      <AnimatePresence>{karte && <KarteSeite key="karte" ev={ev} ziel={karte} onEvent={setOffen} onClose={() => setKarte(null)} />}</AnimatePresence>
+      <SportEventSheet e={(offen && ev.alle.find((x) => x.id === offen)) || null} ev={ev} onClose={() => setOffen(null)} />
+      <EventImport open={imp} ev={ev} onClose={() => setImp(false)} onFertig={(e) => { setKarte({ event: e }); }} />
     </div>
   );
 }

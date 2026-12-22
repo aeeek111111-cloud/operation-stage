@@ -1,4 +1,5 @@
 /* Auswertung nach dem Training */
+import { loc, t } from '../lib/i18n.js';
 import { useEffect, useRef, useMemo } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { BRAND } from '../../brand.js';
@@ -24,19 +25,19 @@ export function WorkoutSheet({ act, onClose }) {
     r.pace && a.sport !== 'bike' && r.pace < 1800 && { k: 'Ø-Pace', v: paceStr(r.pace), u: '/km' },
     r.kmh > 0 && { k: 'Ø-Tempo', v: de(r.kmh), u: 'km/h' },
     r.maxKmh > 0 && { k: 'Top-Speed', v: de(r.maxKmh), u: 'km/h' },
-    r.steps > 0 && { k: 'Schritte', v: r.steps.toLocaleString('de-DE'), u: '' },
+    r.steps > 0 && { k: 'Schritte', v: r.steps.toLocaleString(loc()), u: '' },
     r.hr && { k: 'Ø-Puls', v: String(r.hr), u: 'bpm' },
-    { k: 'Kalorien', v: `~${actCal(a, profile.body).toLocaleString('de-DE')}`, u: 'kcal' },
+    { k: 'Kalorien', v: `~${actCal(a, profile.body).toLocaleString(loc())}`, u: 'kcal' },
     a.tele && num0(a.tele.hoehe) > 0 && { k: 'Höhenmeter', v: String(a.tele.hoehe), u: 'm' },
     a.tele && a.tele.saetze > 0 && { k: 'Sätze', v: String(a.tele.saetze), u: '' },
     a.tele && a.tele.pause >= 60 && { k: 'Pause', v: hm(a.tele.pause / 60).replace(/ (h|min)$/, ''), u: a.tele.pause >= 3600 ? 'h' : 'min' },
     a.tele ? { k: 'Anstrengung', v: a.tele.rpe ? String(a.tele.rpe) : '–', u: '/10' } : { k: 'Belastung', v: de(r.effort), u: '/10' },
     { k: 'Erholung', v: String(num0(a.rec) > 0 ? Math.round(num0(a.rec)) : recoveryHours(r.effort)), u: 'Std.' },
   ].filter(Boolean);
-  const src = a.source === 'gps' ? 'Live-GPS' : a.source === 'gpx' ? '.GPX' : a.source === 'health' ? 'Apple Health' : 'Manuell';
+  const src = a.source === 'gps' ? (r.km > 0 ? 'Live-GPS' : 'Live') : a.source === 'gpx' ? '.GPX' : a.source === 'health' ? 'Apple Health' : 'Manuell';
   return (
     <Sheet open={!!act} onClose={onClose} size="auto" title={`${a.sport === 'walk' ? 'Gehen' : S.label} · Analyse`}
-      subtitle={`${new Date(a.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeStr(a.start)} · ${src}`}>
+      subtitle={`${new Date(a.start).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeStr(a.start)} · ${src}`}>
       <div className="px-5 pt-1">
         {a.score > 0 ? <div className="pb-3 pt-4"><Note act={a} /></div> : <div className="card rim rounded-[26px] p-4">
           <div className="flex items-end justify-between gap-3">
@@ -78,7 +79,7 @@ export function WorkoutSheet({ act, onClose }) {
           <p className="mt-1.5 text-f14 leading-[1.45] text-graphit">{r.note}</p>
         </div>}
         <Press onClick={() => exportStoryCard({
-          file: 'training', kicker: `${a.sport === 'walk' ? 'Gehen' : S.label} · ${new Date(a.start).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`,
+          file: 'training', kicker: `${a.sport === 'walk' ? 'Gehen' : S.label} · ${new Date(a.start).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })}`,
           title: r.km > 0 ? `${de(r.km, 2)} km` : hm(r.min), subtitle: r.zone.name,
           stats: [r.pace && a.sport !== 'bike' && r.pace < 1800 ? ['Pace', `${paceStr(r.pace)}`] : ['Tempo', `${de(r.kmh)} km/h`], ['Dauer', hm(r.min)], ['Anstrengung', `${de(r.effort)}/10`]],
           tr, username: profile.username,
@@ -120,7 +121,7 @@ export function GymPRCard({ acts }) {
         {list.map((p, i) => (
           <div key={p.label} className={`flex items-center gap-3 py-2 ${i ? 'border-t hair' : ''}`}>
             <span className="min-w-0 flex-1"><span className="block truncate text-f14 font-semibold">{p.label}</span>
-              <span className="text-f12 text-grau">{kgStr(p.w)} × {p.reps} · {new Date(p.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</span></span>
+              <span className="text-f12 text-grau">{kgStr(p.w)} × {p.reps} · {new Date(p.at).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })}</span></span>
             <span className="tnum text-f16 font-semibold tracking-[-0.02em]">{kgStr(p.v)}</span>
           </div>
         ))}
@@ -211,13 +212,13 @@ async function exportStoryCard(spec, notify) {
     ctx.fillStyle = ink; ctx.fill(new Path2D(A_BODY_PATHS), 'evenodd'); ctx.fill(new Path2D(A_NEEDLE)); ctx.restore();
     const sans = '-apple-system, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = sub; ctx.font = `600 34px ${sans}`; ctx.fillText(String(spec.kicker || '').toUpperCase().slice(0, 40), 150, 520);
+    ctx.fillStyle = sub; ctx.font = `600 34px ${sans}`; ctx.fillText(t(String(spec.kicker || '')).toUpperCase().slice(0, 40), 150, 520);
     ctx.fillStyle = ink; ctx.font = `400 168px Newsreader, Georgia, serif`; ctx.fillText(String(spec.title || '').slice(0, 14), 144, 720);
-    if (spec.subtitle) { ctx.fillStyle = sub; ctx.font = `500 40px ${sans}`; ctx.fillText(String(spec.subtitle).slice(0, 40), 150, 800); }
+    if (spec.subtitle) { ctx.fillStyle = sub; ctx.font = `500 40px ${sans}`; ctx.fillText(t(String(spec.subtitle)).slice(0, 40), 150, 800); }
     const stats = (spec.stats || []).slice(0, 3); const colW = (W - 300) / Math.max(1, stats.length);
     stats.forEach(([label, val], i) => {
       const x = 150 + i * colW;
-      ctx.fillStyle = sub; ctx.font = `600 30px ${sans}`; ctx.fillText(String(label).toUpperCase().slice(0, 16), x, 940);
+      ctx.fillStyle = sub; ctx.font = `600 30px ${sans}`; ctx.fillText(t(String(label)).toUpperCase().slice(0, 16), x, 940);
       ctx.fillStyle = ink; ctx.font = `600 70px ${sans}`; ctx.fillText(String(val).slice(0, 10), x, 1030);
     });
     // Rhythmus-Signatur
@@ -225,7 +226,7 @@ async function exportStoryCard(spec, notify) {
     ctx.save(); ctx.translate(150, 1160); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     sig.forEach((d, i) => { ctx.globalAlpha = [1, 0.35, 0.12][i]; ctx.lineWidth = [4, 3, 2.5][i]; ctx.strokeStyle = ink; ctx.stroke(new Path2D(d)); });
     ctx.restore();
-    ctx.fillStyle = sub; ctx.font = `500 30px ${sans}`; ctx.fillText('Rhythmus-Signatur · 30 Tage', 150, 1470);
+    ctx.fillStyle = sub; ctx.font = `500 30px ${sans}`; ctx.fillText(t('Rhythmus-Signatur · 30 Tage'), 150, 1470);
     ctx.textAlign = 'center';
     if (spec.username) { ctx.fillStyle = ink; ctx.font = `600 44px ${sans}`; ctx.fillText(`@${spec.username}`, W / 2, 1700); }
     ctx.fillStyle = sub; ctx.font = `400 44px Newsreader, Georgia, serif`; ctx.fillText(BRAND.TAGLINE, W / 2, 1780);

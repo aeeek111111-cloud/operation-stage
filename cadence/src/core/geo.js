@@ -1,5 +1,6 @@
 /* Standort und Städtesuche */
 import { CITIES, haversine, norm } from './basis.jsx';
+import { sprache } from '../lib/i18n.js';
 
 const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
 /* In der Claude-Vorschau (Offline-Build im iframe) sind externe Hosts gesperrt: dort gar nicht erst anfragen. */
@@ -45,19 +46,30 @@ export const Geo = {
   },
   async search(q) {
     try {
-      const j = await Geo.nominatim(`search?format=jsonv2&limit=5&accept-language=de&q=${encodeURIComponent(q)}`);
+      const j = await Geo.nominatim(`search?format=jsonv2&limit=5&accept-language=${sprache()}&q=${encodeURIComponent(q)}`);
       return j.map((r) => { const parts = String(r.display_name || '').split(','); return { name: r.name || parts[0], detail: parts.slice(1, 3).join(',').trim(), lat: +r.lat, lng: +r.lon }; });
     } catch { return null; }
   },
+  /** Ein Ort mit Land, für eingetragene Events */
+  async finde(q) {
+    const r = (j) => j && j[0] && { lat: +j[0].lat, lng: +j[0].lon, land: String((j[0].address || {}).country_code || '').toUpperCase() };
+    try { const p = r(await Geo.nominatim(`search?format=jsonv2&limit=1&addressdetails=1&q=${encodeURIComponent(q)}`)); return p && p.land ? p : null; } catch { return null; }
+  },
+  /** Land eines Punkts als Kürzel. Der Punkt geht nur auf rund 10 km gerundet raus und wird gemerkt. */
+  async land(lat, lng) {
+    const k = `${lat.toFixed(1)},${lng.toFixed(1)}`; const KEY = 'cadence.v2.land';
+    try { const m = JSON.parse(localStorage.getItem(KEY) || 'null'); if (m && m.k === k) return m.l; } catch { /* privater Modus */ }
+    try { const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=5&lat=${lat.toFixed(1)}&lon=${lng.toFixed(1)}`); const l = String((j.address || {}).country_code || '').toUpperCase(); if (!/^[A-Z]{2}$/.test(l)) return null; try { localStorage.setItem(KEY, JSON.stringify({ k, l })); } catch { /* voll */ } return l; } catch { return null; }
+  },
   async reverse(lat, lng) {
     try {
-      const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=10&accept-language=de&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
+      const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=10&accept-language=${sprache()}&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
       const a = j.address || {}; return a.city || a.town || a.village || a.municipality || a.county || null;
     } catch { return null; }
   },
   async street(lat, lng) {
     try {
-      const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=17&accept-language=de&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
+      const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=17&accept-language=${sprache()}&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
       const a = j.address || {}; return a.road || a.pedestrian || a.footway || a.path || a.park || a.leisure || a.neighbourhood || null;
     } catch { return null; }
   },

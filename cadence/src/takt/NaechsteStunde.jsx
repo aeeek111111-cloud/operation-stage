@@ -1,7 +1,7 @@
 /* Die nächste Stunde versprechen: per Nadel oder per Knopf. Allein bleibt sie auf dem Gerät, zu zweit wird daraus ein Ticket. */
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Loader2 } from 'lucide-react';
-import { SPORTS, WD, pad2, startOfDay } from '../core/basis.jsx';
+import { SPORTS, pad2, startOfDay, tagNr, mitTag } from '../core/basis.jsx';
 import { Chip, Field, Press, Segmented, Sheet, Slider, useApp } from '../ui/kit.jsx';
 import { teileHaelfte } from '../haelfte/Haelften.jsx';
 import { KREISE } from '../haelfte/haelfte.ts';
@@ -9,7 +9,7 @@ import { vorschlag } from './einheiten.ts';
 
 const TAG = 86400000;
 const uhr = (min) => `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
-const tagText = (ms, jetzt = Date.now()) => { const n = Math.round((startOfDay(ms) - startOfDay(jetzt)) / TAG); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${WD[new Date(ms).getDay()]}, ${new Date(ms).getDate()}.`; };
+const tagText = (ms, jetzt = Date.now()) => { const n = Math.round((startOfDay(ms) - startOfDay(jetzt)) / TAG); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : mitTag(ms, tagNr(ms)); };
 export const wannText = (ms) => { const d = new Date(ms); return `${tagText(ms)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 
 /** Tag und Uhrzeit wählen. value = Zeitpunkt in ms */

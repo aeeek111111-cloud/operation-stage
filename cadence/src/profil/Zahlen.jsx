@@ -1,7 +1,7 @@
 /* Verlauf und Herzfrequenz-Zonen */
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { EASE, WD, clamp, de, useWidth } from '../core/basis.jsx';
+import { EASE, WD, clamp, de, useWidth, tagNr } from '../core/basis.jsx';
 import { Segmented } from '../ui/kit.jsx';
 export function PerformanceChart({ tr }) {
   const [range, setRange] = useState('week');
@@ -16,7 +16,7 @@ export function PerformanceChart({ tr }) {
   const base = h - padB;
   useEffect(() => setSel(null), [range]);
   const pick = (e) => { const r = e.currentTarget.getBoundingClientRect(); const s = r.width / w; setSel(clamp(Math.floor(((e.clientX - r.left) / s) / (bw + gap)), 0, n - 1)); };
-  const label = (i) => { const d = new Date(); d.setDate(d.getDate() - (n - 1 - i)); return range === 'week' ? WD[d.getDay()] : `${d.getDate()}.`; };
+  const label = (i) => { const d = new Date(); d.setDate(d.getDate() - (n - 1 - i)); return range === 'week' ? WD[d.getDay()] : tagNr(d); };
   return (
     <section className="card rim mt-3 rounded-[28px] p-4">
       <div className="flex items-start justify-between gap-3">

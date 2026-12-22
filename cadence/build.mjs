@@ -37,7 +37,7 @@ fs.rmSync(twOut);
 // 2 · JavaScript-Bundle (React, Framer Motion, Lucide, QR)
 const result = await build({
   entryPoints: [path.join(here, 'main.jsx')],
-  bundle: true, minify: true, format: 'iife', write: false, jsx: 'automatic',
+  bundle: true, minify: true, format: 'iife', write: false, jsx: 'automatic', jsxImportSource: 'sprache', alias: { sprache: path.join(here, 'src/lib/jsx') }, // übersetzt Texte beim Zeichnen
   target: ['es2020', 'safari15'], legalComments: 'none',
   define: { // CAD_URL/CAD_ESM: nur für Testbuilds gegen eine lokale Datenbank, sonst leer
     'process.env.NODE_ENV': '"production"', 'process.env.CAD_URL': JSON.stringify(process.env.CAD_URL || ''), 'process.env.CAD_ESM': JSON.stringify(process.env.CAD_ESM || ''),

@@ -14,7 +14,7 @@ export const GLAS_CSS = `
 .cad{--feder:cubic-bezier(.34,1.42,.64,1)}
 @supports (transition-timing-function:linear(0,1)){.cad{--feder:${FEDER}}}
 :where(.ink,.soft,.chrome){position:relative}
-.ink{isolation:isolate;color:#fff;border:0;
+.ink,.cad .cad-cluster.ink{isolation:isolate;color:#fff;border:0;
   background:radial-gradient(90% 74% at 50% 122%,rgba(255,255,255,.34),rgba(255,255,255,0) 70%),linear-gradient(180deg,rgba(78,78,86,.9),rgba(30,30,34,.93) 44%,rgba(17,17,19,.95));
   box-shadow:inset 0 1px .5px rgba(255,255,255,.34),inset 0 -1px 1px rgba(255,255,255,.14),inset 0 -10px 18px -10px rgba(255,255,255,.2),0 0 0 .5px rgba(17,17,19,.5),0 1px 2px rgba(17,17,19,.2),0 16px 28px -14px rgba(17,17,19,.6)}
 .ink::before{content:"";position:absolute;z-index:-1;inset:1px 1px 42% 1px;border-radius:inherit;pointer-events:none;background:radial-gradient(72% 118% at 50% -14%,rgba(255,255,255,.4),rgba(255,255,255,.13) 56%,rgba(255,255,255,0) 82%)}

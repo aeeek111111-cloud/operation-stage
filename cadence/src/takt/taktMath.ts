@@ -1,6 +1,8 @@
 /* Vom Training zur Bewegung. Nichts daran ist Deko:
    Ausschlag = Stunden der letzten 7 Tage · Tempo = Einheiten pro Woche (Schnitt aus 4 Wochen). */
 
+import { loc } from '../lib/i18n.js';
+
 export interface Einheit {
   /** Beginn, ms */
   start: number;
@@ -44,9 +46,9 @@ export function taktAus(list: readonly Einheit[] | null | undefined, jetzt = Dat
 export const wortNadel = (wort: number): Nadel => nadelVon(wort, wort);
 
 /** „1.204 Std.“ */
-export const stundenText = (h: number) => { const x = Math.max(0, gut(h)); return `${(x < 10 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString('de-DE')} Std.`; };
+export const stundenText = (h: number) => { const x = Math.max(0, gut(h)); return `${(x < 10 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString(loc())} Std.`; };
 /** „3,5 Std.“ für die laufende Woche */
-export const wocheText = (h: number) => `${(Math.floor(Math.max(0, gut(h)) * 10 + 1e-6) / 10).toLocaleString('de-DE')} Std.`;
+export const wocheText = (h: number) => `${(Math.floor(Math.max(0, gut(h)) * 10 + 1e-6) / 10).toLocaleString(loc())} Std.`;
 
 /** Der eine Satz unter dem Metronom. Sagt nur, was wirklich ist. */
 export function taktSatz(t: { stunden7: number; einheiten7: number; wort: number; laeuft?: boolean; inMin?: number | null }): string {

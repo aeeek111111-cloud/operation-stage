@@ -4,8 +4,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Plus, Check, X, MapPin, CalendarDays, CalendarPlus, Coffee, Leaf, Map as MapIcon, Ticket, Trash2, Navigation, Minus, CircleCheck, Copy } from 'lucide-react';
 import {
   APP_NAME, EASE, spring, SPORTS, SPORT_KEYS, WD, clamp, de, pad2, paceStr, hm, timeStr, dayDiff, fullWhen, shortWhen, longWhen, 
-  countdown, toRad, haversine, fmtDist, useNow, copyText, appleMapsUrl,
-} from '../core/basis.jsx';
+  countdown, toRad, haversine, fmtDist, useNow, copyText, appleMapsUrl, tagNr } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { SANDBOXED, Geo } from '../core/geo.js';
 import { P, PEERS, byId, checkCode } from '../core/backend.js';
@@ -107,7 +106,7 @@ function SessionRow({ s, past }) {
       <div className="flex items-start gap-3">
         <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-dunst"><S.icon size={19} /></span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-f16 font-semibold tracking-[-0.01em]">{s.title}</p>
+          <p className="truncate text-f16 font-semibold tracking-[-0.01em]" translate="no">{s.title}</p>
           <p className="mt-0.5 text-f12 text-grau">{longWhen(s.start)} · {countdown(s.start - Date.now())}</p>
           <p className="mt-0.5 truncate text-f12 text-grau">{s.place}</p>
         </div>
@@ -167,7 +166,7 @@ export function LiveActivity({ s }) {
               </div>
               <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={30} className="ring-2 ring-obsidian" />)}</div>
             </div>
-            <p className="mt-3 text-f14 font-semibold">{s.title}</p>
+            <p className="mt-3 text-f14 font-semibold" translate="no">{s.title}</p>
             <p className="mt-0.5 text-f12 text-white/60">{longWhen(s.start)}{s.pace ? ` · ${s.pace}` : ''}</p>
             <p className="mt-0.5 flex items-center gap-1 truncate text-f12 text-white/60"><MapPin size={12} /> {s.place}{names.length ? ` · mit ${names.slice(0, 2).join(' & ')}` : ''}</p>
             <div className="mt-3.5"><EventActions s={s} dark /></div>
@@ -298,7 +297,7 @@ export function CreateEventSheet({ at, onClose, onCreate }) {
   const lock = useRef(false);
   useEffect(() => { lock.current = false; if (at) { setF(mk()); setErr(null); } }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p) => { setF((x) => ({ ...x, ...p })); setErr(null); };
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return { i, label: i === 0 ? 'Heute' : i === 1 ? 'Morgen' : `${WD[d.getDay()]} ${d.getDate()}.` }; });
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return { i, label: i === 0 ? 'Heute' : i === 1 ? 'Morgen' : `${WD[d.getDay()]} ${tagNr(d)}` }; });
   const paceBased = f.sport === 'run' || f.sport === 'trail';
   const submit = () => {
     if (lock.current) return;
@@ -360,7 +359,7 @@ export function EventListRow({ ev, onOpen }) {
         <span className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-[18px] bg-linie"><Photo id={ev.img} className="absolute inset-0" /></span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-f12 font-semibold text-grau"><S.icon size={12} /> {shortWhen(ev.start)}</span>
-          <span className="block truncate text-f16 font-semibold tracking-[-0.01em]">{ev.title}</span>
+          <span className="block truncate text-f16 font-semibold tracking-[-0.01em]" translate="no">{ev.title}</span>
           <span className="block truncate text-f12 text-grau">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? (ev.drink === 'matcha' ? ' · Matcha' : ' · Coffee') : ''}</span>
         </span>
       </button>

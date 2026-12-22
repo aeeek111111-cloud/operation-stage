@@ -31,7 +31,7 @@ export const WM_H = 440, WM_X = BRAND.WORDMARK.x0, WM_W = BRAND.WORDMARK.w;
 export const WM = BRAND.WORDMARK.letters;
 export const A_BODY = "M624.5 398.8L581.1 412.7 580.5 413.8 580.7 424.6 581.7 425.2 729.1 425.2 729.9 424.9 730.3 424.2 730.3 413.8 729.7 412.8 691.5 398.0 545.3 9.5 544.2 8.8 520.1 8.8 519.3 9.6 385.3 397.5 346.8 413.1 346.3 414.1 346.3 424.3 347.5 425.2 453.8 425.2 454.8 424.7 455.0 414.0 454.4 413.0 411.0 398.2 452.6 275.0 578.7 275.0ZM568.9 248.5L461.5 248.5 512.8 96.6Z";
 export const A_NEEDLE = "M520.8 257.9L643.0 104.5L644.9 106.0L531.2 265.7ZM509.0 261.8A17 17 0 1 1 543.0 261.8A17 17 0 1 1 509.0 261.8Z";
-const A_PIVOT = [526.0, 261.8];
+export const A_PIVOT = [526.0, 261.8];
 export const A_BOX = { x: 342, y: 6, w: 392, h: 424 }; // Begrenzungsrahmen des „A“ in Wortmarken-Koordinaten
 const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
 
@@ -456,7 +456,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
         <React.Fragment key="s">
           <motion.div className="pointer-events-auto absolute inset-0" style={{ zIndex: 10 + level * 2 }} onClick={dismiss}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} aria-hidden="true" />
-          <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label={label || title} tabIndex={-1}
+          <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label={label || (typeof title === 'string' ? title : undefined)} tabIndex={-1}
             className="sheet pointer-events-auto absolute inset-x-0 flex flex-col rounded-t-[34px] outline-none"
             style={{ zIndex: 11 + level * 2, bottom: kb, transformOrigin: '50% 0%', ...(size === 'large' ? { height: h } : { maxHeight: h }) }}
             initial={{ y: '100%' }} animate={{ y: 0, scale: covered ? 0.94 : 1 }} exit="out" variants={SHEET_VARIANTS} custom={dragOut.current} transition={SHEET_IN}
@@ -474,7 +474,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
                 <div className="flex min-h-[48px] items-center gap-2 px-4 pb-2 pt-1">
                   {left}
                   <div className="min-w-0 flex-1">
-                    {title && <h2 className="serif truncate pb-0.5 text-f28 leading-[1.12]">{title}</h2>}
+                    {title && <h2 className="serif line-clamp-2 pb-0.5 text-f28 leading-[1.12]">{title}</h2>}
                     {subtitle && <p className="truncate text-f12 text-grau">{subtitle}</p>}
                   </div>
                   {right !== undefined ? right : <IconBtn label={closeLabel} onClick={() => closeRef.current()} size={34} tone="soft"><X size={17} /></IconBtn>}

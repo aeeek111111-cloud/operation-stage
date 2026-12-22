@@ -1,10 +1,11 @@
 /* Ein Startknopf für jeden Sport. Anfang und Ende stempelt der Server; GPS läuft nur dort mit, wo es eine Strecke gibt. */
+import { loc, sprache } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, Info, Loader2, Minus, Pause, Play, Plus, QrCode, Square } from 'lucide-react';
 import { Analytics, EV, bucket } from '../../analytics.js';
 import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf } from '../core/basis.jsx';
-import { Haptics, fx } from '../core/fx.js';
+import { fx } from '../core/fx.js';
 import { Slider } from '../ui/Regler.jsx';
 import { STRECKE, aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, tempo, weiter } from '../lib/trackingEngine.js';
 import { kalorien } from '../lib/kalorien.js';
@@ -137,8 +138,8 @@ export function LiveSessionSheet({ open, onClose }) {
       id: newId('g_'), sport: s.sport, start: s.t0, km, min: clamp(Math.round(secs / 60), 1, 2880), kcal: null, cal: kcal.kcal, source: 'gps', ...(effort ? { rpe: effort } : {}),
       steps: strecke ? liveSteps(s) : 0, maxKmh: strecke ? Math.round(s.top * 36) / 10 : 0, hr: null, tele: { ...mw, rpe: effort, ...(kcal.standard ? { kg0: 1 } : {}) },
     }, profile, tr);
-    const t = telemetrie(act, (appData && appData.activities) || []); const regel = bewerte(t);
-    const mitNote = (n) => ({ ...act, score: n.score, wort: n.wort, coach: n.saetze.join(' '), von: n.von }); const fertig = mitNote(regel);
+    const t = telemetrie(act, (appData && appData.activities) || []); const regel = bewerte(t, sprache());
+    const mitNote = (n) => ({ ...act, score: n.score, wort: n.wort, coach: n.saetze.join(' '), von: n.von, tele: { ...act.tele, ...(n.c ? { c: n.c } : {}) } }); const fertig = mitNote(regel);
     const curve = strecke ? curveFromTrack(s.trk) : null; if (curve) curveStore.set(uid, act.id, curve);
     let h = null;
     try { h = await stunden.ende({ effort, min: Math.floor(secs / 60) }); await addActivities([fertig], { silent: true }); } finally { setBusy(false); }
@@ -148,7 +149,7 @@ export function LiveSessionSheet({ open, onClose }) {
     const fragKi = kiAn();
     setErgebnis({ ...h, act: fertig, gps: strecke && km >= 0.5, laedt: fragKi }); reset('fertig');
     if (!fragKi) return;
-    const ki = pruefeKI(await coachKI({ ...t, regel: { score: regel.score, rahmen: regel.rahmen } }).catch(() => null), regel); const ende = ki ? mitNote(ki) : fertig;
+    const ki = pruefeKI(await coachKI({ ...t, regel: { score: regel.score, rahmen: regel.rahmen } }).catch(() => null), regel, sprache()); const ende = ki ? mitNote(ki) : fertig;
     if (ki) addActivities([ende], { silent: true });
     setErgebnis((e) => (e && e.act.id === act.id ? { ...e, act: ende, laedt: false } : e));
   };
@@ -161,7 +162,7 @@ export function LiveSessionSheet({ open, onClose }) {
     { k: 'Kilometer', v: de(km, 2), u: 'km' },
     bike ? { k: 'Aktuell', v: de(cur * 3.6), u: 'km/h' } : { k: 'Aktuelle Pace', v: cur > 0.5 && 1000 / cur < 1200 ? paceStr(1000 / cur) : '–:–', u: '/km' },
     bike ? { k: 'Ø-Tempo', v: secs > 0 ? de((km / secs) * 3600) : '0,0', u: 'km/h' } : { k: 'Ø-Pace', v: km >= 0.05 && secs / km < 3600 ? paceStr(secs / km) : '–:–', u: '/km' },
-    { k: 'Kalorien', v: `~${kalorien({ sport: s.sport, km, sek: secs, auf: s.hoch.auf, kg: num0((profile.body || {}).weight_kg) }).kcal.toLocaleString('de-DE')}`, u: 'kcal' },
+    { k: 'Kalorien', v: `~${kalorien({ sport: s.sport, km, sek: secs, auf: s.hoch.auf, kg: num0((profile.body || {}).weight_kg) }).kcal.toLocaleString(loc())}`, u: 'kcal' },
     split > 0 && { k: `Kilometer ${s.splits.length}`, v: bike ? de(3600 / split) : paceStr(split), u: bike ? 'km/h' : '/km' },
     s.hoch.n >= 30 && s.hoch.auf >= 4 && { k: 'Höhenmeter', v: String(Math.round(s.hoch.auf)), u: 'm' },
   ].filter(Boolean) : [];

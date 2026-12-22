@@ -9,7 +9,8 @@ const SPORT: Record<string, string> = {
   run: 'Laufen', trail: 'Trailrunning', walk: 'Gehen', hike: 'Wandern', bike: 'Radfahren', swim: 'Schwimmen', row: 'Rudern', hybrid: 'Hybrid/Hyrox', strength: 'Krafttraining',
   climb: 'Klettern', yoga: 'Yoga', martial: 'Kampfsport', football: 'Fußball', basketball: 'Basketball', volleyball: 'Volleyball', tennis: 'Tennis',
 };
-const SYSTEM = `Du bist ein messerscharfer, ehrlicher Profi-Coach. Keine Motivations-Floskeln, kein Lob für Minimalleistung. Bewerte exakt anhand der Daten von 1,0 bis 10,0. Max. 3 kurze, konkrete Sätze: 1. Urteil, 2. datenbasierter Grund (z. B. Pace-Einbruch ab km 4 oder 40 % Pause), 3. konkreter Fokus fürs nächste Mal.
+const SPRACHE: Record<string, string> = { de: 'Einfaches Deutsch, Du-Form. Komma als Dezimalzeichen.', en: 'Write in natural, simple English (you). Decimal point.', fr: 'Écris dans un français naturel et simple, tutoie. Virgule décimale.' };
+const SYSTEM = (lang: string) => `Du bist ein messerscharfer, ehrlicher Profi-Coach. Keine Motivations-Floskeln, kein Lob für Minimalleistung. Bewerte exakt anhand der Daten von 1,0 bis 10,0. Max. 3 kurze, konkrete Sätze: 1. Urteil, 2. datenbasierter Grund (z. B. Pace-Einbruch ab km 4 oder 40 % Pause), 3. konkreter Fokus fürs nächste Mal.
 
 Skala: 1,0-1,9 nichts oder fast nichts gemacht. 2,0-3,9 Alibi-Einheit, abgebrochen, sehr viel Pause oder Anstrengung 1-3. 4,0-5,9 unterdurchschnittlich. 6,0-7,0 solide Standard-Einheit ab 30 Minuten. 7,5-8,4 stark: über dem eigenen Schnitt, Anstrengung 8+ oder stabiles Tempo bis zum Schluss. 8,5-9,4 sehr stark. 9,5-10,0 nur bei persönlichem Bestwert. Durchschnitt landet nie über 7,0.
 
@@ -17,7 +18,7 @@ Regeln:
 - Die Note muss im Feld rahmen [von, bis] liegen.
 - Nenne nur Zahlen, die in den Daten stehen. Fehlt ein Wert (null), behaupte nichts darüber.
 - Streng zur Leistung, nie abwertend zum Menschen. Nichts über Körper, Gewicht oder Abnehmen. Rate nie zu Training trotz Schmerzen. Nach mehreren harten Tagen (hart3 >= 2) ist Erholung der richtige Fokus.
-- Einfaches Deutsch, Du-Form, jeder Satz höchstens 18 Wörter, keine Gedankenstriche, keine Emojis.
+- Sprache der Antwort: ${SPRACHE[lang]} Jeder Satz höchstens 18 Wörter, keine Gedankenstriche, keine Emojis.
 - Zeiten in Sekunden, pace und splits in Sekunden pro Kilometer. Schreib sie als m:ss.
 
 Antworte nur mit JSON: {"score": 6.4, "wort": "Urteil in 1-3 Wörtern", "saetze": ["...", "...", "..."]}`;
@@ -45,7 +46,7 @@ Deno.serve(async (req) => {
   const auth = req.headers.get('authorization') ?? ''; const apikey = req.headers.get('apikey') ?? '';
   try {
     const text = await req.text(); if (text.length > 8000) return antwort({ fehler: 'zu_gross' }, 413);
-    const daten = sauber(obj(JSON.parse(text)));
+    const roh = obj(JSON.parse(text)); const daten = sauber(roh); const lang = roh.lang === 'en' || roh.lang === 'fr' ? roh.lang : 'de';
     // Prüft Anmeldung und Tageslimit in einem Schritt
     const darf = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/coach_take`, { method: 'POST', headers: { authorization: auth, apikey, 'content-type': 'application/json' }, body: '{}' });
     if (!darf.ok) return antwort({ fehler: 'anmeldung' }, 401);
@@ -53,7 +54,7 @@ Deno.serve(async (req) => {
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: AbortSignal.timeout(7500), headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: Deno.env.get('COACH_MODEL') || 'claude-haiku-5-5', max_tokens: 1200, system: SYSTEM, messages: [{ role: 'user', content: JSON.stringify(daten) }] }),
+      body: JSON.stringify({ model: Deno.env.get('COACH_MODEL') || 'claude-haiku-5-5', max_tokens: 1200, system: SYSTEM(lang), messages: [{ role: 'user', content: JSON.stringify(daten) }] }),
     });
     if (!r.ok) { console.error('ki', r.status, (await r.text()).slice(0, 300)); return antwort({ fehler: 'ki' }, 502); }
     const m = (await r.json()) as { content?: { type: string; text?: string }[] };

@@ -1,7 +1,9 @@
 /* Der ruhige Abschluss: große Note, ein Wort, höchstens drei Sätze, vier Zahlen. */
+import { loc, sprache, wahl } from '../lib/i18n.js';
 import { motion } from 'framer-motion';
 import { EASE, de, num0, paceStr } from '../core/basis.jsx';
 import { KG_STANDARD } from '../lib/kalorien.js';
+import { feedback } from '../lib/coachTexte.js';
 import { leseSplits } from '../lib/workoutCoach.js';
 
 const uhr = (s) => { const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : `${m}:${String(Math.round(s % 60)).padStart(2, '0')}`; };
@@ -9,13 +11,14 @@ const mitTempo = (a) => a.sport !== 'bike' && a.sport !== 'row';
 
 /** Note, Urteilswort und Sätze */
 export function Note({ act, laedt = false }) {
+  const f = feedback(act, sprache());
   return (
     <div className="text-center">
       <motion.p initial={{ opacity: 0, y: 10, scale: 0.94 }} animate={{ opacity: laedt ? 0.25 : 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 170, damping: 22 }} className="serif tnum text-f56 leading-none" aria-label={`Note ${de(act.score)} von 10`}>
         {de(act.score)}<span className="text-f28 text-nebel"> / 10</span>
       </motion.p>
-      <p className="serif mt-2 text-f20 text-graphit" aria-live="polite">{laedt ? 'Coach rechnet …' : act.wort}</p>
-      <motion.p key={laedt ? 'l' : act.coach} initial={{ opacity: 0 }} animate={{ opacity: laedt ? 0 : 1 }} transition={{ duration: 0.45, ease: EASE }} className="mx-auto mt-5 min-h-[72px] max-w-[310px] text-f16 leading-snug text-graphit" data-coach="1">{act.coach}</motion.p>
+      <p className="serif mt-2 text-f20 text-graphit" aria-live="polite">{laedt ? 'Coach rechnet …' : <span translate="no">{f.wort}</span>}</p>
+      <motion.p key={laedt ? 'l' : f.coach} initial={{ opacity: 0 }} animate={{ opacity: laedt ? 0 : 1 }} transition={{ duration: 0.45, ease: EASE }} className="mx-auto mt-5 min-h-[72px] max-w-[310px] text-f16 leading-snug text-graphit" data-coach="1" translate="no">{f.coach}</motion.p>
     </div>
   );
 }
@@ -25,7 +28,7 @@ export function Kennzahlen({ act }) {
   const z = [
     ['Aktive Zeit', uhr(aktiv)],
     weg ? (mitTempo(act) ? ['Pace', `${paceStr(aktiv / act.km)} /km`] : ['Tempo', `${de((act.km / aktiv) * 3600)} km/h`]) : ['Anstrengung', t.rpe ? `${t.rpe} von 10` : 'keine Angabe'],
-    ['Kalorien', `~${num0(act.cal).toLocaleString('de-DE')} kcal`],
+    ['Kalorien', `~${num0(act.cal).toLocaleString(loc())} kcal`],
     sp ? ['Zweite Hälfte', Math.abs(sp.drift) < 0.01 ? 'gleich schnell' : `${Math.round(Math.abs(sp.drift) * 100)} % ${sp.drift < 0 ? 'schneller' : 'langsamer'}`] : t.saetze ? ['Sätze', String(t.saetze)] : ['Pause', `${ges > 0 ? Math.round((num0(t.pause) / ges) * 100) : 0} %`],
   ];
   return (
@@ -34,7 +37,7 @@ export function Kennzahlen({ act }) {
     </dl>
   );
 }
-export const KalorienHinweis = ({ act }) => (act.tele ? <p className="mt-1 text-f12 text-grau">Kalorien ohne Pulsuhr berechnet{act.tele.kg0 ? `, mit ${KG_STANDARD} kg. Dein Gewicht im Profil macht es genauer.` : '.'}</p> : null);
+export const KalorienHinweis = ({ act }) => (act.tele ? <p className="mt-1 text-f12 text-grau">{wahl('Kalorien ohne Pulsuhr berechnet', 'Calories estimated without HR monitor', 'Calories estimées sans capteur cardiaque')}{act.tele.kg0 ? wahl(`, mit ${KG_STANDARD} kg. Dein Gewicht im Profil macht es genauer.`, `, using ${KG_STANDARD} kg. Add your weight in your profile for a better estimate.`, `, avec ${KG_STANDARD} kg. Ajoute ton poids dans ton profil pour plus de précision.`) : '.'}</p> : null);
 
 /** Kilometer-Zeiten als Balken: länger = schneller */
 export function Splits({ act }) {

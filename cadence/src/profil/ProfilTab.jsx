@@ -4,6 +4,7 @@ import { ChevronRight, ClipboardPen, MapPin, QrCode, Settings, Share, ShieldChec
 import { buergText, ruf } from '../runden/runden.ts';
 import { MON } from '../core/basis.jsx';
 import { Avatar, IconBtn, Press, Segmented, Sheet, useApp } from '../ui/kit.jsx';
+import { SprachWahl } from '../ui/SprachWahl.jsx';
 import { DATE_FRAGE } from '../date/dates.ts';
 import { MenschSheet } from '../date/Mensch.jsx';
 import { SatzFuss, StundenZeile } from '../stunde/Satz.jsx';
@@ -82,6 +83,7 @@ export function ProfilSheet({ ansicht, onClose }) {
   return (
     <Sheet open={!!ansicht} onClose={onClose} title="Dein Profil">
       <div className="flex flex-col items-center px-5 pt-1 text-center">
+        <SprachWahl className="mb-4" />
         <Avatar src={profile.photos[0]} name={profile.name} size={96} ring />
         <h1 className="serif mt-3 text-f40 leading-[1.1]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
         {profile.username && (

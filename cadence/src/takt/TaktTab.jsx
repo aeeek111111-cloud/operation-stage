@@ -1,7 +1,8 @@
 /* Ansicht 1 · Heute: das Metronom, eine Zahl, zwei Knöpfe. */
+import { loc, wahl } from '../lib/i18n.js';
 import { useContext, useMemo, useState } from 'react';
 import { CalendarDays, Play, QrCode } from 'lucide-react';
-import { MON, WDL, firstName, sportOf, useNow } from '../core/basis.jsx';
+import { firstName, sportOf, useNow } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
 import { SoundEngine, Haptics, fx } from '../core/fx.js';
 import { Kopf } from '../ui/Kopf.jsx';
@@ -19,7 +20,7 @@ import { einheitenAus, wortVon } from './einheiten.ts';
 import { nadelVon, taktAus, taktSatz, wocheText, wortNadel } from './taktMath.ts';
 
 /** „Dienstag, 22. Dez.“ */
-const heuteText = (d = new Date()) => { const m = MON[d.getMonth()]; return `${WDL[d.getDay()]}, ${d.getDate()}. ${m.length > 4 ? `${m.slice(0, 3)}.` : m}`; };
+const heuteText = (d = new Date()) => { const x = d.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'short' }); return x.charAt(0).toUpperCase() + x.slice(1); };
 
 export function WortWahl({ value, onChange }) {
   return (
@@ -73,7 +74,7 @@ export function TaktTab({ termin = null, children = null }) {
       </div>
       <div className="mt-5 flex gap-2 px-5">
         <Press onClick={openLive} className="ink flex h-[58px] flex-1 items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={17} className="fill-current" /> {stunden.offen ? 'Zum Workout' : 'Workout starten'}</Press>
-        <Press onClick={openTapIn} className="soft flex h-[58px] items-center justify-center gap-2 rounded-full px-5 text-f16 font-semibold"><QrCode size={18} /> Tap-In</Press>
+        <Press onClick={openTapIn} aria-label="Tap-In" className="soft flex h-[58px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-f16 font-semibold"><QrCode size={18} /> <span className={wahl('', '', 'max-[389px]:hidden')}>Tap-In</span></Press>
       </div>
       <button type="button" onClick={() => setSheet('stunde')} className="tap mt-1 flex min-h-[44px] w-full items-center justify-center text-f14 font-medium text-grau">{v ? <span className="tnum font-semibold text-obsidian">{wannText(v.start)}{v.text ? ` ${v.text}` : ''}</span> : 'Nächstes Workout planen'}</button>
       {naechste.length > 0 && <div className="mt-3 flex flex-col gap-3 px-4">{naechste.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}

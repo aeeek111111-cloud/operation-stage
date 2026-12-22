@@ -16,7 +16,7 @@ export function Bild({ src, name, className = '' }) {
 }
 export function MenschKarte({ m, onClick }) {
   return (
-    <button type="button" onClick={onClick} className="tap card rim block w-full overflow-hidden rounded-[28px] text-left" aria-label={`${m.name}, ${m.age}, ${nahText(m)}. ${ruf(m.minutes, m.kept, m.von)}`}>
+    <button type="button" onClick={onClick} className="tap card rim block w-full overflow-hidden rounded-[28px] text-left" aria-label={`${m.name}, ${m.age}, ${nahText(m)} · ${ruf(m.minutes, m.kept, m.von)}`}>
       <span className="relative block"><Bild src={m.photos[0]} name={m.name} className="aspect-[4/5] w-full" /><span className="absolute inset-x-0 bottom-0 h-[46%]" style={{ background: 'linear-gradient(180deg, rgba(17,17,19,0), rgba(17,17,19,.72))' }} />
         <span className="absolute inset-x-5 bottom-4 text-white"><span className="serif block text-f40 leading-tight">{m.name}, {m.age}</span><span className="block text-f14 text-white/80">{nahText(m)}</span></span></span>
       <span className="block px-5 py-4"><span className="tnum block text-f16 font-medium">{ruf(m.minutes, m.kept, m.von)}</span>{m.buergen > 0 && <span className="mt-1 flex items-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(m.buergen)}</span>}</span>
@@ -57,7 +57,7 @@ export function MenschSheet({ m, onClose, nurSehen = false }) {
             <div className="mt-6 border-y hair py-4 text-center"><p className="serif text-f28 leading-tight">{ruf(m.minutes, m.kept, m.von)}</p>{m.buergen > 0 && <p className="mt-1 flex items-center justify-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(m.buergen)}</p>}</div>
             <p className="mt-4 text-f16 font-medium">{rhythmus(ich, m)}</p>
             <div className="mt-3 flex flex-wrap gap-2">{m.sports.map((x) => { const S = sportOf(x); return <span key={x} className="flex h-[34px] items-center gap-1.5 rounded-full bg-dunst px-3 text-f14"><S.icon size={14} /> {S.short}</span>; })}</div>
-            {m.prompts.map((x) => <div key={x.q} className="mt-6"><p className="text-f14 text-grau">{x.q}</p><p className="serif mt-1 text-f28 leading-[1.12] [overflow-wrap:anywhere]">{x.a}</p></div>)}
+            {m.prompts.map((x) => <div key={x.q} className="mt-6"><p className="text-f14 text-grau">{x.q}</p><p className="serif mt-1 text-f28 leading-[1.12] [overflow-wrap:anywhere]" translate="no">{x.a}</p></div>)}
             {m.photos.slice(1, 3).map((x) => <Bild key={x} src={x} name={m.name} className="mt-6 aspect-[4/5] w-full rounded-[26px]" />)}
             {m.city && <p className="mt-6 flex items-center justify-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {nahText(m)}</p>}
           </>

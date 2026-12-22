@@ -1,4 +1,5 @@
 /* Kleine Teile der Runden: Plätze, Personenzeile, Link teilen, Kalender */
+import { t } from '../lib/i18n.js';
 import { ShieldCheck } from 'lucide-react';
 import { BRAND } from '../../brand.js';
 import { APP_NAME, buildICS, copyText, downloadFile } from '../core/basis.jsx';
@@ -24,8 +25,8 @@ export function Mitglied({ p, children = null }) {
   );
 }
 export async function bringeMit(r, notify) {
-  const url = rundeLink.url(r.code); const text = `${wannRunde(r.start)}: ${r.title}. Kommst du mit? Geht ohne App.`;
+  const url = rundeLink.url(r.code); const text = t(`${wannRunde(r)}: ${r.title}. Kommst du mit? Geht ohne App.`);
   if (navigator.share) { try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   notify((await copyText(`${text} ${url}`)) ? 'Link kopiert. Er gilt für eine Person.' : 'Link konnte nicht kopiert werden');
 }
-export const inKalender = (r) => downloadFile(`${BRAND.SLUG}-runde.ics`, buildICS({ id: `runde-${r.start}-${r.title.length}`, title: `${r.title} · ${APP_NAME}`, start: r.start, dur: r.dur, place: r.ort || r.stadt, desc: 'Bitte 24 Stunden vorher in der App bestätigen.', tagVorher: true }), 'text/calendar;charset=utf-8');
+export const inKalender = (r) => downloadFile(`${BRAND.SLUG}-runde.ics`, buildICS({ id: `runde-${r.start}-${r.title.length}`, title: `${r.title} · ${APP_NAME}`, start: r.start, dur: r.dur, place: r.ort || r.stadt, desc: t('Bitte 24 Stunden vorher in der App bestätigen.'), tagVorher: true }), 'text/calendar;charset=utf-8');

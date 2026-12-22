@@ -1,4 +1,5 @@
 /* Eigenes Profil bearbeiten, Schalter, Konto, Rechtliches */
+import { loc, sprache, t } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { kiAn, setzeKi } from '../lib/kiCoach.js';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -245,7 +246,7 @@ const profileLink = (username) => `${appUrl()}?add=${encodeURIComponent(username
 export async function shareProfile(profile, notify) {
   if (!profile.username) { notify('Lege zuerst deinen @Benutzernamen fest', AtSign); return; }
   const url = profileLink(profile.username);
-  const text = `Trainier mit mir auf ${APP_NAME}: @${profile.username}`;
+  const text = t(`Trainier mit mir auf ${APP_NAME}: @${profile.username}`);
   if (navigator.share) {
     try { await navigator.share({ title: APP_NAME, text, url }); Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'share' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
@@ -285,10 +286,11 @@ export function LegalSheet({ doc, onClose }) {
     <Sheet open={!!doc} onClose={onClose} title={d ? d.title : ''} subtitle={d ? d.subtitle : undefined}>
       {d && (
         <div className="px-5 pb-2">
-          {d.sections.map(([h, t], i) => (
+          {sprache() !== 'de' && <p className="mb-4 rounded-[14px] bg-dunst px-3.5 py-2.5 text-f12 text-grau">Übersetzung. Maßgeblich ist die deutsche Fassung.</p>}
+          {d.sections.map(([h, text], i) => (
             <section key={h} className={i ? 'mt-5' : 'mt-1'}>
               <h3 className="text-f16 font-semibold tracking-[-0.01em]"><span className="tnum text-grau">{i + 1}.</span> {h}</h3>
-              <p className="mt-1.5 text-f14 leading-relaxed text-graphit">{t}</p>
+              <p className="mt-1.5 text-f14 leading-relaxed text-graphit">{text}</p>
             </section>
           ))}
         </div>
@@ -298,7 +300,7 @@ export function LegalSheet({ doc, onClose }) {
 }
 function KiCoachRow() {
   const [an, setAn] = useState(kiAn);
-  return <SettingRow icon={Sparkles} title="KI-Coach" sub="Sendet Messwerte ohne Namen und Ort an Anthropic" right={<Switch on={an} label="KI-Coach" onChange={(v) => { setzeKi(v); setAn(v); }} />} />;
+  return <SettingRow icon={Sparkles} title="KI für Coach und Import" sub="Schickt Messwerte und eingefügte Posts an Anthropic, ohne deinen Namen" right={<Switch on={an} label="KI für Coach und Import" onChange={(v) => { setzeKi(v); setAn(v); }} />} />;
 }
 /** Körperdaten (privat, nur Berechnungen) – live mit Grundumsatz, Tagesbedarf & Max-Puls */
 function BodyDataForm({ p, set }) {
@@ -318,7 +320,7 @@ function BodyDataForm({ p, set }) {
         <div className="flex flex-wrap gap-1.5">{BODY_FOCI.map(([v, l]) => <Chip key={v} small active={(b.goal_focus || 'hybrid') === v} onClick={() => put({ goal_focus: v })}>{l}</Chip>)}</div>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
-        {[['Grundumsatz', ph.bmr ? ph.bmr.toLocaleString('de-DE') : '–', 'kcal'], ['Tagesbedarf', ph.tdee ? ph.tdee.toLocaleString('de-DE') : '–', 'kcal'], ['Max-Puls', String(ph.hrMax), 'bpm']].map(([k, v, u]) => (
+        {[['Grundumsatz', ph.bmr ? ph.bmr.toLocaleString(loc()) : '–', 'kcal'], ['Tagesbedarf', ph.tdee ? ph.tdee.toLocaleString(loc()) : '–', 'kcal'], ['Max-Puls', String(ph.hrMax), 'bpm']].map(([k, v, u]) => (
           <div key={k} className="rounded-[16px] bg-[rgba(17,17,19,.05)] px-2 py-2.5"><span className="tnum block text-f16 font-semibold">{v}<span className="ml-0.5 text-f12 font-medium text-grau">{u}</span></span><span className="text-f12 text-grau">{k}</span></div>
         ))}
       </div>
@@ -416,7 +418,7 @@ export function Geschlecht({ className = '' }) {
 }
 
 export function MyProfileView({ onPreview, onAccounts }) {
-  const { uid, profile, setProfile, notify, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
+  const { uid, profile, setProfile, notify, openTutorial, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
   const date = async (an) => { setDateBusy(true); await schalteDate(an); setDateBusy(false); };
   const [editing, setEditing] = useState(null);
   const [legal, setLegal] = useState(null);
@@ -463,6 +465,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
         <SettingRow icon={Volume2} title="Subtile App-Sounds" sub="Vier leise Signature-Sounds" right={<Switch on={profile.sounds !== false} label="Subtile App-Sounds" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
         {ds.cloud && <KiCoachRow />}
         {Analytics.enabled ? <AnalyticsConsentRow /> : null}
+        <SettingRow icon={Sparkles} title="Kurze Einführung" sub="Vier Karten, eine halbe Minute" onClick={openTutorial} />
         <SettingRow icon={ArrowLeftRight} title="Account wechseln" onClick={onAccounts} />
         <SettingRow icon={LogOut} title="Abmelden" danger onClick={() => setEditing('logout')} right={null} />
       </Group>

@@ -2,9 +2,10 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { Check, ChevronRight, Footprints, Dumbbell, Bike, Mountain, Coffee, Leaf } from 'lucide-react';
+import { Check, ChevronRight, Footprints, Dumbbell, Bike, Mountain, Coffee, Leaf, MapPin } from 'lucide-react';
 import { esc, EASE, spring, SPORTS, shortWhen, hashStr, mulberry32, fmtDist, sportOf } from '../core/basis.jsx';
 import { SANDBOXED } from '../core/geo.js';
+import { t } from '../lib/i18n.js';
 import { byId, CLUB_CATS } from '../core/backend.js';
 import { C, useApp, Press, Photo } from '../ui/kit.jsx';
 import { PeopleStack } from './Einheiten.jsx';
@@ -37,7 +38,7 @@ function loadLeaflet() {
   return leafletPromise;
 }
 export const MAP_FILTERS = [
-  { id: 'all', label: 'Alle' }, { id: 'run', label: 'Laufen', icon: Footprints }, { id: 'hyrox', label: 'HYROX / Kraft', icon: Dumbbell },
+  { id: 'all', label: 'Alle' }, { id: 'ev', label: 'Events' }, { id: 'run', label: 'Laufen', icon: Footprints }, { id: 'hyrox', label: 'HYROX / Kraft', icon: Dumbbell },
   { id: 'bike', label: 'Rad', icon: Bike }, { id: 'trail', label: 'Trail', icon: Mountain },
 ];
 export const matchFilter = (ev, f) => f === 'all' || (f === 'hyrox' ? ev.sport === 'hybrid' || ev.sport === 'strength' : ev.sport === f);
@@ -111,6 +112,14 @@ function stylizedLayer(L) {
 
 /** Pin als React-Portal im Leaflet-Marker: Sport-Icon + Teilnehmerzahl; ausgewählt hebt er sich an */
 function MarkerPin({ item, selected }) {
+  if (item.kind === 'sport') { // echtes Event: dunkles Rauchglas
+    const S = sportOf(item.sport);
+    return (
+      <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2">
+        <span className="ink flex h-[34px] items-center gap-1.5 rounded-full px-2.5 text-f12 font-semibold">{item.spot ? <MapPin size={15} /> : <S.icon size={15} />}{item.kurz && <span className="tnum whitespace-nowrap" translate="no">{item.kurz}</span>}{item.dabei && <Check size={13} className="bold" />}</span>
+      </div>
+    );
+  }
   if (item.kind === 'club') {
     const S = sportOf(item.sport);
     return (
@@ -148,7 +157,7 @@ function MarkerPin({ item, selected }) {
   );
 }
 
-const pinLabel = (it) => (it.kind === 'club' ? `${it.title}, ${CLUB_CATS[it.cat] || 'Club'} – Details öffnen` : `${it.title}, ${shortWhen(it.start)}, ${it.going} dabei${it.joined ? ', du bist dabei' : ''}`);
+const pinLabel = (it) => (it.kind === 'sport' ? `${it.title}, ${it.wann}` : it.kind === 'club' ? `${it.title}, ${t(`${CLUB_CATS[it.cat] || 'Club'} – Details öffnen`)}` : `${it.title}, ${t(`${shortWhen(it.start)}, ${it.going} dabei${it.joined ? ', du bist dabei' : ''}`)}`);
 export function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd, apiRef, onStatus }) {
   const box = useRef(null);
   const mapRef = useRef(null); const LRef = useRef(null);
@@ -172,18 +181,18 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
       const R = 44;
       for (const a of pts) {
         if (hidden.has(a.it.id)) continue;
-        const group = pts.filter((b) => !hidden.has(b.it.id) && Math.abs(b.p.x - a.p.x) < R && Math.abs(b.p.y - a.p.y) < R);
+        const group = pts.filter((b) => !hidden.has(b.it.id) && Math.abs(b.p.x - a.p.x) < (a.it.kind === 'sport' && b.it.kind === 'sport' ? 78 : R) && Math.abs(b.p.y - a.p.y) < R); // Event-Pins tragen ein Datum und sind breiter
         if (group.length < 2) continue;
         group.forEach((g) => hidden.add(g.it.id));
-        const n = group.length; const s = n < 10 ? 40 : n < 25 ? 46 : 52;
-        const lat = group.reduce((t, g) => t + g.it.lat, 0) / n, lng = group.reduce((t, g) => t + g.it.lng, 0) / n;
-        const m = L.marker([lat, lng], { icon: L.divIcon({ className: 'cad-marker', html: `<div class="cad-cluster" style="--s:${esc(s)}px">${esc(n)}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }), keyboard: true, zIndexOffset: 300 });
+        const n = group.length; const s = n < 10 ? 40 : n < 25 ? 46 : 52; const nurEvents = group.every((g) => g.it.kind === 'sport');
+        const lat = group.reduce((x, g) => x + g.it.lat, 0) / n, lng = group.reduce((x, g) => x + g.it.lng, 0) / n;
+        const m = L.marker([lat, lng], { icon: L.divIcon({ className: 'cad-marker', html: `<div class="cad-cluster${nurEvents ? ' ink' : ''}" style="--s:${esc(s)}px">${esc(n)}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }), keyboard: true, zIndexOffset: 300 });
         m.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
           map.flyToBounds(L.latLngBounds(group.map((g) => [g.it.lat, g.it.lng])), { maxZoom: Math.min(17, Math.max(15, z + 2)), duration: 0.7, paddingTopLeft: [30, 150], paddingBottomRight: [30, 210] });
         });
         m.addTo(map);
-        const el = m.getElement(); if (el) el.setAttribute('aria-label', `${n} Sessions – zum Vergrößern tippen`);
+        const el = m.getElement(); if (el) el.setAttribute('aria-label', t(nurEvents ? `${n} Events – zum Vergrößern tippen` : `${n} Sessions – zum Vergrößern tippen`));
         clusters.current.push(m);
       }
     }
@@ -197,7 +206,7 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
     loadLeaflet().then((L) => {
       if (dead || !box.current) return;
       LRef.current = L;
-      const map = L.map(box.current, { preferCanvas: true, zoomControl: false, attributionControl: false, minZoom: 4, maxZoom: 19, zoomSnap: 0.5, worldCopyJump: true, fadeAnimation: false, zoomAnimation: true });
+      const map = L.map(box.current, { preferCanvas: true, zoomControl: false, attributionControl: false, minZoom: 2, maxZoom: 19, zoomSnap: 0.5, worldCopyJump: true, fadeAnimation: false, zoomAnimation: true });
       mapRef.current = map;
       map.setView([home.lat, home.lng], 13);
       const attr = L.control.attribution({ prefix: false, position: 'topright' }).addTo(map);
@@ -217,7 +226,7 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
         // OSM-Standardkacheln (kein API-Key). Retina: Kacheln eine Stufe feiner, maxNativeZoom hält Zoom 19 gefüllt.
         const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19, maxNativeZoom: 19, detectRetina: true, keepBuffer: 4, updateWhenIdle: false, updateWhenZooming: false,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
         });
         if (L.Browser.retina) { tl.options.maxZoom = 19; tl.options.maxNativeZoom = 18; }
         let loaded = 0, failed = 0;
@@ -238,6 +247,7 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
         flyTo: (p, z = 14) => map.flyTo([p.lat, p.lng], Math.max(z, map.getMinZoom()), { duration: 0.9 }),
         center: () => { const c = map.getCenter(); return { lat: c.lat, lng: ((c.lng + 540) % 360) - 180 }; },
         invalidate: () => map.invalidateSize(true),
+        zeige: (l) => { if (l.length) map.flyToBounds(L.latLngBounds(l.map((p) => [p.lat, p.lng])), { maxZoom: 12, duration: 0.8, paddingTopLeft: [40, 150], paddingBottomRight: [40, 190] }); },
         reveal: (p) => {
           const pt = map.latLngToContainerPoint([p.lat, p.lng]); const size = map.getSize();
           const dy = pt.y > size.y - 330 || pt.y < 150 ? pt.y - size.y * 0.42 : 0;
@@ -315,7 +325,7 @@ export function PreviewCard({ ev, onClose, onOpen }) {
         <span className="relative h-[58px] w-[58px] shrink-0 overflow-hidden rounded-[16px] bg-linie"><Photo id={ev.img} className="absolute inset-0" /></span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-f12 font-semibold text-grau"><S.icon size={12} /> {S.label}{ev.mine && ' · Deine Session'}</span>
-          <span className="block truncate text-f16 font-semibold tracking-[-0.015em]">{ev.title}</span>
+          <span className="block truncate text-f16 font-semibold tracking-[-0.015em]" translate="no">{ev.title}</span>
           <span className="block truncate text-f12 text-grau">{shortWhen(ev.start)} · {fmtDist(ev.away)} entfernt</span>
         </span>
         <ChevronRight size={18} className="shrink-0 text-nebel" />

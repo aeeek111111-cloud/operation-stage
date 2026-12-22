@@ -6,12 +6,13 @@ import { EASE, haversine, norm, spring } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { Geo, SANDBOXED } from '../core/geo.js';
 import { Chip, IconBtn, Press, useApp } from '../ui/kit.jsx';
+import { ordne, tagMonatKurz, wann } from '../lib/globalEvents.js';
 import { EinheitAnlegen, useNahe } from './Nahe.jsx';
 import { LeafletMap, MAP_FILTERS, PreviewCard, matchFilter } from './Karte.jsx';
 
-export function KarteSeite({ onClose }) {
+export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
   const { openEvent, notify, origin, setOrigin, home, hub } = useApp(); const { alle, hier } = useNahe();
-  const [filter, setFilter] = useState('all'); const [sel, setSel] = useState(null); const [status, setStatus] = useState('loading'); const [draft, setDraft] = useState(false); const [createAt, setCreateAt] = useState(null);
+  const [filter, setFilter] = useState(ziel.bereich ? 'ev' : 'all'); const [sel, setSel] = useState(null); const [status, setStatus] = useState('loading'); const [draft, setDraft] = useState(false); const [createAt, setCreateAt] = useState(null);
   const [q, setQ] = useState(''); const [suche, setSuche] = useState(false); const [results, setResults] = useState(null); const [searching, setSearching] = useState(false); const api = useRef(null); const fl = useRef(filter); fl.current = filter;
   // Standort einmalig anfragen; sonst Wohnort (nach spätestens 4 s)
   const locate = useCallback(async (fly) => {
@@ -19,14 +20,21 @@ export function KarteSeite({ onClose }) {
       setOrigin((o) => ({ ...o, approx: !o.pos || o.approx, asked: true })); if (fly && api.current) { api.current.flyTo(home, 13); notify(`Kein Standortzugriff – zeige ${home.city || 'Wohnort'}`, MapPin); }
     }
   }, [home, notify, setOrigin]);
-  useEffect(() => { if (!origin.asked) locate(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!origin.asked && !ziel.bereich && !ziel.event) locate(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const clubs = useMemo(() => hub.all.filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng) && haversine(hier, c) <= 60).slice(0, 80).map((c) => ({ id: `club:${c.id}`, kind: 'club', sport: c.sport, title: c.name, cat: c.cat, lat: c.lat, lng: c.lng })), [hub.all, hier]);
-  const shown = useMemo(() => alle.filter((e) => matchFilter(e, filter)), [alle, filter]); const items = useMemo(() => [...shown, ...clubs.filter((c) => matchFilter(c, filter))], [shown, clubs, filter]);
+  const events = useMemo(() => sport.alle.map((e) => ({ id: `ev:${e.id}`, kind: 'sport', sport: e.sport, title: e.title, lat: e.lat, lng: e.lng, spot: e.spot, dabei: e.dabei, kurz: e.spot ? '' : `${tagMonatKurz(e).tag} ${tagMonatKurz(e).monat}`, wann: wann(e) })), [sport.alle]);
+  // Von der Liste aus geöffnet: genau diesen Ausschnitt zeigen
+  useEffect(() => {
+    if (!api.current || status === 'loading') return; if (ziel.event) { api.current.flyTo(ziel.event, 13); return; } if (!ziel.bereich) return;
+    const l = ordne(sport.alle, { bereich: ziel.bereich, hier: sport.hier, land: sport.land }); api.current.zeige([...l.termine, ...l.orte]);
+  }, [status === 'loading']); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => alle.filter((e) => matchFilter(e, filter)), [alle, filter]); const items = useMemo(() => [...shown, ...clubs.filter((c) => matchFilter(c, filter)), ...events.filter((e) => filter === 'ev' || matchFilter(e, filter))], [shown, clubs, events, filter]);
   const ev = sel ? shown.find((e) => e.id === sel) : null;
   const select = useCallback((id) => {
     if (id && String(id).startsWith('club:')) { Haptics.tap(); hub.open(String(id).slice(5)); return; }
+    if (id && String(id).startsWith('ev:')) { Haptics.tap(); onEvent(String(id).slice(3)); return; }
     setSel(id); if (!id) return; Haptics.tap(); const e = alle.find((x) => x.id === id); if (e && api.current) api.current.reveal(e);
-  }, [alle, hub]);
+  }, [alle, hub, onEvent]);
   const goTo = (r) => { setSuche(false); setResults(null); setQ(r.name); requestAnimationFrame(() => api.current && api.current.flyTo(r, 13.5)); };
   const runSearch = async (e) => {
     if (e) e.preventDefault(); const term = q.trim(); if (term.length < 2) return;

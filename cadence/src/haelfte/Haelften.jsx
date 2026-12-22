@@ -1,4 +1,5 @@
 /* Zu zweit: eigene Tickets und offene Hälften von Freund:innen, direkt unter dem Startknopf */
+import { t } from '../lib/i18n.js';
 import { useState } from 'react';
 import { CalendarPlus, Copy, MessageCircle, Share } from 'lucide-react';
 import { APP_NAME, copyText, firstName } from '../core/basis.jsx';
@@ -12,7 +13,7 @@ import { datumText, haelfteLink, sportText, zeitText } from './haelfte.ts';
 const seiten = (h) => (h.meine ? { links: { oben: sportText(h), name: 'Du' }, rechts: { oben: h.status === 'taken' ? 'dabei' : 'offen', name: h.status === 'taken' ? h.mit || 'Dabei' : '…' } } : { links: { oben: sportText(h), name: h.von }, rechts: { oben: h.dabei ? 'dabei' : 'offen', name: h.dabei ? 'Du' : 'Du?' } });
 
 export async function teileHaelfte(h, notify) {
-  const url = haelfteLink(h.code); const text = `${zeitText(h.start)}, ${sportText(h)}. Trainierst du mit?`;
+  const url = haelfteLink(h.code); const text = t(`${zeitText(h.start)}, ${sportText(h)}. Trainierst du mit?`);
   if (navigator.share) { try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   notify((await copyText(`${text} ${url}`)) ? 'Link kopiert' : 'Link konnte nicht kopiert werden', Copy);
 }

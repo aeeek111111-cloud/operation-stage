@@ -1,4 +1,5 @@
 /* Die offene Hälfte: ein Ticket für zwei. Der Link funktioniert ohne App und ohne Konto. */
+import { loc, wahl } from '../lib/i18n.js';
 import { SPORTS, WDL, pad2, appUrl } from '../core/basis.jsx';
 
 type Kreis = 'link' | 'circle' | 'women' | 'city';
@@ -18,8 +19,8 @@ export const CODE = /^[a-z0-9]{12}$/;
 export const haelfteLink = (code: string) => `${appUrl()}?haelfte=${code}`;
 export const sportText = (h: { title: string; sport: string }) => h.title || (SPORTS as Record<string, { label: string }>)[h.sport]?.label || 'Training';
 /** „Dienstag, 19 Uhr“ oder „Dienstag, 19:30 Uhr“ */
-export const zeitText = (ms: number) => { const d = new Date(ms); return `${WDL[d.getDay()]}, ${d.getHours()}${d.getMinutes() ? `:${pad2(d.getMinutes())}` : ''} Uhr`; };
-export const datumText = (ms: number) => new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+export const zeitText = (ms: number) => { const d = new Date(ms); const h = `${d.getHours()}${d.getMinutes() ? `:${pad2(d.getMinutes())}` : ''}`; return `${WDL[d.getDay()]}, ${wahl(`${h} Uhr`, `${d.getHours()}:${pad2(d.getMinutes())}`, `${d.getHours()}h${d.getMinutes() ? pad2(d.getMinutes()) : ''}`)}`; };
+export const datumText = (ms: number) => new Date(ms).toLocaleDateString(loc(), { day: 'numeric', month: 'long' });
 export const KREISE: { id: Kreis; label: string; text: string }[] = [
   { id: 'link', label: 'Wer den Link hat', text: 'Auch ohne App und ohne Konto.' },
   { id: 'circle', label: 'Nur Freunde', text: 'Erscheint bei deinen bestätigten Freund:innen.' },

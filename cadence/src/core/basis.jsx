@@ -1,9 +1,10 @@
 /* Grundlagen: Konfiguration, Datum, Zahlen, Orte und Sportarten. Keine Oberfläche, keine Daten. */
 import { useState, useEffect } from 'react';
 import { BRAND } from '../../brand.js';
+import { listen, loc, wahl } from '../lib/i18n.js';
 import {
   Footprints, Dumbbell, Bike, Mountain, Zap, Waves, PersonStanding, Sailboat, TreePine, MountainSnow, Flower2, Swords, Goal,
-  Dribbble, Volleyball,
+  Dribbble, Volleyball, Medal,
 } from 'lucide-react';
 
 
@@ -96,23 +97,31 @@ export const DEFAULT_CENTER = { lat: 52.52, lng: 13.405, city: 'Berlin' };
 /* ────────────────────────────────────────────────────────────────────────────
    4 · HILFSFUNKTIONEN (Format, Zeit, Geo, Zufall, Matching, Trainingsdaten)
    ──────────────────────────────────────────────────────────────────────────── */
-export const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-export const WDL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-export const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+export const WD = listen(['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']);
+/** „Do, 8. April“, auf Französisch „Jeu. 8 avril“ */
+export const mitTag = (d, rest) => { const w = WD[new Date(d).getDay()]; return wahl(`${w}, ${rest}`, `${w}, ${rest}`, `${w.charAt(0).toUpperCase()}${w.slice(1)} ${rest}`); };
+export const WDL = listen(['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']);
+export const MON = listen(['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']);
+/** „3. März“ · „3 March“ · „3 mars“ */
+export const tagMonat = (d) => { const x = new Date(d); return wahl(`${x.getDate()}. ${MON[x.getMonth()]}`, `${x.getDate()} ${MON[x.getMonth()]}`, `${x.getDate() === 1 ? '1er' : x.getDate()} ${MON[x.getMonth()]}`); };
+/** „3.12.“ · „3/12“ */
+export const tagKurz = (d) => { const x = new Date(d); return wahl(`${x.getDate()}.${x.getMonth() + 1}.`, `${x.getDate()}/${x.getMonth() + 1}`, `${x.getDate()}/${x.getMonth() + 1}`); };
+/** Tag im Monat: „3.“ · „3“ */
+export const tagNr = (d) => { const n = new Date(d).getDate(); return wahl(`${n}.`, `${n}`, `${n}`); };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const de = (n, dec = 1) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-export const int = (n) => Math.round(n).toLocaleString('de-DE');
+export const de = (n, dec = 1) => Number(n).toLocaleString(loc(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
+export const int = (n) => Math.round(n).toLocaleString(loc());
 export const pad2 = (n) => String(n).padStart(2, '0');
 export const paceStr = (s) => { const r = Math.round(s); return `${Math.floor(r / 60)}:${pad2(r % 60)}`; };
 export const hm = (min) => (min >= 60 ? `${Math.floor(min / 60)}:${pad2(Math.round(min % 60))} h` : `${Math.round(min)} min`);
 export const timeStr = (d) => { const x = new Date(d); return `${pad2(x.getHours())}:${pad2(x.getMinutes())}`; };
 export const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 export const dayDiff = (d, ref = Date.now()) => Math.round((startOfDay(d) - startOfDay(ref)) / 86400000);
-export const fullWhen = (d) => { const n = dayDiff(d); const x = new Date(d); return `${n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${WDL[x.getDay()]}, ${x.getDate()}. ${MON[x.getMonth()]}`} · ${timeStr(x)}`; };
+export const fullWhen = (d) => { const n = dayDiff(d); const x = new Date(d); return `${n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${WDL[x.getDay()]}, ${tagMonat(x)}`} · ${timeStr(x)}`; };
 export const shortWhen = (d) => { const n = dayDiff(d); const x = new Date(d); return `${n === 0 ? 'Heute' : n === 1 ? 'Morgen' : WD[x.getDay()]} ${timeStr(x)}`; };
 export const longWhen = (d) => { const x = new Date(d); const n = dayDiff(x); return `${n === 0 ? 'Heute' : n === 1 ? 'Morgen' : WDL[x.getDay()]} · ${timeStr(x)}`; };
-export const longDate = (d = new Date()) => `${WDL[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}`;
-export const chatTime = (ts) => { const n = dayDiff(ts); const x = new Date(ts); return n === 0 ? timeStr(x) : n === -1 ? 'Gestern' : n > -7 ? WDL[x.getDay()] : `${x.getDate()}.${x.getMonth() + 1}.`; };
+export const longDate = (d = new Date()) => `${WDL[d.getDay()]}, ${tagMonat(d)}`;
+export const chatTime = (ts) => { const n = dayDiff(ts); const x = new Date(ts); return n === 0 ? timeStr(x) : n === -1 ? 'Gestern' : n > -7 ? WDL[x.getDay()] : tagKurz(x); };
 export const countdown = (ms) => {
   if (ms <= 60000) return 'jetzt';
   const m = Math.round(ms / 60000); if (m < 60) return `in ${m} Min.`;
@@ -140,7 +149,8 @@ export function haversine(a, b) {
 export const fmtDist = (km) => (km < 1 ? `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m` : `${de(km, km < 10 ? 1 : 0)} km`);
 /* Live-Training, Workout-Analyse & Monats-Rivalität: deterministische Engine direkt im Code (keine API, keine erfundenen Werte). */
 const WALK_SPORT = { label: 'Gehen', short: 'Gehen', icon: PersonStanding };
-export const sportOf = (k) => SPORTS[k] || (k === 'walk' ? WALK_SPORT : SPORTS.hybrid);
+const MEHR_SPORT = { walk: WALK_SPORT, tri: { label: 'Triathlon', short: 'Triathlon', icon: Medal } }; // nicht wählbar im Profil, aber bei Events
+export const sportOf = (k) => SPORTS[k] || MEHR_SPORT[k] || SPORTS.hybrid;
 export const clockStr = (sec) => { const s = Math.max(0, Math.floor(sec)); const h = Math.floor(s / 3600); return h ? `${h}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}` : `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
 
 export function useWidth(ref) {

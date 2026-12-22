@@ -1,4 +1,5 @@
 /* Was man sieht, wenn man auf den Link tippt: mit oder ohne Konto dieselbe Seite. */
+import { t } from '../lib/i18n.js';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CalendarPlus, Loader2, X } from 'lucide-react';
@@ -10,7 +11,7 @@ import { Field, IconBtn, Press, Wordmark } from '../ui/kit.jsx';
 import { Glas } from './Glas.jsx';
 import { datumText, gast, haelfteAus, haelfteFehler, sportText, zeitText } from './haelfte.ts';
 
-export const kalender = (h) => downloadFile(`${BRAND.SLUG}-${new Date(h.start).toISOString().slice(0, 10)}.ics`, buildICS({ id: h.code, title: `${sportText(h)} mit ${h.meine ? h.mit || 'deinem Gast' : h.von}`, start: h.start, dur: 60, place: h.ort || '', desc: 'Drückt beide auf Start, dann zählt es gemeinsam.' }), 'text/calendar;charset=utf-8');
+export const kalender = (h) => downloadFile(`${BRAND.SLUG}-${new Date(h.start).toISOString().slice(0, 10)}.ics`, buildICS({ id: h.code, title: t(`${sportText(h)} mit ${h.meine ? h.mit || 'deinem Gast' : h.von}`), start: h.start, dur: 60, place: h.ort || '', desc: 'Drückt beide auf Start, dann zählt es gemeinsam.' }), 'text/calendar;charset=utf-8');
 
 export function HaelfteSeite({ code, angemeldet = false, onZu, onKonto, onFertig }) {
   const g0 = gast.lies(); const [h, setH] = useState(undefined); const [name, setName] = useState((g0 && g0.name) || ''); const [err, setErr] = useState(''); const [shake, setShake] = useState(0); const [busy, setBusy] = useState(false); const [da, setDa] = useState(!!(g0 && g0.code === code));

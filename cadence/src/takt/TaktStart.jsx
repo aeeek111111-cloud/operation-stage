@@ -1,8 +1,9 @@
 /* Die ersten Minuten: Du tippst an, wann du trainiert hast, und das Metronom schlägt sofort in deinem Takt. Noch ohne Konto. */
+import { wahl } from '../lib/i18n.js';
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, ChevronLeft } from 'lucide-react';
-import { EASE, WD } from '../core/basis.jsx';
+import { EASE, WD, tagNr, mitTag } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { IconBtn, Press, Wordmark } from '../ui/kit.jsx';
 import { Metronom } from './Metronom.tsx';
@@ -36,8 +37,8 @@ export function TaktStart({ onDone, onLogin }) {
                 {[6, 5, 4, 3, 2, 1, 0].map((vor) => {
                   const d = new Date(heute); d.setDate(d.getDate() - vor); const an = tage.includes(vor);
                   return (
-                    <Press key={vor} aria-pressed={an} aria-label={`${WD[d.getDay()]}, ${d.getDate()}.`} onClick={() => tippe(vor)} className={`flex h-[64px] flex-col items-center justify-center rounded-[18px] ${an ? 'ink' : 'soft'}`}>
-                      <span className={`text-f12 ${an ? 'text-silber' : 'text-grau'}`}>{vor ? WD[d.getDay()] : 'Heute'}</span><span className="tnum text-f16 font-semibold">{d.getDate()}</span>
+                    <Press key={vor} aria-pressed={an} aria-label={mitTag(d, tagNr(d))} onClick={() => tippe(vor)} className={`flex h-[64px] flex-col items-center justify-center rounded-[18px] ${an ? 'ink' : 'soft'}`}>
+                      <span className={`text-f12 ${an ? 'text-silber' : 'text-grau'}`}>{vor ? WD[d.getDay()] : wahl('Heute', 'Today', 'auj.')}</span><span className="tnum text-f16 font-semibold">{d.getDate()}</span>
                     </Press>
                   );
                 })}

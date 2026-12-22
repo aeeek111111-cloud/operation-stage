@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bewerte, pruefeKI, telemetrie } from '../src/lib/workoutCoach.js';
+import { feedback } from '../src/lib/coachTexte.js';
 import { kalorien, metFuer } from '../src/lib/kalorien.js';
 import { aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, weiter } from '../src/lib/trackingEngine.js';
 
@@ -73,4 +74,9 @@ test('Handpause, Einfrieren und Sicherung', () => {
 test('Handy liegt still oder bewegt sich', () => {
   const lauf = (f: (i: number) => number) => { const s = neueEinheit('strength', T, 0, T); for (let i = 0; i < 6000; i += 1) bewegung(s, { accelerationIncludingGravity: { x: 0, y: 0, z: 9.81 + f(i) } }, T + i * 20); return messwerte(s, T + 120000).bew; };
   assert.equal(lauf((i) => Math.sin(i) * 0.05), 0); assert.ok(lauf((i) => Math.sin(i / 3) * 3)! > 0.9);
+});
+test('Coach spricht drei Sprachen, alte Texte lassen sich umschalten', () => {
+  const t = telemetrie(akt('run', 44, 8, { rpe: 8, splits: [300, 302, 305, 325, 345, 350, 355, 360] }), []); const en = bewerte(t, 'en'); const fr = bewerte(t, 'fr');
+  assert.match(en.saetze[1]!, /You faded from km 4, the second half was \d+% slower/); assert.match(fr.saetze[1]!, /Tu as craqué au km 4/); assert.equal(en.score, bewerte(t).score); assert.equal(en.wort, 'Just moving');
+  const act = { von: 'regel', wort: 'x', coach: 'y', tele: { c: bewerte(t).c } }; assert.equal(feedback(act, 'fr').coach, fr.saetze.join(' ')); assert.equal(feedback({ von: 'ki', wort: 'Top', coach: 'Text' }, 'fr').coach, 'Text');
 });

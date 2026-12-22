@@ -38,7 +38,7 @@ export function RundeSheet({ r, onClose }) {
   if (!r) return <Sheet open={false} onClose={onClose} />;
   const vorbei = r.stand === 'vorbei'; const nah = now > r.start - 30 * 60000 && now < r.start + (r.dur + 120) * 60000;
   return (
-    <Sheet open={!!r} onClose={onClose} title={vorbei ? 'Wen willst du wiedersehen?' : wannRunde(r.start, now)} subtitle={`${r.title} · ${r.stadt}`}
+    <Sheet open={!!r} onClose={onClose} title={vorbei ? 'Wen willst du wiedersehen?' : wannRunde(r, now)} subtitle={`${r.title} · ${r.stadt}`}
       footer={r.fragen ? <div className="px-5 pt-2"><Press disabled={busy} onClick={async () => { setBusy(true); if (await runden.bestaetige(r.id)) { fx.sync(); notify('Bestätigt'); } setBusy(false); }} className="ink flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Ja, ich komme'}</Press></div> : undefined}>
       <div className="px-5 pb-5">
         {vorbei ? <Wahl r={r} /> : !r.dabei ? <p className="py-6 text-f16 leading-snug text-grau">Du hast nicht rechtzeitig bestätigt, dein Platz ist wieder frei.</p> : (

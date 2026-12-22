@@ -1,27 +1,31 @@
 /* Runden: Form der Daten und Texte. Wer dabei ist, ob sie steht und wer wen wiedersehen will, entscheidet der Server. */
-import { WDL, appUrl, dayDiff, pad2 } from '../core/basis.jsx';
+import { loc } from '../lib/i18n.js';
+import { WDL, appUrl, dayDiff, pad2, tagMonat, mitTag } from '../core/basis.jsx';
 
 type Roh = Record<string, unknown> | null | undefined;
 export type Art = 'friend' | 'partner' | 'date';
 export interface Platz { id: string; ich: boolean; gast: boolean; uid: string | null; name: string; foto: string; fest: boolean; min: number; kept: number; von: number; buergen: number; mit: string; wahl: Art | null; treffer: Art | null }
-export interface Runde { id: string; sport: string; title: string; start: number; dur: number; stadt: string; frauen: boolean; n: number; frei: number; level: number | null; stand: 'offen' | 'steht' | 'aus' | 'vorbei'; dabei: boolean; fest: boolean; fragen: boolean; ort: string; ortVonMir: boolean; code: string; leute: Platz[] }
+export interface Runde { id: string; event: boolean; ganz: boolean; sport: string; title: string; start: number; dur: number; stadt: string; frauen: boolean; n: number; frei: number; level: number | null; stand: 'offen' | 'steht' | 'aus' | 'vorbei'; dabei: boolean; fest: boolean; fragen: boolean; ort: string; ortVonMir: boolean; code: string; leute: Platz[] }
 
 const z = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0); const s = (v: unknown, k = 80) => (typeof v === 'string' ? v.slice(0, k) : ''); const l = (v: unknown): Roh[] => (Array.isArray(v) ? v : []);
 const art = (v: unknown): Art | null => (v === 'friend' || v === 'partner' || v === 'date' ? v : null);
 const platzAus = (r: Roh): Platz => ({ id: s(r?.id), ich: r?.ich === true, gast: r?.gast === true, uid: s(r?.uid) || null, name: s(r?.name, 24) || 'Jemand', foto: /^https:/.test(s(r?.foto, 500)) ? s(r?.foto, 500) : '', fest: r?.fest === true, min: z(r?.minutes), kept: z((r?.word as Roh)?.kept), von: z((r?.word as Roh)?.of), buergen: z(r?.buergen), mit: s(r?.von, 24), wahl: art(r?.wahl), treffer: art(r?.treffer) });
 export const rundeAus = (r: Roh): Runde => ({
-  id: s(r?.id), sport: s(r?.sport, 24), title: s(r?.title), start: Date.parse(s(r?.starts_at)), dur: z(r?.dur) || 60, stadt: s(r?.stadt), frauen: r?.frauen === true, n: z(r?.n), frei: z(r?.frei), level: r?.level == null ? null : z(r?.level),
+  // Runden zu einem Event erkennt man am Slot: ev = nur der Tag steht fest, et = mit Uhrzeit
+  id: s(r?.id), event: /^e[vt][0-9a-f]{22}$/.test(s(r?.slot, 24)), ganz: /^ev[0-9a-f]{22}$/.test(s(r?.slot, 24)), sport: s(r?.sport, 24), title: s(r?.title), start: Date.parse(s(r?.starts_at)), dur: z(r?.dur) || 60, stadt: s(r?.stadt), frauen: r?.frauen === true, n: z(r?.n), frei: z(r?.frei), level: r?.level == null ? null : z(r?.level),
   stand: (['steht', 'aus', 'vorbei'].includes(s(r?.stand)) ? s(r?.stand) : 'offen') as Runde['stand'], dabei: r?.dabei === true, fest: r?.fest === true, fragen: r?.fragen === true, ort: s(r?.ort), ortVonMir: r?.ort_von_mir === true, code: s(r?.code, 12), leute: l(r?.leute).map(platzAus),
 });
-export interface GastRunde { title: string; sport: string; start: number; dur: number; stadt: string; von: string; n: number; frauen: boolean; dabei: boolean; name: string; ort: string; fest: boolean; fragen: boolean; frei: boolean }
-export const gastAus = (r: Roh): GastRunde => ({ title: s(r?.title), sport: s(r?.sport, 24), start: Date.parse(s(r?.starts_at)), dur: z(r?.dur) || 60, stadt: s(r?.stadt), von: s(r?.von, 24), n: z(r?.n), frauen: r?.frauen === true, dabei: r?.dabei === true, name: s(r?.name, 24), ort: s(r?.ort), fest: r?.fest === true, fragen: r?.fragen === true, frei: r?.frei === true });
+export interface GastRunde { ganz: boolean; title: string; sport: string; start: number; dur: number; stadt: string; von: string; n: number; frauen: boolean; dabei: boolean; name: string; ort: string; fest: boolean; fragen: boolean; frei: boolean }
+export const gastAus = (r: Roh): GastRunde => ({ ganz: /^ev[0-9a-f]{22}$/.test(s(r?.slot, 24)), title: s(r?.title), sport: s(r?.sport, 24), start: Date.parse(s(r?.starts_at)), dur: z(r?.dur) || 60, stadt: s(r?.stadt), von: s(r?.von, 24), n: z(r?.n), frauen: r?.frauen === true, dabei: r?.dabei === true, name: s(r?.name, 24), ort: s(r?.ort), fest: r?.fest === true, fragen: r?.fragen === true, frei: r?.frei === true });
 
-export const tagText = (ms: number, jetzt = Date.now()) => { const n = dayDiff(ms, jetzt); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : WDL[new Date(ms).getDay()]; };
+export const tagText = (ms: number, jetzt = Date.now()) => { const n = dayDiff(ms, jetzt); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n > 7 ? mitTag(ms, tagMonat(ms)) : WDL[new Date(ms).getDay()]; };
 export const uhrText = (ms: number) => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
-export const wannRunde = (ms: number, jetzt = Date.now()) => `${tagText(ms, jetzt)}, ${uhrText(ms)}`;
+/** Uhrzeit einer Runde, leer wenn der Veranstalter sie erst nennt */
+export const uhrVon = (r: { start: number; ganz: boolean }) => (r.ganz ? '' : uhrText(r.start));
+export const wannRunde = (r: { start: number; ganz: boolean }, jetzt = Date.now()) => `${tagText(r.start, jetzt)}${r.ganz ? '' : `, ${uhrText(r.start)}`}`;
 export const LEVEL = ['', 'Einstieg', 'Regelmäßig', 'Ambitioniert'];
 /** „14 Std. · 90 % verlässlich“. Eine Quote gibt es erst ab drei Zusagen, vorher sagt sie nichts aus. */
-export const stdText = (min: number) => { const h = Math.max(0, z(min)) / 60; return `${(h < 10 ? Math.floor(h * 10) / 10 : Math.floor(h)).toLocaleString('de-DE')} Std.`; };
+export const stdText = (min: number) => { const h = Math.max(0, z(min)) / 60; return `${(h < 10 ? Math.floor(h * 10) / 10 : Math.floor(h)).toLocaleString(loc())} Std.`; };
 export const quote = (kept: number, von: number) => (von >= 3 ? Math.round((kept / von) * 100) : null);
 export const ruf = (min: number, kept: number, von: number) => { const q = quote(kept, von); return min < 20 && !von ? 'Neu dabei' : `${stdText(min)}${q == null ? '' : ` · ${q} % verlässlich`}`; };
 export const buergText = (n: number) => (n > 0 ? `Verbürgt von ${n} ${n === 1 ? 'Trainingspartner' : 'Trainingspartnern'}` : '');
