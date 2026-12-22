@@ -7,12 +7,12 @@ import { Spring1D, TorquePlane, VelocityTracker, runLoop, reducedMotion, clamp, 
 
 const CSS = `.sp-pane{position:absolute;inset:0;transform-origin:50% 50%;backface-visibility:hidden}
 .sp-off{visibility:hidden;pointer-events:none}
-[data-torque].tq-on::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:var(--tq-o,0);background:radial-gradient(circle at var(--tq-x,50%) var(--tq-y,50%),rgba(255,255,255,.62),rgba(255,255,255,0) 44%),radial-gradient(130% 130% at var(--tq-x,50%) var(--tq-y,50%),rgba(22,22,24,0) 42%,rgba(22,22,24,.08) 100%)}
+[data-torque].tq-on::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:var(--tq-o,0);background:radial-gradient(circle at var(--tq-x,50%) var(--tq-y,50%),rgba(255,255,255,.62),rgba(255,255,255,0) 44%),radial-gradient(130% 130% at var(--tq-x,50%) var(--tq-y,50%),rgba(17,17,19,0) 42%,rgba(17,17,19,.08) 100%)}
 .sp-shock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;perspective:700px;pointer-events:none}
-.sp-shock i{position:absolute;width:130px;height:130px;border-radius:50%;border:2px solid #5E7158;box-shadow:0 0 22px rgba(94,113,88,.5);opacity:0;transform:rotateX(64deg) scale(.2);animation:spShock .95s cubic-bezier(.16,.84,.3,1) forwards}
-.sp-shock i:nth-of-type(2){border-color:#EADFC8;box-shadow:0 0 22px rgba(234,223,200,.55);animation-delay:.09s}
+.sp-shock i{position:absolute;width:130px;height:130px;border-radius:50%;border:2px solid #1F8A4C;box-shadow:0 0 22px rgba(31,138,76,.5);opacity:0;transform:rotateX(64deg) scale(.2);animation:spShock .95s cubic-bezier(.16,.84,.3,1) forwards}
+.sp-shock i:nth-of-type(2){border-color:#C9CACF;box-shadow:0 0 22px rgba(201,202,207,.55);animation-delay:.09s}
 .sp-shock i:nth-of-type(3){border-width:1.4px;animation-delay:.18s;transform:rotateX(64deg) rotateY(18deg) scale(.2)}
-.sp-shock b{position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(234,223,200,.42),rgba(94,113,88,.16) 46%,rgba(94,113,88,0) 70%);opacity:0;animation:spFlash .75s ease-out forwards}
+.sp-shock b{position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(201,202,207,.42),rgba(31,138,76,.16) 46%,rgba(31,138,76,0) 70%);opacity:0;animation:spFlash .75s ease-out forwards}
 @keyframes spShock{0%{opacity:.95;transform:rotateX(64deg) scale(.2)}100%{opacity:0;transform:rotateX(64deg) scale(3.6)}}
 @keyframes spFlash{0%{opacity:0;transform:scale(.4)}25%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
 @media (prefers-reduced-motion:reduce){.sp-shock{display:none}}`;
@@ -149,16 +149,17 @@ export function LiquidPill({ index, className, style }) {
   useEffect(() => {
     const el = ref.current; if (!el) return undefined;
     const red = reducedMotion();
-    const sp = new Spring1D(idx.current, { k: 760, c: 32 });
+    const sp = new Spring1D(idx.current, { k: 460, c: 27 }); const dehn = new Spring1D(0, { k: 430, c: 12 }); const heb = new Spring1D(0, { k: 520, c: 22 });
     let drive = null;
     const paint = () => {
-      const sx = red ? 1 : Math.min(1 + Math.abs(sp.vel) * 0.009, 1.42);
-      el.style.transform = `translateX(${f2(sp.x * 100)}%) scale(${sx.toFixed(4)},${(1 / Math.sqrt(sx)).toFixed(4)})`;
+      // Tropfen: zieht sich beim Fahren in die Länge, staucht sich beim Bremsen und zittert aus
+      const s = red ? 0 : clamp(dehn.x, -0.22, 0.62); const g = 1 + heb.x * 0.07;
+      el.style.transform = `translateX(${f2(sp.x * 100)}%) scale(${(g * (1 + s)).toFixed(4)},${(g / Math.sqrt(1 + s)).toFixed(4)})`;
     };
-    const loop = runLoop((dt) => { const a = sp.step(dt); paint(); return a; });
+    const loop = runLoop((dt) => { const a = sp.step(dt); dehn.to(Math.min(0.55, Math.abs(sp.vel) * 0.034)); const b = dehn.step(dt); const c = heb.step(dt); paint(); return a || b || c; });
     const go = (x) => { if (red) { sp.set(x); sp.awake = false; paint(); } else { sp.to(x); loop.wake(); } };
     st.current = (i) => { if (drive == null) go(i); };
-    const sub = (x) => { drive = x; go(x == null ? idx.current : clamp(x, -0.2, 3.2)); };
+    const sub = (x) => { drive = x; heb.to(x == null ? 0 : 1); go(x == null ? idx.current : clamp(x, -0.2, 3.2)); };
     pillSubs.add(sub); paint();
     return () => { loop.stop(); pillSubs.delete(sub); st.current = null; };
   }, []);

@@ -13,7 +13,7 @@ interface BelegteStunde {
 interface Zeile { id: string; sport?: string; started_at: string; ended_at?: string | null; minutes?: number; effort?: number | null; level?: string; verification_level?: string; partner_id?: string | null; now?: string }
 
 export const STUFEN: Record<Stufe, string> = {
-  claimed: 'nur für dich', timer_only: 'mit Uhr belegt', gps_verified: 'mit GPS belegt', health_sync: 'mit Watch belegt', partner_verified: 'zu zweit belegt',
+  claimed: 'nur für dich', timer_only: 'mit Uhr bestätigt', gps_verified: 'mit GPS bestätigt', health_sync: 'mit Watch bestätigt', partner_verified: 'gemeinsam bestätigt',
 };
 export const stundeAus = (r: Zeile): BelegteStunde => ({
   id: String(r.id), sport: String(r.sport || 'other'), start: Date.parse(r.started_at), ende: r.ended_at ? Date.parse(r.ended_at) : null, min: Number(r.minutes) || 0,
@@ -28,8 +28,10 @@ export function fehlerText(e: unknown): string {
   if (c === 'update') return 'Das Datenbank-Update fehlt noch.';
   if (c === 'netz') return 'Keine Verbindung.';
   if (/too many starts/.test(m)) return 'Heute waren es schon zwölf Starts. Morgen geht es weiter.';
-  if (/woman locked/.test(m)) return 'Diese Angabe lässt sich nur alle 90 Tage ändern.';
-  return 'Das hat gerade nicht geklappt.';
+  if (/gender locked|woman locked/.test(m)) return 'Das lässt sich nur alle 90 Tage ändern.';
+  if (/women only/.test(m)) return 'Das gibt es nur für Frauen.';
+  if (/not authenticated|jwt/i.test(m)) return 'Du bist nicht mehr angemeldet. Bitte neu anmelden.';
+  return m ? `Der Server sagt: ${m.slice(0, 80)}` : 'Das hat gerade nicht geklappt.';
 }
 /** Minuten je Tag für die letzten n Tage, ältester zuerst */
 export function tage(list: readonly { start: number; min: number }[], n = 28, jetzt = Date.now()): number[] {

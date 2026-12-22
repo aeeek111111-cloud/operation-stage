@@ -80,7 +80,7 @@ function ProposalCard({ m, partner, onAccept }) {
       </div>
       <div className={`border-t px-3 py-2.5 ${mine ? 'border-white/10' : 'hair'}`}>
         {ok ? (
-          <span className={`flex h-[36px] items-center justify-center gap-1.5 rounded-full text-f14 font-semibold ${mine ? 'bg-white/10 text-sand' : 'bg-sand text-salbei'}`}><CircleCheck size={15} /> Bestätigt</span>
+          <span className={`flex h-[36px] items-center justify-center gap-1.5 rounded-full text-f14 font-semibold ${mine ? 'bg-white/10 text-dunst' : 'bg-dunst text-gruen'}`}><CircleCheck size={15} /> Bestätigt</span>
         ) : mine ? (
           <span className="flex h-[36px] items-center justify-center gap-1.5 text-f14 font-medium text-white/60"><Hourglass size={14} /> Wartet auf {partner.name}</span>
         ) : (
@@ -130,12 +130,12 @@ function ChatView({ id, bodyRef }) {
                 {m.type === 'proposal' ? (
                   <div className="flex flex-col items-end gap-1.5" style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
                     <ProposalCard m={m} partner={p} onAccept={() => acceptProposal(id, m.id)} />
-                    {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-f12 font-semibold text-gold"><Ticket size={13} /> Event-Pass öffnen</button>}
+                    {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-f12 font-semibold text-obsidian"><Ticket size={13} /> Event-Pass öffnen</button>}
                   </div>
                 ) : (
                   <span data-torque="" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-f16 leading-[1.3] ${mine ? 'bg-obsidian text-white' : 'chrome text-obsidian'}`}
                     style={{ borderRadius: 20, borderBottomRightRadius: mine && tail ? 6 : 20, borderBottomLeftRadius: !mine && tail ? 6 : 20 }}>
-                    {m.context && <span className={`mb-1 block border-l-2 pl-2 text-f12 ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(22,22,24,.2)] text-grau'}`}>{m.context}</span>}
+                    {m.context && <span className={`mb-1 block border-l-2 pl-2 text-f12 ${mine ? 'border-white/30 text-white/65' : 'border-[rgba(17,17,19,.2)] text-grau'}`}>{m.context}</span>}
                     {m.text}
                   </span>
                 )}
@@ -169,7 +169,7 @@ function Composer({ id, initialTray = false, draft = '' }) {
   const sentAt = useRef(0);
   const send = () => { const t = text.trim(); if (!t || Date.now() - sentAt.current < 400) return; sentAt.current = Date.now(); sendText(id, t); setText(''); };
   return (
-    <div className="border-t hair bg-[rgba(251,249,244,.92)] px-3 pt-2">
+    <div className="border-t hair bg-[rgba(251,251,252,.92)] px-3 pt-2">
       <AnimatePresence initial={false}>
         {tray && (
           <motion.div key="tray" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.28, ease: EASE }} className="noscroll -mx-3 mb-2 flex gap-2.5 overflow-x-auto px-3 pb-1">
@@ -189,15 +189,15 @@ function Composer({ id, initialTray = false, draft = '' }) {
       </AnimatePresence>
       <div className="flex items-end gap-2">
         <motion.button type="button" onClick={() => setTray((t) => !t)} aria-expanded={tray} aria-label="Session vorschlagen" animate={{ rotate: tray ? 45 : 0 }} transition={spring}
-          className="mb-[3px] flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[rgba(22,22,24,.07)] text-obsidian">
+          className="mb-[3px] flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[rgba(17,17,19,.07)] text-obsidian">
           <Plus size={20} />
         </motion.button>
-        <div className="flex min-h-[44px] flex-1 items-end rounded-[22px] border border-[rgba(22,22,24,.1)] bg-white pl-3.5 pr-1 transition-colors focus-within:border-[rgba(22,22,24,.32)]">
+        <div className="flex min-h-[44px] flex-1 items-end rounded-[22px] border border-[rgba(17,17,19,.1)] bg-white pl-3.5 pr-1 transition-colors focus-within:border-[rgba(17,17,19,.32)]">
           <textarea ref={ta} value={text} rows={1} onChange={(e) => setText(e.target.value.slice(0, 600))} placeholder={`Nachricht an ${p.name}`} aria-label="Nachricht"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             className="max-h-[110px] flex-1 resize-none bg-transparent py-[11px] text-f16 leading-[1.3] outline-none" />
           <Press scale={0.88} onClick={send} disabled={!text.trim()} aria-label="Senden"
-            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-obsidian text-white' : 'bg-[rgba(22,22,24,.08)] text-grau'}`}>
+            className={`mb-[4px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full transition-colors ${text.trim() ? 'bg-obsidian text-white' : 'bg-[rgba(17,17,19,.08)] text-grau'}`}>
             <ArrowUp size={18} className="bold" />
           </Press>
         </div>

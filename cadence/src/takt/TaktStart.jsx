@@ -10,7 +10,7 @@ import { WortWahl } from './TaktTab.jsx';
 import { vorabAus } from './einheiten.ts';
 import { nadelVon, taktAus, wortNadel } from './taktMath.ts';
 
-const TEXTE = ['Noch steht es still. Tippe an, wann du zuletzt trainiert hast.', 'Eine Einheit. Es beginnt zu schlagen.', 'Zwei. Siehst du den Unterschied?', 'Drei. Das ist ein Rhythmus.', 'Vier. Das ist ein starker Takt.', 'Fünf. Kräftiger Takt.', 'Sechs. Vergiss die Pausen nicht.', 'Sieben von sieben. Auch Ruhe gehört zum Takt.'];
+const TEXTE = ['Noch steht es still. Tippe an, wann du zuletzt trainiert hast.', 'Ein Workout. Es beginnt zu schlagen.', 'Zwei. Siehst du den Unterschied?', 'Drei. Das ist ein Rhythmus.', 'Vier. Das ist ein starker Takt.', 'Fünf. Kräftiger Takt.', 'Sechs. Vergiss die Pausen nicht.', 'Sieben von sieben. Auch Ruhe gehört dazu.'];
 
 export function TaktStart({ onDone, onLogin }) {
   const [akt, setAkt] = useState(0); const [tage, setTage] = useState([]); const [wort, setWort] = useState(3);
@@ -25,11 +25,11 @@ export function TaktStart({ onDone, onLogin }) {
         {akt ? <IconBtn label="Zurück" onClick={() => setAkt(0)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn> : <Wordmark height={14} />}
         <button type="button" onClick={onLogin} className="tap ml-auto h-[40px] pl-3 text-f14 font-medium text-grau">Ich habe schon ein Konto</button>
       </div>
-      <div className="min-h-0 flex-1"><Metronom zustand={zustand} hoehe="100%" label={tage.length ? `Metronom im Takt von ${tage.length} Einheiten in 7 Tagen` : 'Metronom, steht still'} /></div>
+      <div className="min-h-0 flex-1"><Metronom zustand={zustand} hoehe="100%" label={tage.length ? `Metronom im Takt von ${tage.length} Workouts in 7 Tagen` : 'Metronom, steht still'} /></div>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={akt} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35, ease: EASE }} className="shrink-0 px-5">
           <h1 className="serif text-f40 leading-[1.02]">{akt ? 'Wie oft willst du wirklich?' : 'Wann hast du zuletzt trainiert?'}</h1>
-          <p className="mt-2 min-h-[42px] text-f16 leading-snug text-grau" aria-live="polite">{akt ? 'Das wird deine zweite Nadel: dein Wort an dich selbst. Du kannst es jederzeit ändern.' : TEXTE[tage.length]}</p>
+          <p className="mt-2 min-h-[42px] text-f16 leading-snug text-grau" aria-live="polite">{akt ? 'Workouts pro Woche. Jederzeit änderbar.' : TEXTE[tage.length]}</p>
           <div className="mt-4">
             {akt ? <WortWahl value={wort} onChange={setWort} /> : (
               <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Tage mit Training">
@@ -37,15 +37,15 @@ export function TaktStart({ onDone, onLogin }) {
                   const d = new Date(heute); d.setDate(d.getDate() - vor); const an = tage.includes(vor);
                   return (
                     <Press key={vor} aria-pressed={an} aria-label={`${WD[d.getDay()]}, ${d.getDate()}.`} onClick={() => tippe(vor)} className={`flex h-[64px] flex-col items-center justify-center rounded-[18px] ${an ? 'ink' : 'soft'}`}>
-                      <span className={`text-f12 ${an ? 'text-champagner' : 'text-grau'}`}>{vor ? WD[d.getDay()] : 'Heute'}</span><span className="tnum text-f16 font-semibold">{d.getDate()}</span>
+                      <span className={`text-f12 ${an ? 'text-silber' : 'text-grau'}`}>{vor ? WD[d.getDay()] : 'Heute'}</span><span className="tnum text-f16 font-semibold">{d.getDate()}</span>
                     </Press>
                   );
                 })}
               </div>
             )}
           </div>
-          <Press onClick={weiter} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{akt ? 'Das ist mein Wort' : tage.length ? 'Das ist mein Takt' : 'Ich fange neu an'} <ArrowRight size={18} /></Press>
-          <p className="mt-3 text-center text-f12 text-grau">{akt ? 'Eine Einheit ist jedes Training ab 20 Minuten, egal welcher Sport.' : 'Das bleibt auf deinem Handy. Nur du siehst es.'}</p>
+          <Press onClick={weiter} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{akt ? 'Das ist mein Ziel' : tage.length ? 'Weiter' : 'Ich fange neu an'} <ArrowRight size={18} /></Press>
+          <p className="mt-3 text-center text-f12 text-grau">{akt ? 'Jeder Sport zählt, ab 20 Minuten.' : 'Das bleibt auf deinem Handy. Nur du siehst es.'}</p>
         </motion.div>
       </AnimatePresence>
     </div>

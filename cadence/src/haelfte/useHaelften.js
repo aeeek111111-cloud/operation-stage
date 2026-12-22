@@ -11,10 +11,10 @@ export function useHaelften({ uid, active, notify }) {
   const lade = useCallback(async () => {
     const id = wer.current; if (!CLOUD || !id) return;
     try {
-      const g = gast.lies(); if (g) { const c = await ds.rpc('claim_half', { p_code: g.code, p_key: g.key }); gast.setze(null); if (c) notify('Deine Hälfte ist jetzt in deinem Konto'); }
+      const g = gast.lies(); if (g) { const c = await ds.rpc('claim_half', { p_code: g.code, p_key: g.key }); gast.setze(null); if (c) notify('Euer Workout ist jetzt in deinem Konto'); }
       const r = await ds.rpc('my_halves'); if (wer.current !== id || !r) return; const liste = (r.liste || []).map(haelfteAus);
       const vergeben = new Set(liste.filter((h) => h.meine && h.status === 'taken').map((h) => h.id));
-      if (alt.current && [...vergeben].some((x) => !alt.current.has(x))) { taktSignal('freundin'); const h = liste.find((x) => x.meine && x.status === 'taken' && !alt.current.has(x.id)); notify(`${h.mit || 'Jemand'} hat deine Hälfte genommen`); }
+      if (alt.current && [...vergeben].some((x) => !alt.current.has(x))) { taktSignal('freundin'); const h = liste.find((x) => x.meine && x.status === 'taken' && !alt.current.has(x.id)); notify(`${h.mit || 'Jemand'} trainiert mit`); }
       alt.current = vergeben; setSt({ liste, aktiv: r.aktiv ?? null, stadtOffen: !!r.stadt_offen });
     } catch { /* offline oder Update fehlt: Liste bleibt */ }
   }, [notify]);

@@ -29,7 +29,9 @@ fs.writeFileSync(twIn, '@tailwind base;\n@tailwind components;\n@tailwind utilit
 try {
   execFileSync(path.join(here, 'node_modules/.bin/tailwindcss'), ['-c', path.join(here, 'tailwind.config.cjs'), '-i', twIn, '-o', twOut, '--minify'], { stdio: 'pipe' });
 } finally { fs.rmSync(twIn, { force: true }); }
-const css = fs.readFileSync(twOut, 'utf8');
+const font = (datei, name, von, bis) => `@font-face{font-family:${name};font-style:normal;font-weight:${von} ${bis};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(here, 'src/design', datei)).toString('base64')}) format('woff2')}`;
+const schrift = `${font('newsreader.woff2', 'Newsreader', 400, 500)}\n${font('inter.woff2', 'Inter', 100, 900)}\n`;   // eingebettet: kein Abruf bei Google
+const css = schrift + fs.readFileSync(twOut, 'utf8');
 fs.rmSync(twOut);
 
 // 2 · JavaScript-Bundle (React, Framer Motion, Lucide, QR)
@@ -73,13 +75,13 @@ const grab = (name) => (src.match(new RegExp(`const ${name} = "([^"]+)"`)) || []
 const body = grab('A_BODY'), needle = grab('A_NEEDLE');
 const favicon = body && needle
   ? `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#FBF9F4"/><g transform="translate(-100 108) scale(.677)" fill="#161618"><path d="${body}"/><path d="${needle}"/></g></svg>`)}">\n`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#FBFBFC"/><g transform="translate(-100 108) scale(.677)" fill="#111113"><path d="${body}"/><path d="${needle}"/></g></svg>`)}">\n`
   : '';
 // PWA & Capacitor: Home-Bildschirm-Icon und Manifest – alle Pfade relativ (kopierbar nach www/)
 const pwaLinks = '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="manifest" href="manifest.webmanifest">\n';
 const manifest = {
   name: BRAND.APP_NAME, short_name: BRAND.APP_NAME, description: BRAND.TAGLINE, lang: 'de', start_url: './', scope: './', display: 'standalone',
-  background_color: '#FBF9F4', theme_color: '#FBF9F4',
+  background_color: '#FBFBFC', theme_color: '#FBFBFC',
   icons: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: 'apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
 };
 
@@ -90,7 +92,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#FBF9F4">
+<meta name="theme-color" content="#FBFBFC">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -103,18 +105,10 @@ const html = `<!DOCTYPE html>
 <meta property="og:site_name" content="${esc(BRAND.APP_NAME)}">
 <meta name="twitter:card" content="summary">
 <title>${esc(BRAND.META_TITLE)}</title>
-${favicon}${pwaLinks}<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" data-cad-fonts href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
-<style>
-/* VOICE   stilles Apple-Niveau: warm, ruhig, präzise – Sport als gemeinsamer Rhythmus, nicht als Leistungsschau
-   IDEA    ein Metronom für Menschen: zwei Rhythmen, die im selben Takt laufen
-   PICTURE ein iPhone mit der App: Liquid-Glass-Karten auf Alabaster, Morgenlicht in Sand & Salbei
-   COLOUR  Alabaster #FBF9F4, Tinte #161618, Sand #DFD9CD, Salbei #DFD9CD; Grün #5E7158 nur für „Watch connected“
-   TYPE    SF Pro (-apple-system, Fallback Inter) für die UI, Instrument Serif für Claims und Prompts
-   LAYOUT  zentrierter Titan-Geräterahmen am Desktop; auf dem Handy randlos im Vollbild mit Safe Areas */
+${favicon}${pwaLinks}<style>
+/* Weiße Bühne, schwarze Tinte, Newsreader für Titel und Zahlen, SF Pro für alles Kleine, Liquid Glass nur für das, was man drückt oder was schwebt. */
 :root{color-scheme:light}
-html,body{margin:0;height:100%;background:#FBF9F4;overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:#FBFBFC;overflow:hidden;overscroll-behavior:none}
 #boot{position:fixed;inset:0;display:grid;place-items:center;color:transparent;font:15px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;letter-spacing:.32em}
 ${css}
 </style>

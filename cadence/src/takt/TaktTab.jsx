@@ -1,7 +1,7 @@
-/* Ansicht 1 · Takt: das Metronom, ein Satz, ein Knopf. */
+/* Ansicht 1 · Heute: das Metronom, eine Zahl, zwei Knöpfe. */
 import { useContext, useMemo, useState } from 'react';
-import { CalendarDays, Play } from 'lucide-react';
-import { firstName, longDate, sportOf, useNow } from '../core/basis.jsx';
+import { CalendarDays, Play, QrCode } from 'lucide-react';
+import { MON, WDL, firstName, sportOf, useNow } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
 import { SoundEngine, Haptics, fx } from '../core/fx.js';
 import { Kopf } from '../ui/Kopf.jsx';
@@ -12,29 +12,24 @@ import { Haelften } from '../haelfte/Haelften.jsx';
 import { sportText } from '../haelfte/haelfte.ts';
 import { SatzFuss } from '../stunde/Satz.jsx';
 import { ZweiterKarte } from '../zweiter/Zweiter.jsx';
+import { MeineRunde, wichtig } from '../runden/RundenTab.jsx';
+import { quote, stdText } from '../runden/runden.ts';
 import { NaechsteStunde, wannText } from './NaechsteStunde.jsx';
 import { einheitenAus, wortVon } from './einheiten.ts';
 import { nadelVon, taktAus, taktSatz, wocheText, wortNadel } from './taktMath.ts';
 
+/** „Dienstag, 22. Dez.“ */
+const heuteText = (d = new Date()) => { const m = MON[d.getMonth()]; return `${WDL[d.getDay()]}, ${d.getDate()}. ${m.length > 4 ? `${m.slice(0, 3)}.` : m}`; };
+
 export function WortWahl({ value, onChange }) {
   return (
-    <div className="grid grid-cols-7 gap-1.5" role="radiogroup" aria-label="Einheiten pro Woche">
+    <div className="grid grid-cols-7 gap-1.5" role="radiogroup" aria-label="Workouts pro Woche">
       {[1, 2, 3, 4, 5, 6, 7].map((n) => (
         <Press key={n} role="radio" aria-checked={value === n} onClick={() => { fx.tick(); onChange(n); }} className={`tnum flex h-[48px] items-center justify-center rounded-full text-f16 font-semibold ${value === n ? 'ink' : 'soft'}`}>{n}</Press>
       ))}
     </div>
   );
 }
-
-const Legende = ({ hell, titel, wert, onClick, label }) => {
-  const T = onClick ? 'button' : 'div';
-  return (
-    <T type={onClick ? 'button' : undefined} onClick={onClick} aria-label={label} className={`flex min-w-0 flex-1 items-center gap-2.5 text-left ${onClick ? 'tap' : ''}`}>
-      <span aria-hidden className={`h-[34px] w-[3px] shrink-0 rotate-[14deg] rounded-full ${hell ? 'bg-nebel' : 'bg-gold'}`} />
-      <span className="min-w-0"><span className="block truncate text-f12 text-grau">{titel}</span><span className="tnum block truncate text-f16 font-semibold tracking-[-0.01em]">{wert}</span></span>
-    </T>
-  );
-};
 
 /** Freund:innen, deren Stunde gerade wirklich läuft */
 function Gerade() {
@@ -49,7 +44,7 @@ function Gerade() {
 }
 
 export function TaktTab({ termin = null, children = null }) {
-  const { profile, data, setProfile, sessions, openPlanned, openLive, stunden, haelften, zweiter } = useApp(); const z2 = zweiter.jetzt;
+  const { profile, data, setProfile, sessions, openPlanned, openLive, stunden, haelften, zweiter, runden, openRunde, openTapIn } = useApp(); const z2 = zweiter.jetzt;
   const { stack } = useContext(SheetCtx); const vorn = useTabActive(); const now = useNow(15000);
   const [sheet, setSheet] = useState(null); const [zieht, setZieht] = useState(false);
   const einheiten = useMemo(() => einheitenAus(data), [data.activities, data.vorab, data.stunden]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,37 +55,36 @@ export function TaktTab({ termin = null, children = null }) {
   const inMin = v ? (v.start - now) / 60000 : null; const bald = inMin != null && inMin <= 10 && inMin > -5;
   const zustand = useMemo(() => ({ eigene: nadelVon(takt.stunden7, takt.proWoche), zweite: z2 ? { ...nadelVon(z2.andere.min7 / 60, z2.andere.units7), live: z2.laeuft } : wortNadel(wort), bald }), [takt, wort, bald, z2]);
   const geplant = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > now).length; const wochen = wocheText(takt.stunden7);
+  const w = (stunden.summe && stunden.summe.word) || {}; const q = quote(w.kept || 0, w.of || 0); const gesamt = stunden.summe ? stunden.summe.minutes : 0; const naechste = wichtig(runden.meine, now).slice(0, 2);
   return (
-    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 116px)' }}>
-      <Kopf klein={longDate()}>
+    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 124px)' }}>
+      <Kopf klein={heuteText()}>
         <IconBtn label={geplant ? `Geplant: ${geplant}` : 'Geplant'} onClick={openPlanned} className="relative"><CalendarDays size={19} />{geplant > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-bold text-white">{geplant}</span>}</IconBtn>
       </Kopf>
       {termin}
-      <Metronom greifbar hoert aktiv={vorn && !stack.length} zustand={zustand} hoehe="max(200px, min(80vh - 302px, 380px))" className="mt-1"
-        label={`Metronom: ${wochen} in den letzten 7 Tagen, ${takt.einheiten7} Einheiten. ${z2 ? `Zweite Nadel: ${z2.name || 'dein stiller Zweiter'}, ${z2.andere.units7} Einheiten.` : `Dein Wort: ${wort} Einheiten pro Woche.`}`}
+      <Metronom greifbar hoert aktiv={vorn && !stack.length} zustand={zustand} hoehe="max(210px, min(80vh - 316px, 380px))" className="mt-1"
+        label={`Metronom: ${wochen} in den letzten 7 Tagen, ${takt.einheiten7} Workouts. ${z2 ? `Zweite Nadel: ${z2.name || 'dein Rivale'}, ${z2.andere.units7} Workouts.` : `Dein Ziel: ${wort} Workouts pro Woche.`}`}
         onZug={setZieht} onKlick={() => { SoundEngine.impact(); Haptics.impact(); }} onVersprochen={() => setSheet('stunde')} />
-      <SatzFuss />
       <div className="px-6 text-center">
-        <p className="tnum text-f40 font-bold leading-none tracking-[-0.04em]">{wochen}</p>
-        <p className="mx-auto mt-2 max-w-[300px] text-f16 leading-snug text-grau" aria-live="polite">{zieht ? 'Zieh weiter, bis es klickt: Damit versprichst du deine nächste Stunde.' : taktSatz({ ...takt, wort, inMin, laeuft: !!stunden.offen })}</p>
+        <p className="serif text-f56 leading-none">{wochen}</p>
+        <button type="button" onClick={() => setSheet('wort')} className="tap mx-auto mt-1 block min-h-[36px] px-4 text-f16 text-grau" aria-live="polite" aria-label={`${taktSatz({ ...takt, wort, inMin, laeuft: !!stunden.offen })}. Ziel ändern`}>{zieht ? 'Weiter, bis es klickt' : taktSatz({ ...takt, wort, inMin, laeuft: !!stunden.offen })}</button>
+        {gesamt > 0 && <p className="tnum text-f14 text-grau">{stdText(gesamt)} insgesamt{q == null ? '' : ` · ${q} % verlässlich`}</p>}
         <Gerade />
       </div>
-      <div className="mx-5 mt-5 flex gap-4 border-t hair pt-4">
-        <Legende titel="Du, letzte 7 Tage" wert={`${takt.einheiten7} ${z2 ? `von ${wort} Einheiten` : takt.einheiten7 === 1 ? 'Einheit' : 'Einheiten'}`} onClick={z2 ? () => setSheet('wort') : undefined} label={z2 ? `Du: ${takt.einheiten7} von ${wort} Einheiten. Dein Wort ändern` : undefined} />
-        {z2 ? <Legende hell titel={z2.name || 'Ein echter Mensch'} wert={`${z2.andere.units7} ${z2.andere.units7 === 1 ? 'Einheit' : 'Einheiten'}`} /> : <Legende hell titel="Zweite Nadel: dein Wort" wert={`${wort}-mal pro Woche`} onClick={() => setSheet('wort')} label={`Dein Wort: ${wort} Einheiten pro Woche. Ändern`} />}
+      <div className="mt-5 flex gap-2 px-5">
+        <Press onClick={openLive} className="ink flex h-[58px] flex-1 items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={17} className="fill-current" /> {stunden.offen ? 'Zum Workout' : 'Workout starten'}</Press>
+        <Press onClick={openTapIn} className="soft flex h-[58px] items-center justify-center gap-2 rounded-full px-5 text-f16 font-semibold"><QrCode size={18} /> Tap-In</Press>
       </div>
-      <div className="px-5">
-        <Press onClick={openLive} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={17} className="fill-current" /> {stunden.offen ? 'Zur laufenden Einheit' : 'Training starten'}</Press>
-        <button type="button" onClick={() => setSheet('stunde')} className="tap mt-2 flex min-h-[44px] w-full items-center justify-center text-f14 font-medium text-grau">{v ? <>Versprochen:&nbsp;<span className="tnum font-semibold text-obsidian">{wannText(v.start)}{v.text ? ` ${v.text}` : ''}</span></> : 'Nächste Stunde versprechen'}</button>
-      </div>
+      <button type="button" onClick={() => setSheet('stunde')} className="tap mt-1 flex min-h-[44px] w-full items-center justify-center text-f14 font-medium text-grau">{v ? <span className="tnum font-semibold text-obsidian">{wannText(v.start)}{v.text ? ` ${v.text}` : ''}</span> : 'Nächstes Workout planen'}</button>
+      {naechste.length > 0 && <div className="mt-3 flex flex-col gap-3 px-4">{naechste.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}
       <ZweiterKarte />
+      <div className="pt-6"><SatzFuss /></div>
       <Haelften />
       {children}
       <NaechsteStunde open={sheet === 'stunde'} onClose={() => setSheet(null)} einheiten={einheiten} />
-      <Sheet open={sheet === 'wort'} onClose={() => setSheet(null)} title="Dein Wort" subtitle="So oft willst du pro Woche trainieren" size="auto">
+      <Sheet open={sheet === 'wort'} onClose={() => setSheet(null)} title="Dein Ziel" subtitle="Workouts pro Woche" size="auto">
         <div className="px-5 pb-4 pt-2">
           <WortWahl value={wort} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} />
-          <p className="mt-4 text-f14 leading-snug text-grau">Die zweite Nadel zeigt dein Versprechen an dich selbst. Schlägt deine goldene Nadel genauso weit aus, hast du es gehalten.</p>
         </div>
       </Sheet>
     </div>

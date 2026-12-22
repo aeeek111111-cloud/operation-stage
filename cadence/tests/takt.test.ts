@@ -34,7 +34,8 @@ test('Vorschlag liegt immer in der Zukunft und zur üblichen Zeit', () => {
 });
 test('angetippte Tage werden zu vergangenen Einheiten', () => { const v = vorabAus([0, 2], T); assert.ok(v.every((x) => x.start <= T)); assert.equal(taktAus(v, T).einheiten7, 2); });
 test('Sätze sagen nur, was stimmt', () => {
-  assert.equal(taktSatz({ stunden7: 0, einheiten7: 0, wort: 3 }), 'Noch keine Stunde in den letzten 7 Tagen.');
-  assert.match(taktSatz({ stunden7: 2, einheiten7: 2, wort: 3 }), /Noch eine Einheit/); assert.match(taktSatz({ stunden7: 4, einheiten7: 3, wort: 3 }), /Wort gehalten: 3 von 3/);
-  assert.match(taktSatz({ stunden7: 1, einheiten7: 1, wort: 3, inMin: 7.2 }), /In 8 Minuten/); assert.equal(stundenText(1204.8), '1.204 h');
+  assert.equal(taktSatz({ stunden7: 0, einheiten7: 0, wort: 3 }), 'Noch kein Workout in 7 Tagen');
+  assert.equal(taktSatz({ stunden7: 2, einheiten7: 2, wort: 3 }), '2 von 3 Workouts in 7 Tagen');
+  assert.equal(taktSatz({ stunden7: 2, einheiten7: 2, wort: 3, inMin: 7.2 }), 'In 8 Min. geht es los.');
+  assert.equal(taktSatz({ stunden7: 2, einheiten7: 2, wort: 3, laeuft: true }), 'Dein Workout läuft.');
 });

@@ -59,9 +59,9 @@ export function EventPassSheet({ s, onClose }) {
         <div className="px-5 pt-1">
           <GlassTiltCard className="rounded-[26px]">
           <motion.div initial={{ y: 24, rotateX: 8, opacity: 0 }} animate={{ y: 0, rotateX: 0, opacity: 1 }} transition={{ duration: 0.6, ease: EASE, delay: 0.1 }} style={{ transformPerspective: 900 }}
-            className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(22,22,24,.08),0_24px_50px_-20px_rgba(22,22,24,.35)]">
+            className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(17,17,19,.08),0_24px_50px_-20px_rgba(17,17,19,.35)]">
             <div className="relative overflow-hidden bg-obsidian px-5 pb-5 pt-4 text-white">
-              <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(223,217,205,.28), rgba(223,217,205,0) 70%)' }} />
+              <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(228,228,233,.28), rgba(228,228,233,0) 70%)' }} />
               <div className="relative flex items-center justify-between">
                 <Wordmark height={13} color="#fff" />
                 <span className="text-f12 font-semibold uppercase tracking-[0.14em] text-white/60">Event-Pass</span>
@@ -79,7 +79,7 @@ export function EventPassSheet({ s, onClose }) {
             <div className="relative h-[22px]" aria-hidden="true">
               <span className="absolute -left-[11px] top-0 h-[22px] w-[22px] rounded-full bg-papier" />
               <span className="absolute -right-[11px] top-0 h-[22px] w-[22px] rounded-full bg-papier" />
-              <span className="absolute inset-x-5 top-1/2 border-t-[1.5px] border-dashed border-[rgba(22,22,24,.14)]" />
+              <span className="absolute inset-x-5 top-1/2 border-t-[1.5px] border-dashed border-[rgba(17,17,19,.14)]" />
             </div>
             <div className="flex flex-col items-center px-5 pb-6 pt-2">
               <QR text={`${APP_NAME}:CHECKIN:${p.code}:${p.id}`} />
@@ -105,7 +105,7 @@ function SessionRow({ s, past }) {
   return (
     <div className={`card rounded-[24px] p-4 ${past ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-3">
-        <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-sand"><S.icon size={19} /></span>
+        <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-dunst"><S.icon size={19} /></span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-f16 font-semibold tracking-[-0.01em]">{s.title}</p>
           <p className="mt-0.5 text-f12 text-grau">{longWhen(s.start)} · {countdown(s.start - Date.now())}</p>
@@ -151,11 +151,11 @@ export function LiveActivity({ s }) {
   const running = s.start <= now;
   return (
     <motion.div layout initial={{ opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ layout: { duration: 0.45, ease: EASE }, default: spring }}
-      className="relative mx-4 mt-4 overflow-hidden bg-obsidian text-white shadow-[0_18px_36px_-18px_rgba(22,22,24,.7)]" style={{ borderRadius: 28 }}>
+      className="relative mx-4 mt-4 overflow-hidden bg-obsidian text-white shadow-[0_18px_36px_-18px_rgba(17,17,19,.7)]" style={{ borderRadius: 28 }}>
       <motion.button layout="position" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2.5 py-2.5 pl-2.5 pr-3.5 text-left">
         <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-white/[0.12]"><S.icon size={16} /></span>
         <span className="min-w-0 flex-1 truncate text-f14 font-semibold">{liveLabel(s)}</span>
-        <span className="flex shrink-0 items-center gap-1.5 text-f12 font-semibold text-sand"><LiveDot size={6} /> {running ? 'Läuft' : 'Bestätigt'}</span>
+        <span className="flex shrink-0 items-center gap-1.5 text-f12 font-semibold text-dunst"><LiveDot size={6} /> {running ? 'Läuft' : 'Bestätigt'}</span>
       </motion.button>
       <AnimatePresence initial={false}>
         {open && (
@@ -224,7 +224,7 @@ export function EventSheet({ ev, onClose }) {
       <div className="px-4">
         <div className="relative h-[180px] overflow-hidden rounded-[26px] bg-linie">
           <Photo id={e.img} className="absolute inset-0" />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(22,22,24,0) 40%,rgba(22,22,24,.65))' }} />
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(17,17,19,0) 40%,rgba(17,17,19,.65))' }} />
           <div className="absolute bottom-3 left-4 right-4 text-white">
             <p className="text-f12 font-medium text-white/80">{fullWhen(e.start)}</p>
             <p className="serif text-f28 leading-[1.02]">{e.title}</p>
@@ -244,7 +244,7 @@ export function EventSheet({ ev, onClose }) {
         </div>
         <p className="mt-3 px-1 text-f14 leading-relaxed text-graphit">{e.desc}</p>
         <p className="mt-2 flex items-center gap-1.5 px-1 text-f14 text-grau"><Navigation size={13} /> {place}</p>
-        {e.coffee && <p className="mt-1.5 flex items-center gap-1.5 px-1 text-f14 text-gold">{e.drink === 'matcha' ? <Leaf size={13} /> : <Coffee size={13} />} Danach gemeinsam {e.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</p>}
+        {e.coffee && <p className="mt-1.5 flex items-center gap-1.5 px-1 text-f14 text-obsidian">{e.drink === 'matcha' ? <Leaf size={13} /> : <Coffee size={13} />} Danach gemeinsam {e.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</p>}
         <div className="mt-4 flex items-center justify-between px-1">
           <PeopleStack ids={e.people} size={32} max={5} />
           <span className="tnum text-f14 font-medium text-grau">{going} von {e.max} dabei</span>
@@ -252,7 +252,7 @@ export function EventSheet({ ev, onClose }) {
         <div className="mt-4">
           {joined ? (
             <div className="flex gap-2">
-              <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-sand text-f16 font-semibold text-salbei"><CircleCheck size={18} /> {mine ? 'Du bist Host' : 'Du bist dabei'}</span>
+              <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-dunst text-f16 font-semibold text-gruen"><CircleCheck size={18} /> {mine ? 'Du bist Host' : 'Du bist dabei'}</span>
               {!mine && <Press onClick={() => leaveEvent(e.id)} className="card flex h-[52px] items-center rounded-full px-5 text-f14 font-semibold text-rot">Absagen</Press>}
             </div>
           ) : (
@@ -270,7 +270,7 @@ export function EventSheet({ ev, onClose }) {
                   <button key={fid} type="button" disabled={sent} onClick={() => { inviteToSession(fid, { ...asSession, place }); setInvited((x) => [...x, fid]); }}
                     className="tap flex w-[60px] shrink-0 flex-col items-center gap-1" aria-label={sent ? `${p.name} eingeladen` : `${p.name} zur Session einladen`}>
                     <span className="relative"><Avatar src={p.photos[0]} name={p.name} size={46} />
-                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-salbei text-white' : 'bg-obsidian text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
+                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-gruen text-white' : 'bg-obsidian text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
                     </span>
                     <span className="w-full truncate text-center text-f12 font-medium">{sent ? 'Eingeladen' : p.name}</span>
                   </button>
@@ -365,7 +365,7 @@ export function EventListRow({ ev, onOpen }) {
         </span>
       </button>
       <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} aria-label={ev.joined ? 'Zugesagt' : `Bei ${ev.title} dabei sein`}
-        className={`flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold ${ev.joined ? 'bg-sand text-salbei' : 'ink'}`}>
+        className={`flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold ${ev.joined ? 'bg-dunst text-gruen' : 'ink'}`}>
         {ev.joined ? <Check size={14} className="bold" /> : 'Dabei'}
       </Press>
     </div>

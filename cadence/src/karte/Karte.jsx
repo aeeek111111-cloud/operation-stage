@@ -47,7 +47,7 @@ export const matchFilter = (ev, f) => f === 'all' || (f === 'hyrox' ? ev.sport =
 function drawStylizedTile(ctx, { x, y, z }, size, r) {
   const s = 2 ** (16 - z); const x0 = x * size * s, y0 = y * size * s, span = size * s;
   ctx.setTransform(r / s, 0, 0, r / s, (-x0 * r) / s, (-y0 * r) / s);
-  ctx.fillStyle = '#F1EEE7'; ctx.fillRect(x0, y0, span, span);
+  ctx.fillStyle = '#F3F3F6'; ctx.fillRect(x0, y0, span, span);
   const CELL = 1400;
   const i0 = Math.floor(x0 / CELL) - 1, i1 = Math.floor((x0 + span) / CELL) + 1;
   const j0 = Math.floor(y0 / CELL) - 1, j1 = Math.floor((y0 + span) / CELL) + 1;
@@ -56,10 +56,10 @@ function drawStylizedTile(ctx, { x, y, z }, size, r) {
       const rnd = mulberry32(hashStr(`${i}:${j}`)); const kind = rnd();
       const ox = i * CELL, oy = j * CELL;
       if (kind < 0.13) {
-        ctx.fillStyle = '#DFD9CD'; ctx.beginPath();
+        ctx.fillStyle = '#E4E4E9'; ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(ox + 80, oy + 80, CELL - 160, CELL - 160, 140); else ctx.rect(ox + 80, oy + 80, CELL - 160, CELL - 160);
         ctx.fill();
-        if (z >= 14) { ctx.strokeStyle = '#F1EEE7'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(ox + 140, oy + CELL * 0.7); ctx.bezierCurveTo(ox + CELL * 0.4, oy + CELL * 0.2, ox + CELL * 0.6, oy + CELL * 0.9, ox + CELL - 140, oy + CELL * 0.35); ctx.stroke(); }
+        if (z >= 14) { ctx.strokeStyle = '#F3F3F6'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(ox + 140, oy + CELL * 0.7); ctx.bezierCurveTo(ox + CELL * 0.4, oy + CELL * 0.2, ox + CELL * 0.6, oy + CELL * 0.9, ox + CELL - 140, oy + CELL * 0.35); ctx.stroke(); }
         continue;
       }
       if (z < 13) continue;
@@ -67,7 +67,7 @@ function drawStylizedTile(ctx, { x, y, z }, size, r) {
       ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, CELL, CELL); ctx.clip();
       ctx.translate(ox + CELL / 2, oy + CELL / 2); ctx.rotate(ang);
       if (z >= 15) {
-        ctx.fillStyle = '#DFD9CD';
+        ctx.fillStyle = '#E4E4E9';
         for (let a = -CELL; a < CELL; a += gap) for (let b = -CELL; b < CELL; b += gap) {
           const h = hashStr(`${i}:${j}:${a}:${b}`) % 100; if (h < 18) continue;
           ctx.fillRect(a + 14, b + 14, gap - 28, gap - 28);
@@ -84,9 +84,9 @@ function drawStylizedTile(ctx, { x, y, z }, size, r) {
     for (let j = j0; j <= j1; j++) { ctx.moveTo(x0 - 10, j * CELL); ctx.lineTo(x0 + span + 10, j * CELL); }
     ctx.stroke();
   };
-  major(Math.max(26, 2.6 * s), '#DFD9CD'); major(Math.max(18, 1.6 * s), '#FFFFFF');
+  major(Math.max(26, 2.6 * s), '#E4E4E9'); major(Math.max(18, 1.6 * s), '#FFFFFF');
   const P_RIV = 9000; const k0 = Math.floor(y0 / P_RIV) - 1, k1 = Math.floor((y0 + span) / P_RIV) + 1;
-  ctx.strokeStyle = '#F1EEE7'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(170, 2.8 * s);
+  ctx.strokeStyle = '#F3F3F6'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(170, 2.8 * s);
   for (let k = k0; k <= k1; k++) {
     if (hashStr(`r${k}`) % 3 === 0) continue;
     ctx.beginPath();
@@ -115,7 +115,7 @@ function MarkerPin({ item, selected }) {
     const S = sportOf(item.sport);
     return (
       <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2">
-        <div className="flex h-[28px] max-w-[150px] items-center gap-1 rounded-full border border-[rgba(22,22,24,.75)] bg-[rgba(251,249,244,.96)] pl-1 pr-2.5 text-f12 font-semibold text-obsidian shadow-[0_6px_14px_-6px_rgba(22,22,24,.35)]">
+        <div className="flex h-[28px] max-w-[150px] items-center gap-1 rounded-full border border-[rgba(17,17,19,.75)] bg-[rgba(251,251,252,.96)] pl-1 pr-2.5 text-f12 font-semibold text-obsidian shadow-[0_6px_14px_-6px_rgba(17,17,19,.35)]">
           <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full bg-obsidian text-white"><S.icon size={11} /></span>
           <span className="truncate">{item.title}</span>
         </div>
@@ -125,7 +125,7 @@ function MarkerPin({ item, selected }) {
   if (item.kind === 'spot') {
     return (
       <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2" title="Läufer-Spot">
-        <div className="flex h-[26px] items-center gap-1 rounded-full border border-white bg-[rgba(241,238,231,.92)] px-2 text-f12 font-semibold text-salbei shadow-[0_6px_14px_-6px_rgba(22,22,24,.35)]">
+        <div className="flex h-[26px] items-center gap-1 rounded-full border border-white bg-[rgba(243,243,246,.92)] px-2 text-f12 font-semibold text-gruen shadow-[0_6px_14px_-6px_rgba(17,17,19,.35)]">
           <Footprints size={11} /> {item.count}
         </div>
       </div>
@@ -137,13 +137,13 @@ function MarkerPin({ item, selected }) {
       <motion.div className="flex flex-col items-center" style={{ transformOrigin: '50% 100%' }}
         initial={item.fresh ? { y: -40, opacity: 0 } : false} animate={{ y: selected ? -10 : 0, scale: selected ? 1.12 : 1, opacity: 1 }} transition={spring}>
         <span className={`pin flex h-[34px] items-center gap-1.5 rounded-full pl-[5px] pr-2.5 text-f12 font-semibold ${selected ? 'pin-sel' : ''}`}>
-          <span className={`flex h-[24px] w-[24px] items-center justify-center rounded-full ${selected ? 'bg-white/[0.14]' : item.mine ? 'bg-obsidian text-white' : 'bg-sand'}`}><S.icon size={13} /></span>
+          <span className={`flex h-[24px] w-[24px] items-center justify-center rounded-full ${selected ? 'bg-white/[0.14]' : item.mine ? 'bg-obsidian text-white' : 'bg-dunst'}`}><S.icon size={13} /></span>
           <span className="tnum">{item.going}</span>
-          {item.joined && <Check size={12} className={`bold ${selected ? 'text-sand' : 'text-salbei'}`} />}
+          {item.joined && <Check size={12} className={`bold ${selected ? 'text-dunst' : 'text-gruen'}`} />}
         </span>
-        <svg width="12" height="7" viewBox="0 0 12 7" className="-mt-px" aria-hidden="true"><path d="M0 0h12L7.2 5.8a1.6 1.6 0 0 1-2.4 0Z" fill={selected ? C.ink : '#F1EEE7'} /></svg>
+        <svg width="12" height="7" viewBox="0 0 12 7" className="-mt-px" aria-hidden="true"><path d="M0 0h12L7.2 5.8a1.6 1.6 0 0 1-2.4 0Z" fill={selected ? C.ink : '#F3F3F6'} /></svg>
       </motion.div>
-      <motion.span className="absolute left-1/2 top-full -ml-[7px] -mt-[3px] block h-[6px] w-[14px] rounded-[50%] bg-[rgba(22,22,24,.22)]" animate={{ scale: selected ? 1.5 : 1, opacity: selected ? 0.6 : 1 }} transition={spring} aria-hidden="true" />
+      <motion.span className="absolute left-1/2 top-full -ml-[7px] -mt-[3px] block h-[6px] w-[14px] rounded-[50%] bg-[rgba(17,17,19,.22)]" animate={{ scale: selected ? 1.5 : 1, opacity: selected ? 0.6 : 1 }} transition={spring} aria-hidden="true" />
     </div>
   );
 }
@@ -321,13 +321,13 @@ export function PreviewCard({ ev, onClose, onOpen }) {
         <ChevronRight size={18} className="shrink-0 text-nebel" />
       </button>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <span className="rounded-full bg-sand px-2.5 py-1 text-f12 font-semibold">{ev.pace}</span>
-        <span className="rounded-full bg-sand px-2.5 py-1 text-f12 font-semibold">{ev.level}</span>
-        {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-sand px-2.5 py-1 text-f12 font-semibold text-gold">{ev.drink === 'matcha' ? <><Leaf size={12} /> Post-Run-Matcha</> : <><Coffee size={12} /> Post-Run-Coffee</>}</span>}
+        <span className="rounded-full bg-dunst px-2.5 py-1 text-f12 font-semibold">{ev.pace}</span>
+        <span className="rounded-full bg-dunst px-2.5 py-1 text-f12 font-semibold">{ev.level}</span>
+        {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-dunst px-2.5 py-1 text-f12 font-semibold text-obsidian">{ev.drink === 'matcha' ? <><Leaf size={12} /> Post-Run-Matcha</> : <><Coffee size={12} /> Post-Run-Coffee</>}</span>}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-f12 text-grau">{ev.going}/{ev.max}</span></span>
-        <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-f14 font-semibold ${ev.joined ? 'bg-sand text-salbei' : 'ink'}`}>
+        <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-f14 font-semibold ${ev.joined ? 'bg-dunst text-gruen' : 'ink'}`}>
           {ev.joined ? <><Check size={15} className="bold" /> Dabei</> : 'Dabei'}
         </Press>
       </div>

@@ -13,7 +13,8 @@ interface Daten { activities?: Roh[]; vorab?: Roh[]; stunden?: Roh[] }
 
 const zahl = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
-export function einheitenAus(data: Daten | null | undefined): Stunde[] {
+/** ab = Mindestdauer. 20 Minuten für alles, was zählt; 0 für dein persönliches Log */
+export function einheitenAus(data: Daten | null | undefined, ab = 20): Stunde[] {
   const out: Stunde[] = [];
   const frei = (start: number, min: number) => !out.some((x) => {
     const teil = Math.min(start + min * 60000, x.start + x.min * 60000) - Math.max(start, x.start);
@@ -21,7 +22,7 @@ export function einheitenAus(data: Daten | null | undefined): Stunde[] {
   });
   const nimm = (list: Roh[] | undefined, quelle: Quelle) => (list || []).forEach((r) => {
     if (!r) return; const start = zahl(r.start); const min = Math.min(240, zahl(r.min ?? r.minuten));
-    if (start <= 0 || min < 20 || (quelle === 'belegt' && !r.ende) || !frei(start, min)) return;
+    if (start <= 0 || min < Math.max(1, ab) || (quelle === 'belegt' && !r.ende) || !frei(start, min)) return;
     out.push({ id: String(r.id || start), start, min, sport: String(r.sport || 'other'), quelle });
   });
   nimm(data?.stunden, 'belegt'); nimm(data?.activities, 'training'); nimm(data?.vorab, 'vorab');

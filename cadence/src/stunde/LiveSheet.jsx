@@ -1,8 +1,7 @@
 /* Ein Startknopf für jeden Sport. Anfang und Ende stempelt der Server; GPS läuft nur dort mit, wo es eine Strecke gibt. */
-import { NeuesFenster } from '../haus/NeuesFenster.jsx';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, Info, Loader2, Pause, Play, Square } from 'lucide-react';
+import { Check, ChevronDown, Info, Loader2, QrCode, Pause, Play, Square } from 'lucide-react';
 import { Analytics, EV, bucket } from '../../analytics.js';
 import { EASE, SPORT_KEYS, clamp, clockStr, de, haversine, newId, num0, paceStr, shortWhen, sportOf } from '../core/basis.jsx';
 import { Haptics, fx } from '../core/fx.js';
@@ -51,7 +50,7 @@ export function Anstrengung({ value, onChange }) {
 }
 
 export function LiveSessionSheet({ open, onClose }) {
-  const { uid, profile, data: appData, training: tr, addActivities, openWorkout, notify, stunden, haus } = useApp();
+  const { uid, profile, data: appData, training: tr, addActivities, openWorkout, notify, stunden, openTapIn } = useApp();
   const meine = useMemo(() => { const m = (profile.sports || []).filter((x) => ALLE.some((a) => a.id === x)); return m.length ? m : ['run', 'strength']; }, [profile.sports]);
   const [sport, setSport] = useState(meine[0]); const [mehr, setMehr] = useState(false);
   const [phase, setPhase] = useState('pick'); // pick · recover · live · fertig
@@ -153,8 +152,8 @@ export function LiveSessionSheet({ open, onClose }) {
     const s = S.current; if (!s || busy) return;
     if (s.runFrom) { s.active += Date.now() - s.runFrom; s.runFrom = null; }
     const secs = s.active / 1000; const km = Math.round(s.dist / 10) / 100;
-    if (secs < 60 && km < 0.05) { verwirf(); notify('Unter einer Minute, nichts gespeichert', Info); return; }
-    setBusy(true); const um = Date.now();
+    if (secs < 5 && km < 0.05) { verwirf(); notify('Nur ein paar Sekunden, darum nicht gespeichert', Info); return; }
+    setBusy(true);
     const strecke = !!STRECKE[s.sport];
     const act = withAnalysis({
       id: newId('g_'), sport: s.sport, start: s.t0, km, min: clamp(Math.round(secs / 60), 1, 2880), kcal: null, source: 'gps',
@@ -166,9 +165,9 @@ export function LiveSessionSheet({ open, onClose }) {
     try { h = await stunden.ende({ effort, min: Math.floor(secs / 60) }); await addActivities([act], { silent: true }); } finally { setBusy(false); }
     stunden.lade(); // die GPS-Strecke kann die Stufe noch anheben
     Analytics.track(EV.GPS_SESSION_FINISHED, { sport: s.sport, km: bucket(km, [1, 3, 5, 10, 21, 42]), min: bucket(secs / 60, [10, 20, 30, 60, 120]) });
-    fx.sync(); setErgebnis({ ...h, um, minuten: act.min, km, act, gps: strecke && km >= 0.5 }); reset('fertig');
+    fx.sync(); setErgebnis({ ...h, minuten: act.min, sekunden: Math.round(secs), km, act, gps: strecke && km >= 0.5 }); reset('fertig');
   };
-  const zu = (dann) => { const e = ergebnis; onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); if (e && e.zaehlt) taktSignal('stunde'); if (dann && e) openWorkout(e.act); }, 340); };
+  const zu = (dann) => { const e = ergebnis; onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); if (e && e.zaehlt) taktSignal('stunde'); else if (e) notify('Im persönlichen Log gespeichert', Check); if (dann && e) openWorkout(e.act); }, 340); };
 
   const s = S.current; const now = Date.now(); const lauft = s ? s.sport : sport; const strecke = !!STRECKE[lauft];
   const secs = s ? (s.active + (s.runFrom ? now - s.runFrom : 0)) / 1000 : 0; const km = s ? s.dist / 1000 : 0;
@@ -179,8 +178,8 @@ export function LiveSessionSheet({ open, onClose }) {
     bike ? { k: 'Ø-Tempo', v: secs > 0 ? de((km / secs) * 3600) : '0,0', u: 'km/h' } : { k: 'Ø-Pace', v: km >= 0.05 && secs / km < 3600 ? paceStr(secs / km) : '–:–', u: '/km' },
     { k: 'Kalorien', v: calcActivityCalories({ sport: s.sport, km, min: secs / 60 }, profile.body).toLocaleString('de-DE'), u: 'kcal' },
   ] : [];
-  const titel = { live: sportOf(lauft).label, recover: 'Dein Training ist noch da', fertig: 'Geschafft', pick: 'Training starten' }[phase];
-  const unter = { live: paused ? 'Pausiert' : offen && offen.wartet ? 'Wartet auf Netz: gezählt wird ab Verbindung' : GPS_TXT[gps], recover: 'Die App wurde mittendrin geschlossen', fertig: null, pick: 'Anfang und Ende stempelt der Server' }[phase];
+  const titel = { live: sportOf(lauft).label, recover: 'Dein Workout ist noch da', fertig: 'Gespeichert', pick: 'Workout starten' }[phase];
+  const unter = { live: paused ? 'Pausiert' : offen && offen.wartet ? 'Wartet auf Netz' : GPS_TXT[gps], recover: 'Die App wurde mittendrin geschlossen', fertig: null, pick: null }[phase];
   const zeigen = mehr ? ALLE : ALLE.filter((x) => meine.includes(x.id)).sort((a, b) => meine.indexOf(a.id) - meine.indexOf(b.id));
   return (
     <Sheet open={open} onClose={() => (phase === 'live' ? setStop(true) : phase === 'fertig' ? zu() : onClose())} title={titel} subtitle={unter} right={phase === 'live' ? null : undefined}>
@@ -205,8 +204,8 @@ export function LiveSessionSheet({ open, onClose }) {
             ))}
           </div>
           {!mehr && <button type="button" onClick={() => setMehr(true)} className="tap mt-2 flex h-[44px] w-full items-center justify-center gap-1 text-f14 font-medium text-grau">Andere Sportart <ChevronDown size={15} /></button>}
-          <p className="mt-3 text-f14 leading-snug text-grau">{strecke ? 'Mit GPS: Strecke, Tempo und Zeit. Der Bildschirm bleibt an.' : 'Ohne GPS: Nur die Uhr läuft. Leg das Handy weg und trainier.'} Eine Einheit zählt ab 20 Minuten.</p>
-          {stunden.fehlt && <p className="mt-3 rounded-[14px] bg-sand px-3 py-2 text-f12 text-gold">Das Datenbank-Update fehlt noch. Deine Zeit wird gespeichert, aber noch nicht belegt.</p>}
+          <p className="mt-3 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : 'Nur die Uhr'} · zählt voll ab 20 Minuten</p>
+          {stunden.fehlt && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Datenbank-Update fehlt: Deine Zeit wird nur in deinem Log gespeichert.</p>}
           <Press onClick={() => start()} className="ink mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
         </div>
       )}
@@ -214,9 +213,9 @@ export function LiveSessionSheet({ open, onClose }) {
         <div className="relative px-5 pt-1">
           {strecke && <FxBoundary><PaceHorizon pace={!bike && cur > 0.5 && 1000 / cur < 1200 ? 1000 / cur : 0} target={num0(profile.pace)} paused={paused} spm={!bike && secs > 20 ? liveSteps(s) / (secs / 60) : 0} /></FxBoundary>}
           <div className={strecke ? '' : 'pb-4 pt-14 text-center'}>
-            <p className="tnum text-f40 font-semibold leading-none tracking-[-0.045em]" aria-live="off">{clockStr(secs)}</p>
+            <p className="serif tnum text-f56 leading-none" aria-live="off">{clockStr(secs)}</p>
             <p className={`mt-1.5 flex items-center gap-1.5 text-f12 text-grau ${strecke ? '' : 'justify-center'}`}>{paused ? <><Pause size={12} /> Pausiert</> : <><LiveDot size={6} /> Dauer</>}</p>
-            {!strecke && <p className="serif mx-auto mt-6 max-w-[260px] text-f20 leading-snug text-graphit">{secs < 1200 ? `Noch ${Math.max(1, Math.ceil(20 - secs / 60))} Minuten, dann zählt sie.` : 'Diese Einheit zählt.'}</p>}
+            {!strecke && <p className="serif mx-auto mt-6 max-w-[260px] text-f20 leading-snug text-graphit">{secs < 1200 ? `Noch ${Math.max(1, Math.ceil(20 - secs / 60))} Minuten, dann zählt es voll.` : 'Zählt voll.'}</p>}
           </div>
           {tiles.length > 0 && (
             <div className="mt-5 grid grid-cols-2 gap-2.5">
@@ -228,7 +227,7 @@ export function LiveSessionSheet({ open, onClose }) {
               ))}
             </div>
           )}
-          {gps === 'denied' && <p className="mt-3 rounded-[14px] bg-sand px-3 py-2 text-f12 text-gold">Ohne Standortfreigabe zählt nur die Zeit. Das reicht für eine belegte Einheit.</p>}
+          {gps === 'denied' && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Ohne Standort läuft nur die Zeit. Das reicht.</p>}
           {!stop && (
             <>
               <div className="mt-7 flex items-center justify-center gap-5">
@@ -255,13 +254,13 @@ export function LiveSessionSheet({ open, onClose }) {
       )}
       {phase === 'fertig' && ergebnis && (
         <div className="flex min-h-full flex-col px-5 pt-[14vh] text-center">
-          <p className="tnum text-f40 font-bold leading-none tracking-[-0.04em]">{ergebnis.min || ergebnis.minuten} Minuten</p>
+          <p className="serif text-f56 leading-none">{ergebnis.zaehlt ? `${ergebnis.min} Min.` : ergebnis.sekunden < 60 ? `${ergebnis.sekunden} Sek.` : `${ergebnis.minuten} Min.`}</p>
           <p className="mt-2 text-f16 text-grau">{ergebnis.act && sportOf(ergebnis.act.sport).label}{ergebnis.km >= 0.05 ? ` · ${de(ergebnis.km, 2)} km` : ''}</p>
-          <div className="card rim mt-8 rounded-[24px] px-5 py-5">
-            <p className="text-f16 font-semibold">{ergebnis.zaehlt ? `Diese Einheit zählt: ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}.` : 'Diese Einheit zählt nur für dich.'}</p>
-            <p className="mt-1.5 text-f14 leading-snug text-grau">{ergebnis.zaehlt ? 'Der Server hat Anfang und Ende gestempelt. Niemand kann sie nachträglich ändern, auch du nicht.' : ergebnis.grund}</p>
+          <div className="card mt-8 rounded-[28px] p-5" role="status">
+            <p className="flex items-center justify-center gap-2 text-f16 font-semibold"><Check size={18} className="shrink-0 text-gruen" /> {ergebnis.zaehlt ? `Zählt voll, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : 'Im persönlichen Log gespeichert'}</p>
+            {!ergebnis.zaehlt && <p className="mt-1.5 text-f14 leading-snug text-grau">{ergebnis.grund || 'Ab 20 Minuten zählt ein Workout voll.'}</p>}
           </div>
-          {ergebnis.zaehlt && haus.neu && haus.neu.at > ergebnis.um && <NeuesFenster neu={haus.neu} />}
+          {ergebnis.zaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><QrCode size={18} /> Zusammen trainiert? Tap-In</Press>}
           <div className="mt-auto pt-8">
             <Press onClick={() => zu()} className="ink flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press>
             {ergebnis.km >= 0.05 && <button type="button" onClick={() => zu(true)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Auswertung ansehen</button>}

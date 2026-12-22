@@ -1,4 +1,4 @@
-/* Die Karte als eigene Seite über dem Haus: Clubs und Einheiten suchen, einen Treffpunkt setzen. */
+/* Die Karte als eigene Seite über den Runden: Clubs und Einheiten suchen, einen Treffpunkt setzen. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Info, List, Loader2, LocateFixed, Map as MapIcon, MapPin, Navigation, Plus, Search, X } from 'lucide-react';
@@ -36,12 +36,12 @@ export function KarteSeite({ onClose }) {
   };
   const chip = status === 'stylized' ? 'Gezeichnete Karte' : origin.approx ? `Ungefährer Standort · ${home.city || 'Wohnort'}` : null;
   return (
-    <motion.div className="absolute inset-0 z-[24] overflow-hidden bg-sand" role="dialog" aria-label="Karte" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+    <motion.div className="absolute inset-0 z-[24] overflow-hidden bg-dunst" role="dialog" aria-label="Karte" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
       <LeafletMap home={home} user={hier} approx={!!origin.approx} items={items} selectedId={sel} onSelect={select} onMoveEnd={() => {}} apiRef={api} onStatus={setStatus} />
       <AnimatePresence>
         {(status === 'loading' || status === 'loading-tiles') && <motion.div key="sk" className="skel absolute inset-0 flex items-center justify-center" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.5 } }}><span className="card relative z-[1] flex items-center gap-2 rounded-full px-4 py-2 text-f14 font-medium text-grau"><Loader2 size={15} className="spin" /> Karte wird geladen …</span></motion.div>}
       </AnimatePresence>
-      {status === 'error' && <div className="absolute inset-0 flex flex-col items-center justify-center px-10 text-center"><MapIcon size={30} className="text-nebel" /><p className="mt-3 text-f16 font-semibold">Karte nicht verfügbar</p><p className="mt-1 text-f14 text-grau">Ohne Internet kann die Karte nicht geladen werden. Alle Einheiten findest du im Haus.</p><Press onClick={onClose} className="ink mt-4 flex h-[44px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><List size={16} /> Zurück zum Haus</Press></div>}
+      {status === 'error' && <div className="absolute inset-0 flex flex-col items-center justify-center px-10 text-center"><MapIcon size={30} className="text-nebel" /><p className="mt-3 text-f16 font-semibold">Karte nicht verfügbar</p><p className="mt-1 text-f14 text-grau">Ohne Internet kann die Karte nicht geladen werden. Alles Weitere findest du unter Runden.</p><Press onClick={onClose} className="ink mt-4 flex h-[44px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><List size={16} /> Zurück</Press></div>}
       <AnimatePresence>
         {draft && <motion.div key="draft" className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div className="-mt-[46px] flex flex-col items-center" initial={{ y: -30 }} animate={{ y: 0 }} transition={spring}><span className="ink flex h-[40px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Treffpunkt</span><span className="h-[14px] w-[2px] rounded-full bg-obsidian" /><span className="h-[8px] w-[8px] rounded-full border-2 border-white bg-obsidian shadow" /></motion.div>
@@ -59,11 +59,11 @@ export function KarteSeite({ onClose }) {
         <AnimatePresence>
           {suche && (
             <motion.div key="res" className="card pointer-events-auto mt-2 overflow-hidden rounded-[22px]" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease: EASE }}>
-              <button type="button" onClick={() => { setSuche(false); locate(true); }} className="tap flex w-full items-center gap-3 px-4 py-3 text-left"><span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-gold text-white"><Navigation size={15} /></span><span className="text-f16 font-medium">Mein Standort</span></button>
+              <button type="button" onClick={() => { setSuche(false); locate(true); }} className="tap flex w-full items-center gap-3 px-4 py-3 text-left"><span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-obsidian text-white"><Navigation size={15} /></span><span className="text-f16 font-medium">Mein Standort</span></button>
               {(results || Geo.suggest(q)).map((r) => (
-                <button key={`${r.name}${r.lat}`} type="button" onClick={() => goTo(r)} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left"><span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-sand"><MapPin size={15} /></span><span className="min-w-0"><span className="block truncate text-f16 font-medium">{r.name}</span><span className="block truncate text-f12 text-grau">{r.detail}</span></span></button>
+                <button key={`${r.name}${r.lat}`} type="button" onClick={() => goTo(r)} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left"><span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-dunst"><MapPin size={15} /></span><span className="min-w-0"><span className="block truncate text-f16 font-medium">{r.name}</span><span className="block truncate text-f12 text-grau">{r.detail}</span></span></button>
               ))}
-              {q.trim().length >= 2 && !results && <button type="button" onClick={runSearch} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left text-f14 font-medium text-gold">{searching ? <Loader2 size={16} className="spin" /> : <Search size={16} />} „{q.trim()}“ suchen</button>}
+              {q.trim().length >= 2 && !results && <button type="button" onClick={runSearch} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left text-f14 font-medium text-obsidian">{searching ? <Loader2 size={16} className="spin" /> : <Search size={16} />} „{q.trim()}“ suchen</button>}
               {results && !results.length && <p className="border-t hair px-4 py-3 text-f14 text-grau">Kein Ort gefunden{SANDBOXED ? ' – in der Vorschau ist nur die Offline-Ortsliste verfügbar' : ''}.</p>}
             </motion.div>
           )}
@@ -82,7 +82,7 @@ export function KarteSeite({ onClose }) {
               <Press onClick={() => setCreateAt(api.current ? api.current.center() : hier)} className="ink flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Check size={17} className="bold" /> Treffpunkt hier</Press>
             </motion.div>
           ) : ev ? <PreviewCard key={`p${ev.id}`} ev={ev} onClose={() => setSel(null)} onOpen={() => openEvent(ev)} /> : (
-            <motion.div key="c" className="flex justify-center" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}><Press onClick={() => { setSel(null); setDraft(true); Haptics.tap(); }} className="ink pointer-events-auto flex h-[48px] items-center gap-2 rounded-full px-5 text-f16 font-semibold"><Plus size={18} /> Einheit anlegen</Press></motion.div>
+            <motion.div key="c" className="flex justify-center" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}><Press onClick={() => { setSel(null); setDraft(true); Haptics.tap(); }} className="ink pointer-events-auto flex h-[48px] items-center gap-2 rounded-full px-5 text-f16 font-semibold"><Plus size={18} /> Treffen anlegen</Press></motion.div>
           )}
         </AnimatePresence>
         {draft && <p className="mt-2 text-center text-f12 font-medium text-grau">Verschiebe die Karte, um den Treffpunkt zu wählen</p>}

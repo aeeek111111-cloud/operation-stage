@@ -24,7 +24,7 @@ export const KREISE: { id: Kreis; label: string; text: string }[] = [
   { id: 'link', label: 'Wer den Link hat', text: 'Auch ohne App und ohne Konto.' },
   { id: 'circle', label: 'Nur Freunde', text: 'Erscheint bei deinen bestätigten Freund:innen.' },
   { id: 'women', label: 'Nur Frauen', text: 'Nur Konten, die sich als Frau eingetragen haben. Das beruht auf ihrer eigenen Angabe.' },
-  { id: 'city', label: 'Meine Stadt', text: 'Menschen in deiner Nähe mit mindestens einer belegten Einheit.' },
+  { id: 'city', label: 'Meine Stadt', text: 'Menschen in deiner Nähe mit mindestens einem Workout.' },
 ];
 
 /* Zusage ohne Konto: Der Schlüssel liegt nur auf diesem Handy */
@@ -50,9 +50,9 @@ export const linkCode = {
 export function haelfteFehler(e: unknown): string {
   const m = String((e as Error | null)?.message || ''); const c = String((e as { code?: string } | null)?.code || '');
   if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.';
-  if (/half taken/.test(m)) return 'Jemand war schneller. Die Hälfte ist weg.'; if (/half gone/.test(m)) return 'Diese Stunde ist schon vorbei.'; if (/own half/.test(m)) return 'Das ist deine eigene Hälfte.';
-  if (/half not for you/.test(m)) return 'Diese Hälfte ist für einen kleineren Kreis gedacht.'; if (/half needs proof/.test(m)) return 'Dafür brauchst du erst eine belegte Einheit.'; if (/half needs account/.test(m)) return 'Dafür brauchst du ein Konto.';
-  if (/name missing/.test(m)) return 'Schreib deinen Vornamen dazu.'; if (/too many halves/.test(m)) return 'Fünf offene Hälften sind genug. Warte, bis eine vergeben ist.'; if (/bad time/.test(m)) return 'Wähl eine Zeit in den nächsten 60 Tagen.';
-  if (/women only/.test(m)) return 'Dafür fehlt deine Angabe in den Einstellungen.'; if (/city too small/.test(m)) return 'In deiner Stadt sind noch zu wenige aktiv.';
+  if (/half taken/.test(m)) return 'Jemand war schneller. Der Platz ist weg.'; if (/half gone/.test(m)) return 'Dieses Workout ist schon vorbei.'; if (/own half/.test(m)) return 'Das ist dein eigener Link.';
+  if (/half not for you/.test(m)) return 'Dieser Platz ist für einen kleineren Kreis gedacht.'; if (/half needs proof/.test(m)) return 'Dafür brauchst du erst ein eigenes Workout.'; if (/half needs account/.test(m)) return 'Dafür brauchst du ein Konto.';
+  if (/name missing/.test(m)) return 'Schreib deinen Vornamen dazu.'; if (/too many halves/.test(m)) return 'Fünf offene Plätze sind genug. Warte, bis eine vergeben ist.'; if (/bad time/.test(m)) return 'Wähl eine Zeit in den nächsten 60 Tagen.';
+  if (/women only/.test(m)) return 'Das gibt es nur für Frauen.'; if (/city too small/.test(m)) return 'In deiner Stadt sind noch zu wenige aktiv.';
   return 'Das hat gerade nicht geklappt.';
 }

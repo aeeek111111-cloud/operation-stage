@@ -7,6 +7,9 @@ import { X } from 'lucide-react';
 import { APP_NAME, spring, clamp, initials, useKeyboardInset } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
+import { GLAS_CSS } from './glas.ts';
+
+export { Slider } from './Regler.jsx';
 
 /** Bild-URL: Unsplash-ID, eigenes Foto (data:/blob:) oder lokaler Ordner (window.CADENCE_LOCAL_IMAGES). */
 export const ph = (id, tier = 'p') => {
@@ -33,8 +36,8 @@ export const A_BOX = { x: 340, y: 6, w: 372, h: 424 }; // Begrenzungsrahmen des 
 const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
 
 export const C = {
-  bg: '#FBF9F4', bg2: '#F1EEE7', ink: '#161618', ink2: '#3D4148', mute: '#686C72', faint: '#8E9298',
-  hair: 'rgba(22,22,24,.08)', sand: '#DFD9CD', sage: '#DFD9CD', sageInk: '#5E7158', green: '#5E7158', blue: '#8A6A2F',
+  bg: '#FBFBFC', bg2: '#F3F3F6', ink: '#111113', ink2: '#3A3A3F', mute: '#66666C', faint: '#96969C',
+  hair: 'rgba(17,17,19,.08)', green: '#1F8A4C', blue: '#3A3A3F',
 };
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -48,10 +51,12 @@ const CSS = `
 :where(.cad) button{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 :where(.cad) button:disabled{cursor:default}
 :where(.cad) :where(input,textarea,select){font:inherit;color:inherit}
-:where(.cad) :where(:focus-visible){outline:2px solid rgba(138,106,47,.6);outline-offset:2px}
-.cad .searchbox:focus-within{box-shadow:0 0 0 3px rgba(138,106,47,.24),0 8px 24px -8px rgba(22,22,24,.12)}
+:where(.cad) :where(:focus-visible){outline:2px solid rgba(17,17,19,.6);outline-offset:2px}
+.cad .searchbox:focus-within{box-shadow:0 0 0 3px rgba(17,17,19,.24),0 8px 24px -8px rgba(17,17,19,.12)}
 .cad :focus:not(:focus-visible){outline:none}
-.serif{font-family:"Instrument Serif",ui-serif,"New York",Georgia,serif;font-weight:400;letter-spacing:-.012em;text-wrap:balance}
+.serif{font-family:Newsreader,ui-serif,"New York",Georgia,serif;font-weight:400;letter-spacing:-.022em;text-wrap:balance;font-feature-settings:"pnum"}
+.serif.tnum{font-feature-settings:"tnum"}
+.serif.truncate{text-wrap:nowrap}
 .tnum{font-variant-numeric:tabular-nums}
 :where(.cad) svg.lucide{stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 :where(.cad) svg.lucide:is([width="11"],[width="12"]){stroke-width:2.8}
@@ -61,24 +66,19 @@ const CSS = `
 :where(.cad) svg.lucide:is([width="19"],[width="20"]){stroke-width:1.85}
 :where(.cad) svg.lucide:is([width="21"],[width="22"]){stroke-width:1.68}
 .cad svg.lucide.bold{stroke-width:3}
-.ambient{background:radial-gradient(130% 62% at -8% -12%,rgba(223,217,205,.72),rgba(223,217,205,0) 58%),radial-gradient(110% 55% at 108% 2%,rgba(223,217,205,.62),rgba(223,217,205,0) 56%),radial-gradient(140% 70% at 50% 118%,rgba(223,217,205,.42),rgba(223,217,205,0) 62%),${C.bg}}
-.card{background:rgba(255,255,255,.94);border:1px solid rgba(22,22,24,.06);box-shadow:0 1px 2px rgba(22,22,24,.04),0 10px 28px -14px rgba(22,22,24,.16)}
-.chrome{background:rgba(255,255,255,.94);border:1px solid rgba(22,22,24,.06);box-shadow:0 1px 2px rgba(22,22,24,.05),0 8px 22px -12px rgba(22,22,24,.18)}
-.glass-nav{background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(12px) saturate(170%);backdrop-filter:blur(12px) saturate(170%);border:1px solid rgba(255,255,255,.85);box-shadow:0 1px 2px rgba(22,22,24,.05),0 10px 26px -12px rgba(22,22,24,.22),inset 0 1px 0 rgba(255,255,255,.9)}
-.glass-ph{background:rgba(22,22,24,.46);border:1px solid rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.ambient{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 55%)}
+.card{background:#fff;border:.5px solid rgba(17,17,19,.07);box-shadow:0 1px 2px rgba(17,17,19,.03),0 14px 34px -20px rgba(17,17,19,.16)}
+.card .card:not(.rounded-full){background:none;border-color:transparent;box-shadow:none}
+.glass-ph{background:rgba(17,17,19,.46);border:1px solid rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
 :where(.rim){position:relative}
 .rim::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(150deg,#fff,rgba(255,255,255,.3) 30%,rgba(255,255,255,0) 56%,rgba(255,255,255,.8));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-.ink{background:linear-gradient(180deg,#3D4148,${C.ink});color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 1px rgba(22,22,24,.18),0 10px 24px -10px rgba(22,22,24,.55)}
-.ink:disabled{background:#DFD9CD;color:#8E9298;box-shadow:none}
-.soft{background:rgba(22,22,24,.05);color:${C.ink}}
-.sheet{background:linear-gradient(180deg,#FBF9F4,${C.bg} 140px);box-shadow:0 -1px 0 rgba(255,255,255,.9),0 -20px 60px -24px rgba(22,22,24,.45)}
-.hair{border-color:rgba(22,22,24,.08)}
-.frost{}
+.sheet{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 160px);box-shadow:0 -1px 0 rgba(255,255,255,.9),0 -24px 70px -24px rgba(17,17,19,.4)}
+.hair{border-color:rgba(17,17,19,.08)}
 .photo{filter:saturate(.86) contrast(1.02)}
 .noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
-.tap{transition:scale .42s var(--spring-bounce,cubic-bezier(.34,1.32,.64,1)),opacity .18s}.tap:active{scale:.97;transition-duration:.06s}
+.tap{transition:scale .6s var(--feder),opacity .18s}.tap:active{scale:.965;transition-duration:.08s}
 :where(.skel){position:relative}
-.skel{overflow:hidden;background:#F1EEE7}
+.skel{overflow:hidden;background:#F3F3F6}
 .skel::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.7) 50%,rgba(255,255,255,0) 80%);transform:translateX(-100%);animation:cadShimmer 1.35s ease-in-out infinite}
 .skel.done::after{display:none}
 @keyframes cadShimmer{to{transform:translateX(100%)}}
@@ -87,20 +87,20 @@ const CSS = `
 .gtilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:6;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.42),transparent 62%);opacity:var(--gl,0);transition:opacity .45s ease}
 .kring{transform:rotate(-90deg);transform-origin:50% 50%}
 .kburst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
-.kburst i{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#161618;opacity:0;transform:rotate(var(--a)) translateY(-10px)}
+.kburst i{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#111113;opacity:0;transform:rotate(var(--a)) translateY(-10px)}
 .kburst.go i{animation:cadKb .56s cubic-bezier(.22,1,.36,1) forwards}
 @keyframes cadKb{0%{opacity:.9;transform:rotate(var(--a)) translateY(-12px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-28px) scale(.35)}}
 .flame-pop{animation:cadFp .6s cubic-bezier(.34,1.32,.64,1)}
 @keyframes cadFp{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
 .rsig{transform-box:fill-box;transform-origin:50% 50%;animation:cadBreath 4.8s ease-in-out infinite}
 @keyframes cadBreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.14)}}
-.stamp{border:1.5px solid rgba(22,22,24,.82);background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.9),rgba(241,238,231,.9));box-shadow:inset 0 0 0 4px rgba(251,249,244,.9),inset 0 0 0 5px rgba(22,22,24,.28),inset 0 1px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.8),0 8px 18px -12px rgba(22,22,24,.35)}
-.stamp-empty{border-style:dashed;border-color:rgba(22,22,24,.22);box-shadow:none;background:transparent}
+.stamp{border:1.5px solid rgba(17,17,19,.82);background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.9),rgba(243,243,246,.9));box-shadow:inset 0 0 0 4px rgba(251,251,252,.9),inset 0 0 0 5px rgba(17,17,19,.28),inset 0 1px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.8),0 8px 18px -12px rgba(17,17,19,.35)}
+.stamp-empty{border-style:dashed;border-color:rgba(17,17,19,.22);box-shadow:none;background:transparent}
 @media (prefers-reduced-motion:reduce){.kburst.go i,.flame-pop,.rsig{animation:none}.gtilt{transform:none}}
-.metal{background:linear-gradient(135deg,#F1EEE7 0%,#DFD9CD 24%,#FBF9F4 46%,#DFD9CD 72%,#F1EEE7 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(22,22,24,.12),0 14px 30px -18px rgba(22,22,24,.45)}
-.metal::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,rgba(22,22,24,.022) 1px 2px)}
+.metal{background:linear-gradient(135deg,#F3F3F6 0%,#E4E4E9 24%,#FBFBFC 46%,#E4E4E9 72%,#F3F3F6 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(17,17,19,.12),0 14px 30px -18px rgba(17,17,19,.45)}
+.metal::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,rgba(17,17,19,.022) 1px 2px)}
 .metal>*{position:relative}
-.metal-num{text-shadow:0 1px 0 rgba(255,255,255,.75),0 -1px 0 rgba(22,22,24,.12)}
+.metal-num{text-shadow:0 1px 0 rgba(255,255,255,.75),0 -1px 0 rgba(17,17,19,.12)}
 .scrub-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:cadDraw 1s cubic-bezier(.22,1,.36,1) .1s forwards}
 @keyframes cadDraw{to{stroke-dashoffset:0}}
 .sign{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
@@ -109,7 +109,7 @@ const CSS = `
 .sign.signed .sign-ink{clip-path:inset(0 0 0 0);transition:none}
 .sign-path{stroke-dasharray:1;stroke-dashoffset:1}
 .sign.signed .sign-path{stroke-dashoffset:0;transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)}
-.seg-pill{transition:transform .46s cubic-bezier(.34,1.36,.64,1)}
+.seg-pill{transition:transform .6s var(--feder)}
 .seg-pill.seg-drag{--seg-s:1.035;transition:transform .08s linear}
 .ptr-ind{opacity:var(--pp,0)}
 .met-needle{transform-origin:13px 22.5px;transform:rotate(calc((var(--pp,0) - .5) * 56deg))}
@@ -125,15 +125,15 @@ const CSS = `
 .pm-platin::after{background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.6) 49%,rgba(255,255,255,.4) 52%,transparent 58%)}
 .pm-titan::before{inset:0;border-radius:inherit;background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px)}
 .pm-titan::after{inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 42%)}
-.pm-obsidian::before{inset:0;border-radius:inherit;background:linear-gradient(118deg,transparent 34%,rgba(255,255,255,.07) 34% 35%,transparent 35% 58%,rgba(255,255,255,.07) 58% 58.8%,transparent 58.8%),linear-gradient(62deg,transparent 66%,rgba(255,255,255,.07) 66% 66.8%,transparent 66.8%),radial-gradient(90% 60% at 12% 0%,rgba(241,238,231,.2),transparent 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(241,238,231,.2)}
+.pm-obsidian::before{inset:0;border-radius:inherit;background:linear-gradient(118deg,transparent 34%,rgba(255,255,255,.07) 34% 35%,transparent 35% 58%,rgba(255,255,255,.07) 58% 58.8%,transparent 58.8%),linear-gradient(62deg,transparent 66%,rgba(255,255,255,.07) 66% 66.8%,transparent 66.8%),radial-gradient(90% 60% at 12% 0%,rgba(243,243,246,.2),transparent 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(243,243,246,.2)}
 .pm-obsidian::after{background:linear-gradient(115deg,transparent 44%,rgba(255,255,255,.16) 50%,transparent 56%);animation-duration:8.5s}
-.pm-apex::before{inset:0;border-radius:inherit;background:radial-gradient(80% 55% at 86% 0%,rgba(234,223,200,.13),transparent 65%)}
+.pm-apex::before{inset:0;border-radius:inherit;background:radial-gradient(80% 55% at 86% 0%,rgba(201,202,207,.13),transparent 65%)}
 @keyframes cadSweep{0%,58%{transform:translateX(-62%)}100%{transform:translateX(62%)}}
 .apex-rim{position:relative;padding:1px;border-radius:29px;overflow:hidden;isolation:isolate}
-.apex-rim::before{content:"";position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;margin:-85% 0 0 -85%;z-index:-1;background:conic-gradient(from 0deg,#161618 0deg,#8A6A2F 50deg,#EADFC8 92deg,#F1EEE7 106deg,#EADFC8 124deg,#161618 190deg,#161618 250deg,#8A6A2F 300deg,#EADFC8 330deg,#161618 360deg);animation:cadSpin 14s linear infinite}
+.apex-rim::before{content:"";position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;margin:-85% 0 0 -85%;z-index:-1;background:conic-gradient(from 0deg,#111113 0deg,#3A3A3F 50deg,#C9CACF 92deg,#F3F3F6 106deg,#C9CACF 124deg,#111113 190deg,#111113 250deg,#3A3A3F 300deg,#C9CACF 330deg,#111113 360deg);animation:cadSpin 14s linear infinite}
 @keyframes cadSpin{to{transform:rotate(360deg)}}
-.pcard-wm{opacity:.12;filter:drop-shadow(0 1px 0 rgba(255,255,255,.16)) drop-shadow(0 -1px 0 rgba(22,22,24,.75))}
-.tier-lock{background:linear-gradient(150deg,rgba(255,255,255,.78),rgba(241,238,231,.72));box-shadow:inset 0 0 0 1px rgba(22,22,24,.08),inset 0 1px 0 rgba(255,255,255,.9)}
+.pcard-wm{opacity:.12;filter:drop-shadow(0 1px 0 rgba(255,255,255,.16)) drop-shadow(0 -1px 0 rgba(17,17,19,.75))}
+.tier-lock{background:linear-gradient(150deg,rgba(255,255,255,.78),rgba(243,243,246,.72));box-shadow:inset 0 0 0 1px rgba(17,17,19,.08),inset 0 1px 0 rgba(255,255,255,.9)}
 .tu-stage{position:relative;width:100%;max-width:360px}
 .tu-fx,.tu-parts{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 .tu-fx span{position:absolute;left:-160px;top:-160px;width:320px;height:320px;border-radius:50%;border:1px solid rgba(255,255,255,.5);opacity:0}
@@ -149,7 +149,7 @@ const CSS = `
 .tu-tilt{position:relative;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .75s cubic-bezier(.22,1.4,.36,1);will-change:transform}
 .tu-tilt.drag{transition:transform .07s linear}
 .tu-sweep{position:relative;overflow:hidden;border-radius:29px}
-.tu-sweep::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:linear-gradient(110deg,transparent 34%,rgba(255,255,255,.55) 48%,rgba(251,249,244,.25) 52%,transparent 66%);transform:translateX(-130%)}
+.tu-sweep::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:linear-gradient(110deg,transparent 34%,rgba(255,255,255,.55) 48%,rgba(251,251,252,.25) 52%,transparent 66%);transform:translateX(-130%)}
 .tu-sweep.go::after{animation:cadSweepOnce .9s cubic-bezier(.22,1,.36,1) .05s forwards}
 @keyframes cadSweepOnce{to{transform:translateX(130%)}}
 .tu-glare{position:absolute;left:50%;top:50%;width:140%;aspect-ratio:1;margin:-70% 0 0 -70%;border-radius:50%;pointer-events:none;z-index:6;background:radial-gradient(circle,rgba(255,255,255,.3),transparent 55%);opacity:var(--go,0);transform:translate3d(var(--gx,0%),var(--gy,0%),0);transition:transform .75s cubic-bezier(.22,1.4,.36,1),opacity .4s}
@@ -173,51 +173,39 @@ const CSS = `
 .dot1,.dot2,.dot3{animation:cadBlink 1.2s infinite}.dot2{animation-delay:.15s}.dot3{animation-delay:.3s}
 .wm-shine{-webkit-mask:${WM_MASK} center/100% 100% no-repeat;mask:${WM_MASK} center/100% 100% no-repeat;overflow:hidden}
 .wm-shine::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.85) 50%,rgba(255,255,255,0) 65%);transform:translateX(-100%);animation:cadShimmer 1.6s cubic-bezier(.45,0,.2,1) .1s forwards}
-.cad input[type=range]{-webkit-appearance:none;appearance:none;height:32px;background:transparent;width:100%;margin:0}
-.cad input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,${C.ink} var(--p,50%),rgba(22,22,24,.12) var(--p,50%))}
-.cad input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(22,22,24,.12)}
-.cad input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:${C.ink}}
-.cad input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-12px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(22,22,24,.06),0 3px 8px rgba(22,22,24,.15),0 3px 1px rgba(22,22,24,.06)}
-.cad input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(22,22,24,.15),0 3px 1px rgba(22,22,24,.06)}
-.cad .dual input[type=range]{position:absolute;inset:0;pointer-events:none}
-.cad .dual input[type=range]::-webkit-slider-runnable-track{background:transparent}
-.cad .dual input[type=range]::-moz-range-track{background:transparent}
-.cad .dual input[type=range]::-moz-range-progress{background:transparent}
-.cad .dual input[type=range]::-webkit-slider-thumb{pointer-events:auto}
-.cad .dual input[type=range]::-moz-range-thumb{pointer-events:auto}
-.field{width:100%;height:52px;border-radius:16px;padding:0 16px;font-size:16px;background:rgba(255,255,255,.82);border:1px solid rgba(22,22,24,.09);box-shadow:inset 0 1px 2px rgba(22,22,24,.03);transition:border-color .2s,box-shadow .2s;outline:none}
-.field:focus{border-color:rgba(22,22,24,.28);box-shadow:0 0 0 4px rgba(22,22,24,.06)}
+.field{width:100%;height:52px;border-radius:16px;padding:0 16px;font-size:16px;background:rgba(118,118,128,.09);border:1px solid transparent;transition:background-color .2s,box-shadow .2s,border-color .2s;outline:none}
+.field:focus{background:#fff;border-color:rgba(17,17,19,.3);box-shadow:0 0 0 4px rgba(17,17,19,.05)}
 .field.err{border-color:rgba(215,0,21,.55);box-shadow:0 0 0 4px rgba(215,0,21,.08)}
 textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
-.cad input::placeholder,.cad textarea::placeholder{color:#686C72}
+.cad input::placeholder,.cad textarea::placeholder{color:#66666C}
 .cad select{-webkit-appearance:none;appearance:none}
-.cad .leaflet-container{background:#F1EEE7;font:inherit;outline:0;-webkit-tap-highlight-color:transparent}
+.cad .leaflet-container{background:#F3F3F6;font:inherit;outline:0;-webkit-tap-highlight-color:transparent}
 .cad .leaflet-tile-pane{will-change:transform}
-.cad .soft-tiles .leaflet-tile-pane{filter:grayscale(.55) brightness(1.06) contrast(.92) sepia(.08)}
+.cad .soft-tiles .leaflet-tile-pane{filter:grayscale(1) brightness(1.09) contrast(.86)}
 .cad .leaflet-control-attribution{background:rgba(255,255,255,.86)!important;border-radius:9px;margin:0 10px 0 0!important;padding:2px 7px!important;font-size:12px;line-height:1.5;color:${C.mute}}
 .cad .leaflet-control-attribution a{color:${C.ink2};text-decoration:none}
 .cad .leaflet-top{top:var(--map-t,0px)}
 .cad .cad-marker{background:none;border:0;outline:0}
-.cad .cad-marker:focus-visible .pin{box-shadow:0 0 0 3px rgba(138,106,47,.55),0 8px 18px -6px rgba(22,22,24,.32)}
-.pin{background:linear-gradient(180deg,#fff,#F1EEE7);color:${C.ink};border:1px solid #fff;box-shadow:0 1px 1px rgba(22,22,24,.1),0 8px 18px -6px rgba(22,22,24,.32),inset 0 -1px 0 rgba(22,22,24,.05)}
-.pin-sel{background:${C.ink};color:#fff;border-color:${C.ink};box-shadow:0 14px 26px -8px rgba(22,22,24,.6)}
-.udot{position:relative;display:block;width:20px;height:20px;border-radius:50%;background:${C.blue};border:3px solid #fff;box-shadow:0 2px 8px rgba(138,106,47,.5),0 0 0 .5px rgba(22,22,24,.08)}
-.udot-halo{position:absolute;display:block;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:rgba(138,106,47,.32)}
+.cad .cad-marker:focus-visible .pin{box-shadow:0 0 0 3px rgba(17,17,19,.55),0 8px 18px -6px rgba(17,17,19,.32)}
+.pin{background:linear-gradient(180deg,#fff,#F3F3F6);color:${C.ink};border:1px solid #fff;box-shadow:0 1px 1px rgba(17,17,19,.1),0 8px 18px -6px rgba(17,17,19,.32),inset 0 -1px 0 rgba(17,17,19,.05)}
+.pin-sel{background:${C.ink};color:#fff;border-color:${C.ink};box-shadow:0 14px 26px -8px rgba(17,17,19,.6)}
+.udot{position:relative;display:block;width:20px;height:20px;border-radius:50%;background:${C.blue};border:3px solid #fff;box-shadow:0 2px 8px rgba(17,17,19,.5),0 0 0 .5px rgba(17,17,19,.08)}
+.udot-halo{position:absolute;display:block;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:rgba(17,17,19,.32)}
 .cad .cad-hidden{visibility:hidden!important;pointer-events:none!important}
 .cad-cluster{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;
   font:600 14px/1 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:${C.ink};
-  background:radial-gradient(120% 120% at 30% 15%,rgba(255,255,255,.97),rgba(251,249,244,.94));
-  box-shadow:0 0 0 5px rgba(255,255,255,.38),0 0 0 5.5px rgba(22,22,24,.06),0 10px 22px -10px rgba(22,22,24,.5),inset 0 0 0 .5px rgba(22,22,24,.08);transition:transform .25s}
+  background:radial-gradient(120% 120% at 30% 15%,rgba(255,255,255,.97),rgba(251,251,252,.94));
+  box-shadow:0 0 0 5px rgba(255,255,255,.38),0 0 0 5.5px rgba(17,17,19,.06),0 10px 22px -10px rgba(17,17,19,.5),inset 0 0 0 .5px rgba(17,17,19,.08);transition:transform .25s}
 .cad-cluster:active{transform:translate(-50%,-50%) scale(.92)}
-.cad .cad-marker:focus-visible .cad-cluster{box-shadow:0 0 0 3px rgba(138,106,47,.55),0 10px 22px -10px rgba(22,22,24,.5)}
+.cad .cad-marker:focus-visible .cad-cluster{box-shadow:0 0 0 3px rgba(17,17,19,.55),0 10px 22px -10px rgba(17,17,19,.5)}
 .cad{--spring-ios:cubic-bezier(.22,1,.36,1);--spring-bounce:cubic-bezier(.34,1.32,.64,1);overscroll-behavior-y:contain;touch-action:manipulation}
-:where(.cad button:not(.pfx)){transition:scale .42s var(--spring-bounce),background-color .2s,color .2s,border-color .2s,box-shadow .2s,opacity .2s}
-:where(.cad button:not(.pfx):not(:disabled):active){scale:.97;transition-duration:.06s}
+:where(.cad button:not(.pfx)){transition:scale .6s var(--feder),background-color .2s,color .2s,border-color .2s,box-shadow .2s,opacity .2s}
+:where(.cad button:not(.pfx):not(:disabled):active){scale:.965;transition-duration:.08s}
 @media (max-width:767px){.cad-full{width:100%;max-width:100vw;min-height:100dvh}}
 @media (prefers-reduced-motion:reduce){.ping,.halo,.skel::after,.wm-shine::after,.dot1,.dot2,.dot3{animation:none}}
 .dp-ring .r{stroke-dasharray:1;stroke-dashoffset:1}
 .dp.holding .dp-ring .r{stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
-.dp-wave{position:absolute;inset:0;border-radius:9999px;border:1.5px solid rgba(94,113,88,.45);opacity:0;pointer-events:none}
+.dp-wave{position:absolute;inset:0;border-radius:9999px;border:1.5px solid rgba(31,138,76,.45);opacity:0;pointer-events:none}
 .dp.holding .dp-wave{animation:dpwave 1s ease-out infinite}
 .dp.holding .dp-wave.w2{animation-delay:.33s}
 .dp.holding .dp-wave.w3{animation-delay:.66s}
@@ -232,15 +220,9 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 @keyframes signpulse{from{transform:scale(1)}to{transform:scale(1.1)}}
 @media (prefers-reduced-motion:reduce){.sign.holding .sign-ring{animation:none}}
 `;
-const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap';
-/** Globale Styles; lädt Inter (Fallback außerhalb von Apple-Geräten) & Instrument Serif nur, wenn die Seite sie nicht schon einbindet. */
+/** Globale Styles. Die Schriften bettet build.mjs ein, nichts wird von fremden Servern geladen. */
 export function GlobalStyles() {
-  useEffect(() => {
-    if (document.querySelector('link[data-cad-fonts]')) return;
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONTS_URL; l.setAttribute('data-cad-fonts', '');
-    document.head.appendChild(l);
-  }, []);
-  return <style>{CSS + MOMENTE_CSS}</style>;
+  return <style>{CSS + GLAS_CSS + MOMENTE_CSS}</style>;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -261,17 +243,17 @@ export class FxBoundary extends React.Component {
 /* ────────────────────────────────────────────────────────────────────────────
    11 · PRIMITIVE BAUSTEINE
    ──────────────────────────────────────────────────────────────────────────── */
-export const Press = React.forwardRef(function Press({ className = '', children, scale = 0.985, type = 'button', onClick, ...rest }, ref) {
+export const Press = React.forwardRef(function Press({ className = '', children, scale = 0.96, type = 'button', onClick, ...rest }, ref) {
   const click = onClick ? (e) => { Haptics.tap('light'); onClick(e); } : undefined;
   return (
-    <motion.button ref={ref} type={type} whileTap={{ scale }} transition={{ type: 'spring', stiffness: 420, damping: 32 }} className={`pfx ${className}`} onClick={click} {...rest}>
+    <motion.button ref={ref} type={type} whileTap={{ scale }} transition={{ type: 'spring', stiffness: 620, damping: 17, mass: 0.8 }} className={`pfx ${className}`} onClick={click} {...rest}>
       {children}
     </motion.button>
   );
 });
 
 /** Foto mit Shimmer-Platzhalter; lädt lazy & asynchron dekodiert. */
-export function Photo({ id, tier = 'p', className = '', alt = '', pos, eager = false }) {
+export function Photo({ id, tier = 'p', className = '', alt = '', pos, eager = false, onFehlt }) {
   const src = ph(id, tier);
   const [state, setState] = useState({ src, ok: false, err: false });
   if (state.src !== src) setState({ src, ok: false, err: false });
@@ -281,7 +263,7 @@ export function Photo({ id, tier = 'p', className = '', alt = '', pos, eager = f
         <img
           ref={(el) => { if (el && el.complete && el.naturalWidth && !state.ok) setState((s) => ({ ...s, ok: true })); }}
           src={src} alt={alt} draggable={false} decoding="async" loading={eager ? 'eager' : 'lazy'}
-          onLoad={() => setState((s) => ({ ...s, ok: true }))} onError={() => setState((s) => ({ ...s, err: true }))}
+          onLoad={() => setState((s) => ({ ...s, ok: true }))} onError={() => { setState((s) => ({ ...s, err: true })); if (onFehlt) onFehlt(); }}
           className={`photo absolute inset-0 h-full w-full select-none object-cover transition-opacity duration-500 ${state.ok ? 'opacity-100' : 'opacity-0'}`}
           style={pos ? { objectPosition: pos } : undefined}
         />
@@ -289,19 +271,20 @@ export function Photo({ id, tier = 'p', className = '', alt = '', pos, eager = f
     </span>
   );
 }
-export function Avatar({ src, name = '', size = 36, className = '', ring = false }) {
+export function Avatar({ src: bild, name = '', size = 36, className = '', ring = false }) {
+  const [kaputt, setKaputt] = useState(null); const src = bild && kaputt !== bild ? bild : null; // Foto weg? Dann der Anfangsbuchstabe auf dunklem Glas
   return (
     <span className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full ${ring ? 'ring-2 ring-white' : ''} ${className}`}
-      style={{ width: size, height: size, background: src ? undefined : 'linear-gradient(145deg,#DFD9CD,#DFD9CD)' }}>
-      {src ? <Photo id={src} tier="a" className="absolute inset-0" /> : <span className="font-semibold text-grau" style={{ fontSize: size * 0.36 }}>{initials(name)}</span>}
+      style={{ width: size, height: size, background: src ? undefined : 'radial-gradient(120% 100% at 30% 0%,#66666C,#3A3A3F 45%,#111113)', boxShadow: src ? undefined : 'inset 0 1px 1px rgba(255,255,255,.5), inset 0 -1px 1px rgba(255,255,255,.18)' }}>
+      {src ? <Photo id={src} tier="a" className="absolute inset-0" onFehlt={() => setKaputt(src)} /> : <span className="serif leading-none text-white" style={{ fontSize: size * 0.46 }}>{initials(name).charAt(0)}</span>}
     </span>
   );
 }
 export function Switch({ on, onChange, label, disabled = false }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-salbei' : 'bg-[rgba(104,108,114,.16)]'} ${disabled ? 'opacity-50' : ''}`}>
-      <motion.span className="absolute left-[2px] top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(22,22,24,.15),0_3px_1px_rgba(22,22,24,.06),0_0_0_.5px_rgba(22,22,24,.04)]"
+      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-gruen' : 'bg-[rgba(118,118,128,.16)]'} ${disabled ? 'opacity-50' : ''}`}>
+      <motion.span className="absolute left-[2px] top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(17,17,19,.15),0_3px_1px_rgba(17,17,19,.06),0_0_0_.5px_rgba(17,17,19,.04)]"
         animate={{ x: on ? 20 : 0 }} transition={spring} />
     </button>
   );
@@ -332,9 +315,9 @@ export function Segmented({ options, value, onChange, small = false, className =
   };
   const cancel = () => { drag.current = null; const pl = pill.current; if (pl) { pl.classList.remove('seg-drag'); pl.style.removeProperty('--seg-x'); } };
   return (
-    <div ref={box} className={`relative flex rounded-full bg-[rgba(104,108,114,.12)] p-[2px] ${className}`} role="radiogroup" aria-label={label} style={{ touchAction: 'pan-y' }}
+    <div ref={box} className={`relative flex seg rounded-full p-[2px] ${className}`} role="radiogroup" aria-label={label} style={{ touchAction: 'pan-y' }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
-      <span ref={pill} aria-hidden className="seg-pill absolute bottom-[2px] left-[2px] top-[2px] rounded-full bg-white shadow-[0_3px_8px_rgba(22,22,24,.12),0_3px_1px_rgba(22,22,24,.04),0_0_0_.5px_rgba(22,22,24,.04)]"
+      <span ref={pill} aria-hidden className="seg-pill absolute bottom-[2px] left-[2px] top-[2px] rounded-full tropfen"
         style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(var(--seg-x, ${i * 100}%)) scale(var(--seg-s, 1))` }} />
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
@@ -350,7 +333,7 @@ export function Segmented({ options, value, onChange, small = false, className =
 export function Chip({ active, onClick, icon: I, children, className = '', small = false, ...rest }) {
   return (
     <Press scale={0.95} onClick={onClick} aria-pressed={active} {...rest}
-      className={`flex shrink-0 items-center gap-1.5 rounded-full font-medium transition-colors duration-200 ${small ? 'h-[32px] px-3 text-f12' : 'h-[38px] px-3.5 text-f14'} ${active ? 'ink' : 'card text-graphit'} ${className}`}>
+      className={`flex shrink-0 items-center gap-1.5 rounded-full font-medium transition-colors duration-200 ${small ? 'h-[32px] px-3 text-f12' : 'h-[38px] px-3.5 text-f14'} ${active ? 'ink' : 'soft text-graphit'} ${className}`}>
       {I && <I size={small ? 13 : 15} />}{children}
     </Press>
   );
@@ -401,26 +384,17 @@ export function Field({ label, error, shake = 0, right, left, as = 'input', clas
   );
 }
 
-/** iOS-Slider (Track zeigt den Fortschritt über eine CSS-Variable) */
-export function Slider({ value, min, max, step = 1, onChange, label, valueText }) {
-  const p = ((value - min) / (max - min)) * 100;
-  return (
-    <input type="range" min={min} max={max} step={step} value={value} aria-label={label} aria-valuetext={valueText}
-      onChange={(e) => onChange(Number(e.target.value))} style={{ '--p': `${p}%` }} />
-  );
-}
-
 export const Skeleton = ({ className = '', style }) => <span className={`skel block ${className}`} style={style} aria-hidden="true" />;
 
 /* ────────────────────────────────────────────────────────────────────────────
    12 · SHEETS — iOS-Physik: der Screen darunter skaliert auf 0,95, Radius 28, Dim.
    Gestapelte Sheets rücken nach hinten. Griff & Kopfzeile ziehen zum Schließen.
    ──────────────────────────────────────────────────────────────────────────── */
-export const SHEET_IN = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
+export const SHEET_IN = { type: 'spring', stiffness: 340, damping: 33, mass: 0.9 };
 const SHEET_OUT = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
 /** 0 = Sheet offen, 1 = ganz heruntergezogen – koppelt den Hintergrund (0,95 → 1) an den Finger. */
 export const sheetPull = motionValue(0);
-const PULL_SPRING = { type: 'spring', stiffness: 420, damping: 38 };
+const PULL_SPRING = { type: 'spring', stiffness: 420, damping: 30 };
 const SHEET_VARIANTS = { out: (v) => ({ y: '100%', transition: v ? { type: 'spring', stiffness: 520, damping: 46, velocity: v, restDelta: 1 } : SHEET_OUT }) };
 export function Sheet({ open, onClose, label, title, subtitle, left, right, header, footer, children, size = 'large', bodyRef, bodyClass = '', closeLabel = 'Schließen' }) {
   const layer = useContext(LayerCtx);
@@ -484,22 +458,24 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
           <motion.div className="pointer-events-auto absolute inset-0" style={{ zIndex: 10 + level * 2 }} onClick={dismiss}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} aria-hidden="true" />
           <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label={label || title} tabIndex={-1}
-            className="sheet pointer-events-auto absolute inset-x-0 flex flex-col overflow-hidden rounded-t-[30px] outline-none"
+            className="sheet pointer-events-auto absolute inset-x-0 flex flex-col rounded-t-[34px] outline-none"
             style={{ zIndex: 11 + level * 2, bottom: kb, transformOrigin: '50% 0%', ...(size === 'large' ? { height: h } : { maxHeight: h }) }}
             initial={{ y: '100%' }} animate={{ y: 0, scale: covered ? 0.94 : 1 }} exit="out" variants={SHEET_VARIANTS} custom={dragOut.current} transition={SHEET_IN}
-            drag="y" dragControls={controls} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.03, bottom: 0.8 }}
+            drag="y" dragControls={controls} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.14, bottom: 0.92 }} dragTransition={{ bounceStiffness: 380, bounceDamping: 26 }}
             onDrag={(e, info) => { if (stack.length <= 1) sheetPull.set(clamp(info.offset.y / 340, 0, 1)); }}
             onDragEnd={(e, info) => {
               animate(sheetPull, 0, PULL_SPRING);
-              if (info.offset.y > 90 || info.velocity.y > 500) { dragOut.current = Math.max(1, info.velocity.y); closeRef.current(); }
+              // Wohin würde es weitergleiten? Schwung zählt so viel wie der Weg.
+              const ziel = info.offset.y + info.velocity.y * 0.18; if (info.velocity.y > -120 && ziel > Math.min(240, (panelRef.current ? panelRef.current.offsetHeight : 600) * 0.36)) { dragOut.current = Math.max(1, info.velocity.y); closeRef.current(); }
             }}>
+            <span aria-hidden className="absolute inset-x-0 top-full h-[160px] bg-papier" />
             <div className="shrink-0 touch-none" onPointerDown={startDrag}>
-              <div className="flex justify-center pb-1 pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(22,22,24,.16)]" /></div>
+              <div className="flex justify-center pb-1 pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(17,17,19,.16)]" /></div>
               {header || ((title || left) && (
                 <div className="flex min-h-[48px] items-center gap-2 px-4 pb-2 pt-1">
                   {left}
                   <div className="min-w-0 flex-1">
-                    {title && <h2 className="truncate text-f20 font-semibold tracking-[-0.02em]">{title}</h2>}
+                    {title && <h2 className="serif truncate pb-0.5 text-f28 leading-[1.12]">{title}</h2>}
                     {subtitle && <p className="truncate text-f12 text-grau">{subtitle}</p>}
                   </div>
                   {right !== undefined ? right : <IconBtn label={closeLabel} onClick={() => closeRef.current()} size={34} tone="soft"><X size={17} /></IconBtn>}
@@ -566,8 +542,8 @@ export function Wordmark({ height = 18, color = C.ink, className = '' }) {
 export function AppIcon({ size = 76 }) {
   return (
     <span className="relative inline-flex items-center justify-center overflow-hidden" style={{ width: size, height: size, borderRadius: size * 0.2237,
-      background: 'radial-gradient(120% 90% at 20% 0%, #FFFFFF 0%, #F1EEE7 45%, #DFD9CD 100%)',
-      boxShadow: '0 1px 1px rgba(22,22,24,.06), 0 12px 28px -10px rgba(22,22,24,.28), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(22,22,24,.06)' }}>
+      background: 'radial-gradient(120% 90% at 20% 0%, #FFFFFF 0%, #F3F3F6 45%, #E4E4E9 100%)',
+      boxShadow: '0 1px 1px rgba(17,17,19,.06), 0 12px 28px -10px rgba(17,17,19,.28), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(17,17,19,.06)' }}>
       <MetronomeA size={size * 0.56} />
     </span>
   );

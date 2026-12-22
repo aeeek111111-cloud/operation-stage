@@ -8,9 +8,12 @@ import { fehlerText, stundeAus, uhrVersatz } from './stunden.ts';
 const LEER = { bereit: false, fehlt: false, offen: null, versatz: 0, summe: null, satz: null, live: [], prefs: {} };
 const ENDE = (uid) => `cadence.v2.stunde.ende.${uid}`;
 const merk = { lies: (uid) => { try { return JSON.parse(localStorage.getItem(ENDE(uid)) || 'null'); } catch { return null; } }, setze: (uid, v) => { try { if (v) localStorage.setItem(ENDE(uid), JSON.stringify(v)); else localStorage.removeItem(ENDE(uid)); } catch { /* privater Modus */ } } };
-const PREFS = { show_live: true, rival_on: true, rival_women: false, house_name: false, woman: null };
+const PREFS = { show_live: true, rival_on: true, rival_women: false, gender: null, gender_fest: false };
+const ALT = (uid) => `date.oben.${uid}`;
 
-export function useStunden({ uid, active, setData, notify }) {
+/** altDate = auf diesem Handy war Date schon vor dem Server-Schalter an */
+export function useStunden({ uid, active, setData, notify, dateAlt = false }) {
+  const prefsNr = useRef(0); const altDate = useRef(dateAlt); altDate.current = dateAlt;
   const [st, setSt] = useState(LEER); const ref = useRef(LEER); const uidRef = useRef(uid); uidRef.current = uid; const nochmal = useRef(0); const kannte = useRef(null);
   const patch = useCallback((p) => { ref.current = { ...ref.current, ...p }; setSt(ref.current); }, []);
 
@@ -22,17 +25,19 @@ export function useStunden({ uid, active, setData, notify }) {
   }, [patch]);
 
   const lade = useCallback(async () => {
-    const id = uidRef.current; if (!CLOUD || !id) return;
+    const id = uidRef.current; if (!CLOUD || !id) return; const stand = prefsNr.current;
     try {
       const w = merk.lies(id); // Ende, das offline nicht ankam
       if (w) { await ds.rpc('finish_hour', { p_id: w.id, p_effort: w.effort, p_minutes: w.min }).catch((e) => { if (e.code === 'netz') throw e; }); merk.setze(id, null); }
       const [rows, summe, satz, prefs] = await Promise.all([
         ds.liste('hours', 'id,sport,started_at,ended_at,minutes,effort,verification_level,partner_id', { order: 'started_at', gte: ['started_at', new Date(Date.now() - 120 * 86400000).toISOString()] }),
-        ds.rpc('my_takt'), ds.rpc('my_sentence'), ds.liste('takt_prefs', 'show_live,rival_on,rival_women,house_name,woman', { limit: 1 }), ladeLive(),
+        ds.rpc('my_takt'), ds.rpc('my_sentence'), ds.rpc('set_takt_prefs', { p: {} }), ladeLive(),
       ]);
       if (uidRef.current !== id) return;
       const list = rows.map(stundeAus); const offen = list.find((x) => !x.ende && x.start > Date.now() - 6 * 3600000) || null;
-      setData((d) => ({ ...d, stunden: list })); patch({ bereit: true, fehlt: false, offen, summe, satz, prefs: { ...PREFS, ...(prefs[0] || {}) } });
+      setData((d) => ({ ...d, stunden: list })); patch({ bereit: true, fehlt: false, offen, summe, satz, ...(stand === prefsNr.current ? { prefs: { ...PREFS, ...prefs } } : {}) });   // Was du inzwischen umgestellt hast, gilt
+      // Früher stand der Date-Schalter nur auf dem Handy. Einmal zum Server bringen.
+      if (prefs.date_on === false && altDate.current && !ds.s.get(ALT(id), false)) { ds.s.set(ALT(id), true); ds.rpc('set_takt_prefs', { p: { date_on: true } }).then((r) => patch({ prefs: { ...PREFS, ...r } })).catch(() => {}); } else if (prefs.date_on != null) ds.s.set(ALT(id), true);
     } catch (e) { patch({ bereit: true, fehlt: e.code === 'update' }); }
   }, [ladeLive, patch, setData]);
 
@@ -59,12 +64,12 @@ export function useStunden({ uid, active, setData, notify }) {
 
   const ende = useCallback(async ({ effort = null, min = null } = {}) => {
     clearTimeout(nochmal.current); const o = ref.current.offen; patch({ offen: null }); const id = uidRef.current;
-    if (!o || !o.id) return { min: 0, zaehlt: false, grund: o && o.fehler ? o.fehler : 'Ohne Netz konnte der Server deinen Start nicht stempeln.' };
+    if (!o || !o.id) return { min: 0, zaehlt: false, grund: o && o.fehler ? o.fehler : 'Ohne Netz gestartet, darum zählt es nur für dich.' };
     try {
       const r = stundeAus(await ds.rpc('finish_hour', { p_id: o.id, p_effort: effort, p_minutes: min })); lade();
-      return { ...r, zaehlt: r.min >= 20, grund: r.min >= 20 ? '' : 'Eine Einheit zählt ab 20 Minuten.' };
+      return { ...r, zaehlt: r.min >= 20, grund: '' };
     } catch (e) {
-      if (e.code === 'netz') { merk.setze(id, { id: o.id, effort, min }); return { min: min || 0, zaehlt: false, grund: 'Kein Netz. Die Stunde wird belegt, sobald du wieder online bist.' }; }
+      if (e.code === 'netz') { merk.setze(id, { id: o.id, effort, min }); return { min: min || 0, zaehlt: false, grund: 'Kein Netz. Es zählt, sobald du wieder online bist.' }; }
       return { min: 0, zaehlt: false, grund: fehlerText(e) };
     }
   }, [lade, patch]);
@@ -72,8 +77,8 @@ export function useStunden({ uid, active, setData, notify }) {
   const verwirf = useCallback(() => { clearTimeout(nochmal.current); const o = ref.current.offen; patch({ offen: null }); if (o && o.id) ds.rpc('cancel_hour', { p_id: o.id }).then(lade).catch(() => {}); }, [lade, patch]);
   const waehleSatz = useCallback(async (id, tragen) => { try { await ds.rpc('choose_sentence', { p_id: id, p_wear: tragen }); await lade(); } catch (e) { notify(fehlerText(e)); } }, [lade, notify]);
   const setPrefs = useCallback(async (p) => {
-    const alt = ref.current.prefs; patch({ prefs: { ...alt, ...p } });
-    try { const r = await ds.rpc('set_takt_prefs', { p }); patch({ prefs: { ...PREFS, ...r } }); return true; } catch (e) { patch({ prefs: alt }); notify(fehlerText(e)); return false; }
+    const alt = ref.current.prefs; prefsNr.current += 1; patch({ prefs: { ...alt, ...p } });
+    try { const r = await ds.rpc('set_takt_prefs', { p }); prefsNr.current += 1; patch({ prefs: { ...PREFS, ...r } }); return r || {}; } catch (e) { patch({ prefs: alt }); notify(`Nicht gespeichert: ${fehlerText(e)}`); return null; }
   }, [notify, patch]);
 
   return { ...st, start, ende, verwirf, lade, waehleSatz, setPrefs };

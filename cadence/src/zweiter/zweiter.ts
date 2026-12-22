@@ -18,18 +18,19 @@ export function standAus(r: Roh): ZweiterStand {
     letzte: l ? { id: s(l.id), frage: s(l.frage), gehalten: l.gehalten === true, offen: l.offen === true, ich: seite(l.ich as Roh), antwort: s(l.antwort), andereAntwort: s(l.andere_antwort), name: s(l.name, 24), gefragt: l.gefragt === true, peer: s(l.peer, 40) || null } : null,
   };
 }
-export const nochTage = (bis: number, jetzt = Date.now()) => { const h = Math.max(0, bis - jetzt) / 3600000; return h > 36 ? `noch ${Math.round(h / 24)} Tage` : h > 1.5 ? `noch ${Math.round(h)} Stunden` : 'gleich vorbei'; };
+/** „Tag 4 von 7 · Reveal am Sonntag“ */
+export const tagVon = (seit: number, bis: number, jetzt = Date.now()) => `Tag ${Math.min(7, Math.max(1, Math.floor((jetzt - seit) / 86400000) + 1))} von 7 · Reveal ${bis - jetzt < 20 * 3600000 && new Date(bis).getDate() === new Date(jetzt).getDate() ? 'heute' : `am ${WDL[new Date(bis).getDay()]}`}`;
 export const oeffnetAm = (bis: number) => { const d = new Date(bis); return `${WDL[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}.`; };
 /** Ein Satz zum Stand. Lobt nicht und schimpft nicht. */
 export function standSatz(r: Runde): string {
-  const wer = r.name || 'Dein Zweiter'; const a = Math.max(0, r.ich.word - r.ich.units); const b = Math.max(0, r.andere.word - r.andere.units);
-  if (!a && !b) return 'Ihr habt beide euer Wort gehalten.'; if (!a) return `Du hast dein Wort gehalten. ${wer} fehlen noch ${b}.`; if (!b) return `${wer} hat Wort gehalten. Dir ${a === 1 ? 'fehlt noch eine Einheit' : `fehlen noch ${a} Einheiten`}.`;
-  if (a === b) return a === 1 ? 'Euch beiden fehlt noch eine Einheit.' : `Euch beiden fehlen noch ${a} Einheiten.`;
-  return `Dir ${a === 1 ? 'fehlt noch eine Einheit' : `fehlen noch ${a}`}, ${r.name ? wer : 'deinem Zweiten'} ${b === 1 ? 'noch eine' : `noch ${b}`}.`;
+  const wer = r.name || 'Dein Rivale'; const a = Math.max(0, r.ich.word - r.ich.units); const b = Math.max(0, r.andere.word - r.andere.units);
+  if (!a && !b) return 'Ihr habt es beide geschafft.'; if (!a) return `Du bist durch. ${wer} fehlen noch ${b}.`; if (!b) return `${wer} ist durch. Dir ${a === 1 ? 'fehlt noch ein Workout' : `fehlen noch ${a} Workouts`}.`;
+  if (a === b) return a === 1 ? 'Gleichstand: je ein Workout fehlt.' : `Gleichstand: je ${a} Workouts fehlen.`;
+  return `Dir ${a === 1 ? 'fehlt noch ein Workout' : `fehlen noch ${a}`}, ${r.name ? wer : 'deinem Rivalen'} ${b === 1 ? 'noch eins' : `noch ${b}`}.`;
 }
 export function zweiterFehler(e: unknown): string {
   const c = String((e as { code?: string } | null)?.code || ''); const m = String((e as Error | null)?.message || '');
-  if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.'; if (/no contacts/.test(m)) return 'Ohne Links, Nummern und Namen aus anderen Apps. Der Umschlag soll euch erst am Ende verraten.';
+  if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.'; if (/no contacts/.test(m)) return 'Ohne Links, Nummern und Namen aus anderen Apps. Der Reveal kommt am Ende.';
   if (/second gone/.test(m)) return 'Diese Runde ist schon vorbei.'; if (/already used/.test(m)) return 'Diesen Link hat schon jemand angenommen.'; if (/expired/.test(m)) return 'Dieser Link ist abgelaufen.'; if (/own invite/.test(m)) return 'Das ist dein eigener Link.'; if (/not found/.test(m)) return 'Diesen Link gibt es nicht mehr.';
   return 'Das hat gerade nicht geklappt.';
 }

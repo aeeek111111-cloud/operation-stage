@@ -45,7 +45,7 @@ export function WorkoutSheet({ act, onClose }) {
           <div className="mt-3 flex gap-[3px]" role="meter" aria-valuemin={1} aria-valuemax={10} aria-valuenow={r.effort} aria-label={`Anstrengung ${de(r.effort)} von 10`}>
             {Array.from({ length: 10 }, (_, i) => {
               const fill = clamp(r.effort - i, 0, 1);
-              return <span key={i} className="relative h-[8px] flex-1 overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill * 100}%`, background: r.zone.tone }} /></span>;
+              return <span key={i} className="relative h-[8px] flex-1 overflow-hidden rounded-full bg-[rgba(17,17,19,.08)]"><span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill * 100}%`, background: r.zone.tone }} /></span>;
             })}
           </div>
           <div className="mt-1 flex justify-between text-f12 text-grau"><span>1 · locker</span><span>10 · maximal</span></div>
@@ -64,10 +64,10 @@ export function WorkoutSheet({ act, onClose }) {
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-obsidian text-white"><Medal size={18} /></span>
             <span className="min-w-0 flex-1"><span className="block truncate text-f14 font-semibold">{a.prLabel} · {kgStr(a.prWeight)} × {Math.round(num0(a.prReps)) || 1}</span>
               <span className="text-f12 text-grau">e1RM {kgStr(e1rm(a.prWeight, a.prReps))}{num0((profile.body || {}).weight_kg) > 30 ? ` · ${de(e1rm(a.prWeight, a.prReps) / num0(profile.body.weight_kg), 2)}× KG` : ''}{prev ? ` · bisher ${kgStr(prev.v)}` : ''}</span></span>
-            <span className="shrink-0 rounded-full bg-[rgba(22,22,24,.07)] px-2.5 py-1 text-f12 font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
+            <span className="shrink-0 rounded-full bg-[rgba(17,17,19,.07)] px-2.5 py-1 text-f12 font-semibold">{!prev ? 'Erster Eintrag' : e1rm(a.prWeight, a.prReps) > prev.v ? 'Neuer PR' : 'Gespeichert'}</span>
           </div>
         )}
-        <div className="mt-3 rounded-[22px] bg-sand p-4">
+        <div className="mt-3 rounded-[22px] bg-dunst p-4">
           <p className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau"><Sparkles size={13} /> Coach</p>
           <p className="mt-1.5 text-f14 leading-[1.45] text-graphit">{r.note}</p>
         </div>
@@ -164,10 +164,10 @@ function ScrubCurve({ curve, bike }) {
       </div>
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-[96px] w-full select-none" style={{ touchAction: 'pan-y' }} role="img" aria-label={`${bike ? 'Tempo' : 'Pace'}-Verlauf über die Strecke`}
         onPointerDown={(e) => at(e.clientX)} onPointerMove={(e) => at(e.clientX)} onPointerLeave={leave} onPointerCancel={leave}>
-        <path d={geo.area} fill="rgba(22,22,24,.06)" />
-        <path d={geo.d} fill="none" stroke="#161618" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className={reduce ? '' : 'scrub-draw'} />
-        <line ref={line} x1="0" x2="0" y1="4" y2={H} stroke="rgba(22,22,24,.35)" strokeWidth="1" style={{ opacity: 0 }} />
-        <circle ref={dot} cx="0" cy="0" r="4.5" fill="#161618" stroke="#FBF9F4" strokeWidth="2" style={{ opacity: 0 }} />
+        <path d={geo.area} fill="rgba(17,17,19,.06)" />
+        <path d={geo.d} fill="none" stroke="#111113" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className={reduce ? '' : 'scrub-draw'} />
+        <line ref={line} x1="0" x2="0" y1="4" y2={H} stroke="rgba(17,17,19,.35)" strokeWidth="1" style={{ opacity: 0 }} />
+        <circle ref={dot} cx="0" cy="0" r="4.5" fill="#111113" stroke="#FBFBFC" strokeWidth="2" style={{ opacity: 0 }} />
       </svg>
       <div className="mt-1 flex justify-between text-f12 text-grau"><span>Start</span><span>{de(geo.pts[geo.pts.length - 1][0], 1)} km</span></div>
     </div>
@@ -182,20 +182,20 @@ function canvasRound(ctx, x, y, w, h, r) {
 async function exportStoryCard(spec, notify) {
   try {
     if (typeof document === 'undefined') return false;
-    if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('120px "Instrument Serif"').catch(() => null), new Promise((r) => setTimeout(r, 800))]);
+    if (document.fonts && document.fonts.load) await Promise.race([document.fonts.load('120px Newsreader').catch(() => null), new Promise((r) => setTimeout(r, 800))]);
     const W = 1080, H = 1920; const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d'); if (!ctx) throw new Error('canvas');
-    const dark = !!spec.dark; const ink = dark ? '#FBF9F4' : '#161618'; const sub = dark ? 'rgba(251,249,244,.6)' : 'rgba(22,22,24,.55)';
+    const dark = !!spec.dark; const ink = dark ? '#FBFBFC' : '#111113'; const sub = dark ? 'rgba(251,251,252,.6)' : 'rgba(17,17,19,.55)';
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    (dark ? ['#3D4148', '#161618', '#161618'] : ['#FBF9F4', '#FBF9F4', '#F1EEE7']).forEach((c, i) => bg.addColorStop(i / 2, c));
+    (dark ? ['#3A3A3F', '#111113', '#111113'] : ['#FBFBFC', '#FBFBFC', '#F3F3F6']).forEach((c, i) => bg.addColorStop(i / 2, c));
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     const glow = ctx.createRadialGradient(W * 0.78, H * 0.2, 0, W * 0.78, H * 0.2, 700);
-    glow.addColorStop(0, dark ? 'rgba(223,217,205,.18)' : 'rgba(255,255,255,.95)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+    glow.addColorStop(0, dark ? 'rgba(228,228,233,.18)' : 'rgba(255,255,255,.95)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
     // Glas-Panel
     canvasRound(ctx, 72, 380, W - 144, 1180, 72);
     ctx.fillStyle = dark ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.62)'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = dark ? 'rgba(255,255,255,.14)' : 'rgba(22,22,24,.08)'; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = dark ? 'rgba(255,255,255,.14)' : 'rgba(17,17,19,.08)'; ctx.stroke();
     // Wortmarke + großes Metronom-A als Wasserzeichen
     const wmH = 62; const k = wmH / WM_H; const wmW = WM_W * k;
     ctx.save(); ctx.translate((W - wmW) / 2, 170); ctx.scale(k, k); ctx.translate(-WM_X, 0); ctx.fillStyle = ink;
@@ -206,7 +206,7 @@ async function exportStoryCard(spec, notify) {
     const sans = '-apple-system, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif';
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = sub; ctx.font = `600 34px ${sans}`; ctx.fillText(String(spec.kicker || '').toUpperCase().slice(0, 40), 150, 520);
-    ctx.fillStyle = ink; ctx.font = `400 168px "Instrument Serif", Georgia, serif`; ctx.fillText(String(spec.title || '').slice(0, 14), 144, 720);
+    ctx.fillStyle = ink; ctx.font = `400 168px Newsreader, Georgia, serif`; ctx.fillText(String(spec.title || '').slice(0, 14), 144, 720);
     if (spec.subtitle) { ctx.fillStyle = sub; ctx.font = `500 40px ${sans}`; ctx.fillText(String(spec.subtitle).slice(0, 40), 150, 800); }
     const stats = (spec.stats || []).slice(0, 3); const colW = (W - 300) / Math.max(1, stats.length);
     stats.forEach(([label, val], i) => {
@@ -222,7 +222,7 @@ async function exportStoryCard(spec, notify) {
     ctx.fillStyle = sub; ctx.font = `500 30px ${sans}`; ctx.fillText('Rhythmus-Signatur · 30 Tage', 150, 1470);
     ctx.textAlign = 'center';
     if (spec.username) { ctx.fillStyle = ink; ctx.font = `600 44px ${sans}`; ctx.fillText(`@${spec.username}`, W / 2, 1700); }
-    ctx.fillStyle = sub; ctx.font = `400 44px "Instrument Serif", Georgia, serif`; ctx.fillText(BRAND.TAGLINE, W / 2, 1780);
+    ctx.fillStyle = sub; ctx.font = `400 44px Newsreader, Georgia, serif`; ctx.fillText(BRAND.TAGLINE, W / 2, 1780);
     const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
     if (!blob) throw new Error('blob');
     const name = `${BRAND.SLUG}-${spec.file || 'story'}.png`;

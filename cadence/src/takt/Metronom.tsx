@@ -34,7 +34,7 @@ export function Metronom({ zustand, label, hoehe = 320, className = '', greifbar
   useEffect(() => {
     if (!stage.current) return undefined;
     try {
-      const e = new TaktEngine(stage.current, A_BODY as string, A_NEEDLE as string, {
+      const e = new TaktEngine(stage.current, A_NEEDLE as string, {
         zug: (an) => cb.current.onZug?.(an), klick: () => cb.current.onKlick?.(), versprochen: () => cb.current.onVersprochen?.(), gleichtakt: () => cb.current.onGleichtakt?.(),
       }, greifbar);
       eng.current = e; e.set(z.current); setDa(true);
@@ -59,7 +59,7 @@ export function Metronom({ zustand, label, hoehe = 320, className = '', greifbar
       {!da && (
         <svg viewBox="260 -20 532 476" aria-hidden="true" className="absolute inset-0 h-full w-full">
           <path d={A_BODY as string} fill={tokens.farben.obsidian} fillRule="evenodd" />
-          <g style={{ transformOrigin: '592.75px 199.75px', transform: ruhigeBewegung() ? undefined : `rotate(${w.toFixed(1)}deg)` }}><path d={A_NEEDLE as string} fill={tokens.farben.gold} /></g>
+          <g style={{ transformOrigin: '592.75px 199.75px', transform: ruhigeBewegung() ? undefined : `rotate(${w.toFixed(1)}deg)` }}><path d={A_NEEDLE as string} fill={tokens.farben.obsidian} /></g>
         </svg>
       )}
     </div>

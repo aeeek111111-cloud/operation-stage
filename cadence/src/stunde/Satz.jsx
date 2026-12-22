@@ -11,9 +11,9 @@ export function StundenZeile({ h, stufe }) {
   const S = sportOf(h.sport);
   return (
     <div className="flex items-center gap-3 border-t hair py-3 first:border-t-0">
-      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-sand text-graphit"><S.icon size={17} /></span>
+      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-dunst text-graphit"><S.icon size={17} /></span>
       <span className="min-w-0 flex-1"><span className="block truncate text-f16 font-medium">{S.label}</span><span className="tnum block truncate text-f12 text-grau">{tagZeit(h.start)} · {stufe || STUFEN[h.level] || ''}</span></span>
-      <span className="tnum shrink-0 text-right text-f16 font-semibold">{h.min} <span className="text-f12 font-medium text-grau">min</span></span>
+      <span className="tnum shrink-0 text-right text-f16 font-semibold">{h.min} <span className="text-f12 font-medium text-grau">Min.</span></span>
     </div>
   );
 }
@@ -25,16 +25,16 @@ export function SatzFuss({ nurGetragen = false }) {
   const waehle = (tragen) => { (tragen ? fx.sync : fx.tick)(); setHalt(zeig); setAuf(false); stunden.waehleSatz(zeig.id, tragen); setTimeout(() => setHalt(null), 500); };
   return (
     <>
-      {s && <button type="button" onClick={() => setAuf(true)} aria-label={`Dein wahrer Satz: ${s.body} ${neu ? 'Tragen oder wegwerfen' : 'Belege ansehen'}`} className="tap mx-auto block max-w-[330px] px-4 pb-3 text-center">
-        {neu && <span className="mb-1 inline-flex h-[24px] items-center rounded-full bg-champagner px-2.5 text-f12 font-semibold text-gold">Dein wahrer Satz ist da</span>}
-        <span className="serif block text-f16 leading-snug text-gold">{s.body}</span>
+      {s && <button type="button" onClick={() => setAuf(true)} aria-label={`Dein Satz: ${s.body} ${neu ? 'Tragen oder wegwerfen' : 'Belege ansehen'}`} className="tap mx-auto block max-w-[330px] px-4 pb-3 text-center">
+        {neu && <span className="mb-1 inline-flex h-[24px] items-center rounded-full bg-dunst px-2.5 text-f12 font-semibold text-obsidian">Neu: dein Satz der Woche</span>}
+        <span className="serif block text-f16 leading-snug text-obsidian">{s.body}</span>
       </button>}
-      <Sheet open={auf} onClose={() => setAuf(false)} title="Dein wahrer Satz" subtitle={neu ? 'Tragen oder wegwerfen. Umschreiben geht nicht.' : 'Diese Einheiten belegen ihn'} size="auto"
-        footer={neu ? <div className="grid grid-cols-2 gap-2 px-5 pt-2"><Press onClick={() => waehle(true)} className="ink h-[52px] rounded-full text-f16 font-semibold">Tragen</Press><Press onClick={() => waehle(false)} className="soft h-[52px] rounded-full text-f16 font-semibold">Wegwerfen</Press></div> : undefined}>
+      <Sheet open={auf} onClose={() => setAuf(false)} title="Dein Satz" subtitle={neu ? 'Behalten oder wegwerfen' : 'Das steckt dahinter'} size="auto"
+        footer={neu ? <div className="grid grid-cols-2 gap-2 px-5 pt-2"><Press onClick={() => waehle(true)} className="ink h-[52px] rounded-full text-f16 font-semibold">Behalten</Press><Press onClick={() => waehle(false)} className="soft h-[52px] rounded-full text-f16 font-semibold">Wegwerfen</Press></div> : undefined}>
         <div className="px-5 pb-3">
           <p className="serif text-f28 leading-[1.1]">{zeig.body}</p>
-          <p className="mt-5 text-f12 text-grau">Belegt durch</p>
-          <div>{list.map((h) => <StundenZeile key={h.id} h={h} />)}{!list.length && <p className="mt-1 text-f14 text-grau">Einheiten, die älter als vier Monate sind.</p>}</div>
+          <p className="mt-5 text-f12 text-grau">Diese Workouts</p>
+          <div>{list.map((h) => <StundenZeile key={h.id} h={h} />)}{!list.length && <p className="mt-1 text-f14 text-grau">Älter als vier Monate.</p>}</div>
         </div>
       </Sheet>
     </>

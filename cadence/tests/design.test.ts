@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/* Wächter für die Design-Regeln: 6 Schriftgrößen, 12 Farben, Glas nur in der Navigation. */
+/* Wächter für die Design-Regeln: 7 Schriftgrößen, 11 Farben, Glas nur aus src/ui/glas.ts, keine Schrift von fremden Servern. */
 const root = path.join(import.meta.dirname, '..');
 const tokens = JSON.parse(fs.readFileSync(path.join(root, 'src/design/tokens.json'), 'utf8')) as { farben: Record<string, string>; groessen: Record<string, number> };
 /** 3D-Materialien sind keine Oberflächen-Farben. */
-const MATERIAL = ['src/takt/taktEngine.ts'];
+const MATERIAL = ['src/takt/taktEngine.ts', 'src/takt/glasMaterial.ts'];
 
 const files = (function walk(dir: string): string[] {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
@@ -17,9 +17,9 @@ const files = (function walk(dir: string): string[] {
 })('src').concat('App.jsx').filter((f) => !MATERIAL.includes(f));
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('genau 12 Farben und 6 Größen', () => {
-  assert.equal(Object.keys(tokens.farben).length, 12);
-  assert.equal(Object.keys(tokens.groessen).length, 6);
+test('genau 11 Farben und 7 Größen', () => {
+  assert.equal(Object.keys(tokens.farben).length, 11);
+  assert.equal(Object.keys(tokens.groessen).length, 7);
 });
 test('nur Farben aus den Tokens', () => {
   const ok = new Set(Object.values(tokens.farben).map((c) => c.toUpperCase()));
@@ -37,7 +37,11 @@ test('nur Schriftgrößen aus den Tokens', () => {
   });
   assert.deepEqual([...new Set(bad)], []);
 });
-test('Glas nur in der Navigation', () => {
-  const bad = files.flatMap((f) => read(f).split('\n').filter((l) => /backdrop-filter|backdropFilter|backdrop-blur/.test(l) && !/^\.glass-nav\{/.test(l)).map(() => f));
+test('Glas nur an einer Stelle', () => {
+  const bad = files.flatMap((f) => read(f).split('\n').filter((l) => /backdrop-filter|backdropFilter|backdrop-blur/.test(l) && f !== 'src/ui/glas.ts').map(() => f));
   assert.deepEqual(bad, []);
+});
+test('kein Beige, kein Olivgrün, keine fremden Schriften', () => {
+  const alles = files.map(read).join('\n') + read('build.mjs');
+  assert.doesNotMatch(alles, /DFD9CD|F1EEE7|FBF9F4|EADFC8|8A6A2F|5E7158/i); assert.doesNotMatch(alles, /fonts\.(googleapis|gstatic)/);
 });

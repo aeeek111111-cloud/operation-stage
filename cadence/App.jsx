@@ -24,16 +24,21 @@ import { EinladungSheet } from './src/zweiter/Zweiter.jsx';
 import { useDates } from './src/date/useDates.js';
 import { DateTab } from './src/date/DateTab.jsx';
 import { NachrichtenTab } from './src/nachrichten/NachrichtenTab.jsx';
-import { HausTab } from './src/haus/HausTab.jsx';
-import { useHaus } from './src/haus/useHaus.js';
+import { RundeEbene, RundenTab } from './src/runden/RundenTab.jsx';
+import { RundeSeite } from './src/runden/RundeSeite.jsx';
+import { useRunden } from './src/runden/useRunden.js';
+import { rundeLink } from './src/runden/runden.ts';
+import { TapInSheet } from './src/tapin/TapIn.jsx';
+import { TapSeite, tapAusAdresse } from './src/tapin/TapSeite.jsx';
+import { useKreis } from './src/tapin/useKreis.js';
 import { HaelfteSeite } from './src/haelfte/HaelfteSeite.jsx';
 import { linkCode } from './src/haelfte/haelfte.ts';
 import { readLive } from './src/training/liveStore.ts';
 
 import {
-  House, Watch, Plus, Check, X, ChevronRight, ChevronLeft, CalendarPlus, Activity, Heart, Send, Route, Lock, Medal, Eye, EyeOff, 
+  Users, Watch, Plus, Check, X, ChevronRight, ChevronLeft, CalendarPlus, Activity, Heart, Send, Route, Lock, Medal, Eye, EyeOff, 
   ArrowLeftRight, RotateCcw, Camera, Trash2, Mail, ArrowRight, Loader2, Info, CircleCheck, UserPlus, ScanFace, CalendarCheck, Flag, 
-  Ban, AtSign, UserCheck, Play, DoorOpen,
+  Ban, AtSign, UserCheck, Play,
 } from 'lucide-react';
 import {
   APP_NAME, CLOUD, IS_NATIVE, EASE, spring, SPORT_KEYS, DEFAULT_CENTER, WDL, clamp, de, pad2, paceStr, hm, timeStr, dayKey, newId, 
@@ -49,13 +54,13 @@ import {
 import { isRun, withAnalysis, trainingFrom } from './src/training/analyse.js';
 import { LiveSessionSheet } from './src/stunde/LiveSheet.jsx';
 import { WorkoutSheet } from './src/training/WorkoutSheet.jsx';
-import { cleanUsername, AppleLogo, ModePicker, CityField, SportPace, PromptEditor, UsernameField, LegalSheet } from './src/profil/Einstellungen.jsx';
+import { cleanUsername, AppleLogo, ModePicker, CityField, SportWahl, PromptEditor, UsernameField, LegalSheet } from './src/profil/Einstellungen.jsx';
 import { FriendsSheet, UserActionsSheet } from './src/freunde/Freunde.jsx';
 import { nextWeekday, MetroIcon, ChatGlyph, lastMsg, chatIds, isUnread, ChatSheet } from './src/nachrichten/Chat.jsx';
 import { Scenes } from './src/ui/Szenen.jsx';
-import { liveLabel, EventPassSheet, PlannedSheet, LiveActivity, placeOf, EventSheet } from './src/haus/Einheiten.jsx';
+import { liveLabel, EventPassSheet, PlannedSheet, LiveActivity, placeOf, EventSheet } from './src/karte/Einheiten.jsx';
 
-import { useClubHub, ClubSheet, CreateClubSheet } from './src/haus/Clubs.jsx';
+import { useClubHub, ClubSheet, CreateClubSheet } from './src/karte/Clubs.jsx';
 
 
 /** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
@@ -160,7 +165,7 @@ function LaunchIntro({ onDone }) {
     <motion.div className="absolute inset-0 z-[80] flex items-center justify-center" style={{ background: C.bg }} aria-hidden="true"
       initial={false} exit={{ opacity: 0, scale: reduce ? 1 : 1.02, transition: { duration: 0.3, ease: EASE } }}>
       {!reduce && stage === 0 && [0, 1].map((i) => (
-        <motion.span key={`ring${i}`} className="pointer-events-none absolute h-[120px] w-[120px] rounded-full" style={{ border: '1px solid rgba(22,22,24,0.10)' }}
+        <motion.span key={`ring${i}`} className="pointer-events-none absolute h-[120px] w-[120px] rounded-full" style={{ border: '1px solid rgba(17,17,19,0.10)' }}
           initial={{ scale: 0.55, opacity: 0 }} animate={{ scale: [0.55, 1.55], opacity: [0.9, 0] }}
           transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1], delay: i * 0.28, repeat: 1, repeatDelay: 0 }} />
       ))}
@@ -225,12 +230,12 @@ function PhoneFrame({ compact, scale, children }) {
   const fw = SCREEN_W + BODY_PAD * 2, fh = SCREEN_H + BODY_PAD * 2;
   return (
     <div className="cad ambient fixed inset-0 flex items-center justify-center overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(42% 46% at 50% 54%, rgba(22,22,24,.10), rgba(22,22,24,0) 70%)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(42% 46% at 50% 54%, rgba(17,17,19,.10), rgba(17,17,19,0) 70%)' }} />
       <div className="relative shrink-0" style={{ width: fw, height: fh, transform: `scale(${scale})` }}>
-        {[[118, 32], [174, 62], [246, 62]].map(([t, h], i) => <span key={i} aria-hidden className="absolute -left-[3px] w-[4px] rounded-l-[2px]" style={{ top: t, height: h, background: 'linear-gradient(90deg,#DFD9CD,#DFD9CD,#8E9298)' }} />)}
-        <span aria-hidden className="absolute -right-[3px] top-[204px] h-[96px] w-[4px] rounded-r-[2px]" style={{ background: 'linear-gradient(270deg,#DFD9CD,#DFD9CD,#8E9298)' }} />
+        {[[118, 32], [174, 62], [246, 62]].map(([t, h], i) => <span key={i} aria-hidden className="absolute -left-[3px] w-[4px] rounded-l-[2px]" style={{ top: t, height: h, background: 'linear-gradient(90deg,#E4E4E9,#E4E4E9,#96969C)' }} />)}
+        <span aria-hidden className="absolute -right-[3px] top-[204px] h-[96px] w-[4px] rounded-r-[2px]" style={{ background: 'linear-gradient(270deg,#E4E4E9,#E4E4E9,#96969C)' }} />
         <div className="absolute inset-0 rounded-[68px] p-[3px]"
-          style={{ background: 'linear-gradient(145deg,#F1EEE7 0%,#DFD9CD 24%,#DFD9CD 52%,#8E9298 78%,#F1EEE7 100%)', boxShadow: '0 1px 2px rgba(22,22,24,.12), 0 40px 80px -30px rgba(22,22,24,.45), 0 80px 140px -60px rgba(22,22,24,.35)' }}>
+          style={{ background: 'linear-gradient(145deg,#F3F3F6 0%,#E4E4E9 24%,#E4E4E9 52%,#96969C 78%,#F3F3F6 100%)', boxShadow: '0 1px 2px rgba(17,17,19,.12), 0 40px 80px -30px rgba(17,17,19,.45), 0 80px 140px -60px rgba(17,17,19,.35)' }}>
           <div className="h-full w-full rounded-[65px] bg-black p-[11px]" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)' }}>
             <div className="relative h-full w-full overflow-hidden rounded-[54px] bg-black" style={{ '--top': '54px', '--bot': '22px', WebkitMaskImage: '-webkit-radial-gradient(white, black)', isolation: 'isolate' }}>
               {children}
@@ -244,12 +249,12 @@ function PhoneFrame({ compact, scale, children }) {
 
 /** Vier Ansichten. Date erscheint nur, wenn es eingeschaltet ist. */
 const TABS = [
-  { id: 'takt', label: 'Takt', icon: MetroIcon },
-  { id: 'haus', label: 'Haus', icon: House },
-  { id: 'post', label: 'Nachrichten', icon: ChatGlyph },
-  { id: 'date', label: 'Date', icon: DoorOpen },
+  { id: 'takt', label: 'Heute', icon: MetroIcon },
+  { id: 'runden', label: 'Runden', icon: Users },
+  { id: 'post', label: 'Chat', icon: ChatGlyph },
+  { id: 'date', label: 'Date', icon: Heart },
 ];
-/** Schwebende Leiste, die einzige Glasfläche der App.
+/** Schwebende Leiste aus klarem Glas.
     Finger über die Leiste ziehen: die Glas-Kapsel folgt wie flüssiges Quecksilber, Loslassen wechselt den Tab. */
 function TabBar({ tab, onTab, tabs: TABS, punkte }) {
   const i = Math.max(0, TABS.findIndex((t) => t.id === tab));
@@ -263,7 +268,7 @@ function TabBar({ tab, onTab, tabs: TABS, punkte }) {
   };
   return (
     <div className="pointer-events-none absolute inset-x-0 z-[60] flex items-center gap-[10px] px-4" style={{ bottom: 'calc(var(--bot) + 6px)' }}>
-      <nav ref={nav} className="glass-nav rim pointer-events-auto relative flex h-[62px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation" style={{ touchAction: 'pan-y' }}
+      <nav ref={nav} className="glass-nav pointer-events-auto relative flex h-[64px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation" style={{ touchAction: 'pan-y' }}
         onPointerDown={(e) => { if (e.button > 0) return; scrub.current = { id: e.pointerId, x: e.clientX, on: false, last: Math.round(frac(e.clientX)) }; }}
         onPointerMove={(e) => {
           const s = scrub.current; if (!s || s.id !== e.pointerId) return;
@@ -272,15 +277,15 @@ function TabBar({ tab, onTab, tabs: TABS, punkte }) {
           const k = clamp(Math.round(f), 0, TABS.length - 1); if (k !== s.last) { s.last = k; Haptics.micro(); }
         }}
         onPointerUp={(e) => end(e, true)} onPointerCancel={(e) => end(e, false)}>
-        <LiquidPill index={i} className="absolute bottom-[5px] left-[5px] top-[5px] rounded-full"
-          style={{ width: `calc((100% - 10px) / ${TABS.length})`, background: 'linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78))', boxShadow: '0 1px 1px rgba(22,22,24,.06), 0 6px 16px -6px rgba(22,22,24,.22), inset 0 0 0 .5px rgba(22,22,24,.05), inset 0 1px .5px rgba(255,255,255,.95)' }}
+        <LiquidPill index={i} className="tropfen absolute bottom-[5px] left-[5px] top-[5px] rounded-full"
+          style={{ width: `calc((100% - 10px) / ${TABS.length})` }}
           />
         {TABS.map((t) => {
           const A = t.id === tab;
           return (
             <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={(e) => { if (e.detail === 0) onTab(t.id); }} aria-current={A ? 'page' : undefined} aria-label={punkte[t.id] > 0 ? `${t.label}, Neues` : t.label}
               className="tap relative z-[1] flex h-full flex-1 flex-col items-center justify-center gap-[2px]">
-              <span className="relative"><t.icon size={23} className={A ? 'text-obsidian' : 'text-grau'} />{punkte[t.id] > 0 && <span className="absolute -right-[7px] -top-[3px] h-[9px] w-[9px] rounded-full bg-gold" />}</span>
+              <span className="relative"><t.icon size={23} className={A ? 'text-obsidian' : 'text-grau'} />{punkte[t.id] > 0 && <span className="absolute -right-[7px] -top-[3px] h-[9px] w-[9px] rounded-full bg-rot ring-2 ring-white" />}</span>
               <span className={`text-f12 font-semibold tracking-[-0.005em] ${A ? 'text-obsidian' : 'text-grau'}`}>{t.label}</span>
             </button>
           );
@@ -311,13 +316,13 @@ function Toast({ toast, depth = 0 }) {
 function BrandTile({ id, size = 44 }) {
   if (id === 'apple') {
     return (
-      <span className="relative flex shrink-0 items-center justify-center rounded-[12px] bg-white shadow-[0_1px_2px_rgba(22,22,24,.1),inset_0_0_0_.5px_rgba(22,22,24,.08)]" style={{ width: size, height: size }}>
+      <span className="relative flex shrink-0 items-center justify-center rounded-[12px] bg-white shadow-[0_1px_2px_rgba(17,17,19,.1),inset_0_0_0_.5px_rgba(17,17,19,.08)]" style={{ width: size, height: size }}>
         <Heart size={Math.round(size * 0.5)} className="fill-rot text-rot" />
       </span>
     );
   }
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-[12px] bg-sand text-f16 font-bold text-graphit shadow-[inset_0_0_0_.5px_rgba(22,22,24,.06)]" style={{ width: size, height: size }}>
+    <span className="flex shrink-0 items-center justify-center rounded-[12px] bg-dunst text-f16 font-bold text-graphit shadow-[inset_0_0_0_.5px_rgba(17,17,19,.06)]" style={{ width: size, height: size }}>
       {watchName(id)[0]}
     </span>
   );
@@ -354,7 +359,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
           <span className={`block font-semibold tracking-[-0.01em] ${featured ? 'text-f16' : 'text-f16'}`}>{featured ? 'Apple Health & Apple Watch' : w.name}</span>
           <span className="block truncate text-f12 text-grau">{featured ? 'Empfohlen · Pace, Cadence & Herzfrequenz' : w.sub}</span>
         </span>
-        <span className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border transition-colors ${on ? 'border-obsidian bg-obsidian text-white' : 'border-[rgba(22,22,24,.2)]'}`}>
+        <span className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border transition-colors ${on ? 'border-obsidian bg-obsidian text-white' : 'border-[rgba(17,17,19,.2)]'}`}>
           {on && <Check size={13} className="bold" />}
         </span>
       </button>
@@ -394,7 +399,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <AnimatePresence>
           {flash > 0 && (
             <motion.span key={flash} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -ml-[60px] -mt-[60px] h-[120px] w-[120px] rounded-full"
-              style={{ background: 'radial-gradient(circle, rgba(94,113,88,.55), rgba(94,113,88,0) 68%)' }}
+              style={{ background: 'radial-gradient(circle, rgba(31,138,76,.55), rgba(31,138,76,0) 68%)' }}
               initial={{ scale: 0.3, opacity: 1 }} animate={{ scale: 4.2, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 1.2, ease: EASE }} />
           )}
         </AnimatePresence>
@@ -494,7 +499,7 @@ function ActivityLogger() {
           <Field label="Minuten" value={min} inputMode="numeric" placeholder="45" onChange={(e) => { setMin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} />
         </div>
         {(sport === 'strength' || sport === 'hybrid') && (
-          <div className="mt-3 rounded-[18px] bg-sand p-3">
+          <div className="mt-3 rounded-[18px] bg-dunst p-3">
             <p className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau"><Medal size={13} /> Gym-PR (optional)</p>
             <div className="noscroll -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">{PR_LIFTS.map((l) => <Chip key={l} small active={pr.label === l} onClick={() => { setPr((p) => ({ ...p, label: p.label === l ? '' : l })); setErr(''); }}>{l}</Chip>)}</div>
             <Field className="mt-2" label="Übung" value={pr.label} placeholder="z. B. Bankdrücken" onChange={(e) => { setPr((p) => ({ ...p, label: e.target.value.slice(0, 40) })); setErr(''); }} />
@@ -520,7 +525,7 @@ function ActivityLogger() {
             const S = sportOf(x.sport);
             return (
               <button type="button" key={x.id} onClick={() => openWorkout(x)} aria-label={`Analyse: ${S.label}`} className={`tap flex w-full items-center gap-3 py-2.5 text-left ${i ? 'border-t hair' : ''}`}>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-sand"><S.icon size={16} /></span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-dunst"><S.icon size={16} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-f14 font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}{x.rpe ? ` · ${de(x.rpe)}/10` : ''}</span>
                   <span className="text-f12 text-grau">{new Date(x.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
@@ -559,8 +564,8 @@ function AgreeRow({ agree, setAgree, onOpen, error }) {
     <div className="mt-4">
       <label className="flex cursor-pointer items-start gap-2.5 px-1 text-left text-f14 leading-snug text-grau">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="peer sr-only" />
-        <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-gold ${agree ? 'border-obsidian bg-obsidian text-white' : error ? 'border-rot bg-white' : 'border-[rgba(22,22,24,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
-        <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-obsidian underline decoration-[rgba(22,22,24,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-obsidian underline decoration-[rgba(22,22,24,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
+        <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-obsidian ${agree ? 'border-obsidian bg-obsidian text-white' : error ? 'border-rot bg-white' : 'border-[rgba(17,17,19,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
+        <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
       </label>
       {error && <p role="alert" className="mt-1.5 px-1 text-f12 font-medium text-rot">{error}</p>}
     </div>
@@ -601,7 +606,7 @@ function AppleSheet({ open, onClose, onDone }) {
                   <div className="card mt-3 flex items-center gap-3 rounded-[16px] px-4 py-3 text-left">
                     <EyeOff size={17} className="text-graphit" />
                     <span className="flex-1"><span className="block text-f14 font-medium">E-Mail-Adresse verbergen</span><span className="text-f12 text-grau">Weiterleitung über eine private Relay-Adresse</span></span>
-                    <Check size={17} className="bold text-gold" />
+                    <Check size={17} className="bold text-obsidian" />
                   </div>
                 </>
               )}
@@ -612,7 +617,7 @@ function AppleSheet({ open, onClose, onDone }) {
           ) : (
             <motion.div key="s" className="flex flex-col items-center py-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <motion.span className="relative flex h-[76px] w-[76px] items-center justify-center" animate={phase === 'scan' ? { scale: [1, 1.06, 1] } : { scale: 1 }} transition={{ duration: 0.9, repeat: phase === 'scan' ? Infinity : 0 }}>
-                {phase === 'ok' ? <CircleCheck size={64} className="text-salbei" /> : <ScanFace size={64} className="text-gold" />}
+                {phase === 'ok' ? <CircleCheck size={64} className="text-gruen" /> : <ScanFace size={64} className="text-obsidian" />}
               </motion.span>
               <p className="mt-3 text-f16 font-medium">{phase === 'ok' ? 'Fertig' : 'Face ID'}</p>
             </motion.div>
@@ -626,7 +631,7 @@ function AppleSheet({ open, onClose, onDone }) {
 
 /** true, wenn die Person über einen persönlichen Link hier ist (Freundes-Pass, Club, Duell, offene Hälfte) */
 const cameByInvite = () => {
-  try { return /[?&](add|club|duel|haelfte)=[^&]{3,}/.test(location.search) || !!localStorage.getItem(DUEL_KEY) || linkCode.da(); } catch { return false; }
+  try { return /[?&](add|club|duel|haelfte|runde|tap)=[^&]{3,}/.test(location.search) || !!localStorage.getItem(DUEL_KEY) || linkCode.da() || rundeLink.da(); } catch { return false; }
 };
 function AuthScreen({ onAuthed, restoring = false }) {
   const [needCode] = useState(() => REQUIRE_INVITE_CODE && !cameByInvite());
@@ -694,7 +699,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <p className="text-center text-f16 font-medium leading-snug text-graphit">{BRAND.CLAIM}</p>
-              <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-obsidian text-f16 font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(22,22,24,.6)]">
+              <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-obsidian text-f16 font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(17,17,19,.6)]">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>
               {!IS_NATIVE && <p id="apple-ios" className="mt-1.5 text-center text-f12 font-medium text-grau">In der iOS-App verfügbar</p>}
@@ -721,7 +726,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
               </div>
               <Field label="E-Mail" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@beispiel.de"
                 value={email} onChange={(e) => { setEmail(e.target.value); setErr({}); }} error={err.email} />
-              {err.exists && <button type="button" onClick={() => go('login')} className="tap mt-1 px-1 text-f14 font-semibold text-gold">Stattdessen anmelden</button>}
+              {err.exists && <button type="button" onClick={() => go('login')} className="tap mt-1 px-1 text-f14 font-semibold text-obsidian">Stattdessen anmelden</button>}
               <Field className="mt-3" label="Passwort" type={show ? 'text' : 'password'} autoComplete={view === 'register' ? 'new-password' : 'current-password'} placeholder={view === 'register' ? 'Mindestens 8 Zeichen' : 'Dein Passwort'}
                 value={pw} onChange={(e) => { setPw(e.target.value); setErr({}); }} error={err.pw} hint={view === 'register' ? 'Mindestens 8 Zeichen, davon eine Zahl.' : undefined}
                 right={<button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-grau">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />
@@ -745,11 +750,11 @@ function AuthScreen({ onAuthed, restoring = false }) {
 }
 
 const WIZ = [
-  { t: 'Wer bist du?', s: 'Name, Alter und Stadt. Ein Foto kann warten.' },
+  { t: 'Wer bist du?', s: 'Ein Foto kann warten.' },
   { t: 'Dein Sport.', s: 'Wähl alles aus, was du machst.' },
   { t: 'Zwei Sätze über dich.', s: 'Kuratierte Prompts – ehrlich schlägt perfekt.' },
   { t: 'Verbinde deinen Rhythmus.', s: 'Schritte, Distanz und Läufe aus Apple Health – mit oder ohne Smartwatch.' },
-  { t: `Wie möchtest du ${APP_NAME} nutzen?`, s: 'Du kannst es jederzeit im Profil ändern.' },
+  { t: 'Nur Sport oder auch Date?', s: 'Jederzeit änderbar.' },
 ];
 function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const { uid } = useApp() || {};
@@ -809,7 +814,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         </div>
         <div className="mt-3 flex gap-1.5" aria-hidden="true">
           {[1, 2, 3].map((i) => (
-            <span key={i} className="h-[4px] flex-1 overflow-hidden rounded-full bg-[rgba(22,22,24,.1)]">
+            <span key={i} className="h-[4px] flex-1 overflow-hidden rounded-full bg-[rgba(17,17,19,.1)]">
               <motion.span className="block h-full w-full origin-left rounded-full bg-obsidian" initial={false} animate={{ scaleX: i <= pos ? 1 : 0 }} transition={{ duration: 0.5, ease: EASE }} />
             </span>
           ))}
@@ -830,7 +835,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
             )}
             {step === 2 && (
               <div>
-                <SportPace kurz p={profile} set={set} />
+                <SportWahl kurz p={profile} set={set} />
                 {err.sports && <p role="alert" className="mt-3 px-1 text-f14 font-medium text-rot">{err.sports}</p>}
               </div>
             )}
@@ -867,9 +872,9 @@ function BrandSplash() {
     <AnimatePresence>
       {on && (
         <motion.div key="splash" role="presentation" onClick={() => setOn(false)} className="pointer-events-auto absolute inset-0 z-[140] flex items-center justify-center overflow-hidden"
-          style={{ background: '#FBF9F4' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.38, ease: SPRING_EASE } }}>
+          style={{ background: '#FBFBFC' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.38, ease: SPRING_EASE } }}>
           <motion.span aria-hidden className="absolute h-[340px] w-[340px] rounded-full"
-            style={{ background: 'radial-gradient(circle, rgba(223,217,205,.55) 0%, rgba(234,223,200,.35) 42%, rgba(251,249,244,0) 70%)', willChange: 'transform, opacity' }}
+            style={{ background: 'radial-gradient(circle, rgba(228,228,233,.55) 0%, rgba(201,202,207,.35) 42%, rgba(251,251,252,0) 70%)', willChange: 'transform, opacity' }}
             initial={{ scale: reduce ? 1 : 0.9, opacity: 0 }} animate={reduce ? { opacity: 0.8 } : { scale: [0.9, 1.04, 1], opacity: [0, 0.9, 0.75] }} transition={{ duration: 0.8, ease: SPRING_EASE }} />
           <div className="relative flex flex-col items-center">
             <motion.div initial={{ opacity: 0, y: reduce ? 0 : 10, scale: reduce ? 1 : 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: reduce ? 0.2 : 0.6, ease: SPRING_EASE }}>
@@ -893,8 +898,8 @@ function HomeTab() {
 }
 const FILL = {
   coffee: { title: 'Kaffee', sub: 'Frisch gebrüht' },
-  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F1EEE7', bot: '#5E7158', foam: '#F1EEE7', straw: '#5E7158', ice: true },
-  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#F1EEE7', bot: '#D70015', foam: '#F1EEE7', straw: '#D70015', ice: false },
+  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F3F3F6', bot: '#1F8A4C', foam: '#F3F3F6', straw: '#1F8A4C', ice: true },
+  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#F3F3F6', bot: '#D70015', foam: '#F3F3F6', straw: '#D70015', ice: false },
   breakfast: { title: 'Frühstück', sub: 'Frisch aus dem Ofen' },
   route: { title: 'Route', sub: 'Gewinner:in wählt die Strecke' },
 };
@@ -904,7 +909,7 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
   const F = FILL[kind] || FILL.coffee;
   const T = reduce ? { duration: 0 } : { duration: 1.2, ease: EASE };
   const steam = (xs, y0) => xs.map((x, i) => (
-    <motion.path key={x} d={`M${x} ${y0} c-3 -4 3 -6 0 -10 s3 -6 0 -9`} stroke="#DFD9CD" strokeWidth="1.4" strokeLinecap="round"
+    <motion.path key={x} d={`M${x} ${y0} c-3 -4 3 -6 0 -10 s3 -6 0 -9`} stroke="#E4E4E9" strokeWidth="1.4" strokeLinecap="round"
       initial={{ opacity: 0, y: 4 }} animate={reduce ? { opacity: 0.7, y: 0 } : { opacity: [0, 0.85, 0], y: [4, -5] }}
       transition={reduce ? { duration: 0 } : { delay: 0.8 + i * 0.28, duration: 1.3, repeat: Infinity, repeatDelay: 0.15 }} />
   ));
@@ -912,28 +917,28 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
   if (kind === 'breakfast') return (
     <svg {...box}>
       <defs>
-        <radialGradient id={`bw${uid}`}><stop offset="0" stopColor="#EADFC8" stopOpacity=".9" /><stop offset="1" stopColor="#EADFC8" stopOpacity="0" /></radialGradient>
-        <linearGradient id={`bc${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#EADFC8" /><stop offset="1" stopColor="#8A6A2F" /></linearGradient>
+        <radialGradient id={`bw${uid}`}><stop offset="0" stopColor="#C9CACF" stopOpacity=".9" /><stop offset="1" stopColor="#C9CACF" stopOpacity="0" /></radialGradient>
+        <linearGradient id={`bc${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#C9CACF" /><stop offset="1" stopColor="#3A3A3F" /></linearGradient>
       </defs>
       <motion.circle cx="32" cy="52" r="28" fill={`url(#bw${uid})`} initial={{ opacity: reduce ? 0.8 : 0 }} animate={{ opacity: 0.8 }} transition={{ delay: reduce ? 0 : 0.5, duration: reduce ? 0 : 0.8 }} />
-      <ellipse cx="32" cy="64" rx="26" ry="7" fill="#F1EEE7" stroke="#DFD9CD" strokeWidth="1.4" />
+      <ellipse cx="32" cy="64" rx="26" ry="7" fill="#F3F3F6" stroke="#E4E4E9" strokeWidth="1.4" />
       <motion.g initial={{ y: reduce ? 0 : -16, opacity: reduce ? 1 : 0 }} animate={{ y: 0, opacity: 1 }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 18, delay: 0.15 }}>
-        <path d="M11 56 C 15 40, 49 40, 53 56 C 47 51, 41 53, 32 59 C 23 53, 17 51, 11 56 Z" fill={`url(#bc${uid})`} stroke="#8A6A2F" strokeWidth="1.2" strokeLinejoin="round" />
-        <path d="M23 46 L26.5 56 M32 43.5 V58 M41 46 L37.5 56" stroke="#8A6A2F" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" />
+        <path d="M11 56 C 15 40, 49 40, 53 56 C 47 51, 41 53, 32 59 C 23 53, 17 51, 11 56 Z" fill={`url(#bc${uid})`} stroke="#3A3A3F" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M23 46 L26.5 56 M32 43.5 V58 M41 46 L37.5 56" stroke="#3A3A3F" strokeOpacity=".55" strokeWidth="1.1" strokeLinecap="round" />
       </motion.g>
       {steam([26, 38], 38)}
     </svg>
   );
   if (kind === 'route') return (
     <svg {...box}>
-      <rect x="6" y="10" width="52" height="62" rx="12" fill="#F1EEE7" />
-      <path d="M6 44 H58 M30 10 V72" stroke="#DFD9CD" strokeWidth="1.2" />
-      <circle cx="16" cy="62" r="3.2" fill="#161618" />
-      <motion.path d="M16 62 C 24 48, 12 40, 28 34 S 46 30, 46 22" stroke="#161618" strokeWidth="2.2" strokeLinecap="round"
+      <rect x="6" y="10" width="52" height="62" rx="12" fill="#F3F3F6" />
+      <path d="M6 44 H58 M30 10 V72" stroke="#E4E4E9" strokeWidth="1.2" />
+      <circle cx="16" cy="62" r="3.2" fill="#111113" />
+      <motion.path d="M16 62 C 24 48, 12 40, 28 34 S 46 30, 46 22" stroke="#111113" strokeWidth="2.2" strokeLinecap="round"
         initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={T} />
-      <motion.path d="M46 6 c-4.4 0 -7.5 3.2 -7.5 7.3 c0 5.3 7.5 11.7 7.5 11.7 s7.5 -6.4 7.5 -11.7 c0 -4.1 -3.1 -7.3 -7.5 -7.3 z" fill="#5E7158"
+      <motion.path d="M46 6 c-4.4 0 -7.5 3.2 -7.5 7.3 c0 5.3 7.5 11.7 7.5 11.7 s7.5 -6.4 7.5 -11.7 c0 -4.1 -3.1 -7.3 -7.5 -7.3 z" fill="#1F8A4C"
         initial={{ y: reduce ? 0 : -10, opacity: reduce ? 1 : 0 }} animate={{ y: 0, opacity: 1 }} transition={reduce ? { duration: 0 } : { delay: 1.0, type: 'spring', stiffness: 420, damping: 18 }} />
-      <circle cx="46" cy="13.3" r="2.4" fill="#FBF9F4" />
+      <circle cx="46" cy="13.3" r="2.4" fill="#FBFBFC" />
     </svg>
   );
   const glassy = kind === 'matcha' || kind === 'smoothie';
@@ -943,7 +948,7 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
     <svg {...box}>
       <defs>
         <clipPath id={`dc${uid}`}><path d={glassy ? glass : cup} /></clipPath>
-        <linearGradient id={`dg${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={glassy ? F.top : '#8A6A2F'} /><stop offset="1" stopColor={glassy ? F.bot : '#8A6A2F'} /></linearGradient>
+        <linearGradient id={`dg${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={glassy ? F.top : '#3A3A3F'} /><stop offset="1" stopColor={glassy ? F.bot : '#3A3A3F'} /></linearGradient>
       </defs>
       {!glassy && steam([26, 34], 27)}
       <g clipPath={`url(#dc${uid})`}>
@@ -966,7 +971,7 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
           ) : (
             <>
               <rect x="8" y="38" width="48" height="40" fill={`url(#dg${uid})`} />
-              <motion.path d="M-8 38 q6 -3 12 0 t12 0 t12 0 t12 0 t12 0 t12 0 V42 H-8 Z" fill="#EADFC8"
+              <motion.path d="M-8 38 q6 -3 12 0 t12 0 t12 0 t12 0 t12 0 t12 0 V42 H-8 Z" fill="#C9CACF"
                 animate={reduce ? undefined : { x: [0, -12] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'linear' }} />
             </>
           )}
@@ -975,14 +980,14 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
       </g>
       {glassy ? (
         <>
-          <path d={glass} stroke="#8E9298" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d={glass} stroke="#96969C" strokeWidth="1.6" strokeLinejoin="round" />
           <path d="M39 5 L34 44" stroke={F.straw} strokeWidth="2.2" strokeLinecap="round" />
         </>
       ) : (
         <>
-          <path d={cup} stroke="#8E9298" strokeWidth="1.6" strokeLinejoin="round" />
-          <path d="M49 40 h4 a7 7 0 0 1 0 14 h-4" stroke="#8E9298" strokeWidth="1.6" />
-          <path d="M5 76 H55" stroke="#DFD9CD" strokeWidth="2" strokeLinecap="round" />
+          <path d={cup} stroke="#96969C" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M49 40 h4 a7 7 0 0 1 0 14 h-4" stroke="#96969C" strokeWidth="1.6" />
+          <path d="M5 76 H55" stroke="#E4E4E9" strokeWidth="2" strokeLinecap="round" />
         </>
       )}
     </svg>
@@ -992,12 +997,12 @@ function GateBarrier({ ok, reduce }) {
   const d = (v) => (reduce ? 0 : v);
   return (
     <motion.div className="relative h-[120px] w-[204px]" animate={ok || reduce ? undefined : { x: [0, -12, 11, -8, 6, -3, 0] }} transition={{ delay: 0.25, duration: 0.5, ease: 'easeOut' }}>
-      {ok && <motion.span aria-hidden className="absolute left-1/2 top-1/2 -ml-[120px] -mt-[120px] h-[240px] w-[240px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(241,238,231,.6), rgba(223,217,205,0) 68%)' }}
+      {ok && <motion.span aria-hidden className="absolute left-1/2 top-1/2 -ml-[120px] -mt-[120px] h-[240px] w-[240px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(243,243,246,.6), rgba(228,228,233,0) 68%)' }}
         initial={{ opacity: 0, scale: reduce ? 1 : 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: d(0.55), duration: d(0.8), ease: EASE }} />}
-      <span className="absolute bottom-[8px] left-[12px] right-[12px] h-[6px] rounded-full bg-[rgba(22,22,24,.10)]" />
+      <span className="absolute bottom-[8px] left-[12px] right-[12px] h-[6px] rounded-full bg-[rgba(17,17,19,.10)]" />
       <span className="absolute bottom-[14px] left-[24px] h-[78px] w-[14px] rounded-[7px] bg-obsidian" />
       <span className="absolute bottom-[14px] right-[26px] h-[64px] w-[10px] rounded-[5px] bg-linie" />
-      <motion.span className="absolute left-[31px] top-[34px] h-[12px] w-[152px] origin-left rounded-full" style={{ background: 'repeating-linear-gradient(90deg,#161618 0 16px,#FBF9F4 16px 30px)', boxShadow: '0 0 0 1.5px #161618' }}
+      <motion.span className="absolute left-[31px] top-[34px] h-[12px] w-[152px] origin-left rounded-full" style={{ background: 'repeating-linear-gradient(90deg,#111113 0 16px,#FBFBFC 16px 30px)', boxShadow: '0 0 0 1.5px #111113' }}
         initial={{ rotate: 0 }} animate={{ rotate: ok ? -78 : 0 }} transition={{ delay: d(0.35), duration: d(0.9), ease: EASE }} />
       <span className="absolute left-[22px] top-[31px] h-[18px] w-[18px] rounded-full bg-obsidian ring-4 ring-papier" />
     </motion.div>
@@ -1022,7 +1027,7 @@ function SceneHost() {
   if (!layer) return null;
   const close = () => setSc(null);
   const d = (v) => (reduce ? 0 : v);
-  const glass = { background: 'rgba(251,249,244,.96)' };
+  const glass = { background: 'rgba(251,251,252,.96)' };
   return createPortal(
     <AnimatePresence>
       {sc && sc.type === 'drink' && (
@@ -1039,13 +1044,13 @@ function SceneHost() {
           className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center px-8 text-center" style={glass}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
           <GateBarrier ok={sc.ok} reduce={reduce} />
-          <motion.p className={`mt-6 text-f12 font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-salbei' : 'text-grau'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
+          <motion.p className={`mt-6 text-f12 font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-gruen' : 'text-grau'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
           <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok ? 'text-f40' : 'text-f28'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
           <motion.p className="mt-2 text-f16 text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.7) }}>{sc.ok ? (sc.ask ? 'Deine Anfrage geht jetzt an den Club' : 'Willkommen im Club') : sc.meta}</motion.p>
           {!sc.ok && (
             <motion.div className="mt-5 w-full max-w-[290px]" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.8), duration: 0.5, ease: EASE }}>
-              <div className="h-[8px] overflow-hidden rounded-full bg-[rgba(22,22,24,.08)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(num0(sc.progress), 0, 1) * 100)}>
-                <motion.div className="h-full origin-left rounded-full bg-salbei" initial={{ scaleX: reduce ? clamp(num0(sc.progress), 0, 1) : 0 }} animate={{ scaleX: clamp(num0(sc.progress), 0, 1) }} transition={{ delay: d(0.95), duration: d(0.8), ease: EASE }} />
+              <div className="h-[8px] overflow-hidden rounded-full bg-[rgba(17,17,19,.08)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(num0(sc.progress), 0, 1) * 100)}>
+                <motion.div className="h-full origin-left rounded-full bg-gruen" initial={{ scaleX: reduce ? clamp(num0(sc.progress), 0, 1) : 0 }} animate={{ scaleX: clamp(num0(sc.progress), 0, 1) }} transition={{ delay: d(0.95), duration: d(0.8), ease: EASE }} />
               </div>
               <p className="tnum mt-1.5 text-right text-f12 text-grau">{Math.round(clamp(num0(sc.progress), 0, 1) * 100)} % geschafft</p>
               <Press onClick={() => { close(); setTimeout(openLive, reduce ? 0 : 380); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
@@ -1115,12 +1120,12 @@ class ErrorBoundary extends React.Component {
     const btn = { height: 50, borderRadius: 999, border: 0, fontSize: 16, fontWeight: 600, width: '100%', cursor: 'pointer' };
     return (
       <div role="alert" style={{ position: 'fixed', inset: 0, background: C.bg, color: C.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 28px', textAlign: 'center', fontFamily: '-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif' }}>
-        <p style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>Kurz aus dem Takt.</p>
-        <p style={{ fontSize: 14, color: '#686C72', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
-        <p style={{ fontSize: 12, color: '#686C72', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
+        <p style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', margin: 0 }}>Kurz gestolpert.</p>
+        <p style={{ fontSize: 14, color: '#66666C', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
+        <p style={{ fontSize: 12, color: '#66666C', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
         <div style={{ marginTop: 22, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button type="button" onClick={() => location.reload()} style={{ ...btn, background: C.ink, color: '#fff' }}>Neu laden</button>
-          <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(22,22,24,.06)', color: C.ink }}>Lokalen Cache zurücksetzen</button>
+          <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(17,17,19,.06)', color: C.ink }}>Lokalen Cache zurücksetzen</button>
         </div>
       </div>
     );
@@ -1153,6 +1158,9 @@ function CadenceApp() {
   const [planned, setPlanned] = useState(false);
   const [watchSheet, setWatchSheet] = useState(false);
   const [hCode, setHCode] = useState(() => linkCode.nimm()); // Link ?haelfte=…
+  const [rCode, setRCode] = useState(() => rundeLink.nimm()); const rZu = () => { rundeLink.weg(); setRCode(null); }; // Link ?runde=…
+  const [tapScan, setTapScan] = useState(() => tapAusAdresse()); // Link ?tap=… aus dem QR-Code
+  const [tapIn, setTapIn] = useState(false); const [runde, setRunde] = useState(null);
   const hZu = () => { linkCode.weg(); setHCode(null); };
   useEffect(() => {
     let standalone = false; try { standalone = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch { /* alte Browser */ }
@@ -1198,9 +1206,11 @@ function CadenceApp() {
     if (profileRef.current) ds.updateProfile(id, profileRef.current).catch(onStoreError);
     if (dataRef.current) ds.saveData(id, dataRef.current).catch(onStoreError);
   }, [onStoreError]);
+  const lokal = useRef(CLOUD ? {} : null); // was du änderst, solange der Start noch die Cloud liest
   const setProfile = useCallback((patch) => {
     const cur = profileRef.current; if (!cur) return;
-    const next = { ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) };
+    const p = typeof patch === 'function' ? patch(cur) : patch; const next = { ...cur, ...p };
+    if (lokal.current) lokal.current = { ...lokal.current, ...p };
     profileRef.current = next; setProfileState(next);
     clearTimeout(saveT.current.p);
     saveT.current.p = setTimeout(() => { if (uidRef.current) ds.updateProfile(uidRef.current, profileRef.current).catch(onStoreError); }, 250);
@@ -1515,10 +1525,11 @@ function CadenceApp() {
       if (off) return;
       setRestoring(false);
       if (/access_token|refresh_token/.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}`);
-      if (b === undefined) return; // offline: Cache weiterverwenden
-      if (b === null) { if (uidRef.current) signOut(); return; }
-      if (b.uid !== uidRef.current) { enter(b); return; }
-      profileRef.current = b.profile; setProfileState(b.profile); // gleiche Person: Stand aus der Cloud übernehmen
+      if (b === undefined) { lokal.current = null; return; } // offline: Cache weiterverwenden
+      if (b === null) { lokal.current = null; if (uidRef.current) signOut(); return; }
+      if (b.uid !== uidRef.current) { lokal.current = null; enter(b); return; }
+      const eigen = lokal.current || {}; lokal.current = null; const p = { ...b.profile, ...eigen }; profileRef.current = p; setProfileState(p); // Stand aus der Cloud, deine Änderungen von eben gewinnen
+      if (Object.keys(eigen).length) setProfile({});
       if (b.profile.onboarded && phaseRef.current === 'wizard') setPhase('app');
     }).catch((e) => { if (!off) setRestoring(false); console.error(`${APP_NAME} restore`, e); });
     const stop = ds.onAuth((event) => { if (event === 'SIGNED_OUT' && uidRef.current) signOut(); });
@@ -1664,22 +1675,32 @@ function CadenceApp() {
   const friendIds = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'accepted' && !(data.blocked || {})[id] && byId(id)) : []), [data, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendReqs = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'pending' && data.friends[id].dir === 'in' && !(data.blocked || {})[id]).length : 0), [data]);
   // Belegte Stunden: Anfang und Ende stempelt der Server
-  const stunden = useStunden({ uid, active: phase === 'app', setData, notify });
+  const stunden = useStunden({ uid, active: phase === 'app', setData, notify, dateAlt: !!profile && profile.mode === 'dating' });
   const haelften = useHaelften({ uid, active: phase === 'app', notify });
-  const dateAn = !!profile && profile.mode === 'dating';
+  // Der Server entscheidet, ob Date an ist. Ohne Netz oder ohne Datenbank-Update gilt, was auf diesem Handy steht.
+  const dateAn = stunden.prefs.date_on != null ? stunden.prefs.date_on : !!profile && profile.mode === 'dating';
+  const schalteDate = async (an) => {
+    const r = await stunden.setPrefs({ date_on: an }); if (!r) return false;   // setPrefs hat den Grund schon genannt
+    setProfile({ mode: an ? 'dating' : 'sport' });
+    if (r.date_on !== an) notify(r.date_on == null ? 'Nur auf diesem Handy gespeichert, das Datenbank-Update fehlt noch' : 'Der Server hat die Änderung nicht übernommen', Info);
+    else notify(an ? 'Date ist an' : 'Date ist aus, dein Eintrag ist gelöscht', Heart);
+    if (an) { setProfilAuf(null); setTimeout(() => setTab('date'), 380); }
+    return true;
+  };
   const dates = useDates({ uid, active: phase === 'app', an: dateAn, notify, stunden });
-  const haus = useHaus({ uid, active: phase === 'app', offen: tab === 'haus', still: liveOpen, notify, stunden, stadt: profile ? profile.city : '' });
+  const runden = useRunden({ uid, active: phase === 'app', offen: tab === 'runden', stadt: profile ? `${profile.city}|${profile.coords ? 1 : 0}` : '', notify });
+  const kreis = useKreis({ uid, active: phase === 'app', minuten: stunden.summe ? stunden.summe.minutes : 0, freunde: friendIds.length, notify });
   // Wer dir außer Freund:innen schreiben darf: deine zweite Hälfte (Training) und Dates nach der ersten Stunde
   useEffect(() => {
-    const k = {}; haelften.liste.forEach((h) => { const id = h.meine ? h.mitId : h.dabei ? h.vonId : null; if (id && h.status === 'taken') k[id] = { art: 'training', at: h.start }; }); dates.kontakte.forEach((c) => { k[c.id] = { art: 'date', at: c.at }; });
+    const k = {}; haelften.liste.forEach((h) => { const id = h.meine ? h.mitId : h.dabei ? h.vonId : null; if (id && h.status === 'taken') k[id] = { art: 'training', at: h.start }; }); runden.kontakte.forEach((c) => { k[c.id] = { art: c.art === 'date' ? 'date' : 'training', at: c.at }; }); dates.kontakte.forEach((c) => { k[c.id] = { art: 'date', at: c.at }; });
     const ids = Object.keys(k); if (JSON.stringify((dataRef.current || {}).kontakte || {}) !== JSON.stringify(k)) setData((d) => ({ ...d, kontakte: k }));
     const fehlt = [...new Set([...ids, ...haelften.liste.map((h) => h.vonId).filter(Boolean)])].filter((id) => id !== uid && !PEERS.has(id)); if (fehlt.length && ds.cloud) ds.fetchPeers(fehlt, profileRef.current).then(() => setPeersVer((v) => v + 1)).catch(() => {});
-  }, [haelften.liste, dates.kontakte]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [haelften.liste, dates.kontakte, runden.kontakte]); // eslint-disable-line react-hooks/exhaustive-deps
   // Deine belegten letzten 7 Tage, Vergleichsmaß im Date-Bereich
   const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 20 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = useMemo(() => TABS.filter((t) => t.id !== 'date' || dateAn), [dateAn]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
-  const punkte = { post: unread, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, haus: 0 };
+  const punkte = { post: unread, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, runden: runden.meine.filter((r) => r.fragen || (r.stand === 'vorbei' && r.dabei && r.leute.some((p) => !p.ich && !p.gast) && !r.leute.some((p) => p.wahl || p.treffer))).length };
   const zweiter = useZweiter({ uid, active: phase === 'app', notify, stunden });
 
   const ctx = {
@@ -1688,7 +1709,7 @@ function CadenceApp() {
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
-    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub, haus,
+    openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, hk, hkSync, hub, runden, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
     openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, takt, openProfil: (v = 'stunden') => setProfilAuf(v),
   };
 
@@ -1732,13 +1753,13 @@ function CadenceApp() {
                       {tabIds.map((t) => visited.has(t) && (
                         <TabPane key={t} id={t} active={tab === t}>
                           {t === 'takt' && <HomeTab />}
-                          {t === 'haus' && <HausTab active={tab === 'haus'} />}
+                          {t === 'runden' && <RundenTab active={tab === 'runden'} />}
                           {t === 'post' && <NachrichtenTab />}
                           {t === 'date' && <DateTab />}
                         </TabPane>
                       ))}
                     </SwipeTabs>
-                    {tab !== 'haus' && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[40]" style={{ height: 'calc(var(--top) + 6px)', background: 'linear-gradient(rgba(251,249,244,.94), rgba(251,249,244,.6) 60%, rgba(251,249,244,0))' }} />}
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-[40]" style={{ height: 'calc(var(--top) + 6px)', background: 'linear-gradient(rgba(251,251,252,.94), rgba(251,251,252,.6) 60%, rgba(251,251,252,0))' }} />
                     <TabBar tab={tab} onTab={setTab} tabs={tabs} punkte={punkte} />
                   </motion.div>
                 )}
@@ -1751,6 +1772,8 @@ function CadenceApp() {
                 <HaelfteSeite key={phase === 'app' ? 'app' : 'gast'} code={hCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? hZu : null} onKonto={hZu} onFertig={() => haelften.lade()} />
               </motion.div>
             )}</AnimatePresence>
+            {rCode && phase !== 'wizard' && !(launch && phase === 'app') && <div className="absolute inset-0 z-[990]"><RundeSeite key={phase === 'app' ? 'app' : 'gast'} code={rCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { rZu(); setTab('runden'); } : null} onKonto={() => { rZu(); if (phase === 'intro') introDone(); }} onFertig={() => runden.lade()} /></div>}
+            {tapScan && phase !== 'wizard' && <div className="absolute inset-0 z-[991]"><TapSeite scan={tapScan} angemeldet={phase === 'app'} onZu={() => setTapScan(null)} onKonto={() => { setTapScan(null); if (phase === 'intro') introDone(); }} onFertig={() => { stunden.lade(); kreis.lade(); }} /></div>}
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             {phase === 'app' && profile && data && (
               <>
@@ -1758,6 +1781,8 @@ function CadenceApp() {
                 <ProfilSheet ansicht={profilAuf} onClose={() => setProfilAuf(null)} />
                 <EventSheet ev={eventSheet} onClose={() => setEventSheet(null)} />
                 <PlannedSheet open={planned} onClose={() => setPlanned(false)} />
+                <TapInSheet open={tapIn} onClose={() => setTapIn(false)} />
+                <RundeEbene id={runde} onClose={() => setRunde(null)} />
                 <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
                 <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch" subtitle="Verbinde deinen Rhythmus">
                   <div className="px-5 pt-2">

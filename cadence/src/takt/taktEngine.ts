@@ -1,5 +1,5 @@
 /**
- * Das Metronom „Takt“: Körper aus Obsidian, goldene Nadel, zweite Nadel aus Rauchglas.
+ * Das Metronom: ein A aus Kristallglas mit mattschwarzem Kern, mattschwarze Nadel (du), silbernes Rauchglas (dein Rivale).
  *
  * Akku: Gerendert wird in 3D nur, solange wirklich etwas passiert (Finger, Ereignis, Wechsel des Takts).
  * Danach „backt“ der Motor Körper und Nadeln als fertige Bilder und lässt nur noch der Browser die
@@ -8,8 +8,11 @@
  */
 import {
   ACESFilmicToneMapping, CanvasTexture, Color, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PerspectiveCamera, PlaneGeometry,
-  PMREMGenerator, PointLight, Scene, Shape, Vector3, WebGLRenderer, type BufferGeometry, type Material, type Object3D,
+  BackSide, FrontSide, PMREMGenerator, PointLight, Scene, Shape, Vector3, WebGLRenderer, type BufferGeometry, type Material, type Object3D,
 } from 'three';
+import { glas } from './glasMaterial';
+import { A_KERN, A_MANTEL } from './formen';
+import { rivalenLauf } from './pendel';
 import type { Nadel } from './taktMath';
 
 export interface TaktZustand {
@@ -59,14 +62,23 @@ function kuppel(g: BufferGeometry, cx: number, cy: number, kx: number, ky: numbe
   for (let i = 0; i < n.count; i += 1) if (n.getZ(i) > 0.6) { const x = (q.getX(i) - cx) * kx; const y = (q.getY(i) - cy) * ky; const l = Math.hypot(x, y, 1); n.setXYZ(i, x / l, y / l, 1 / l); }
   return g;
 }
+/** Weicher Schatten mit Lichtbündel: Glas sammelt das Licht, statt es nur zu schlucken */
+function kaustik() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 144; const g = c.getContext('2d')!; const oval = (x: number, y: number, rx: number, ry: number, stops: [number, string][]) => { g.save(); g.translate(x, y); g.scale(rx, ry); const v = g.createRadialGradient(0, 0, 0, 0, 0, 1); stops.forEach(([o, f]) => v.addColorStop(o, f)); g.fillStyle = v; g.fillRect(-1, -1, 2, 2); g.restore(); };
+  oval(256, 74, 250, 60, [[0, 'rgba(28,30,40,.30)'], [0.45, 'rgba(28,30,40,.13)'], [1, 'rgba(28,30,40,0)']]); oval(250, 60, 176, 15, [[0, 'rgba(17,17,22,.42)'], [0.6, 'rgba(17,17,22,.16)'], [1, 'rgba(17,17,22,0)']]);
+  g.globalCompositeOperation = 'destination-out'; oval(330, 84, 104, 12, [[0, 'rgba(0,0,0,.95)'], [1, 'rgba(0,0,0,0)']]); oval(178, 88, 70, 8, [[0, 'rgba(0,0,0,.8)'], [1, 'rgba(0,0,0,0)']]);
+  g.globalCompositeOperation = 'source-over'; oval(330, 84, 90, 7, [[0, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']]); oval(392, 90, 44, 6, [[0, 'rgba(120,170,255,.16)'], [1, 'rgba(120,170,255,0)']]); oval(272, 92, 40, 5, [[0, 'rgba(255,170,120,.13)'], [1, 'rgba(255,170,120,0)']]);
+  return new CanvasTexture(c);
+}
 function verlauf(stops: [number, string][]) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g2 = c.getContext('2d')!; const g = g2.createRadialGradient(64, 64, 2, 64, 64, 62);
   stops.forEach(([o, f]) => g.addColorStop(o, f)); g2.fillStyle = g; g2.fillRect(0, 0, 128, 128); return new CanvasTexture(c);
 }
 
-interface Pendel { a: number; A: number; p: number; T: number; W: number; off: number; T0: number }
-const pendel = (A: number, T: number, p: number): Pendel => ({ a: 0, A, p, T, W: T, off: 0, T0: T });
-interface Figur { g: Group; arm: Group; body: Mesh; schatten: Mesh; halo: Mesh; licht: PointLight }
+/* d = wie schnell der Ausschlag zu seinem Ziel findet (pro Sekunde): klein = schwingt lange nach */
+interface Pendel { d: number; a: number; A: number; p: number; T: number; W: number; off: number; T0: number }
+const pendel = (A: number, T: number, p: number): Pendel => ({ d: 3.2, a: 0, A, p, T, W: T, off: 0, T0: T });
+interface Figur { g: Group; arm: Group; body: Group; schatten: Mesh; halo: Mesh; licht: PointLight }
 
 export class TaktEngine {
   private R: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(26, 1, 0.1, 60);
@@ -76,30 +88,33 @@ export class TaktEngine {
   private ziel = { glow: 0, pair: 0, off: 0, dot: 0 }; private ist = { glow: 0, pair: 0, off: 0, dot: 0, tx: 0, ty: 0 };
   private neig = { x: 0, y: 0 }; private drag: { from: number; base: number; to: number; th: number; pr: number; v: number; click: boolean; id: number } | null = null;
   private raf = 0; private last = 0; private until = 0; private anims: [Animation | null, Pendel][] = []; private sync = false; private weg = false; private sichtbar = true;
+  private glaeser: ReturnType<typeof glas>[] = []; private rivale: ReturnType<typeof rivalenLauf> | null = null;
   private W = 1; private H = 1; private v = new Vector3(); private ro: ResizeObserver; private timer: ReturnType<typeof setTimeout>[] = []; private still = ruhigeBewegung(); private stundeH = -1;
   /** gezählte 3D-Bilder (für Tests und die Anzeige im Labor) */
   frames = 0;
 
-  constructor(private stage: HTMLElement, body: string, nadel: string, private cb: TaktRueckrufe = {}, private greifbar = true) {
+  constructor(private stage: HTMLElement, nadel: string, private cb: TaktRueckrufe = {}, private greifbar = true) {
     this.R = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
     this.R.setClearColor(0, 0); this.R.toneMapping = ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.studio();
-    const ext = (d: string, depth: number, b: number) => new ExtrudeGeometry(formen(d), { depth, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 4, curveSegments: 5 });
-    const gB = kuppel(ext(body, 0.36, 0.034), -0.1, -0.2, 0.34, 0.26); const gN = kuppel(ext(nadel, 0.05, 0.022), tx(PX), ty(PY), 0.16, 0.2);
-    const obsidian = new MeshPhysicalMaterial({ color: 0x08090b, roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.15 });
-    const gold = new MeshPhysicalMaterial({ color: 0xe2bf8c, metalness: 1, roughness: 0.24, envMapIntensity: 1.35 });
-    const silber = new MeshPhysicalMaterial({ color: 0xdcd9d2, metalness: 1, roughness: 0.22, envMapIntensity: 1.3 });
-    const rauchglas = new MeshPhysicalMaterial({ color: 0x3f454f, transparent: true, opacity: 0.46, roughness: 0.08, metalness: 0.1, clearcoat: 1, envMapIntensity: 1.3 });
-    const shT = verlauf([[0, 'rgba(40,34,26,.5)'], [1, 'rgba(40,34,26,0)']]); const haT = verlauf([[0, 'rgba(255,176,84,.95)'], [0.45, 'rgba(255,196,124,.42)'], [1, 'rgba(255,210,150,0)']]);
+    const ext = (d: string, depth: number, b: number, off = 0, seg = 5) => new ExtrudeGeometry(formen(d), { depth, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: off, bevelSegments: seg, curveSegments: 7 });
+    const gB = kuppel(ext(A_MANTEL, 0.26, 0.075, -0.05, 9), -0.1, -0.2, 0.34, 0.26); const gK = kuppel(ext(A_KERN, 0.1, 0.016, -0.004, 3), -0.1, -0.2, 0.2, 0.16); gK.translate(0, 0, 0.08);
+    const gN = kuppel(ext(nadel, 0.05, 0.026, -0.008), tx(PX), ty(PY), 0.16, 0.2);
+    const kern = new MeshPhysicalMaterial({ color: 0x0b0b0d, roughness: 0.78, metalness: 0, envMapIntensity: 0.55 });
+    const schwarz = new MeshPhysicalMaterial({ color: 0x101013, roughness: 0.5, metalness: 0.1, clearcoat: 0.35, clearcoatRoughness: 0.42, envMapIntensity: 0.95 });
+    const silber = new MeshPhysicalMaterial({ color: 0xc9ccd3, metalness: 0.9, roughness: 0.26, envMapIntensity: 1.2 });
+    const rauchglas = new MeshPhysicalMaterial({ color: 0x9da2ac, transparent: true, opacity: 0.74, roughness: 0.12, metalness: 0.72, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.25 });
+    this.glaeser = [glas(BackSide, 0.55), glas(FrontSide, 1)];
+    const shT = kaustik(); const haT = verlauf([[0, 'rgba(150,160,190,.6)'], [0.45, 'rgba(180,188,212,.26)'], [1, 'rgba(210,216,232,0)']]);
     const px = tx(PX); const py = ty(PY);
     const figur = (m: Material): Figur => {
-      const g = new Group(); const b = new Mesh(gB, obsidian); const arm = new Group(); const n = new Mesh(gN, m); n.position.set(-px, -py, 0); arm.position.set(px, py, 0.42); arm.add(n);
-      const schatten = new Mesh(new PlaneGeometry(4.6, 0.62), new MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false })); schatten.position.set(0, -1.66, -0.1);
+      const g = new Group(); const b = new Group(); b.add(new Mesh(gK, kern), new Mesh(gB, this.glaeser[0]), new Mesh(gB, this.glaeser[1])); b.children.forEach((x, i) => { x.renderOrder = i; }); const arm = new Group(); const n = new Mesh(gN, m); n.position.set(-px, -py, 0); arm.position.set(px, py, 0.45); arm.add(n); n.renderOrder = 6;
+      const schatten = new Mesh(new PlaneGeometry(5.2, 0.86), new MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false })); schatten.position.set(0.1, -1.64, -0.35); schatten.renderOrder = -1;
       const halo = new Mesh(new PlaneGeometry(4.4, 4.4), new MeshBasicMaterial({ map: haT, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); halo.position.set(-0.05, -0.35, -0.3);
-      const licht = new PointLight(0xffa24a, 0, 6, 1.4); licht.position.set(-0.05, -0.5, -0.5); g.add(schatten, b, arm, halo, licht); this.scene.add(g); return { g, arm, body: b, schatten, halo, licht };
+      const licht = new PointLight(0xffffff, 0, 6, 1.4); licht.position.set(-0.05, -0.5, -0.5); g.add(schatten, b, arm, halo, licht); this.scene.add(g); return { g, arm, body: b, schatten, halo, licht };
     };
-    this.eins = figur(gold); this.zwei = figur(silber);
-    this.rauch = new Group(); const rn = new Mesh(gN, rauchglas); rn.position.set(-px, -py, 0); this.rauch.position.set(px, py, 0.34); this.rauch.add(rn); this.eins.g.add(this.rauch);
+    this.eins = figur(schwarz); this.zwei = figur(silber);
+    this.rauch = new Group(); const rn = new Mesh(gN, rauchglas); rn.position.set(-px, -py, 0); rn.renderOrder = 5; this.rauch.position.set(px, py, 0.4); this.rauch.add(rn); this.eins.g.add(this.rauch);
     this.punkt = new Mesh(new PlaneGeometry(0.5, 0.5), new MeshBasicMaterial({ map: haT, transparent: true, opacity: 0, depthWrite: false, depthTest: false, toneMapped: false })); this.punkt.renderOrder = 9; this.eins.arm.add(this.punkt);
     this.gl = this.R.domElement; this.gl.setAttribute('aria-hidden', 'true'); this.gl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:none'; stage.append(this.gl);
     // Ebenen in Ruhe: Körper, zweite Nadel, eigene Nadel, zweite Person
@@ -110,12 +125,12 @@ export class TaktEngine {
     this.fit(); this.wecke(1200);
   }
 
-  /** Studiolicht nach Uhrzeit: abends wird es warm */
+  /** Neutrales Studiolicht, abends etwas dunkler */
   private studio() {
-    const h = new Date().getHours(); this.stundeH = h; const abend = h >= 18 || h < 6; const st = new Scene(); st.background = new Color(abend ? 0x6e675b : 0x8f8b82);
+    const h = new Date().getHours(); this.stundeH = h; const abend = h >= 18 || h < 6; const st = new Scene(); st.background = new Color(abend ? 0x6c6c72 : 0x8c8c92);
     const box = (w: number, hh: number, x: number, y: number, z: number, c: number, p: number) => { const m = new Mesh(new PlaneGeometry(w, hh), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(p), side: DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); st.add(m); };
-    box(16, 9, -4, 15, 6, 0xfff6e6, 7); box(7, 5, -3.5, 5.5, 13, abend ? 0xffe2b8 : 0xffffff, 3.4); box(1.1, 9, 4.6, 1, 14, 0xffffff, 5); box(2, 17, -13, 3, 8, 0xfff4e0, 34);
-    box(0.9, 12, 12.5, 1, 9, abend ? 0xffd9a8 : 0xffffff, 24); box(12, 3, 2, 5, 17, 0xffffff, 1.6); box(2.4, 18, -16, 2, 1, 0x101214, 1); box(2.6, 16, 15, 1, 2, 0x101214, 1); box(15, 10, 0, -13, 4, 0xe8dcc4, 0.7);
+    box(16, 9, -4, 15, 6, 0xffffff, 7); box(7, 5, -3.5, 5.5, 13, abend ? 0xf2f4ff : 0xffffff, 3.4); box(1.1, 9, 4.6, 1, 14, 0xffffff, 5); box(2, 17, -13, 3, 8, 0xffffff, 34);
+    box(0.9, 12, 12.5, 1, 9, abend ? 0xf2f4ff : 0xffffff, 24); box(12, 3, 2, 5, 17, 0xffffff, 1.6); box(2.4, 18, -16, 2, 1, 0x101214, 1); box(2.6, 16, 15, 1, 2, 0x101214, 1); box(15, 10, 0, -13, 4, 0xe4e4ea, 0.7);
     const pm = new PMREMGenerator(this.R); const alt = this.scene.environment; this.scene.environment = pm.fromScene(st, 0.02).texture; pm.dispose(); if (alt) alt.dispose();
     st.traverse((o: Object3D) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as Material).dispose(); } });
   }
@@ -163,7 +178,7 @@ export class TaktEngine {
   };
   private up = (e: PointerEvent) => {
     const d = this.drag; if (!d || e.pointerId !== d.id) return; const n = this.N[0]; const w = TAU / n.T; const x = d.th - n.off; const y = (d.v || 0) / w;
-    n.a = Math.min(0.7, Math.hypot(x, y)); n.p = Math.atan2(-y, x); this.drag = null; this.neig = { x: 0, y: 0 }; if (this.cb.zug) this.cb.zug(false);
+    n.a = Math.min(0.72, Math.hypot(x, y)); n.p = Math.atan2(-y, x); n.d = 0.62; this.drag = null; this.neig = { x: 0, y: 0 }; if (this.cb.zug) this.cb.zug(false);
     if (d.click) { this.timer.push(setTimeout(() => { this.ziel.glow = 0; this.wecke(); }, 1400)); if (this.cb.versprochen) this.cb.versprochen(); } this.wecke(1200);
   };
   private onVis = () => { if (document.hidden) { if (this.raf) { cancelAnimationFrame(this.raf); this.ruhe(); } } else this.wecke(400); };
@@ -171,10 +186,13 @@ export class TaktEngine {
   /** Nadel-Bild vom Browser schwingen lassen */
   private schwing(el: HTMLElement, n: Pendel): Animation | null {
     if (this.still || typeof el.animate !== 'function') return null; const grad = (v: number) => `rotate(${((-(v + n.off) * 180) / Math.PI).toFixed(3)}deg)`;
+    if (n === this.N[1]) {
+      const l = rivalenLauf(n.a, n.T, n.p); this.rivale = l; const kk = el.animate(l.winkel.map((w) => ({ transform: grad(w) })), { duration: l.dauer * 1000, iterations: Infinity, easing: 'linear' }); if (!this.sichtbar) kk.pause(); return kk;
+    }
     const k = el.animate([{ transform: grad(n.a) }, { transform: grad(-n.a) }], { duration: n.T * 500, iterations: Infinity, direction: 'alternate', easing: EASE });
     k.currentTime = ((((n.p % TAU) + TAU) % TAU) / TAU) * n.T * 1000; if (!this.sichtbar) k.pause(); return k;
   }
-  private zurueck() { this.anims.forEach(([k, n]) => { if (k) { n.p = ((Number(k.currentTime || 0) / (n.T0 * 1000)) % 1) * TAU; k.cancel(); } }); this.anims = []; }
+  private zurueck() { this.anims.forEach(([k, n]) => { if (k && n === this.N[1] && this.rivale) { const z = this.rivale.bei(Number(k.currentTime || 0) / 1000); n.a = z.a; n.p = z.p; k.cancel(); } else if (k) { n.p = ((Number(k.currentTime || 0) / (n.T0 * 1000)) % 1) * TAU; k.cancel(); } }); this.anims = []; }
   private ruhe() {
     this.raf = 0; if (this.weg) return; this.backe(); this.N.forEach((n, i) => { n.T0 = n.T; if (n.a > 0.002) this.anims.push([this.schwing(this.lay[i === 0 ? 2 : i === 1 ? 1 : 3], n), n]); }); this.zeigeGl(false);
   }
@@ -187,10 +205,10 @@ export class TaktEngine {
     c.glow += (g.glow - c.glow) * k; c.pair += (g.pair - c.pair) * k; c.off += (g.off - c.off) * k; c.tx += (this.neig.x - c.tx) * q; c.ty += (this.neig.y - c.ty) * q;
     if (c.dot > 0) { c.dot += dt * 0.85; if (c.dot >= 1) { c.dot = 0; g.dot = 0; } }
     const diff = N[2].p - N[0].p; const K = paar && c.pair > 0.6 ? 1.15 : 0; // zwei Pendel auf einem Brett ziehen sich in denselben Takt
-    N.forEach((n, i) => { if (i < 2 && (n.W > 0.5 || n.a < 0.02)) n.T = n.W; const w = TAU / n.T; n.a = this.still ? 0 : n.a + (n.A - n.a) * k; n.p += (w + (i === 0 ? K * Math.sin(diff) : i === 2 ? -K * Math.sin(diff) : 0)) * dt; });
+    N.forEach((n, i) => { if (i < 2 && (n.W > 0.5 || n.a < 0.02)) n.T = n.W; const w = TAU / n.T; n.a = this.still ? 0 : n.a + (n.A - n.a) * (1 - Math.exp(-dt * n.d)); if (Math.abs(n.a - n.A) < 0.012) n.d = 3.2; n.p += (w + (i === 0 ? K * Math.sin(diff) : i === 2 ? -K * Math.sin(diff) : 0)) * dt; });
     if (paar && K) { N[2].T += (N[0].T - N[2].T) * dt * 0.5; if (!this.sync && Math.abs(Math.sin(diff / 2)) < 0.05) { this.sync = true; g.glow = 1; if (this.cb.gleichtakt) this.cb.gleichtakt(); this.timer.push(setTimeout(() => { g.glow = 0.35; this.wecke(600); }, 900)); } }
     N[0].off = c.off; let th = N[0].a * Math.cos(N[0].p) + N[0].off; const d = this.drag;
-    if (d) { d.th += (d.to - d.th) * (1 - Math.exp(-dt * 22)); d.v = (d.th - d.pr) / dt; d.pr = d.th; th = d.th; }
+    if (d) { for (let i = 0; i < 4; i += 1) { d.v += ((d.to - d.th) * 620 - d.v * 30) * (dt / 4); d.th += d.v * (dt / 4); } d.pr = d.th; th = d.th; }
     this.zeichne(th, N[1].a * Math.cos(N[1].p), N[2].a * Math.cos(N[2].p));
     const ruhig = !d && t > this.until && !c.dot && (this.still || N.every((n) => Math.abs(n.a - n.A) < 0.004)) && Math.abs(c.pair - g.pair) < 0.004 && Math.abs(c.glow - g.glow) < 0.01
       && Math.abs(c.tx - this.neig.x) + Math.abs(c.ty - this.neig.y) < 0.004 && Math.abs(c.off - g.off) < 0.002 && N[0].T === N[0].W && N[1].T === N[1].W && (!paar || (this.sync && Math.abs(Math.sin(diff / 2)) < 0.02));
@@ -203,7 +221,8 @@ export class TaktEngine {
   }
   private zeichne(a: number, b: number, c2: number) {
     const c = this.ist; this.platz(); this.eins.arm.rotation.z = a; this.rauch.rotation.z = b; this.rauch.visible = c.pair < 0.5 && this.N[1].a > 0.002; this.zwei.arm.rotation.z = c2;
-    [this.eins, this.zwei].forEach((o) => { (o.halo.material as MeshBasicMaterial).opacity = c.glow * 0.85; o.licht.intensity = c.glow * 26; });
+    this.glaeser.forEach((m) => { m.uniforms.uLicht.value.x = c.tx * 0.9; m.uniforms.uLicht.value.y = -c.ty * 0.9; });
+    [this.eins, this.zwei].forEach((o) => { (o.halo.material as MeshBasicMaterial).opacity = c.glow * 0.6; o.licht.intensity = c.glow * 9; });
     const p = c.dot; const m = this.punkt.material as MeshBasicMaterial; m.opacity = p ? Math.sin(p * Math.PI) : 0; if (p) this.punkt.position.set(-0.95 + 1.55 * p, -1.42 + 2.3 * p, 0.16); // Lichtpunkt läuft die Nadel entlang
     this.R.render(this.scene, this.cam); this.zeigeGl(true);
   }

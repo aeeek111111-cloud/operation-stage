@@ -25,8 +25,8 @@ const estSteps = (a) => {
   return st > 0 ? Math.round((a.km * 1000) / st) : 0;
 };
 const EFFORT_ZONES = [
-  { max: 2.9, name: 'Sehr locker · Regeneration', tone: '#5E7158' }, { max: 4.9, name: 'Locker · Grundlage', tone: '#5E7158' },
-  { max: 7.4, name: 'Tempo · Aerobe Schwelle', tone: '#8A6A2F' }, { max: 10, name: 'Hoch · Leistungsreiz', tone: '#D70015' },
+  { max: 2.9, name: 'Sehr locker · Regeneration', tone: '#1F8A4C' }, { max: 4.9, name: 'Locker · Grundlage', tone: '#1F8A4C' },
+  { max: 7.4, name: 'Tempo · Aerobe Schwelle', tone: '#3A3A3F' }, { max: 10, name: 'Hoch · Leistungsreiz', tone: '#D70015' },
 ];
 const effortZone = (e) => EFFORT_ZONES.find((z) => e <= z.max) || EFFORT_ZONES[3];
 /** Coach-Engine: Anstrengung 1–10 aus Herzfrequenz (falls vorhanden) oder Pace relativ zum eigenen Schnitt + Dauer; dazu 2 ehrliche Sätze. */
@@ -59,9 +59,9 @@ export function analyzeWorkout(a, profile, tr) {
   } else if (sp === 'walk' && km > 0) s1 = `${de(km)} km Gehen mit Ø ${de(kmh)} km/h${steps ? ` und ${steps.toLocaleString('de-DE')} Schritten` : ''}.`;
   else if (sp === 'bike' && km > 0) s1 = `Ø ${de(kmh)} km/h über ${de(km)} km${maxKmh > 0 ? `, in der Spitze ${de(maxKmh)} km/h` : ''}.`;
   else s1 = `${hm(min)} ${sportOf(sp).label}${km > 0 ? ` über ${de(km)} km` : ''}${steps > 0 ? ` mit ${steps.toLocaleString('de-DE')} Schritten` : ''}.${a.prLabel && num0(a.prWeight) > 0 ? ` Top-Satz: ${a.prLabel} ${kgStr(a.prWeight)} × ${Math.round(num0(a.prReps)) || 1}.` : ''}`;
-  const s2 = effort >= 8 ? 'Starker Reiz: Gönn dir 48 Stunden locker oder Pause, bevor die nächste harte Einheit kommt.'
+  const s2 = effort >= 8 ? 'Starker Reiz: Gönn dir 48 Stunden locker oder Pause, bevor das nächste harte Workout kommt.'
     : effort >= 6.5 ? 'Morgen bewusst locker bleiben – 30 bis 40 Minuten in Zone 2 festigen die Form, ohne Ermüdung aufzustapeln.'
-      : effort >= 4.5 ? 'Solide Basis: Die nächste Einheit darf ein kurzer Tempoblock sein, zum Beispiel 4 × 4 Minuten zügig.'
+      : effort >= 4.5 ? 'Solide Basis: Das nächste Workout darf ein kurzer Tempoblock sein, zum Beispiel 4 × 4 Minuten zügig.'
         : sp === 'walk' ? 'Gehen zählt: Für mehr Reiz baue beim nächsten Mal drei bis vier zügige Minuten-Blöcke ein.'
           : 'Ideal zur Erholung – morgen ist Raum für eine Qualitätseinheit oder einen längeren Lauf.';
   const note = (a.note && typeof a.note === 'string' ? a.note : `${s1}${hrTxt} ${s2}`).slice(0, 600);

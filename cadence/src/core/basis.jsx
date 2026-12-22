@@ -172,7 +172,7 @@ export function useKeyboardInset(active) {
 }
 
 /** iCalendar-Datei (RFC 5545) für Apple Kalender & Co. */
-export function buildICS({ id, title, start, dur = 60, place = '', lat, lng, desc = '' }) {
+export function buildICS({ id, title, start, dur = 60, place = '', lat, lng, desc = '', tagVorher = false }) {
   const dt = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   const fold = (line) => {
@@ -188,7 +188,7 @@ export function buildICS({ id, title, start, dur = 60, place = '', lat, lng, des
     'BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${APP_NAME}//Sessions//DE`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
     `UID:${id}@cadence.app`, `DTSTAMP:${dt(Date.now())}`, `DTSTART:${dt(start)}`, `DTEND:${dt(start + dur * 60000)}`,
     `SUMMARY:${esc(title)}`, `LOCATION:${esc(place)}`, ...(lat != null ? [`GEO:${lat.toFixed(5)};${lng.toFixed(5)}`] : []),
-    `DESCRIPTION:${esc(desc)}`, 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', `DESCRIPTION:${esc(title)}`, 'END:VALARM',
+    `DESCRIPTION:${esc(desc)}`, ...(tagVorher ? ['BEGIN:VALARM', 'TRIGGER:-PT23H', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`${title}: bitte bestätigen`)}`, 'END:VALARM'] : []), 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', `DESCRIPTION:${esc(title)}`, 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',
   ];
   return `${lines.map(fold).join('\r\n')}\r\n`;

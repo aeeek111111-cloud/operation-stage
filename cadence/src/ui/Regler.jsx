@@ -1,0 +1,35 @@
+/* Regler aus Glas: Die Linse hängt an einer Feder, dehnt sich mit dem Tempo und gibt an den Enden nach. */
+import { useEffect, useRef } from 'react';
+import { Haptics } from '../core/fx.js';
+import { Spring1D, clamp, reducedMotion, runLoop } from '../physics/spatialPhysics.js';
+
+export function Slider({ value, min, max, step = 1, onChange, label, valueText }) {
+  const box = useRef(null); const fuell = useRef(null); const linse = useRef(null); const api = useRef(null); const akt = useRef({}); akt.current = { value, min, max, step, onChange };
+  const teil = (v) => (v - min) / Math.max(1e-6, max - min);
+  useEffect(() => {
+    const red = reducedMotion(); const x = new Spring1D(teil(akt.current.value), { k: 620, c: 34 }); const dehn = new Spring1D(0, { k: 420, c: 15 }); const druck = new Spring1D(0, { k: 520, c: 20 }); let w = box.current.clientWidth || 300;
+    const male = () => {
+      const p = x.x; const s = clamp(dehn.x, -0.25, 0.6); const g = 1 + druck.x * 0.16;
+      linse.current.style.transform = `translate3d(${(p * w).toFixed(2)}px,0,0) scale(${(g * (1 + s)).toFixed(4)},${((g * 1) / Math.sqrt(1 + s)).toFixed(4)})`; fuell.current.style.transform = `scaleX(${clamp(p, 0, 1).toFixed(4)})`;
+    };
+    const loop = runLoop((dt) => { const a = x.step(dt); dehn.to(Math.min(0.55, Math.abs(x.vel) * 0.07)); const b = dehn.step(dt); const c = druck.step(dt); male(); return a || b || c; });
+    api.current = { geh: (p) => { if (red) { x.set(p); x.awake = false; male(); } else { x.to(p); loop.wake(); } }, druck: (v) => { if (!red) { druck.to(v); loop.wake(); } } };
+    const ro = new ResizeObserver(() => { if (box.current) { w = box.current.clientWidth || w; male(); } }); ro.observe(box.current); male();
+    return () => { ro.disconnect(); loop.stop(); api.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const zieht = useRef(null);
+  useEffect(() => { if (zieht.current == null && api.current) api.current.geh(teil(value)); }, [value, min, max]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setze = (v) => { const a = akt.current; const r = clamp(a.min + Math.round((v - a.min) / a.step) * a.step, a.min, a.max); if (r !== a.value) { a.value = r; Haptics.micro(); a.onChange(r); } return r; };
+  const zu = (e) => { const r = box.current.getBoundingClientRect(); const roh = (e.clientX - r.left) / r.width; const a = akt.current; setze(a.min + clamp(roh, 0, 1) * (a.max - a.min)); api.current.geh(roh < 0 ? roh * 0.16 : roh > 1 ? 1 + (roh - 1) * 0.16 : roh); };
+  const los = () => { if (zieht.current == null) return; zieht.current = null; api.current.druck(0); api.current.geh(teil(akt.current.value)); };
+  const taste = (e) => { const a = akt.current; const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key]; if (d) { e.preventDefault(); setze(a.value + d * a.step); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); setze(e.key === 'Home' ? a.min : a.max); } };
+  return (
+    <div className="px-5" data-noswipe="">
+      <div ref={box} className="regler" role="slider" tabIndex={0} aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valueText} data-nodrag="" onKeyDown={taste}
+        onPointerDown={(e) => { if (e.button > 0) return; zieht.current = e.pointerId; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ältere Browser */ } api.current.druck(1); zu(e); }}
+        onPointerMove={(e) => { if (zieht.current === e.pointerId) zu(e); }} onPointerUp={los} onPointerCancel={los}>
+        <span className="bahn"><i ref={fuell} /></span><span ref={linse} className="linse tropfen" />
+      </div>
+    </div>
+  );
+}

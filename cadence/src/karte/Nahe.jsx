@@ -28,7 +28,7 @@ export function EinheitAnlegen({ at, onClose, onFertig }) {
       id: CLOUD ? uuid() : newId('e_'), host: uid, hostName: profile.name, hostPhoto: profile.photos[0] || null, sport: f.sport, title: f.title, lat: p.lat, lng: p.lng, start: f.start, dur: f.sport === 'bike' ? 120 : 60, pace: f.paceLabel, level: 'Alle Level', dist: f.dist, max: f.max, going: 1,
       coffee: f.coffee, drink: f.drink === 'matcha' ? 'matcha' : 'coffee', people: [], img: SPORT_IMG[f.sport] || SPORT_IMG.run, desc: `${f.title}, angelegt von ${firstName(profile.name)}. ${f.coffee ? `Danach gemeinsam ${trank}.` : ''}`.trim(), place: f.place ? `Treffpunkt: ${f.place}` : '', createdAt: Date.now(),
     };
-    if (!(await saveUserEvent(ev))) return; setData((d) => ({ ...d, hosted: (d.hosted || 0) + 1 })); joinEvent({ ...ev, place: ev.place || placeOf(ev, origin.pos || home) }, { silent: true }); fx.sync(); notify('Deine Einheit ist auf der Karte', MapPin); if (onFertig) onFertig(ev);
+    if (!(await saveUserEvent(ev))) return; setData((d) => ({ ...d, hosted: (d.hosted || 0) + 1 })); joinEvent({ ...ev, place: ev.place || placeOf(ev, origin.pos || home) }, { silent: true }); fx.sync(); notify('Dein Treffen ist auf der Karte', MapPin); if (onFertig) onFertig(ev);
   };
   return <CreateEventSheet at={at} onClose={onClose} onCreate={lege} />;
 }

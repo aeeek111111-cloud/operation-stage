@@ -4,15 +4,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 
 import { Analytics, EV } from '../../analytics.js';
-import { House,
+import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
-  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Mail, DoorOpen,
+  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
 } from 'lucide-react';
-import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, paceStr, copyText, appUrl } from '../core/basis.jsx';
+import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
-import { PROMPTS, USERNAME_RE, ds, goalStr } from '../core/backend.js';
-import { ph, C, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, Field, Slider, Skeleton, Sheet, Wordmark } from '../ui/kit.jsx';
+import { PROMPTS, USERNAME_RE, ds } from '../core/backend.js';
+import { ph, C, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, Field, Skeleton, Sheet, Wordmark } from '../ui/kit.jsx';
 import { calcPhysiology, BODY_FOCI } from '../training/analyse.js';
 import { LEGAL } from './recht.js';
 
@@ -42,8 +42,8 @@ export const AppleLogo = ({ size = 18, color = 'currentColor' }) => (
 
 /** Akt 4 / Wizard-Schritt 5: Sichtbarkeit */
 const MODES = [
-  { id: 'sport', title: 'Nur Sport', sub: 'Trainieren, Clubs, Events und Stunden zu zweit.', icon: Users },
-  { id: 'dating', title: 'Sport und Date', sub: 'Dazu eine eigene Ansicht. Die Tür öffnet sich nach deiner ersten Einheit.', icon: DoorOpen },
+  { id: 'sport', title: 'Nur Sport', sub: 'Runden, Clubs und Freunde.', icon: Users },
+  { id: 'dating', title: 'Sport und Date', sub: 'Mit eigenem Tab. Öffnet sich nach deinem ersten Workout.', icon: Heart },
 ];
 export function ModePicker({ value, onChange }) {
   return (
@@ -53,14 +53,14 @@ export function ModePicker({ value, onChange }) {
           const on = value === m.id;
           return (
             <Press key={m.id} scale={0.97} role="radio" aria-checked={on} onClick={() => { if (!on) { fx.tick(); onChange(m.id); } }}
-              className={`card rim relative flex min-h-[188px] flex-col rounded-[28px] p-4 text-left transition-shadow duration-300 ${on ? 'shadow-[0_0_0_2px_#161618,0_18px_40px_-18px_rgba(22,22,24,.45)]' : ''}`}>
-              <span className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-colors duration-300 ${on ? 'bg-obsidian text-white' : 'bg-sand text-obsidian'}`}><m.icon size={21} /></span>
+              className={`card rim relative flex min-h-[188px] flex-col rounded-[28px] p-4 text-left transition-shadow duration-300 ${on ? 'shadow-[0_0_0_2px_#111113,0_18px_40px_-18px_rgba(17,17,19,.45)]' : ''}`}>
+              <span className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-colors duration-300 ${on ? 'bg-obsidian text-white' : 'bg-dunst text-obsidian'}`}><m.icon size={21} /></span>
               <span className="mt-auto pt-4 text-f16 font-semibold leading-[1.15] tracking-[-0.02em]">{m.title}</span>
               <span className="mt-1.5 text-f12 leading-snug text-grau">{m.sub}</span>
               <AnimatePresence>
                 {on && (
                   <motion.span key="c" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring}
-                    className="absolute right-3.5 top-3.5 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-salbei text-white"><Check size={13} className="bold" /></motion.span>
+                    className="absolute right-3.5 top-3.5 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-gruen text-white"><Check size={13} className="bold" /></motion.span>
                 )}
               </AnimatePresence>
             </Press>
@@ -75,7 +75,6 @@ export function ModePicker({ value, onChange }) {
 /* ────────────────────────────────────────────────────────────────────────────
    17 · PROFIL-ASSISTENT (5 Schritte) — Basics · Sport & Rhythmus · Prompts · Watch · Sichtbarkeit
    ──────────────────────────────────────────────────────────────────────────── */
-const paceLabel = (s) => (s < 270 ? 'Ambitioniert' : s < 330 ? 'Zügig' : s < 390 ? 'Locker' : 'Genussläufer');
 
 function PhotoPicker({ photos, onChange, notify, max = 3 }) {
   const { uid } = useApp() || {};
@@ -101,7 +100,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     const cls = `relative overflow-hidden rounded-[22px] ${big ? 'row-span-2' : ''}`;
     if (src) {
       return (
-        <div key={i} className={`${cls} bg-sand`}>
+        <div key={i} className={`${cls} bg-dunst`}>
           <Photo id={src} className="absolute inset-0" eager />
           {i > 0 && <button type="button" onClick={() => onChange([src, ...photos.filter((_, j) => j !== i)])} className="glass-ph tap absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-f12 font-semibold">Als Hauptfoto</button>}
           {i === 0 && <span className="glass-ph absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-f12 font-semibold">Hauptfoto</span>}
@@ -120,7 +119,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     }
     return (
       <button key={i} type="button" onClick={() => input.current && input.current.click()} disabled={busy || !first}
-        className={`${cls} tap flex flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-[rgba(22,22,24,.16)] bg-white/50 text-grau ${first ? '' : 'opacity-60'}`}
+        className={`${cls} tap flex flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-[rgba(17,17,19,.16)] bg-white/50 text-grau ${first ? '' : 'opacity-60'}`}
         aria-label="Foto hinzufügen">
         {big ? <Camera size={26} /> : <Plus size={20} />}
         {big && <span className="text-f12 font-medium">Foto hinzufügen</span>}
@@ -156,7 +155,7 @@ export function CityField({ city, onPick, error, shake, notify }) {
     <div>
       <Field label="Wohnort" value={q} placeholder="z. B. Hamburg" autoComplete="address-level2" error={error} shake={shake}
         onChange={(e) => { setQ(e.target.value); const c = Geo.findCity(e.target.value); onPick({ city: e.target.value, coords: c ? { lat: c.lat, lng: c.lng } : null }); }}
-        right={<button type="button" onClick={locate} disabled={busy} aria-label="Aktuellen Standort verwenden" className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full bg-sand text-obsidian">{busy ? <Loader2 size={17} className="spin" /> : <LocateFixed size={18} />}</button>} />
+        right={<button type="button" onClick={locate} disabled={busy} aria-label="Aktuellen Standort verwenden" className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full bg-dunst text-obsidian">{busy ? <Loader2 size={17} className="spin" /> : <LocateFixed size={18} />}</button>} />
       {sugg.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2 px-1">
           {sugg.map((s) => <Chip key={s.name} small icon={MapPin} onClick={() => { setQ(s.name); onPick({ city: s.name, coords: { lat: s.lat, lng: s.lng } }); }}>{s.name}</Chip>)}
@@ -166,38 +165,14 @@ export function CityField({ city, onPick, error, shake, notify }) {
   );
 }
 
-export function SportPace({ p, set, kurz = false }) {
+export function SportWahl({ p, set }) {
   const toggle = (k) => set({ sports: p.sports.includes(k) ? p.sports.filter((s) => s !== k) : [...p.sports, k] });
-  const g = p.goal;
   return (
     <div>
       <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Sportarten</p>
       <div className="flex flex-wrap gap-2">
         {SPORT_KEYS.map((k) => <Chip key={k} active={p.sports.includes(k)} icon={SPORTS[k].icon} onClick={() => toggle(k)}>{SPORTS[k].label}</Chip>)}
       </div>
-      {(!kurz || p.sports.includes('run') || p.sports.includes('trail')) && <div className="card mt-5 rounded-[24px] p-4">
-        <div className="flex items-baseline justify-between">
-          <span className="text-f14 font-semibold text-grau">Wohlfühl-Pace</span>
-          <span className="text-f12 font-medium text-salbei">{paceLabel(p.pace)}</span>
-        </div>
-        <p className="tnum mt-1 text-f40 font-semibold leading-none tracking-[-0.03em]">{paceStr(p.pace)}<span className="ml-1 text-f16 font-medium text-grau">/km</span></p>
-        <div className="mt-3"><Slider value={p.pace} min={210} max={480} step={5} onChange={(v) => set({ pace: v })} label="Pace" valueText={`${paceStr(p.pace)} pro Kilometer`} /></div>
-        <div className="flex justify-between text-f12 text-grau"><span>3:30</span><span>8:00 /km</span></div>
-      </div>}
-      {!kurz && <div className="card mt-3 rounded-[24px] p-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-f14 font-semibold text-grau">Wochenziel</span>
-          <Segmented small className="w-[160px]" label="Einheit des Wochenziels" value={g.type}
-            onChange={(t) => set({ goal: t === 'km' ? { ...g, type: 'km', value: 10 } : { ...g, type: 'sessions', value: 3 } })}
-            options={[{ value: 'km', label: 'Kilometer' }, { value: 'sessions', label: 'Sessions' }]} />
-        </div>
-        <p className="tnum mt-2 text-f28 font-semibold tracking-[-0.03em]">{goalStr(g)}</p>
-        <div className="mt-2">
-          {g.type === 'km'
-            ? <Slider value={g.value} min={5} max={120} step={1} onChange={(v) => set({ goal: { ...g, type: 'km', value: v } })} label="Kilometer pro Woche" valueText={`${g.value} Kilometer`} />
-            : <Slider value={g.value} min={1} max={14} step={1} onChange={(v) => set({ goal: { ...g, type: 'sessions', value: v } })} label="Sessions pro Woche" valueText={`${g.value} Sessions`} />}
-        </div>
-      </div>}
     </div>
   );
 }
@@ -206,7 +181,7 @@ export function PromptEditor({ value, onChange, idx, exclude, error }) {
   const options = PROMPTS.filter((p) => !p.dating && p.q !== exclude);
   return (
     <div className="card rounded-[24px] p-3.5">
-      <div className="relative rounded-[14px] bg-sand focus-within:ring-2 focus-within:ring-[rgba(22,22,24,.18)]">
+      <div className="relative rounded-[14px] bg-dunst focus-within:ring-2 focus-within:ring-[rgba(17,17,19,.18)]">
         <p aria-hidden="true" className="min-h-[42px] py-[11px] pl-3.5 pr-9 text-f14 font-semibold leading-[1.35]">{value.q}</p>
         <select value={value.q} onChange={(e) => onChange({ ...value, q: e.target.value })} aria-label={`Prompt ${idx + 1} auswählen`}
           className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-[14px] opacity-0">
@@ -240,8 +215,8 @@ export function UsernameField({ value, onChange, uid, onStatus, error, shake, cu
     <div>
       <Field label="Benutzername" value={value} left="@" placeholder="dein.name" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username"
         onChange={(e) => onChange(cleanUsername(e.target.value))} error={error} shake={shake}
-        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-nebel" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-salbei" /> : st === 'taken' ? <X size={18} className="text-rot" /> : null}</span>} />
-      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-f12 font-medium ${st === 'free' ? 'text-salbei' : st === 'taken' ? 'text-rot' : 'text-grau'}`}>{hint}</p>}
+        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-nebel" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-gruen" /> : st === 'taken' ? <X size={18} className="text-rot" /> : null}</span>} />
+      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-f12 font-medium ${st === 'free' ? 'text-gruen' : st === 'taken' ? 'text-rot' : 'text-grau'}`}>{hint}</p>}
     </div>
   );
 }
@@ -268,7 +243,7 @@ const profileLink = (username) => `${appUrl()}?add=${encodeURIComponent(username
 export async function shareProfile(profile, notify) {
   if (!profile.username) { notify('Lege zuerst deinen @Benutzernamen fest', AtSign); return; }
   const url = profileLink(profile.username);
-  const text = `Fordere mich auf ${APP_NAME} heraus: @${profile.username}`;
+  const text = `Trainier mit mir auf ${APP_NAME}: @${profile.username}`;
   if (navigator.share) {
     try { await navigator.share({ title: APP_NAME, text, url }); Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'share' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
@@ -280,9 +255,9 @@ export async function shareProfile(profile, notify) {
 /** Freundes-Pass: QR-Code zum schnellen Adden (öffnet die App mit ?add=@username). */
 export function AddPass({ profile }) {
   return (
-    <div className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(22,22,24,.08),0_24px_50px_-20px_rgba(22,22,24,.35)]">
+    <div className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(17,17,19,.08),0_24px_50px_-20px_rgba(17,17,19,.35)]">
       <div className="relative overflow-hidden bg-obsidian px-5 pb-4 pt-4 text-white">
-        <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(223,217,205,.28), rgba(223,217,205,0) 70%)' }} />
+        <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(228,228,233,.28), rgba(228,228,233,0) 70%)' }} />
         <div className="relative flex items-center justify-between">
           <Wordmark height={12} color="#fff" />
           <span className="text-f12 font-semibold uppercase tracking-[0.14em] text-white/60">Freundes-Pass</span>
@@ -326,12 +301,11 @@ function BodyDataForm({ p, set }) {
   const ph = calcPhysiology({ ...b, age: p && p.age });
   return (
     <div className="flex flex-col gap-3">
-      <p className="flex items-start gap-1.5 rounded-[16px] bg-sand px-3 py-2.5 text-f12 leading-snug text-grau"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat – wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
+      <p className="flex items-start gap-1.5 rounded-[16px] bg-dunst px-3 py-2.5 text-f12 leading-snug text-grau"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat – wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
       <div className="grid grid-cols-2 gap-2.5">
         <Field label="Größe (cm)" inputMode="numeric" value={b.height_cm || ''} placeholder="178" onChange={(e) => put({ height_cm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
         <Field label="Gewicht (kg)" inputMode="decimal" value={b.weight_kg || ''} placeholder="74" onChange={(e) => put({ weight_kg: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5) })} />
       </div>
-      <Segmented value={['male', 'female', 'diverse'].includes(b.sex) ? b.sex : 'male'} onChange={(v) => put({ sex: v })} label="Geschlecht" options={[{ value: 'male', label: 'Männlich' }, { value: 'female', label: 'Weiblich' }, { value: 'diverse', label: 'Divers' }]} />
       <Field label="Ruhepuls (optional, bpm)" inputMode="numeric" value={b.resting_hr || ''} placeholder="58" onChange={(e) => put({ resting_hr: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
       <div>
         <p className="mb-1.5 px-1 text-f12 font-semibold text-grau">Trainingsfokus</p>
@@ -339,7 +313,7 @@ function BodyDataForm({ p, set }) {
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         {[['Grundumsatz', ph.bmr ? ph.bmr.toLocaleString('de-DE') : '–', 'kcal'], ['Tagesbedarf', ph.tdee ? ph.tdee.toLocaleString('de-DE') : '–', 'kcal'], ['Max-Puls', String(ph.hrMax), 'bpm']].map(([k, v, u]) => (
-          <div key={k} className="rounded-[16px] bg-[rgba(22,22,24,.05)] px-2 py-2.5"><span className="tnum block text-f16 font-semibold">{v}<span className="ml-0.5 text-f12 font-medium text-grau">{u}</span></span><span className="text-f12 text-grau">{k}</span></div>
+          <div key={k} className="rounded-[16px] bg-[rgba(17,17,19,.05)] px-2 py-2.5"><span className="tnum block text-f16 font-semibold">{v}<span className="ml-0.5 text-f12 font-medium text-grau">{u}</span></span><span className="text-f12 text-grau">{k}</span></div>
         ))}
       </div>
     </div>
@@ -369,7 +343,7 @@ function AnalyticsConsentRow() {
 export const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
   const inner = (
     <>
-      <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${danger ? 'bg-sand text-rot' : 'bg-sand'}`}><I size={17} /></span>
+      <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${danger ? 'bg-dunst text-rot' : 'bg-dunst'}`}><I size={17} /></span>
       <span className="min-w-0 flex-1 text-left"><span className={`block text-f16 font-medium ${danger ? 'text-rot' : ''}`}>{title}</span>{sub && <span className="mt-0.5 block text-f12 leading-snug text-grau">{sub}</span>}</span>
       {right !== undefined ? right : onClick ? <ChevronRight size={17} className="text-nebel" /> : null}
     </>
@@ -381,7 +355,7 @@ export const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
 export const Group = ({ title, children }) => (
   <section className="mt-6">
     {title && <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{title}</p>}
-    <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(22,22,24,.07)]">{children}</div>
+    <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">{children}</div>
   </section>
 );
 
@@ -405,7 +379,7 @@ export function AccountsSheet({ open, onClose }) {
               <button type="button" onClick={() => pick(a)} className="tap flex w-full items-center gap-3 px-4 py-3 text-left">
                 <Avatar src={a.photo} name={a.name || a.email || '?'} size={42} />
                 <span className="min-w-0 flex-1"><span className="block truncate text-f16 font-semibold">{a.name || 'Ohne Namen'}</span><span className="flex items-center gap-1 truncate text-f12 text-grau">{a.provider === 'apple' ? <><AppleLogo size={11} /> Apple-ID</> : a.email}</span></span>
-                {a.id === uid ? <span className="flex items-center gap-1 text-f12 font-semibold text-salbei"><Check size={14} className="bold" /> Aktiv</span> : <ChevronRight size={17} className="text-nebel" />}
+                {a.id === uid ? <span className="flex items-center gap-1 text-f12 font-semibold text-gruen"><Check size={14} className="bold" /> Aktiv</span> : <ChevronRight size={17} className="text-nebel" />}
               </button>
               {pwFor === a.id && (
                 <form className="flex items-start gap-2 px-4 pb-3" onSubmit={(e) => { e.preventDefault(); pick(a); }}>
@@ -422,8 +396,22 @@ export function AccountsSheet({ open, onClose }) {
   );
 }
 
+/** Eine Angabe für alles: Frauen-Runden, Rivale, Date und Kalorien. Danach 90 Tage fest, damit Frauen-Räume geschützt bleiben. */
+export function Geschlecht({ className = '' }) {
+  const { stunden, setProfile } = useApp(); const g = stunden.prefs.gender; const zu = stunden.prefs.gender_fest; const [neu, setNeu] = useState(null); const NAME = { w: 'Frau', m: 'Mann', d: 'Divers' };
+  const setze = async () => { const x = neu; const r = await stunden.setPrefs({ gender: x }); if (r) { setProfile((p) => ({ body: { ...(p.body || {}), sex: { w: 'female', m: 'male', d: 'diverse' }[x] } })); setNeu(null); } };
+  return (
+    <div className={className}>
+      <p className="mb-1.5 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geschlecht</p>
+      {zu ? <p className="field flex items-center justify-between"><span>{NAME[g]}</span><Lock size={15} className="text-nebel" /></p> : <Segmented value={neu || g || ''} onChange={setNeu} label="Geschlecht" options={['w', 'm', 'd'].map((x) => ({ value: x, label: NAME[x] }))} />}
+      {neu && neu !== g && !zu ? <Press onClick={setze} className="ink mt-2 h-[46px] w-full rounded-full text-f14 font-semibold">{NAME[neu]} speichern, 90 Tage fest</Press> : <p className="mt-1.5 px-1 text-f12 text-grau">{zu ? 'Nur alle 90 Tage änderbar' : 'Sieht niemand'}</p>}
+    </div>
+  );
+}
+
 export function MyProfileView({ onPreview, onAccounts }) {
-  const { uid, profile, setProfile, notify, openWatch, signOut, deleteAccount, stunden, dates } = useApp();
+  const { uid, profile, setProfile, notify, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
+  const date = async (an) => { setDateBusy(true); await schalteDate(an); setDateBusy(false); };
   const [editing, setEditing] = useState(null);
   const [legal, setLegal] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -443,10 +431,11 @@ export function MyProfileView({ onPreview, onAccounts }) {
           <UsernameField value={uname} current={profile.username || ''} uid={uid} onChange={setUname} onStatus={setUst} />
           <Field label="Alter" type="number" inputMode="numeric" value={profile.age} onChange={(e) => setProfile({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
           <CityField city={profile.city} notify={notify} onPick={(v) => setProfile(v)} />
+          <Geschlecht />
         </div>
       </Group>
-      <Group title="Sport & Rhythmus"><div className="p-4"><SportPace p={profile} set={setProfile} /></div></Group>
-      <Group title="Körperdaten (Privat – nur für deine Berechnungen)"><div className="p-4"><BodyDataForm p={profile} set={setProfile} /></div></Group>
+      <Group title="Sport"><div className="p-4"><SportWahl p={profile} set={setProfile} /></div></Group>
+      <Group title="Körperdaten (privat)"><div className="p-4"><BodyDataForm p={profile} set={setProfile} /></div></Group>
       <Group title="Prompts">
         <div className="flex flex-col gap-3 p-3">
           {prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} onChange={(v) => setPrompt(i, v)} />)}
@@ -457,17 +446,14 @@ export function MyProfileView({ onPreview, onAccounts }) {
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-nebel" /></span> : undefined} />
       </Group>
       <Group title="Date">
-        <SettingRow icon={DoorOpen} title="Date" sub={profile.mode === 'dating' ? 'Eigene Ansicht unten rechts. Dass du hier bist, sieht nur, wer auch hier ist' : 'Aus. Schaltet eine eigene Ansicht zum Kennenlernen ein'} right={<Switch on={profile.mode === 'dating'} label="Date einschalten" onChange={(v) => { if (v) { setProfile({ mode: 'dating' }); notify('Date ist jetzt eine eigene Ansicht', DoorOpen); } else if (dates.drin) setEditing('date'); else setProfile({ mode: 'sport' }); }} />} />
+        <SettingRow icon={Heart} title="Date" sub={dateAn ? 'Eigener Tab. Sieht nur, wer auch hier ist' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
       </Group>
-      <Group title="Stiller Zweiter">
-        <SettingRow icon={Mail} title="Stiller Zweiter" sub="Ein echter Mensch als zweite Nadel, sieben Tage lang" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Stiller Zweiter" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
-        <SettingRow icon={ShieldCheck} title="Nur unter Frauen" sub={stunden.prefs.woman ? 'Du bekommst nur Frauen als Zweite' : 'Trägt dich als Frau ein. Das sieht niemand und gilt 90 Tage'} right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Nur unter Frauen" onChange={(v) => stunden.setPrefs(v ? { woman: true, rival_women: true } : { rival_women: false })} />} />
-      </Group>
-      <Group title="Haus">
-        <SettingRow icon={House} title="Mein Vorname an meinen Fenstern" sub={stunden.prefs.house_name ? 'Alle im Haus können lesen, wann du trainierst. Nie, wo' : 'Aus. Niemand sieht, welche Fenster dir gehören'} right={<Switch on={!!stunden.prefs.house_name} disabled={stunden.fehlt} label="Mein Vorname an meinen Fenstern" onChange={(v) => { stunden.setPrefs({ house_name: v }); if (v) notify('Dein Vorname steht jetzt an deinen Fenstern', House); }} />} />
+      <Group title="Dein Rivale">
+        <SettingRow icon={Swords} title="Dein Rivale" sub="Sieben Tage, ein echter Mensch" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Dein Rivale" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
+        {frau && <SettingRow icon={ShieldCheck} title="Nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
       </Group>
       <Group title="Einstellungen">
-        <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nur solange deine Stunde läuft, nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
+        <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
         <SettingRow icon={Volume2} title="Subtile App-Sounds" sub="Vier leise Signature-Sounds" right={<Switch on={profile.sounds !== false} label="Subtile App-Sounds" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
         {Analytics.enabled ? <AnalyticsConsentRow /> : null}
         <SettingRow icon={ArrowLeftRight} title="Account wechseln" onClick={onAccounts} />
@@ -478,7 +464,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
         <SettingRow icon={ShieldCheck} title="Datenschutz" sub={`Welche Daten ${APP_NAME} nutzt – und wofür`} onClick={() => setLegal('privacy')} />
       </Group>
       <div className="mt-6 px-4">
-        <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(215,0,21,.16)] bg-sand text-f16 font-semibold text-rot"><Trash2 size={17} /> Account & alle Daten löschen</Press>
+        <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(215,0,21,.16)] bg-dunst text-f16 font-semibold text-rot"><Trash2 size={17} /> Account & alle Daten löschen</Press>
       </div>
       <p className="mt-4 px-6 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
@@ -489,9 +475,9 @@ export function MyProfileView({ onPreview, onAccounts }) {
           <Press disabled={deleting} onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>
       </Sheet>
-      <Sheet open={editing === 'date'} onClose={() => setEditing(null)} size="auto" title="Date ausschalten?" subtitle="Dein Eintrag wird sofort gelöscht. Offene Angebote enden, bestehende Chats bleiben.">
+      <Sheet open={editing === 'date'} onClose={() => setEditing(null)} size="auto" title="Date ausschalten?" subtitle="Dein Eintrag wird sofort gelöscht. Chats bleiben.">
         <div className="flex flex-col gap-2.5 px-4">
-          <Press onClick={async () => { setEditing(null); if (await dates.raus()) { setProfile({ mode: 'sport' }); notify('Date ist aus, dein Eintrag ist gelöscht'); } }} className="ink h-[52px] w-full rounded-full text-f16 font-semibold">Ausschalten und löschen</Press>
+          <Press onClick={() => { setEditing(null); date(false); }} className="ink h-[52px] w-full rounded-full text-f16 font-semibold">Ausschalten und löschen</Press>
           <Press onClick={() => setEditing(null)} className="card h-[50px] w-full rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>
       </Sheet>

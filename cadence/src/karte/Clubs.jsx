@@ -150,9 +150,9 @@ function ClubCard({ c, m, onOpen }) {
   const kind = c.source === 'auto' ? c.pace : c.cat === 'gym' ? S.short : CLUB_CATS[c.cat];
   return (
     <button type="button" onClick={onOpen} aria-label={`${c.name} öffnen`}
-      className="tap relative h-[196px] w-[272px] shrink-0 snap-start overflow-hidden rounded-[28px] bg-linie text-left shadow-[0_14px_30px_-18px_rgba(22,22,24,.45)]">
+      className="tap relative h-[196px] w-[272px] shrink-0 snap-start overflow-hidden rounded-[28px] bg-linie text-left shadow-[0_14px_30px_-18px_rgba(17,17,19,.45)]">
       <Photo id={clubImg(c)} className="absolute inset-0" />
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(22,22,24,.3) 0%,rgba(22,22,24,0) 36%,rgba(22,22,24,.82) 100%)' }} />
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(17,17,19,.3) 0%,rgba(17,17,19,0) 36%,rgba(17,17,19,.82) 100%)' }} />
       <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
         <span className="glass-ph flex h-[26px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-f12 font-semibold">
           {c.cat === 'race' && c.date ? <><Trophy size={12} /> {raceIn(c.date)}</> : <><S.icon size={12} /> {kind}</>}
@@ -190,7 +190,7 @@ export function ClubHub() {
     <>
       <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
         <div className="min-w-0">
-          <h2 className="text-f20 font-semibold tracking-[-0.022em]">Clubs und Events</h2>
+          <h2 className="serif text-f28 leading-tight">Clubs und Events</h2>
           <p className="mt-0.5 truncate text-f14 text-grau">{profile.city ? `Rund um ${profile.city}` : 'In deiner Nähe'}</p>
         </div>
         <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Club</Press>
@@ -284,7 +284,7 @@ export function ClubSheet() {
   const state = (icon, text, tone) => <div className={`${big} ${tone}`} role="status">{icon}{text}</div>;
   let primary;
   if (owner) primary = <Press onClick={() => shareClub(c, notify)} disabled={!c.code} className={`ink ${big}`}><Share size={17} /> {c.priv ? 'Einladungslink teilen' : 'Club teilen'}</Press>;
-  else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-sand text-salbei');
+  else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-dunst text-gruen');
   else if (isPending) primary = state(<Hourglass size={17} />, 'Anfrage gesendet · wartet auf Freigabe', 'soft !text-f16');
   else if (ext) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Ticket size={17} /> Teilnehmen & Anmelden</>}</Press>;
   else if (ask) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><UserPlus size={17} /> Beitritt anfragen</>}</Press>;
@@ -300,7 +300,7 @@ export function ClubSheet() {
     <Sheet open={open} onClose={() => hub.open(null)} title={c.name} subtitle={sub} bodyClass="pb-[190px]"
       footer={(
         <div className="flex flex-col gap-2 px-4 pt-2">
-          {gate && !owner && !isIn && <p className="flex items-center gap-2 rounded-[18px] bg-sand px-3.5 py-2.5 text-f14 text-graphit"><Lock size={14} className="shrink-0 text-grau" /><span><span className="font-semibold">Türsteher</span> · {gateLabel(gate)}</span></p>}
+          {gate && !owner && !isIn && <p className="flex items-center gap-2 rounded-[18px] bg-dunst px-3.5 py-2.5 text-f14 text-graphit"><Lock size={14} className="shrink-0 text-grau" /><span><span className="font-semibold">Türsteher</span> · {gateLabel(gate)}</span></p>}
           {primary}
           {(link || share) && <div className="flex gap-2">{link}{share}</div>}
           {owner ? (
@@ -370,7 +370,7 @@ export function ClubSheet() {
 
 const CLUB_KINDS = [{ id: 'run_club', label: 'Run Club' }, { id: 'race', label: 'Race / Event' }, { id: 'gym', label: 'Gym / Kurs' }, { id: 'community', label: 'Community' }];
 const ClubSwitch = ({ title, sub, on, onChange, disabled = false }) => (
-  <div className="flex items-center justify-between gap-3 border-b border-[rgba(22,22,24,.06)] px-4 py-3 last:border-b-0">
+  <div className="flex items-center justify-between gap-3 border-b border-[rgba(17,17,19,.06)] px-4 py-3 last:border-b-0">
     <span className="min-w-0"><span className="block text-f16 font-semibold">{title}</span><span className="block text-f12 leading-snug text-grau">{sub}</span></span>
     <Switch on={on} onChange={onChange} label={title} disabled={disabled} />
   </div>

@@ -6,9 +6,9 @@ const F = tokens.farben;
 const CSS = `
 .ph{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:inherit}
 .ph-rand{position:absolute;inset:0;border-radius:inherit;opacity:var(--ph-k,.4);box-shadow:inset 0 0 46px 14px var(--ph-c,${F.weiss});transition:opacity .8s,box-shadow .8s}
-.ph.is-fast{--ph-c:${F.salbei}}.ph.is-even{--ph-c:${F.weiss}}.ph.is-slow{--ph-c:${F.champagner}}.ph.is-idle{--ph-c:${F.linie}}
+.ph.is-fast{--ph-c:${F.gruen}}.ph.is-even{--ph-c:${F.weiss}}.ph.is-slow{--ph-c:${F.silber}}.ph.is-idle{--ph-c:${F.linie}}
 .ph-takt{position:absolute;left:24px;right:24px;bottom:calc(var(--bot,0px) + 10px);height:10px;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
-.ph-takt i{position:absolute;left:0;top:0;width:200%;height:100%;background:repeating-linear-gradient(90deg,rgba(22,22,24,.38) 0 1px,transparent 1px 12.5%);background-size:12.5% 100%;animation:phTakt linear infinite}
+.ph-takt i{position:absolute;left:0;top:0;width:200%;height:100%;background:repeating-linear-gradient(90deg,rgba(17,17,19,.38) 0 1px,transparent 1px 12.5%);background-size:12.5% 100%;animation:phTakt linear infinite}
 @keyframes phTakt{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.ph-takt i{animation:none}}`;
 
