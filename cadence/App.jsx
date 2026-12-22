@@ -15,6 +15,7 @@ import { BRAND } from './brand.js';
 import { Analytics, EV } from './analytics.js';
 import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, driveTabPill } from './src/components/SpatialMotion.jsx';
 
+import { Berge } from './src/ui/Berge.jsx';
 import { TaktTab } from './src/takt/TaktTab.jsx';
 import { TaktStart } from './src/takt/TaktStart.jsx';
 import { ProfilSheet } from './src/profil/ProfilTab.jsx';
@@ -891,6 +892,7 @@ function BrandSplash() {
           <motion.span aria-hidden className="absolute h-[340px] w-[340px] rounded-full"
             style={{ background: 'radial-gradient(circle, rgba(228,228,233,.55) 0%, rgba(201,202,207,.35) 42%, rgba(251,251,252,0) 70%)', willChange: 'transform, opacity' }}
             initial={{ scale: reduce ? 1 : 0.9, opacity: 0 }} animate={reduce ? { opacity: 0.8 } : { scale: [0.9, 1.04, 1], opacity: [0, 0.9, 0.75] }} transition={{ duration: 0.8, ease: SPRING_EASE }} />
+          <Berge />
           <div className="relative flex flex-col items-center">
             <motion.div initial={{ opacity: 0, y: reduce ? 0 : 10, scale: reduce ? 1 : 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: reduce ? 0.2 : 0.6, ease: SPRING_EASE }}>
               <Wordmark height={40} />
