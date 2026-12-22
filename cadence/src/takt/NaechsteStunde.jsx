@@ -39,11 +39,12 @@ function KreisWahl({ value, onChange }) {
   );
 }
 
-export function NaechsteStunde({ open, onClose, einheiten }) {
+/** start = gewünschter Beginn, zum Beispiel ein Fenster aus dem Haus */
+export function NaechsteStunde({ open, onClose, einheiten, start = 0 }) {
   const { profile, data, setData, saveToCalendar, haelften, stunden, notify } = useApp();
   const alt = data.versprechen; const meine = (profile.sports || []).filter((s) => SPORTS[s]); const [wann, setWann] = useState(0); const [sport, setSport] = useState('run');
   const [zwei, setZwei] = useState(false); const [titel, setTitel] = useState(''); const [ort, setOrt] = useState(''); const [kreis, setKreis] = useState('link'); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setWann(alt && alt.start > Date.now() ? alt.start : vorschlag(einheiten)); setSport((alt && alt.sport) || meine[0] || 'run'); setZwei(false); setTitel(''); setOrt(''); setKreis('link'); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setWann(start || (alt && alt.start > Date.now() ? alt.start : vorschlag(einheiten))); setSport((alt && alt.sport) || meine[0] || 'run'); setZwei(false); setTitel(''); setOrt(''); setKreis('link'); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const zuFrueh = wann < Date.now() + 5 * 60000; const gesperrt = zuFrueh || busy || (zwei && ((kreis === 'city' && !haelften.stadtOffen) || (kreis === 'women' && stunden.prefs.woman !== true)));
   const merke = () => { const v = { id: `v_${wann}`, start: wann, sport }; setData((d) => ({ ...d, versprechen: v })); return v; };
   const los = async () => {
@@ -70,7 +71,7 @@ export function NaechsteStunde({ open, onClose, einheiten }) {
             <KreisWahl value={kreis} onChange={setKreis} />
           </div>
         )}
-        {!zwei && alt && alt.start > Date.now() - 3600000 && <button type="button" onClick={() => { setData((d) => ({ ...d, versprechen: null })); onClose(); }} className="tap mt-4 w-full py-2 text-center text-f14 font-medium text-grau">Doch nicht</button>}
+        {!zwei && !start && alt && alt.start > Date.now() - 3600000 && <button type="button" onClick={() => { setData((d) => ({ ...d, versprechen: null })); onClose(); }} className="tap mt-4 w-full py-2 text-center text-f14 font-medium text-grau">Doch nicht</button>}
       </div>
     </Sheet>
   );

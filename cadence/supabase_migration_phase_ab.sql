@@ -451,6 +451,14 @@ begin
   select 80, 'hard', format('%s: %s von 10. %s warst du wieder da.', private.day_name(x.lt), x.effort, private.day_name(x.nach at time zone 'Europe/Berlin')),
          array[x.id, (select y.id from v y where y.at = x.nach limit 1)]
     from (select * from v where v.effort >= 8 and v.nach is not null and v.nach - v.at between interval '12 hours' and interval '72 hours' order by v.effort desc, v.at desc limit 1) x
+  union all  -- ein Fenster im Haus zuerst angemacht
+  select 88, 'founder', format('%s, %s Uhr: Vor dir war hier niemand.', (array['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'])[x.win / 24 + 1], x.win % 24),
+         coalesce((select array_agg(v.id) from v where private.win_of(v.at) = x.win), '{}')
+    from (select f.win from public.founders f where f.user_id = uid and f.founded_at > now() - interval '28 days' order by f.founded_at desc limit 1) x
+  union all  -- ein Stammplatz im Haus
+  select 75, 'seat', format('%s, %s Uhr gehört dir.', (array['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'])[x.win / 24 + 1], x.win % 24),
+         coalesce((select array_agg(v.id) from v where private.win_of(v.at) = x.win), '{}')
+    from (select s.win from public.seats s where s.user_id = uid and s.since > now() - interval '28 days' order by s.since desc limit 1) x
   union all  -- ein fester Wochentag
   select 70, 'anchor', format('Der %s gehört dir: %s von 4 Wochen.', (array['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'])[x.d + 1], x.n), x.i
     from (select extract(dow from v.lt)::int as d, count(distinct date_trunc('week', v.lt))::int as n, array_agg(v.id) as i from v group by 1 having count(distinct date_trunc('week', v.lt)) between 3 and 4 order by 2 desc, 1 limit 1) x
@@ -1151,7 +1159,8 @@ as $$
   select jsonb_build_object('id', p.id, 'name', private.first_name(uid), 'age', p.age, 'city', p.city, 'photos', to_jsonb(p.photos), 'sports', to_jsonb(p.sports),
     'prompts', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (select jsonb_array_elements(d.prompts) x union all select jsonb_array_elements(case when jsonb_typeof(p.prompts) = 'array' then p.prompts else '[]'::jsonb end)) q where char_length(coalesce(x ->> 'a', '')) > 1),
     'minutes', private.proven_minutes(uid), 'min7', w.minutes, 'units7', w.units, 'word', private.word_of(uid), 'offen', private.proven_days(uid) >= 3,
-    'satz', (select s.body from public.sentences s where s.user_id = uid and s.state = 'worn'),
+    -- Nur Sätze ohne Tag und Uhrzeit: Niemand soll daraus lesen, wann du trainierst
+    'satz', (select s.body from public.sentences s where s.user_id = uid and s.state = 'worn' and s.key in ('back', 'together', 'sports', 'more', 'count')),
     'nah', case when m.lat is null or p.lat is null then null else (case when k.km <= 10 then 10 when k.km <= 25 then 25 when k.km <= 60 then 60 else 100 end) end)
     from public.profiles p left join public.dating_profiles d on d.user_id = p.id, (select x.lat, x.lng from public.profiles x where x.id = me) m, private.span(uid, now() - interval '7 days', now()) w,
          lateral (select 111.2 * sqrt(power(p.lat - m.lat, 2) + power((p.lng - m.lng) * cos(radians(m.lat)), 2)) as km) k
@@ -1162,17 +1171,19 @@ create or replace function public.dating_people(p_km integer default 60)
 returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
-declare me uuid := (select auth.uid()); lt double precision; lg double precision;
+declare me uuid := (select auth.uid()); lt double precision; lg double precision; g text; s text[];
 begin
   if me is null or not private.in_dating(me) or private.proven_days(me) < 1 then return '[]'::jsonb; end if;   -- Stufe 1: Gesichter erst nach einer belegten Einheit
-  select p.lat, p.lng into lt, lg from public.profiles p where p.id = me;
+  select p.lat, p.lng into lt, lg from public.profiles p where p.id = me; select d.gender, d.seeks into g, s from public.dating_profiles d where d.user_id = me;
   return coalesce((select jsonb_agg(private.date_card(q.user_id, me) order by q.r) from (
-    select d.user_id, private.second_fit(me, d.user_id) + case when p.lat is null or lt is null then 2 else least(k.km, 200) / 40.0 end as r
-      from public.dating_profiles d join public.profiles p on p.id = d.user_id,
-           lateral (select 111.2 * sqrt(power(p.lat - lt, 2) + power((p.lng - lg) * cos(radians(lt)), 2)) as km) k
-     where d.user_id <> me and not d.hidden and private.dating_fits(me, d.user_id) and private.proven_days(d.user_id) >= 1
-       and (lt is null or p.lat is null or k.km <= least(greatest(coalesce(p_km, 60), 5), 500))
-       and not exists (select 1 from public.date_offers o where least(o.from_user, o.to_user) = least(me, d.user_id) and greatest(o.from_user, o.to_user) = greatest(me, d.user_id) and (o.status = 'yes' or private.offer_live(o) or (o.status in ('no', 'gone') and o.created_at > now() - interval '60 days')))
+    select c.user_id, private.second_fit(me, c.user_id) + case when c.km is null then 2 else least(c.km, 200) / 40.0 end as r
+      from (  -- erst die billigen Bedingungen, dann höchstens 400 Menschen genau prüfen
+        select d.user_id, k.km from public.dating_profiles d join public.profiles p on p.id = d.user_id,
+               lateral (select 111.2 * sqrt(power(p.lat - lt, 2) + power((p.lng - lg) * cos(radians(lt)), 2)) as km) k
+         where d.user_id <> me and not d.hidden and d.gender = any (s) and g = any (d.seeks) and (k.km is null or k.km <= least(greatest(coalesce(p_km, 60), 5), 500))
+         order by k.km limit 400) c
+     where private.dating_fits(me, c.user_id) and private.proven_days(c.user_id) >= 1
+       and not exists (select 1 from public.date_offers o where least(o.from_user, o.to_user) = least(me, c.user_id) and greatest(o.from_user, o.to_user) = greatest(me, c.user_id) and (o.status = 'yes' or private.offer_live(o) or (o.status in ('no', 'gone') and o.created_at > now() - interval '60 days')))
      order by r limit 40) q), '[]'::jsonb);
 end $$;
 
@@ -1375,6 +1386,210 @@ begin
 end $$;
 revoke all on function public.dating_people(integer), public.dating_preview(), public.offer_date(uuid, timestamptz), public.answer_date(uuid, boolean), public.leave_date(uuid), public.date_here(uuid), public.date_go(uuid, text), public.date_seen(uuid), public.my_dates() from public, anon;
 grant execute on function public.dating_people(integer), public.dating_preview(), public.offer_date(uuid, timestamptz), public.answer_date(uuid, boolean), public.leave_date(uuid), public.date_here(uuid), public.date_go(uuid, text), public.date_seen(uuid), public.my_dates() to authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+--  PHASE B · Schritt 7: Das Haus mit 168 Fenstern
+-- ════════════════════════════════════════════════════════════════════════════
+-- Ein Fenster = ein Wochentag und eine Stunde. 0 = Montag 0 Uhr, 167 = Sonntag 23 Uhr (Ortszeit).
+-- Wer ein Fenster zuerst anmacht, bleibt dort für immer Gründer. 12 Stammplätze je Fenster: 4 der letzten 5 Wochen, 30 Minuten Kulanz.
+-- Niemand erfährt einen Ort. Namen stehen nur da, wo jemand es selbst eingeschaltet hat.
+
+create table if not exists public.houses (
+  house      text primary key check (char_length(house) between 1 and 60),   -- '*' = ganz Deutschland, sonst die Stadt klein geschrieben
+  name       text not null,
+  active     integer not null default 0,
+  opened_at  timestamptz,                                                     -- eigenes Haus ab 30 Aktiven, danach bleibt es stehen
+  checked_at timestamptz not null default now(),
+  lights     smallint[], women smallint[], lit_at timestamptz                 -- Zwischenspeicher der Lichter (Stufen 0 bis 4, nie Zahlen)
+);
+create table if not exists public.seats (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  win     smallint not null check (win between 0 and 167),
+  house   text not null,
+  since   timestamptz not null default now(),
+  primary key (user_id, win)
+);
+create index if not exists seats_house_idx on public.seats (house, win);
+create table if not exists public.founders (
+  house      text not null,
+  win        smallint not null check (win between 0 and 167),
+  user_id    uuid references public.profiles (id) on delete set null,         -- Konto gelöscht: Der Platz bleibt gegründet, aber ohne Mensch
+  founded_at timestamptz not null default now(),
+  primary key (house, win)
+);
+create index if not exists founders_user_idx on public.founders (user_id) where user_id is not null;
+create index if not exists profiles_city_key on public.profiles (lower(btrim(split_part(city, ',', 1))));
+create index if not exists hours_started_idx on public.hours (started_at) where minutes >= 20;
+insert into public.houses (house, name, opened_at) values ('*', 'Deutschland', now()) on conflict (house) do nothing;
+alter table public.houses enable row level security; alter table public.seats enable row level security; alter table public.founders enable row level security;
+revoke all on table public.houses, public.seats, public.founders from anon, authenticated;   -- nur über my_house()
+
+-- B7.1) Zeit → Fenster
+create or replace function private.win_of(ts timestamptz)
+returns integer
+language sql immutable set search_path = ''
+as $$ select (extract(isodow from ts at time zone 'Europe/Berlin')::int - 1) * 24 + extract(hour from ts at time zone 'Europe/Berlin')::int $$;
+
+-- Die letzten fünf Termine eines Fensters, der jüngste zuerst: gehalten oder nicht? Der laufende Termin zählt erst mit, wenn er gehalten ist.
+create or replace function private.win_row(uid uuid, w integer)
+returns boolean[]
+language sql stable security definer set search_path = ''
+as $$
+  with t as (select now() at time zone 'Europe/Berlin' as lt),
+  a as (select t.lt, t.lt::date - ((extract(isodow from t.lt)::int + 6 - w / 24) % 7) as d from t),
+  p as (select case when a.d + make_interval(hours => w % 24, mins => 90) <= a.lt then a.d else a.d - 7 end as d from a),   -- letzter Termin, der ganz vorbei ist
+  k as (select i, exists (select 1 from public.hours h where h.user_id = uid and h.minutes >= 20
+             and h.started_at >= ((p.d + 7 - 7 * i) + make_interval(hours => w % 24, mins => -30)) at time zone 'Europe/Berlin'
+             and h.started_at <  ((p.d + 7 - 7 * i) + make_interval(hours => w % 24, mins => 90)) at time zone 'Europe/Berlin') as ok
+          from p, generate_series(0, 5) i),
+  z as (select case when (select ok from k where i = 0) then 0 else 1 end as von)
+  select array_agg(k.ok order by k.i) from k, z where k.i between z.von and z.von + 4
+$$;
+create or replace function private.win_n(uid uuid, w integer)
+returns integer
+language sql stable security definer set search_path = ''
+as $$ select count(*)::int from unnest(private.win_row(uid, w)) x where x $$;
+
+-- Alle Fenster, in denen dieser Mensch zuletzt war (mit Kulanz zum nächsten Nachbarn)
+create or replace function private.my_wins(uid uuid)
+returns table (win integer, genau integer, n integer, wochen boolean[])
+language sql stable security definer set search_path = ''
+as $$
+  with h as (select h.started_at as at from public.hours h where h.user_id = uid and h.minutes >= 20 and h.started_at > now() - interval '37 days'),
+  c as (select x.w, count(*) filter (where x.g)::int as g from (
+          select private.win_of(h.at) as w, true as g from h
+          union all select private.win_of(h.at + case when extract(minute from h.at) >= 30 then interval '30 minutes' else interval '-30 minutes' end), false from h) x group by x.w)
+  select c.w, c.g, (select count(*)::int from unnest(r.a) q where q), r.a from c, lateral (select private.win_row(uid, c.w) as a) r
+$$;
+
+-- B7.2) Welches Haus? Ab 30 Aktiven bekommt eine Stadt ihr eigenes, vorher wohnen alle im großen Haus für ganz Deutschland.
+create or replace function private.house_active(k text)
+returns integer
+language sql stable security definer set search_path = ''
+as $$ select count(*)::int from public.profiles p where lower(btrim(split_part(p.city, ',', 1))) = k and exists (select 1 from public.hours h where h.user_id = p.id and h.minutes >= 20 and h.started_at > now() - interval '28 days') $$;
+
+create or replace function private.house_of(uid uuid)
+returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare k text; n text; a integer; h public.houses;
+begin
+  select lower(btrim(split_part(p.city, ',', 1))), btrim(split_part(p.city, ',', 1)) into k, n from public.profiles p where p.id = uid;
+  if k is null or char_length(k) not between 2 and 60 then return '*'; end if;
+  select * into h from public.houses where house = k;
+  if h.opened_at is not null then return k; end if;
+  if h.house is not null and h.checked_at > now() - interval '5 minutes' then return '*'; end if;
+  a := private.house_active(k);
+  if a < 5 then return '*'; end if;                                            -- für erfundene Städte wird nichts angelegt
+  perform pg_advisory_xact_lock(hashtext('cadence.haus'), hashtext(k));
+  insert into public.houses (house, name, active, opened_at) values (k, n, a, case when a >= 30 then now() end)
+    on conflict (house) do update set active = excluded.active, checked_at = now(), opened_at = coalesce(public.houses.opened_at, excluded.opened_at);
+  if a < 30 then return '*'; end if;
+  -- Einzug: Stammplätze ziehen mit, und wer in dieser Stadt zuerst Licht gemacht hat, gründet das Fenster
+  update public.seats s set house = k from public.profiles p where p.id = s.user_id and lower(btrim(split_part(p.city, ',', 1))) = k and s.house = '*';
+  insert into public.founders (house, win, user_id, founded_at)
+    select distinct on (private.win_of(x.started_at)) k, private.win_of(x.started_at), x.user_id, x.started_at
+      from public.hours x join public.profiles p on p.id = x.user_id where x.minutes >= 20 and lower(btrim(split_part(p.city, ',', 1))) = k
+     order by private.win_of(x.started_at), x.started_at
+    on conflict do nothing;
+  return k;
+end $$;
+
+-- B7.3) Lichter: 0 dunkel · 1 glimmt nach (letzte 4 Wochen) · 2 bis 4 diese Woche, je mehr Menschen, desto heller. Höchstens alle 10 Minuten neu.
+create or replace function private.house_light(k text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.houses where house = k and lit_at > now() - interval '10 minutes') then return; end if;
+  if not pg_try_advisory_xact_lock(hashtext('cadence.licht'), hashtext(k)) then return; end if;   -- jemand anderes rechnet gerade
+  delete from public.seats s where s.house = k and private.win_n(s.user_id, s.win) < 4;            -- Wer nicht mehr kommt, macht Platz
+  -- Wo Licht ist, gibt es einen Gründer, auch wenn der die App seitdem nicht geöffnet hat
+  insert into public.founders (house, win, user_id, founded_at)
+    select distinct on (private.win_of(h.started_at)) k, private.win_of(h.started_at), h.user_id, h.started_at from public.hours h join public.profiles p on p.id = h.user_id
+     where h.minutes >= 20 and h.started_at > now() - interval '28 days' and (k = '*' or lower(btrim(split_part(p.city, ',', 1))) = k) order by private.win_of(h.started_at), h.started_at
+    on conflict do nothing;
+  with e as (
+    select private.win_of(h.started_at) as w, h.user_id as u, h.started_at > now() - interval '7 days' as neu, coalesce(t.woman, false) as f
+      from public.hours h join public.profiles p on p.id = h.user_id left join public.takt_prefs t on t.user_id = h.user_id
+     where h.minutes >= 20 and h.started_at > now() - interval '28 days' and (k = '*' or lower(btrim(split_part(p.city, ',', 1))) = k)
+  ), c as (select e.w, count(distinct e.u) filter (where e.neu)::int as c7, count(distinct e.u)::int as c28, count(distinct e.u) filter (where e.f)::int as f28 from e group by e.w),
+  m as (select greatest(max(c.c7), 10) as m7, greatest(max(c.f28), 10) as mf from c),
+  l as (select i, case when coalesce(c.c28, 0) = 0 then 0 when c.c7 = 0 then 1 else 2 + least(2, floor(3 * sqrt(c.c7::numeric / m.m7)))::int end as x,
+               -- Frauen: in Stadthäusern erst ab 3 Menschen, sonst bleibt das Fenster dunkel
+               case when coalesce(c.f28, 0) < case when k = '*' then 1 else 3 end then 0 else 2 + least(2, floor(3 * sqrt(c.f28::numeric / m.mf)))::int end as y
+          from generate_series(0, 167) i cross join m left join c on c.w = i)
+  update public.houses h set lights = (select array_agg(l.x order by l.i) from l)::smallint[], women = (select array_agg(l.y order by l.i) from l)::smallint[], lit_at = now(),
+         active = case when k = '*' then h.active else private.house_active(k) end
+   where h.house = k;
+end $$;
+
+-- B7.4) Eigene Plätze prüfen: Gründen, bekommen, verlieren, umziehen
+create or replace function private.seat_check(uid uuid, k text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare r record;
+begin
+  perform pg_advisory_xact_lock(hashtext('cadence.haus'), hashtext(k));
+  insert into public.founders (house, win, user_id, founded_at)
+    select k, w.win, uid, (select min(h.started_at) from public.hours h where h.user_id = uid and h.minutes >= 20 and h.started_at > now() - interval '37 days' and private.win_of(h.started_at) = w.win)
+      from private.my_wins(uid) w where w.genau > 0
+    on conflict do nothing;
+  delete from public.seats s where s.user_id = uid and (private.win_n(uid, s.win) < 4
+     or (s.house <> k and (select count(*) from public.seats x where x.house = k and x.win = s.win) >= 12));   -- umgezogen, aber dort ist voll
+  update public.seats s set house = k where s.user_id = uid and s.house <> k;
+  for r in select w.win from private.my_wins(uid) w where w.n >= 4 and w.genau > 0 order by w.genau desc, w.win desc loop
+    continue when exists (select 1 from public.seats s where s.user_id = uid and s.win in (r.win, (r.win + 1) % 168, (r.win + 167) % 168));   -- ein Training, ein Platz
+    if (select count(*) from public.seats s where s.house = k and s.win = r.win) >= 12 then
+      delete from public.seats s where s.house = k and s.win = r.win and private.win_n(s.user_id, s.win) < 4;
+      continue when (select count(*) from public.seats s where s.house = k and s.win = r.win) >= 12;
+    end if;
+    insert into public.seats (user_id, win, house) values (uid, r.win, k);
+  end loop;
+end $$;
+
+-- B7.5) Alles, was die Ansicht „Haus“ braucht. Kein Ort, keine Uhrzeit eines Menschen, Namen nur mit Schalter.
+create or replace function public.my_house()
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare me uuid := (select auth.uid()); k text; h public.houses; stadt text;
+begin
+  if me is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  k := private.house_of(me); perform private.seat_check(me, k); perform private.house_light(k);
+  select * into h from public.houses where house = k;
+  select nullif(btrim(split_part(p.city, ',', 1)), '') into stadt from public.profiles p where p.id = me;
+  return jsonb_build_object(
+    'eigen', k <> '*', 'name', h.name, 'stadt', stadt, 'aktiv', case when k = '*' then private.house_active(lower(stadt)) else h.active end, 'ab', 30,
+    'jetzt', (select count(*) from public.hours x join public.profiles p on p.id = x.user_id where x.ended_at is null and x.started_at > now() - interval '4 hours' and (k = '*' or lower(btrim(split_part(p.city, ',', 1))) = k)),
+    'licht', to_jsonb(h.lights), 'frauen', case when private.is_woman(me) then to_jsonb(h.women) end,
+    'plaetze', (select coalesce(jsonb_object_agg(x.win, x.n), '{}'::jsonb) from (select s.win, count(*) as n from public.seats s where s.house = k group by s.win) x),
+    'gruender', (select coalesce(jsonb_object_agg(f.win, case when f.user_id = me then 2 else 1 end), '{}'::jsonb) from public.founders f where f.house = k),
+    'namen', (select coalesce(jsonb_object_agg(x.win, x.l), '{}'::jsonb) from (
+        select q.win, jsonb_agg(jsonb_build_object('name', private.first_name(q.user_id), 'gruender', q.g, 'platz', q.s) order by q.g desc, q.since) as l from (
+          select coalesce(s.win, f.win) as win, coalesce(s.user_id, f.user_id) as user_id, f.user_id is not null as g, s.user_id is not null as s, coalesce(f.founded_at, s.since) as since
+            from (select * from public.seats where house = k) s full join (select * from public.founders where house = k and user_id is not null) f on f.win = s.win and f.user_id = s.user_id) q
+          join public.takt_prefs t on t.user_id = q.user_id and t.house_name
+         where q.user_id <> me and not private.is_blocked(q.user_id, me) group by q.win) x),
+    'meine', (select coalesce(jsonb_agg(jsonb_build_object('win', w.win, 'n', w.n, 'genau', w.genau, 'wochen', to_jsonb(w.wochen), 'platz', exists (select 1 from public.seats s where s.user_id = me and s.win = w.win and s.house = k)) order by w.n desc, w.genau desc, w.win), '[]'::jsonb)
+                from private.my_wins(me) w where w.n > 0));
+end $$;
+
+-- B7.6) Reviere gibt es in der neuen App nicht mehr. Die Tabelle bleibt, solange die alte Version läuft, aber mit einem Konto verschwinden jetzt auch seine alten Einträge.
+alter table public.territories drop constraint if exists territories_owner_id_fkey;
+alter table public.territories add constraint territories_owner_id_fkey foreign key (owner_id) references auth.users (id) on delete cascade;
+update public.territories set owner_name = '' where owner_id is null and owner_name <> '';   -- Namen schon gelöschter Konten
+
+do $$
+declare f text;
+begin
+  foreach f in array array['win_of(timestamptz)', 'win_row(uuid, integer)', 'win_n(uuid, integer)', 'my_wins(uuid)', 'house_active(text)', 'house_of(uuid)', 'house_light(text)', 'seat_check(uuid, text)'] loop
+    execute format('revoke all on function private.%s from public, anon, authenticated', f);
+  end loop;
+end $$;
+revoke all on function public.my_house() from public, anon;
+grant execute on function public.my_house() to authenticated;
 
 notify pgrst, 'reload schema';
 commit;

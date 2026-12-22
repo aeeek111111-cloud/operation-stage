@@ -4,16 +4,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 
 import { Analytics, EV } from '../../analytics.js';
-import {
+import { House,
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
-  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, Info, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Mail, DoorOpen,
+  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Mail, DoorOpen,
 } from 'lucide-react';
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, paceStr, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
 import { PROMPTS, isDatingQ, USERNAME_RE, ds, goalStr } from '../core/backend.js';
 import { ph, C, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, Field, Slider, Skeleton, Sheet, Wordmark } from '../ui/kit.jsx';
-import { privZone, calcPhysiology, BODY_FOCI } from '../training/analyse.js';
+import { calcPhysiology, BODY_FOCI } from '../training/analyse.js';
 import { LEGAL } from './recht.js';
 
 
@@ -366,35 +366,6 @@ function AnalyticsConsentRow() {
       right={<Switch on={on} label="Anonyme Nutzungsstatistik" onChange={(v) => { Analytics.setConsent(v); setOn(v); }} />} />
   );
 }
-/** Privatzone: Reviere rund um einen Ort (z. B. Zuhause) werden nie beansprucht – gespeichert nur auf diesem Gerät */
-function PrivacyZoneRow({ uid, notify }) {
-  const [z, setZ] = useState(() => privZone.get(uid));
-  const [busy, setBusy] = useState(false);
-  const save = (v) => { privZone.set(uid, v); setZ(v); };
-  const toggle = async (on) => {
-    if (!on) { save(null); notify('Privatzone entfernt', MapPin); return; }
-    setBusy(true);
-    try {
-      const p = await Geo.locate(8000);
-      save({ lat: Math.round(p.lat * 1e5) / 1e5, lng: Math.round(p.lng * 1e5) / 1e5, r: 500 });
-      notify('Privatzone gesetzt · 500 m um diesen Ort', ShieldCheck);
-    } catch { notify('Standort nicht verfügbar – Privatzone nicht gesetzt', Info); } finally { setBusy(false); }
-  };
-  return (
-    <div>
-      <SettingRow icon={ShieldCheck} title="Privatzone" sub={z ? `${z.r >= 1000 ? '1 km' : `${z.r} m`} · nur auf diesem Gerät` : 'Aus · Reviere um dein Zuhause schützen'}
-        right={busy ? <Loader2 size={17} className="spin text-grau" /> : <Switch on={!!z} label="Privatzone" onChange={toggle} />} />
-      {z ? (
-        <div className="flex gap-2 px-4 pb-3" role="group" aria-label="Radius der Privatzone">
-          {[500, 1000].map((r) => (
-            <Press key={r} onClick={() => save({ ...z, r })} aria-pressed={z.r === r}
-              className={`h-[34px] flex-1 rounded-full text-f14 font-semibold ${z.r === r ? 'bg-obsidian text-white' : 'bg-sand text-graphit'}`}>{r >= 1000 ? '1 km' : `${r} m`}</Press>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 export const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
   const inner = (
     <>
@@ -481,10 +452,9 @@ export function MyProfileView({ onPreview, onAccounts }) {
           {prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} onChange={(v) => setPrompt(i, v)} />)}
         </div>
       </Group>
-      <Group title="Watch & Privatzone">
+      <Group title="Uhr">
         <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Health verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-nebel" /></span> : undefined} />
-        <PrivacyZoneRow uid={uid} notify={notify} />
       </Group>
       <Group title="Date">
         <SettingRow icon={DoorOpen} title="Date" sub={profile.mode === 'dating' ? 'Eigene Ansicht unten rechts. Dass du hier bist, sieht nur, wer auch hier ist' : 'Aus. Schaltet eine eigene Ansicht zum Kennenlernen ein'} right={<Switch on={profile.mode === 'dating'} label="Date einschalten" onChange={(v) => { if (v) { setProfile({ mode: 'dating' }); notify('Date ist jetzt eine eigene Ansicht', DoorOpen); } else if (dates.drin) setEditing('date'); else setProfile({ mode: 'sport' }); }} />} />
@@ -492,6 +462,9 @@ export function MyProfileView({ onPreview, onAccounts }) {
       <Group title="Stiller Zweiter">
         <SettingRow icon={Mail} title="Stiller Zweiter" sub="Ein echter Mensch als zweite Nadel, sieben Tage lang" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Stiller Zweiter" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
         <SettingRow icon={ShieldCheck} title="Nur unter Frauen" sub={stunden.prefs.woman ? 'Du bekommst nur Frauen als Zweite' : 'Trägt dich als Frau ein. Das sieht niemand und gilt 90 Tage'} right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Nur unter Frauen" onChange={(v) => stunden.setPrefs(v ? { woman: true, rival_women: true } : { rival_women: false })} />} />
+      </Group>
+      <Group title="Haus">
+        <SettingRow icon={House} title="Mein Vorname an meinen Fenstern" sub={stunden.prefs.house_name ? 'Alle im Haus können lesen, wann du trainierst. Nie, wo' : 'Aus. Niemand sieht, welche Fenster dir gehören'} right={<Switch on={!!stunden.prefs.house_name} disabled={stunden.fehlt} label="Mein Vorname an meinen Fenstern" onChange={(v) => { stunden.setPrefs({ house_name: v }); if (v) notify('Dein Vorname steht jetzt an deinen Fenstern', House); }} />} />
       </Group>
       <Group title="Einstellungen">
         <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nur solange deine Stunde läuft, nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />

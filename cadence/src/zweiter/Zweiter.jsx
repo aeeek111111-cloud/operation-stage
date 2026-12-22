@@ -1,5 +1,5 @@
 /* Karte in der Takt-Ansicht, Runde, Ergebnis und Einladung */
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronRight, Copy, Flag, Loader2, UserPlus } from 'lucide-react';
 import { APP_NAME, EASE, appUrl, copyText } from '../core/basis.jsx';

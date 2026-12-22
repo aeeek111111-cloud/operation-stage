@@ -1,8 +1,7 @@
 /* Auswertung einzelner Trainings: Tempo, Anstrengung, Kalorien, Spur. Reine Rechnung, keine Oberfläche. */
-import { Analytics, EV } from '../../analytics.js';
-import { Timer, Route, Medal, Hexagon } from 'lucide-react';
-import { CLOUD, clamp, de, pad2, paceStr, hm, haversine, sportOf, num0 } from '../core/basis.jsx';
-import { ds } from '../core/backend.js';
+
+import { Timer, Route, Medal } from 'lucide-react';
+import { clamp, de, pad2, paceStr, hm, sportOf, num0 } from '../core/basis.jsx';
 
 
 /* Trainingswerte ausschließlich aus echten Aktivitäten (Apple Health, .GPX-Import, manuell eingetragen) – keine erfundenen Werte. */
@@ -124,86 +123,6 @@ export function trainingFrom(profile, acts, hk) {
     activeToday: Math.round(mins[29]), paceDelta: pace14[0] - pace14[13], cadDelta: cad14[13] - cad14[0],
     hasData: list.length > 0 || weekKm > 0, hasPace,
   };
-}
-/* ────────────────────────────────────────────────────────────────────────────
-   SIGNATURE 2 — Territorium, Pacts, Athleten-Index, Proof-Streifen, Local Rewards, Plus-Abo, 120-Hz-Physik
-   ──────────────────────────────────────────────────────────────────────────── */
-/* Territorium: 350-m-Hex-Reviere (Web-Mercator, axiale Koordinaten – identisch zur Server-Funktion claim_territory) */
-export const HEX_M = 350;
-const toMerc = (lat, lng) => [(lng * Math.PI / 180) * 6378137, Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) * 6378137];
-export const fromMerc = (x, y) => [(2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * 180 / Math.PI, (x / 6378137) * 180 / Math.PI];
-const latLngToHex = (lat, lng) => {
-  const [x, y] = toMerc(lat, lng);
-  const qf = (Math.sqrt(3) / 3 * x - y / 3) / HEX_M, rf = (2 / 3 * y) / HEX_M;
-  let q = Math.round(qf), r = Math.round(rf); const s = Math.round(-qf - rf);
-  const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds2 = Math.abs(s - (-qf - rf));
-  if (dq > dr && dq > ds2) q = -r - s; else if (dr > ds2) r = -q - s;
-  return { q, r, id: `${q}:${r}` };
-};
-const hexCenter = (q, r) => fromMerc(HEX_M * (Math.sqrt(3) * q + Math.sqrt(3) / 2 * r), HEX_M * (3 / 2 * r));
-export const GPS_CLAIM = new Set(['run', 'walk', 'trail', 'hike', 'bike', 'row']);
-/** Tempo-Grenzen je Sportart in km/h, gemittelt über ≥ 10 s aktive Zeit: schneller = Fahrzeug, E-Scooter oder GPS-Sprung */
-export const SPEED_CAP = { run: 26, trail: 24, walk: 14, hike: 14, bike: 60, row: 25 };
-/** Ø-Tempo der ganzen Einheit in km/h: darüber ist sie für die Sportart unrealistisch (Lauf 21 ≈ Marathon-Weltrekord; fängt E-Scooter & Co.) */
-export const AVG_CAP = { run: 21, trail: 19, walk: 10, hike: 10, bike: 45, row: 20 };
-/** Anti-Cheat: markiert jeden Spur-Abschnitt über der Sport-Grenze; > 15 % der Strecke oder Ø-Tempo über AVG_CAP → keine Reviere für diese Einheit */
-export function trackCheck(trk, sport) {
-  const n = Array.isArray(trk) ? trk.length : 0; const bad = new Uint8Array(n);
-  const cap = (SPEED_CAP[sport] || 30) / 3.6; let all = 0, over = 0, j = 0;
-  for (let i = 1; i < n; i++) {
-    const dt = (num0(trk[i][3]) - num0(trk[j][3])) / 1000;
-    if (dt < 10 && i < n - 1) continue;
-    const dd = num0(trk[i][2]) - num0(trk[j][2]);
-    if (dd > 0) { all += dd; if (!(dt > 0) || dd / dt > cap) { over += dd; bad.fill(1, j + 1, i + 1); } }
-    j = i;
-  }
-  const secs = n > 1 ? (num0(trk[n - 1][3]) - num0(trk[0][3])) / 1000 : 0;
-  const avg = secs > 0 ? (all / secs) * 3.6 : 0; const fast = avg > (AVG_CAP[sport] || 45);
-  const share = fast ? 1 : all > 0 ? over / all : 0;
-  return { ok: share <= 0.15, share, bad, avg };
-}
-/** Privatzone (z. B. Zuhause): Mittelpunkt + Radius nur auf diesem Gerät – Reviere darin werden nie beansprucht */
-export const privZone = {
-  key: (uid) => `cadence.v2.privzone.${uid || 'local'}`,
-  get(uid) {
-    try { const z = JSON.parse(localStorage.getItem(privZone.key(uid)) || 'null'); return z && Number.isFinite(z.lat) && Number.isFinite(z.lng) && z.r > 0 ? z : null; } catch { return null; }
-  },
-  set(uid, z) {
-    try { if (z) localStorage.setItem(privZone.key(uid), JSON.stringify({ lat: z.lat, lng: z.lng, r: z.r })); else localStorage.removeItem(privZone.key(uid)); } catch { /* privater Modus */ }
-  },
-};
-/** Reviere aus der GPS-Spur [lat, lng, Meter kumuliert, aktive ms]: Meter je Hex; erste & letzte 400 m bleiben privat (Start/Ziel ≈ Zuhause),
- *  Abschnitte über der Tempo-Grenze zählen nicht, Hexe in der Privatzone (Radius + eine Hex-Breite Puffer) werden nie beansprucht. */
-export function hexesFromTrack(trk, sport, zone) {
-  if (!Array.isArray(trk) || trk.length < 2) return [];
-  const total = num0(trk[trk.length - 1][2]); if (!(total > 900)) return [];
-  const chk = trackCheck(trk, sport); if (!chk.ok) return [];
-  const acc = new Map();
-  for (let i = 1; i < trk.length; i++) {
-    const [lat, lng, d] = trk[i]; const seg = num0(d) - num0(trk[i - 1][2]);
-    if (chk.bad[i] || !(seg > 0) || d < 400 || d > total - 400 || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-    const h = latLngToHex(lat, lng); const cur = acc.get(h.id);
-    if (cur) cur.m += seg; else acc.set(h.id, { ...h, m: seg });
-  }
-  return [...acc.values()].filter((h) => h.m >= 60).map((h) => {
-    const [lat, lng] = hexCenter(h.q, h.r);
-    return { ...h, lat, lng, pts: clamp(Math.round(h.m / 100), 1, 50) };
-  }).filter((h) => !zone || haversine(zone, h) * 1000 > zone.r + HEX_M).sort((a, b) => b.m - a.m).slice(0, 40);
-}
-/** Gesicherte Reviere nach dem Training (im Hintergrund, max. 3 parallel) */
-export async function claimHexes(hexes, sport, uid, notify) {
-  if (!CLOUD || !uid || !Array.isArray(hexes) || !hexes.length) return;
-  let held = 0, taken = 0; let i = 0;
-  const worker = async () => {
-    while (i < hexes.length) {
-      const h = hexes[i++];
-      try { const row = await ds.claimTerritory(h, sport); if (row && row.owner_id === uid) { held += 1; if (row.takeovers > 0 && row.score === h.pts) taken += 1; } } catch { /* einzelnes Feld überspringen */ }
-    }
-  };
-  await Promise.all([worker(), worker(), worker()]);
-  if (held) notify(`${held} ${held === 1 ? 'Revier' : 'Reviere'} gesichert${taken ? ` · ${taken} erobert` : ''}`, Hexagon);
-  Analytics.track(EV.TERRITORY_CLAIMED, { sport, tried: hexes.length, held, taken });
-  try { window.dispatchEvent(new CustomEvent('cad:terr')); } catch { /* alte Browser */ }
 }
 /** Scrub-Kurve aus der GPS-Spur: ~96 geglättete Tempo-Punkte [km, km/h] */
 export function curveFromTrack(trk, n = 96) {

@@ -1,5 +1,5 @@
 /* Was man sieht, wenn man auf den Link tippt: mit oder ohne Konto dieselbe Seite. */
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CalendarPlus, Loader2, X } from 'lucide-react';
 import { BRAND } from '../../brand.js';

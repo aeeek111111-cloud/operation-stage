@@ -588,24 +588,22 @@ class CloudBackend extends DataService {
     if (error) throw this._err(error);
     return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
   }
-  /** Lädt Freundschaften, alte Matches, Chats, Blockliste und Menschen in der Nähe in einem Durchgang. */
+  /** Lädt Freundschaften, alte Matches, Chats und Blockliste in einem Durchgang. */
   async loadSocial(uid, me) {
     const sb = await this.client();
     const pair = `user_a.eq.${uid},user_b.eq.${uid}`;
-    const [m, f, msgs, bl, cand] = await Promise.all([
+    const [m, f, msgs, bl] = await Promise.all([
       sb.from('matches').select('*').or(pair),
       sb.from('friendships').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`),
       sb.from('messages').select('*').or(`sender_id.eq.${uid},receiver_id.eq.${uid}`).order('created_at', { ascending: false }).limit(800),
       sb.rpc('my_block_list'),
-      sb.rpc('people_near', { p_limit: 150 }).then((r) => (r.error ? sb.from('profiles').select('*').eq('onboarded', true).neq('id', uid).order('updated_at', { ascending: false }).limit(150) : r)),
     ]);
-    const fail = [m, f, msgs, bl, cand].find((x) => x.error); if (fail) throw this._err(fail.error);
+    const fail = [m, f, msgs, bl].find((x) => x.error); if (fail) throw this._err(fail.error);
     const blocked = {}; (bl.data || []).forEach((x) => { blocked[typeof x === 'string' ? x : x.my_block_list || x.id] = true; });
     const matches = {}; m.data.forEach((x) => { const peer = x.user_a === uid ? x.user_b : x.user_a; const at = Date.parse(x.created_at); matches[peer] = { at, day: dayKey(at), via: 'like' }; });
     const friends = {}; f.data.forEach((x) => { const out = x.requester_id === uid; friends[out ? x.addressee_id : x.requester_id] = { status: x.status, dir: out ? 'out' : 'in', at: Date.parse(x.created_at) }; });
     let d = { chats: {}, sessions: [] };
     msgs.data.slice().reverse().forEach((r) => { const peer = r.sender_id === uid ? r.receiver_id : r.sender_id; d = applyMessage(d, uid, peer, msgFromRow(r, uid)); });
-    cand.data.forEach((r) => { PEERS.set(r.id, { ...peerFromRow(r, me), candidate: true }); });
     const missing = [...Object.keys(matches), ...Object.keys(friends), ...Object.keys(d.chats)].filter((id) => !PEERS.has(id));
     if (missing.length) await this.fetchPeers(missing, me);
     return { matches, friends, blocked, chats: d.chats, chatSessions: d.sessions };
@@ -620,8 +618,6 @@ class CloudBackend extends DataService {
       on('messages', `sender_id=eq.${uid}`, (p) => h.message(p.new), 'INSERT');
       on('friendships', `addressee_id=eq.${uid}`, () => h.social('friend'));
       on('friendships', `requester_id=eq.${uid}`, () => h.social('friend'));
-      on('matches', `user_a=eq.${uid}`, () => h.social('match'), 'INSERT');
-      on('matches', `user_b=eq.${uid}`, () => h.social('match'), 'INSERT');
       ch.subscribe();
     }).catch(() => {});
     return () => { off = true; if (ch && sbRef) sbRef.removeChannel(ch); };
@@ -754,21 +750,6 @@ class CloudBackend extends DataService {
     })), { onConflict: 'user_id,ext_id' });
     if (error) throw this._err(error);
     return true;
-  }
-  /* ── Territorium (Hex-Reviere), Pacts & Proof-Fotos ── */
-  async claimTerritory(h, sport) {
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('claim_territory', { p_hex_id: h.id, p_q: h.q, p_r: h.r, p_lat: h.lat, p_lng: h.lng, p_points: clamp(Math.round(num0(h.pts)) || 1, 1, 50), p_sport: String(sport || 'run').slice(0, 24) });
-    if (error) throw this._err(error);
-    return data && typeof data === 'object' ? data : null;
-  }
-  async territoriesNear(lat, lng, km = 8) {
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.rpc('territories_near', { p_lat: lat, p_lng: lng, p_km: km });
-    if (error) throw this._err(error);
-    return (Array.isArray(data) ? data : []).filter((x) => x && Number.isInteger(x.q) && Number.isInteger(x.r))
-      .map((x) => ({ id: String(x.hex_id), q: x.q, r: x.r, mine: x.is_mine === true, friend: x.is_friend === true, owner: typeof x.owner_name === 'string' ? x.owner_name.slice(0, 60) : '', score: Number(x.score) || 0, takeovers: Number(x.takeovers) || 0, at: Date.parse(x.updated_at) || 0 }));
   }
   /* Duell-Link: Pact-Einladung für Menschen, die noch nicht befreundet sind */
   async createDuelInvite(f) {

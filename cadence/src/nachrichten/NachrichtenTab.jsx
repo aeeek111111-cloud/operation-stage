@@ -1,5 +1,5 @@
 /* Ansicht 3 · Nachrichten: alle Chats an einem Ort, jeder klar beschriftet */
-import React from 'react';
+
 import { Lock, UserPlus } from 'lucide-react';
 import { chatTime } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';

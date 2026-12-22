@@ -1,5 +1,5 @@
 /* Ansicht 1 · Takt: das Metronom, ein Satz, ein Knopf. */
-import React, { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { CalendarDays, Play } from 'lucide-react';
 import { firstName, longDate, sportOf, useNow } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';

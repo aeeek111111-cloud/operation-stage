@@ -1,5 +1,5 @@
 /* Die Tür: drei Stufen, dahinter warmes Licht. Der Winkel zeigt, wie weit du bist. */
-import React from 'react';
+
 import { motion, useReducedMotion } from 'framer-motion';
 import tokens from '../design/tokens.json';
 

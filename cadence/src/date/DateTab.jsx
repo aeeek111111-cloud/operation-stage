@@ -1,5 +1,5 @@
 /* Ansicht 4 · Date: nur da, wenn du sie eingeschaltet hast */
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ChevronRight, EyeOff, Loader2, SlidersHorizontal } from 'lucide-react';
 import { useNow } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';

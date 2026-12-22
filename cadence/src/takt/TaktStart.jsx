@@ -1,5 +1,5 @@
 /* Die ersten Minuten: Du tippst an, wann du trainiert hast, und das Metronom schlägt sofort in deinem Takt. Noch ohne Konto. */
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, ChevronLeft } from 'lucide-react';
 import { EASE, WD } from '../core/basis.jsx';

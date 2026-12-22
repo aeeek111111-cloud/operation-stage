@@ -1,5 +1,5 @@
 /* Karte und Profil eines Menschen hinter der Wand. Kein Prozentwert, kein Herz, kein Wischen. */
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Ellipsis, Loader2, MapPin, X } from 'lucide-react';
 import { sportOf } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';

@@ -1,5 +1,5 @@
 /* Das Ticket: zwei Stücke dunkles Glas mit goldener Bruchkante. Sagt jemand zu, schließen sie sich. */
-import React, { useId } from 'react';
+import { useId } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import tokens from '../design/tokens.json';
 

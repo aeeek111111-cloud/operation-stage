@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useId, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, animate, motionValue } from 'framer-motion';
 import { BRAND } from '../../brand.js';
-import { X, ChevronRight } from 'lucide-react';
+import { X } from 'lucide-react';
 import { APP_NAME, spring, clamp, initials, useKeyboardInset } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
@@ -368,20 +368,6 @@ export const IconBtn = ({ children, onClick, label, className = '', size = 40, t
     className={`${tone} flex shrink-0 items-center justify-center rounded-full text-obsidian ${className}`} style={{ width: size, height: size }}>
     {children}
   </Press>
-);
-
-export const SectionTitle = ({ children, action, onAction, sub }) => (
-  <div className="mb-3 mt-9 flex items-end justify-between gap-3 px-5">
-    <div className="min-w-0">
-      <h2 className="text-f20 font-semibold tracking-[-0.022em]">{children}</h2>
-      {sub && <p className="mt-0.5 text-f14 text-grau">{sub}</p>}
-    </div>
-    {action && (
-      <button type="button" onClick={onAction} className="tap flex shrink-0 items-center gap-0.5 pb-0.5 text-f14 font-medium text-grau">
-        {action}<ChevronRight size={16} />
-      </button>
-    )}
-  </div>
 );
 
 /** Formularfeld mit Label, Fehlertext und Shake bei Fehlern */

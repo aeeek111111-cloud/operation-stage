@@ -1,15 +1,16 @@
 /* Ein Startknopf für jeden Sport. Anfang und Ende stempelt der Server; GPS läuft nur dort mit, wo es eine Strecke gibt. */
+import { NeuesFenster } from '../haus/NeuesFenster.jsx';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, Info, Loader2, Pause, Play, Square } from 'lucide-react';
 import { Analytics, EV, bucket } from '../../analytics.js';
-import { CLOUD, EASE, SPORT_KEYS, clamp, clockStr, de, haversine, newId, num0, paceStr, shortWhen, sportOf } from '../core/basis.jsx';
+import { EASE, SPORT_KEYS, clamp, clockStr, de, haversine, newId, num0, paceStr, shortWhen, sportOf } from '../core/basis.jsx';
 import { Haptics, fx } from '../core/fx.js';
 import { FxBoundary, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
 import { taktSignal } from '../takt/Metronom.tsx';
 import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
-import { AVG_CAP, GPS_CLAIM, NO_STRIDE, SPEED_CAP, calcActivityCalories, claimHexes, curveFromTrack, curveStore, hexesFromTrack, privZone, strideM, trackCheck, withAnalysis } from '../training/analyse.js';
+import { NO_STRIDE, calcActivityCalories, curveFromTrack, curveStore, strideM, withAnalysis } from '../training/analyse.js';
 import { STUFEN } from './stunden.ts';
 
 /** Strecke gibt es nur bei diesen Sportarten (Wert = höchstes mögliches Tempo in m/s) */
@@ -50,7 +51,7 @@ export function Anstrengung({ value, onChange }) {
 }
 
 export function LiveSessionSheet({ open, onClose }) {
-  const { uid, profile, data: appData, training: tr, addActivities, openWorkout, notify, stunden } = useApp();
+  const { uid, profile, data: appData, training: tr, addActivities, openWorkout, notify, stunden, haus } = useApp();
   const meine = useMemo(() => { const m = (profile.sports || []).filter((x) => ALLE.some((a) => a.id === x)); return m.length ? m : ['run', 'strength']; }, [profile.sports]);
   const [sport, setSport] = useState(meine[0]); const [mehr, setMehr] = useState(false);
   const [phase, setPhase] = useState('pick'); // pick · recover · live · fertig
@@ -153,7 +154,7 @@ export function LiveSessionSheet({ open, onClose }) {
     if (s.runFrom) { s.active += Date.now() - s.runFrom; s.runFrom = null; }
     const secs = s.active / 1000; const km = Math.round(s.dist / 10) / 100;
     if (secs < 60 && km < 0.05) { verwirf(); notify('Unter einer Minute, nichts gespeichert', Info); return; }
-    setBusy(true);
+    setBusy(true); const um = Date.now();
     const strecke = !!STRECKE[s.sport];
     const act = withAnalysis({
       id: newId('g_'), sport: s.sport, start: s.t0, km, min: clamp(Math.round(secs / 60), 1, 2880), kcal: null, source: 'gps',
@@ -161,15 +162,11 @@ export function LiveSessionSheet({ open, onClose }) {
     }, profile, tr);
     if (effort) act.rpe = effort;
     const curve = strecke ? curveFromTrack(s.trk) : null; if (curve) curveStore.set(uid, act.id, curve);
-    const chk = CLOUD && GPS_CLAIM.has(s.sport) && s.dist > 900 ? trackCheck(s.trk, s.sport) : null;
-    const hx = chk && chk.ok ? hexesFromTrack(s.trk, s.sport, privZone.get(uid)) : [];
     let h = null;
     try { h = await stunden.ende({ effort, min: Math.floor(secs / 60) }); await addActivities([act], { silent: true }); } finally { setBusy(false); }
     stunden.lade(); // die GPS-Strecke kann die Stufe noch anheben
-    Analytics.track(EV.GPS_SESSION_FINISHED, { sport: s.sport, km: bucket(km, [1, 3, 5, 10, 21, 42]), min: bucket(secs / 60, [10, 20, 30, 60, 120]), hexes: hx.length, plausible: chk ? chk.ok : true });
-    if (chk && !chk.ok) Analytics.track(EV.TERRITORY_REJECTED, { sport: s.sport, share: chk.share, avg_over: chk.avg > (AVG_CAP[s.sport] || SPEED_CAP[s.sport]) });
-    if (hx.length) claimHexes(hx, s.sport, uid, notify);
-    fx.sync(); setErgebnis({ ...h, minuten: act.min, km, act, gps: strecke && km >= 0.5 }); reset('fertig');
+    Analytics.track(EV.GPS_SESSION_FINISHED, { sport: s.sport, km: bucket(km, [1, 3, 5, 10, 21, 42]), min: bucket(secs / 60, [10, 20, 30, 60, 120]) });
+    fx.sync(); setErgebnis({ ...h, um, minuten: act.min, km, act, gps: strecke && km >= 0.5 }); reset('fertig');
   };
   const zu = (dann) => { const e = ergebnis; onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); if (e && e.zaehlt) taktSignal('stunde'); if (dann && e) openWorkout(e.act); }, 340); };
 
@@ -264,6 +261,7 @@ export function LiveSessionSheet({ open, onClose }) {
             <p className="text-f16 font-semibold">{ergebnis.zaehlt ? `Diese Einheit zählt: ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}.` : 'Diese Einheit zählt nur für dich.'}</p>
             <p className="mt-1.5 text-f14 leading-snug text-grau">{ergebnis.zaehlt ? 'Der Server hat Anfang und Ende gestempelt. Niemand kann sie nachträglich ändern, auch du nicht.' : ergebnis.grund}</p>
           </div>
+          {ergebnis.zaehlt && haus.neu && haus.neu.at > ergebnis.um && <NeuesFenster neu={haus.neu} />}
           <div className="mt-auto pt-8">
             <Press onClick={() => zu()} className="ink flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press>
             {ergebnis.km >= 0.05 && <button type="button" onClick={() => zu(true)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Auswertung ansehen</button>}

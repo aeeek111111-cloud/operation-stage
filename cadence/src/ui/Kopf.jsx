@@ -1,5 +1,5 @@
 /* Kopfzeile jeder Ansicht: Titel links, dein Profil hinter dem Bild rechts */
-import React from 'react';
+
 import { Avatar, Press, useApp } from './kit.jsx';
 
 export function Kopf({ titel, klein = null, children = null }) {
