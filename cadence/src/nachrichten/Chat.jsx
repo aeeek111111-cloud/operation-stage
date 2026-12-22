@@ -35,8 +35,8 @@ function sessionIdeas(me, p, taken = []) {
 /** Metronom-A als Linien-Icon (SF-Symbols-Stil) für die Tab-Bar */
 export const MetroIcon = ({ size = 24, className = '' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} aria-hidden="true">
-    <path d="M4.3 21.2C6.6 15.2 9.1 7.3 11.9 2.8" /><path d="M11.9 2.8L14.1 9.1" /><path d="M16.3 13.4L19.7 21.2" /><path d="M7.6 21.2L19.8 4.6" />
-    <circle cx="15.2" cy="11.15" r="1.45" fill="currentColor" stroke="none" />
+    <path d="M5.4 20.4L11.6 3.6h.9l6.3 16.8" /><path d="M3.4 20.4h4M16.2 20.4h4.6" /><path d="M7.9 14.2h8.5" /><path d="M12.1 14.2L17.4 7" />
+    <circle cx="12.1" cy="14.2" r="1.5" fill="currentColor" stroke="none" />
   </svg>
 );
 /** Sprechblase im SF-Symbols-Stil (1,5 px Linie, runde Enden) */

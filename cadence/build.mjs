@@ -75,7 +75,7 @@ const grab = (name) => (src.match(new RegExp(`const ${name} = "([^"]+)"`)) || []
 const body = grab('A_BODY'), needle = grab('A_NEEDLE');
 const favicon = body && needle
   ? `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#FBFBFC"/><g transform="translate(-100 108) scale(.677)" fill="#111113"><path d="${body}"/><path d="${needle}"/></g></svg>`)}">\n`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#FBFBFC"/><g transform="translate(-110 109) scale(.68)" fill="#111113"><path d="${body}"/><path d="${needle}"/></g></svg>`)}">\n`
   : '';
 // PWA & Capacitor: Home-Bildschirm-Icon und Manifest – alle Pfade relativ (kopierbar nach www/)
 const pwaLinks = '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="manifest" href="manifest.webmanifest">\n';

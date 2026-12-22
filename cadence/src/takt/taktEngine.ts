@@ -1,5 +1,5 @@
 /**
- * Das Metronom: ein A aus Kristallglas mit mattschwarzem Kern, mattschwarze Nadel (du), silbernes Rauchglas (dein Rivale).
+ * Das Metronom: ein Serif-A aus klarem Glas, mattschwarze Nadel (du), Glas-Nadel dahinter (dein Rivale).
  *
  * Akku: Gerendert wird in 3D nur, solange wirklich etwas passiert (Finger, Ereignis, Wechsel des Takts).
  * Danach „backt“ der Motor Körper und Nadeln als fertige Bilder und lässt nur noch der Browser die
@@ -7,11 +7,11 @@
  * und die Nadel schwingt trotzdem weiter.
  */
 import {
-  ACESFilmicToneMapping, CanvasTexture, Color, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PerspectiveCamera, PlaneGeometry,
-  BackSide, FrontSide, PMREMGenerator, PointLight, Scene, Shape, Vector3, WebGLRenderer, type BufferGeometry, type Material, type Object3D,
+  ACESFilmicToneMapping, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PerspectiveCamera, PlaneGeometry,
+  BufferGeometry, CylinderGeometry, Float32BufferAttribute, PMREMGenerator, PointLight, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
-import { glas } from './glasMaterial';
-import { A_KERN, A_MANTEL } from './formen';
+import { GLAS_FELD, glas, wandschatten } from './glasMaterial';
+import { A_GLAS, PIVOT } from './formen';
 import { rivalenLauf } from './pendel';
 import type { Nadel } from './taktMath';
 
@@ -37,38 +37,17 @@ interface TaktRueckrufe {
 
 const TAU = Math.PI * 2;
 const S = 1 / 130;
-const PX = 592.75;
-const PY = 199.75;
+const [PX, PY] = PIVOT;
 const tx = (x: number) => (x - 526) * S;
 const ty = (y: number) => -(y - 218) * S;
 const EASE = 'cubic-bezier(.37,0,.63,1)';
 const KLICK = 0.5;
 export const ruhigeBewegung = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function formen(d: string): Shape[] {
-  const out: Shape[] = []; let s: Shape | null = null;
-  for (const m of d.matchAll(/([MCLZ])([^MCLZ]*)/g)) {
-    const n = (m[2].match(/-?\d+(\.\d+)?/g) || []).map(Number);
-    if (m[1] === 'M') { s = new Shape(); s.moveTo(tx(n[0]), ty(n[1])); out.push(s); for (let i = 2; i < n.length; i += 2) s.lineTo(tx(n[i]), ty(n[i + 1])); }
-    if (!s) continue;
-    if (m[1] === 'L') for (let i = 0; i < n.length; i += 2) s.lineTo(tx(n[i]), ty(n[i + 1]));
-    if (m[1] === 'C') for (let i = 0; i < n.length; i += 6) s.bezierCurveTo(tx(n[i]), ty(n[i + 1]), tx(n[i + 2]), ty(n[i + 3]), tx(n[i + 4]), ty(n[i + 5]));
-  }
-  return out;
-}
-/** Leicht gewölbte Vorderseite, damit das Studiolicht über die Fläche läuft */
-function kuppel(g: BufferGeometry, cx: number, cy: number, kx: number, ky: number) {
-  const n = g.attributes.normal; const q = g.attributes.position;
-  for (let i = 0; i < n.count; i += 1) if (n.getZ(i) > 0.6) { const x = (q.getX(i) - cx) * kx; const y = (q.getY(i) - cy) * ky; const l = Math.hypot(x, y, 1); n.setXYZ(i, x / l, y / l, 1 / l); }
-  return g;
-}
-/** Weicher Schatten mit Lichtbündel: Glas sammelt das Licht, statt es nur zu schlucken */
-function kaustik() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 144; const g = c.getContext('2d')!; const oval = (x: number, y: number, rx: number, ry: number, stops: [number, string][]) => { g.save(); g.translate(x, y); g.scale(rx, ry); const v = g.createRadialGradient(0, 0, 0, 0, 0, 1); stops.forEach(([o, f]) => v.addColorStop(o, f)); g.fillStyle = v; g.fillRect(-1, -1, 2, 2); g.restore(); };
-  oval(256, 74, 250, 60, [[0, 'rgba(28,30,40,.30)'], [0.45, 'rgba(28,30,40,.13)'], [1, 'rgba(28,30,40,0)']]); oval(250, 60, 176, 15, [[0, 'rgba(17,17,22,.42)'], [0.6, 'rgba(17,17,22,.16)'], [1, 'rgba(17,17,22,0)']]);
-  g.globalCompositeOperation = 'destination-out'; oval(330, 84, 104, 12, [[0, 'rgba(0,0,0,.95)'], [1, 'rgba(0,0,0,0)']]); oval(178, 88, 70, 8, [[0, 'rgba(0,0,0,.8)'], [1, 'rgba(0,0,0,0)']]);
-  g.globalCompositeOperation = 'source-over'; oval(330, 84, 90, 7, [[0, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']]); oval(392, 90, 44, 6, [[0, 'rgba(120,170,255,.16)'], [1, 'rgba(120,170,255,0)']]); oval(272, 92, 40, 5, [[0, 'rgba(255,170,120,.13)'], [1, 'rgba(255,170,120,0)']]);
-  return new CanvasTexture(c);
+/** Messerscharfe Nadel mit Grat: zwei Flächen, die das Licht verschieden fangen */
+function klinge(lang: number, breit: number, hoch: number): BufferGeometry {
+  const f = breit / 2; const A = [-f, 0.04, 0]; const C = [f, 0.04, 0]; const M = [0, 0.04, hoch]; const T = [0, lang, hoch * 0.25]; const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute([...A, ...M, ...T, ...M, ...C, ...T], 3)); g.computeVertexNormals(); return g;
 }
 function verlauf(stops: [number, string][]) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g2 = c.getContext('2d')!; const g = g2.createRadialGradient(64, 64, 2, 64, 64, 62);
@@ -88,33 +67,33 @@ export class TaktEngine {
   private ziel = { glow: 0, pair: 0, off: 0, dot: 0 }; private ist = { glow: 0, pair: 0, off: 0, dot: 0, tx: 0, ty: 0 };
   private neig = { x: 0, y: 0 }; private drag: { from: number; base: number; to: number; th: number; pr: number; v: number; click: boolean; id: number } | null = null;
   private raf = 0; private last = 0; private until = 0; private anims: [Animation | null, Pendel][] = []; private sync = false; private weg = false; private sichtbar = true;
-  private glaeser: ReturnType<typeof glas>[] = []; private rivale: ReturnType<typeof rivalenLauf> | null = null;
+  private glas: ReturnType<typeof glas>; private rivale: ReturnType<typeof rivalenLauf> | null = null;
   private W = 1; private H = 1; private v = new Vector3(); private ro: ResizeObserver; private timer: ReturnType<typeof setTimeout>[] = []; private still = ruhigeBewegung(); private stundeH = -1;
   /** gezählte 3D-Bilder (für Tests und die Anzeige im Labor) */
   frames = 0;
 
-  constructor(private stage: HTMLElement, nadel: string, private cb: TaktRueckrufe = {}, private greifbar = true) {
+  constructor(private stage: HTMLElement, private cb: TaktRueckrufe = {}, private greifbar = true) {
     this.R = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
     this.R.setClearColor(0, 0); this.R.toneMapping = ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
     this.studio();
-    const ext = (d: string, depth: number, b: number, off = 0, seg = 5) => new ExtrudeGeometry(formen(d), { depth, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: off, bevelSegments: seg, curveSegments: 7 });
-    const gB = kuppel(ext(A_MANTEL, 0.26, 0.075, -0.05, 9), -0.1, -0.2, 0.34, 0.26); const gK = kuppel(ext(A_KERN, 0.1, 0.016, -0.004, 3), -0.1, -0.2, 0.2, 0.16); gK.translate(0, 0, 0.08);
-    const gN = kuppel(ext(nadel, 0.05, 0.026, -0.008), tx(PX), ty(PY), 0.16, 0.2);
-    const kern = new MeshPhysicalMaterial({ color: 0x0b0b0d, roughness: 0.78, metalness: 0, envMapIntensity: 0.55 });
-    const schwarz = new MeshPhysicalMaterial({ color: 0x101013, roughness: 0.5, metalness: 0.1, clearcoat: 0.35, clearcoatRoughness: 0.42, envMapIntensity: 0.95 });
-    const silber = new MeshPhysicalMaterial({ color: 0xc9ccd3, metalness: 0.9, roughness: 0.26, envMapIntensity: 1.2 });
-    const rauchglas = new MeshPhysicalMaterial({ color: 0x9da2ac, transparent: true, opacity: 0.74, roughness: 0.12, metalness: 0.72, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.25 });
-    this.glaeser = [glas(BackSide, 0.55), glas(FrontSide, 1)];
-    const shT = kaustik(); const haT = verlauf([[0, 'rgba(150,160,190,.6)'], [0.45, 'rgba(180,188,212,.26)'], [1, 'rgba(210,216,232,0)']]);
+    const gA = new PlaneGeometry(GLAS_FELD.b * S, GLAS_FELD.h * S); const mx = tx(GLAS_FELD.x + GLAS_FELD.b / 2); const my = ty(GLAS_FELD.y + GLAS_FELD.h / 2);
+    const gN = klinge(1.72, 0.115, 0.05); const gR = klinge(1.55, 0.115, 0.035); const gH = new CylinderGeometry(0.108, 0.116, 0.07, 48); gH.rotateX(Math.PI / 2); const gK = new CylinderGeometry(0.066, 0.07, 0.05, 48); gK.rotateX(Math.PI / 2);
+    const schwarz = new MeshPhysicalMaterial({ color: 0x141416, roughness: 0.46, metalness: 0.35, envMapIntensity: 0.9 });
+    const titan = new MeshPhysicalMaterial({ color: 0x26272b, roughness: 0.38, metalness: 0.7, envMapIntensity: 0.9 });
+    const silber = new MeshPhysicalMaterial({ color: 0x8d9097, metalness: 0.9, roughness: 0.3, envMapIntensity: 1.1 });
+    const glasnadel = new MeshPhysicalMaterial({ color: 0x7f8a9c, transparent: true, opacity: 0.66, roughness: 0.06, metalness: 0.55, clearcoat: 1, envMapIntensity: 1.3, depthWrite: false });
+    this.glas = glas(A_GLAS); const shT = wandschatten(A_GLAS); const naT = verlauf([[0, 'rgba(40,48,64,.5)'], [1, 'rgba(40,48,64,0)']]); const haT = verlauf([[0, 'rgba(150,160,190,.6)'], [0.45, 'rgba(180,188,212,.26)'], [1, 'rgba(210,216,232,0)']]);
     const px = tx(PX); const py = ty(PY);
     const figur = (m: Material): Figur => {
-      const g = new Group(); const b = new Group(); b.add(new Mesh(gK, kern), new Mesh(gB, this.glaeser[0]), new Mesh(gB, this.glaeser[1])); b.children.forEach((x, i) => { x.renderOrder = i; }); const arm = new Group(); const n = new Mesh(gN, m); n.position.set(-px, -py, 0); arm.position.set(px, py, 0.45); arm.add(n); n.renderOrder = 6;
-      const schatten = new Mesh(new PlaneGeometry(5.2, 0.86), new MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false })); schatten.position.set(0.1, -1.64, -0.35); schatten.renderOrder = -1;
+      const g = new Group(); const b = new Group(); const kp = new Mesh(gA, this.glas); kp.position.set(mx, my, 0); b.add(kp);
+      const arm = new Group(); arm.position.set(px, py, 0.12); const n = new Mesh(gN, m); n.position.z = 0.02; const nabe = new Mesh(gH, titan); const kappe = new Mesh(gK, titan); kappe.position.z = 0.055; n.renderOrder = 6;
+      const ns = new Mesh(new PlaneGeometry(0.34, 2), new MeshBasicMaterial({ map: naT, transparent: true, opacity: 0.55, depthWrite: false })); ns.position.set(0.085, 0.72, -0.06); ns.renderOrder = 4; arm.add(ns, n, nabe, kappe);
+      const schatten = new Mesh(gA, new MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false })); schatten.position.set(mx, my, -0.05); schatten.renderOrder = -1;
       const halo = new Mesh(new PlaneGeometry(4.4, 4.4), new MeshBasicMaterial({ map: haT, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); halo.position.set(-0.05, -0.35, -0.3);
       const licht = new PointLight(0xffffff, 0, 6, 1.4); licht.position.set(-0.05, -0.5, -0.5); g.add(schatten, b, arm, halo, licht); this.scene.add(g); return { g, arm, body: b, schatten, halo, licht };
     };
     this.eins = figur(schwarz); this.zwei = figur(silber);
-    this.rauch = new Group(); const rn = new Mesh(gN, rauchglas); rn.position.set(-px, -py, 0); rn.renderOrder = 5; this.rauch.position.set(px, py, 0.4); this.rauch.add(rn); this.eins.g.add(this.rauch);
+    this.rauch = new Group(); const rn = new Mesh(gR, glasnadel); rn.renderOrder = 5; this.rauch.position.set(px, py, 0.08); this.rauch.add(rn); this.eins.g.add(this.rauch);
     this.punkt = new Mesh(new PlaneGeometry(0.5, 0.5), new MeshBasicMaterial({ map: haT, transparent: true, opacity: 0, depthWrite: false, depthTest: false, toneMapped: false })); this.punkt.renderOrder = 9; this.eins.arm.add(this.punkt);
     this.gl = this.R.domElement; this.gl.setAttribute('aria-hidden', 'true'); this.gl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:none'; stage.append(this.gl);
     // Ebenen in Ruhe: Körper, zweite Nadel, eigene Nadel, zweite Person
@@ -221,9 +200,9 @@ export class TaktEngine {
   }
   private zeichne(a: number, b: number, c2: number) {
     const c = this.ist; this.platz(); this.eins.arm.rotation.z = a; this.rauch.rotation.z = b; this.rauch.visible = c.pair < 0.5 && this.N[1].a > 0.002; this.zwei.arm.rotation.z = c2;
-    this.glaeser.forEach((m) => { m.uniforms.uLicht.value.x = c.tx * 0.9; m.uniforms.uLicht.value.y = -c.ty * 0.9; });
+    this.glas.uniforms.uLicht.value.x = c.tx; this.glas.uniforms.uLicht.value.y = -c.ty;
     [this.eins, this.zwei].forEach((o) => { (o.halo.material as MeshBasicMaterial).opacity = c.glow * 0.6; o.licht.intensity = c.glow * 9; });
-    const p = c.dot; const m = this.punkt.material as MeshBasicMaterial; m.opacity = p ? Math.sin(p * Math.PI) : 0; if (p) this.punkt.position.set(-0.95 + 1.55 * p, -1.42 + 2.3 * p, 0.16); // Lichtpunkt läuft die Nadel entlang
+    const p = c.dot; const m = this.punkt.material as MeshBasicMaterial; m.opacity = p ? Math.sin(p * Math.PI) : 0; if (p) this.punkt.position.set(0, 0.1 + 1.6 * p, 0.12); // Lichtpunkt läuft die Nadel entlang
     this.R.render(this.scene, this.cam); this.zeigeGl(true);
   }
   private zeigeGl(an: boolean) {

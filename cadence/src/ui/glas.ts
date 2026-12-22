@@ -2,6 +2,14 @@
    Inhalte liegen flach auf Weiß. Unschärfe gibt es nur dort, wo wirklich etwas darunter durchläuft. */
 const FEDER = 'linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017 19.4%,1.067 22.4%,1.089 25.9%,1.081 30.3%,1.017 44.1%,.996 53%,.997 62%,1)';
 
+/** Lichtkanten: scharf von oben links, weicher Gegenschein unten rechts, dazwischen die dunkle Brechungslinie des dicken Randes */
+const KANTE = 'inset 0 0 0 .5px rgba(38,46,62,.2),inset 1.2px 1.4px .6px rgba(255,255,255,1),inset -1px -1.2px .8px rgba(255,255,255,.92),inset 2.5px 3px 4px -1.5px rgba(62,74,98,.2),inset -3px -4px 6px -2px rgba(62,74,98,.13),inset 0 -9px 14px -9px rgba(255,255,255,1)';
+/** Prismen-Saum: nur an den Rundungen, kaum sichtbar */
+const PRISMA = 'conic-gradient(from 200deg at 50% 50%,rgba(120,170,255,0) 0deg,rgba(120,170,255,0.149) 38deg,rgba(150,235,225,0.0992) 54deg,rgba(255,190,150,0.105) 68deg,rgba(255,190,150,0) 90deg,rgba(120,170,255,0) 205deg,rgba(150,150,255,0.124) 232deg,rgba(150,225,255,0.0992) 248deg,rgba(255,200,160,0.0806) 262deg,rgba(255,200,160,0) 285deg)';
+/** Echte Verbiegung des Hintergrunds. Das kann nur Chromium; Safari bekommt den zweiten Brechungsring ohne Verschiebung. */
+export const GLAS_FILTER = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg-kante" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".011 .019" numOctaves="1" seed="4" result="n"/><feGaussianBlur in="n" stdDeviation="2" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter></svg>';
+if (typeof navigator !== 'undefined' && typeof document !== 'undefined' && /Chrom(e|ium)\//.test(navigator.userAgent)) document.documentElement.classList.add('lg-svg');
+
 export const GLAS_CSS = `
 .cad{--feder:cubic-bezier(.34,1.42,.64,1)}
 @supports (transition-timing-function:linear(0,1)){.cad{--feder:${FEDER}}}
@@ -13,13 +21,22 @@ export const GLAS_CSS = `
 .ink::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.7),rgba(255,255,255,.06) 24%,rgba(255,255,255,0) 60%,rgba(255,255,255,.42));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .ink:disabled{color:#66666C;background:linear-gradient(180deg,#F3F3F6,#E4E4E9);box-shadow:inset 0 0 0 .5px rgba(17,17,19,.08),inset 0 1px 0 #fff}
 .ink:disabled::before,.ink:disabled::after{display:none}
-.soft,.chrome,.card.rounded-full,.seg{border:0;color:#111113;
-  background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(232,232,238,.5) 58%,rgba(250,250,252,.72));
-  box-shadow:inset 0 0 0 .5px rgba(17,17,19,.1),inset 0 1px 1px #fff,inset 0 -1px 1px rgba(17,17,19,.06),inset 0 -8px 12px -8px rgba(255,255,255,.95),0 1px 2px rgba(17,17,19,.06),0 10px 22px -12px rgba(17,17,19,.2)}
-.chrome{-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%)}
-.seg{background:rgba(118,118,128,.11);box-shadow:inset 0 0 0 .5px rgba(17,17,19,.05),inset 0 1px 2px rgba(17,17,19,.06)}
-.tropfen{background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(250,250,252,.8) 60%,rgba(255,255,255,.96));box-shadow:inset 0 0 0 .5px rgba(17,17,19,.07),inset 0 1px .5px #fff,inset 0 -6px 9px -6px rgba(17,17,19,.1),0 1px 2px rgba(17,17,19,.08),0 8px 18px -8px rgba(17,17,19,.28)}
-.glass-nav{background:linear-gradient(180deg,rgba(255,255,255,.74),rgba(248,248,250,.62));-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);box-shadow:inset 0 0 0 .5px rgba(17,17,19,.09),inset 0 1px 1px #fff,inset 0 -1px 1px rgba(255,255,255,.9),0 1px 2px rgba(17,17,19,.06),0 18px 36px -16px rgba(17,17,19,.32)}
+.soft,.chrome,.card.rounded-full,.seg,.glass-nav,.glass-ph{border:0;color:#111113;--dick:5px;
+  box-shadow:${KANTE},0 1px 2px rgba(17,17,19,.07),0 12px 24px -12px rgba(17,17,19,.24)}
+.soft,.card.rounded-full{background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(230,232,239,.5) 58%,rgba(250,250,253,.78))}
+/* Schwebendes Glas hat zwei Schichten: die Mitte trübt, der Ring an der Kante bricht das Bild (stärker, heller, verschoben). */
+.chrome,.glass-nav,.glass-ph{position:relative;isolation:isolate;background:none}
+.absolute.chrome,.absolute.glass-ph{position:absolute}
+.chrome::before,.glass-nav::before,.glass-ph::before,.chrome::after,.glass-nav::after,.glass-ph::after{content:"";position:absolute;inset:0;padding:0;border-radius:inherit;pointer-events:none;z-index:-1;-webkit-mask:none;mask:none}
+.chrome::before,.glass-nav::before{background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(240,242,248,.4) 60%,rgba(255,255,255,.56));-webkit-backdrop-filter:blur(18px) saturate(180%) brightness(1.06);backdrop-filter:blur(18px) saturate(180%) brightness(1.06)}
+.chrome::after,.glass-nav::after,.glass-ph::after{padding:var(--dick);background:${PRISMA};-webkit-backdrop-filter:blur(2.5px) saturate(230%) brightness(1.12) contrast(1.08);backdrop-filter:blur(2.5px) saturate(230%) brightness(1.12) contrast(1.08);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.lg-svg .chrome::after,.lg-svg .glass-nav::after,.lg-svg .glass-ph::after{backdrop-filter:url(#lg-kante) blur(1px) saturate(200%) brightness(1.1)}
+.glass-nav{--dick:8px;box-shadow:${KANTE},0 1px 2px rgba(17,17,19,.07),0 22px 40px -16px rgba(17,17,19,.36)}
+.glass-ph{--dick:3px;color:#fff}
+.glass-ph::before{background:rgba(17,17,19,.36);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+.seg{--dick:3px;background:linear-gradient(180deg,rgba(118,122,134,.2),rgba(118,122,134,.1));box-shadow:inset 0 1.5px 3px rgba(17,17,19,.13),inset 0 -1px .5px rgba(255,255,255,.95),inset 0 0 0 .5px rgba(17,17,19,.06),0 1px 0 rgba(255,255,255,.9)}
+.tropfen::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:2.5px;pointer-events:none;background:${PRISMA};-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.tropfen{background:radial-gradient(90% 60% at 50% 112%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%),linear-gradient(180deg,rgba(255,255,255,.95),rgba(238,240,246,.72) 62%,rgba(255,255,255,.92));box-shadow:${KANTE},0 1px 2px rgba(17,17,19,.1),0 9px 18px -8px rgba(17,17,19,.32)}
 .regler{position:relative;height:44px;touch-action:none;cursor:grab;outline:none}
 .regler:active{cursor:grabbing}
 .regler .bahn{position:absolute;left:0;right:0;top:19px;height:6px;border-radius:6px;background:rgba(118,118,128,.18);overflow:hidden;box-shadow:inset 0 1px 1.5px rgba(17,17,19,.1)}

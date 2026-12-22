@@ -7,7 +7,7 @@ import { X } from 'lucide-react';
 import { APP_NAME, spring, clamp, initials, useKeyboardInset } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
-import { GLAS_CSS } from './glas.ts';
+import { GLAS_CSS, GLAS_FILTER } from './glas.ts';
 
 export { Slider } from './Regler.jsx';
 
@@ -29,10 +29,10 @@ export const ph = (id, tier = 'p') => {
    damit die Metronom-Nadel um ihren Drehpunkt schwingen kann (Drehpunkt = Mitte der Achse). */
 export const WM_H = 440, WM_X = BRAND.WORDMARK.x0, WM_W = BRAND.WORDMARK.w;
 export const WM = BRAND.WORDMARK.letters;
-export const A_BODY = "M525 12C516 18 490 63 477 95C476 97 473 105 471 111C463 129 455 149 453 158C452 160 449 169 446 179C443 188 439 200 437 206C435 212 432 221 430 227C429 232 424 245 421 255C418 265 415 275 415 276C414 278 411 289 407 302C403 315 398 327 397 331C396 334 395 340 394 344C389 360 381 379 374 391C372 394 370 397 370 398C368 403 359 411 352 415C346 417 345 419 348 422L349 424L424 424C418 418 414 410 412 398C411 397 410 395 410 394C406 382 406 369 412 349C413 345 414 340 414 339C415 337 423 307 428 291C430 287 431 281 432 277C433 274 437 260 442 246C446 233 450 219 451 217C455 202 472 151 477 138C484 119 487 114 489 108C491 104 493 100 493 98C497 89 508 68 510 67C511 66 511 66 513 69C525 88 541 124 553 159C556 167 558 171 559 172C560 172 561 171 564 169C568 164 574 161 580 157C586 155 589 154 595 153C598 153 600 153 600 152C601 151 597 139 593 129C577 90 571 77 559 54C554 46 550 38 549 37C548 34 537 17 536 15C533 11 528 10 525 12ZM623 232C616 240 607 245 596 246L590 246 588 248L585 250 586 254C587 255 588 261 590 266C592 272 593 276 593 277C593 278 594 281 595 285C597 292 604 313 608 326C609 330 610 334 611 336C611 338 613 344 615 351C620 371 621 377 621 387C621 396 621 400 619 404C616 409 611 412 605 414C600 416 598 419 601 422L602 423 653 423L705 423 706 422C707 421 707 418 706 417C706 416 703 415 701 414C699 413 695 410 694 409C691 407 684 399 684 398C684 397 683 395 681 392C676 384 673 376 665 351C664 345 662 339 661 336C660 333 658 327 657 322C649 298 643 279 643 277C642 275 633 243 630 234C628 231 628 229 627 229C627 229 625 230 623 232";
-export const A_NEEDLE = "M453 423C454 423 455 421 463 410C469 402 472 398 472 397C472 396 477 389 482 381C488 373 496 361 500 355C504 349 509 343 510 341C511 340 512 338 512 337C512 337 515 332 524 319C538 299 552 278 553 277C553 276 556 271 560 266C563 261 570 251 574 244L583 232 589 232C596 233 600 232 606 229C614 225 619 218 623 206C625 199 625 188 623 182C622 180 622 177 622 177C622 177 625 172 628 167C632 162 636 156 636 155C637 153 645 143 653 131C668 108 674 100 676 96C677 95 681 89 685 83C696 67 698 63 696 62C695 61 693 61 691 63C689 65 681 75 651 112C645 120 634 133 628 141C623 148 617 155 617 156C614 159 609 166 608 166C608 166 605 167 601 167C593 167 587 169 581 172C565 182 558 201 565 215L566 218 563 222C558 228 534 258 528 265C525 269 522 273 521 274C520 275 519 277 519 277C519 277 516 282 512 286C504 297 500 302 490 313C486 318 480 325 477 329C474 333 472 336 472 337C472 337 468 341 464 346C461 351 455 358 452 362C449 366 442 375 436 382C430 390 425 396 424 397C424 399 417 406 417 406L403 424Z";
-const A_PIVOT = [592.75, 199.75];
-export const A_BOX = { x: 340, y: 6, w: 372, h: 424 }; // Begrenzungsrahmen des „A“ in Wortmarken-Koordinaten
+export const A_BODY = "M624.5 398.8L581.1 412.7 580.5 413.8 580.7 424.6 581.7 425.2 729.1 425.2 729.9 424.9 730.3 424.2 730.3 413.8 729.7 412.8 691.5 398.0 545.3 9.5 544.2 8.8 520.1 8.8 519.3 9.6 385.3 397.5 346.8 413.1 346.3 414.1 346.3 424.3 347.5 425.2 453.8 425.2 454.8 424.7 455.0 414.0 454.4 413.0 411.0 398.2 452.6 275.0 578.7 275.0ZM568.9 248.5L461.5 248.5 512.8 96.6Z";
+export const A_NEEDLE = "M520.8 257.9L643.0 104.5L644.9 106.0L531.2 265.7ZM509.0 261.8A17 17 0 1 1 543.0 261.8A17 17 0 1 1 509.0 261.8Z";
+const A_PIVOT = [526.0, 261.8];
+export const A_BOX = { x: 342, y: 6, w: 392, h: 424 }; // Begrenzungsrahmen des „A“ in Wortmarken-Koordinaten
 const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
 
 export const C = {
@@ -69,7 +69,6 @@ const CSS = `
 .ambient{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 55%)}
 .card{background:#fff;border:.5px solid rgba(17,17,19,.07);box-shadow:0 1px 2px rgba(17,17,19,.03),0 14px 34px -20px rgba(17,17,19,.16)}
 .card .card:not(.rounded-full){background:none;border-color:transparent;box-shadow:none}
-.glass-ph{background:rgba(17,17,19,.46);border:1px solid rgba(255,255,255,.2);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
 :where(.rim){position:relative}
 .rim::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(150deg,#fff,rgba(255,255,255,.3) 30%,rgba(255,255,255,0) 56%,rgba(255,255,255,.8));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .sheet{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 160px);box-shadow:0 -1px 0 rgba(255,255,255,.9),0 -24px 70px -24px rgba(17,17,19,.4)}
@@ -222,7 +221,7 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 `;
 /** Globale Styles. Die Schriften bettet build.mjs ein, nichts wird von fremden Servern geladen. */
 export function GlobalStyles() {
-  return <style>{CSS + GLAS_CSS + MOMENTE_CSS}</style>;
+  return <><style>{CSS + GLAS_CSS + MOMENTE_CSS}</style><span dangerouslySetInnerHTML={{ __html: GLAS_FILTER }} /></>;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
