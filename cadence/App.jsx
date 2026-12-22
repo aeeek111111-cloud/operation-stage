@@ -1141,7 +1141,8 @@ function CadenceApp() {
   const { compact, scale } = useViewport();
   const boot = useMemo(() => ds.snapshot(), []);
   const initialPhase = boot.uid ? (boot.profile.onboarded ? 'app' : 'wizard') : boot.device.introSeen ? 'auth' : 'intro';
-  const [phase, setPhase] = useState(initialPhase); useSprache(); // Sprachwechsel zeichnet alles neu
+  const [phase, setPhase] = useState(initialPhase); const lang = useSprache(); // Sprachwechsel zeichnet alles neu
+  useEffect(() => { document.title = wahl(BRAND.META_TITLE, `${APP_NAME} – Your rhythm in real hours`, `${APP_NAME} – Ton rythme en heures réelles`); }, [lang]);
   const [tutorial, setTutorial] = useState(!boot.device.tutorialSeen); const tutorialZu = useCallback(() => { setTutorial(false); ds.setDevice({ tutorialSeen: true }); }, []);
   const [launch, setLaunch] = useState(initialPhase !== 'intro' && initialPhase !== 'app'); // Launch-Intro bei jedem Start (Onboarding nur für Neue)
   const [uid, setUid] = useState(boot.uid);
