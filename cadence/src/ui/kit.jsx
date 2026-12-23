@@ -8,7 +8,7 @@ import { APP_NAME, clamp, initials, useKeyboardInset } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
 import { GLAS_CSS } from './glas.ts';
-import { GlasA } from './GlasA.jsx';
+import { OrcaBild, OrcaWort } from '../orca/Orca.jsx';
 import { istGlas, starteDruck } from './druck.ts';
 import { useLinse } from './linse.ts';
 import { bereite, fass, flach, motivVon } from './tropfen.ts';
@@ -31,16 +31,6 @@ export const ph = (id, tier = 'p') => {
 /* ────────────────────────────────────────────────────────────────────────────
    2 · MARKE & DESIGN-TOKENS
    ──────────────────────────────────────────────────────────────────────────── */
-/* Wortmarke aus dem Original-Logo (Vektor, pro Buchstabe). Das „A“ ist in Körper und Nadel zerlegt,
-   damit die Metronom-Nadel um ihren Drehpunkt schwingen kann (Drehpunkt = Mitte der Achse). */
-const WM_H = 440, WM_X = BRAND.WORDMARK.x0, WM_W = BRAND.WORDMARK.w;
-const WM = BRAND.WORDMARK.letters;
-export const A_BODY = "M624.5 398.8L581.1 412.7 580.5 413.8 580.7 424.6 581.7 425.2 729.1 425.2 729.9 424.9 730.3 424.2 730.3 413.8 729.7 412.8 691.5 398.0 545.3 9.5 544.2 8.8 520.1 8.8 519.3 9.6 385.3 397.5 346.8 413.1 346.3 414.1 346.3 424.3 347.5 425.2 453.8 425.2 454.8 424.7 455.0 414.0 454.4 413.0 411.0 398.2 452.6 275.0 578.7 275.0ZM568.9 248.5L461.5 248.5 512.8 96.6Z";
-export const A_NEEDLE = "M520.8 257.9L643.0 104.5L644.9 106.0L531.2 265.7ZM509.0 261.8A17 17 0 1 1 543.0 261.8A17 17 0 1 1 509.0 261.8Z";
-const A_PIVOT = [526.0, 261.8];
-export const A_BOX = { x: 342, y: 6, w: 392, h: 424 }; // Begrenzungsrahmen des „A“ in Wortmarken-Koordinaten
-const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
-
 export const C = {
   bg: '#FBFBFC', bg2: '#F3F3F6', ink: '#111113', ink2: '#3A3A3F', mute: '#66666C', faint: '#96969C',
   hair: 'rgba(17,17,19,.08)', green: '#111113', blue: '#3A3A3F',
@@ -94,7 +84,6 @@ const CSS = `
 .skel::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 20%,rgba(255,255,255,.7) 50%,rgba(255,255,255,0) 80%);transform:translateX(-100%);animation:cadShimmer 1.35s ease-in-out infinite}
 .skel.done::after{display:none}
 @keyframes cadShimmer{to{transform:translateX(100%)}}
-.wm-shine-fast::after{animation-duration:.55s;animation-delay:.08s}
 .gtilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .35s cubic-bezier(.22,1,.36,1)}
 .gtilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:6;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.42),transparent 62%);opacity:var(--gl,0);transition:opacity .45s ease}
 .kring{transform:rotate(-90deg);transform-origin:50% 50%}
@@ -127,6 +116,9 @@ const CSS = `
 .met-needle{transform-origin:13px 22.5px;transform:rotate(calc((var(--pp,0) - .5) * 56deg))}
 .ptr-busy .met-needle{animation:cadMet .46s ease-in-out infinite alternate}
 @keyframes cadMet{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+.orca-fliegt [data-orca-ziel]{opacity:0!important}
+.orca-wiegt{animation:orcaWiegt 4.2s ease-in-out infinite}.orca-wiegt.zwei{animation-name:orcaWiegt2;animation-delay:-1.4s}@keyframes orcaWiegt{0%,100%{transform:translateY(3px) rotate(-3deg)}50%{transform:translateY(-5px) rotate(3deg)}}@keyframes orcaWiegt2{0%,100%{transform:scaleX(-1) translateY(3px) rotate(-3deg)}50%{transform:scaleX(-1) translateY(-5px) rotate(3deg)}}
+.orca-still{animation:orcaStill .85s ease both}@keyframes orcaStill{0%,55%{opacity:1}100%{opacity:0}}
 .ptr-on .ptr-body{transform:translate3d(0,var(--pull,0px),0)}
 .ptr-rel .ptr-body{transition:transform .45s cubic-bezier(.22,1,.36,1)}
 .pcard{position:relative;overflow:hidden;isolation:isolate}
@@ -183,8 +175,6 @@ const CSS = `
 .halo{animation:cadHalo 2.4s cubic-bezier(0,0,.2,1) infinite}
 .spin{animation:cadSpin .9s linear infinite}
 .dot1,.dot2,.dot3{animation:cadBlink 1.2s infinite}.dot2{animation-delay:.15s}.dot3{animation-delay:.3s}
-.wm-shine{-webkit-mask:${WM_MASK} center/100% 100% no-repeat;mask:${WM_MASK} center/100% 100% no-repeat;overflow:hidden}
-.wm-shine::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.85) 50%,rgba(255,255,255,0) 65%);transform:translateX(-100%);animation:cadShimmer 1.6s cubic-bezier(.45,0,.2,1) .1s forwards}
 .field{width:100%;height:52px;border-radius:16px;padding:0 16px;font-size:16px;background:rgba(118,118,128,.09);border:1px solid transparent;transition:background-color .2s,box-shadow .2s,border-color .2s;outline:none}
 .field:focus{background:#fff;border-color:rgba(17,17,19,.3);box-shadow:0 0 0 4px rgba(17,17,19,.05)}
 .field.err{border-color:rgba(163,33,43,.5);box-shadow:0 0 0 4px rgba(163,33,43,.07)}
@@ -211,7 +201,7 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 :where(.cad button:not(.pfx)){transition:scale .6s var(--feder),background-color .2s,color .2s,border-color .2s,box-shadow .2s,opacity .2s}
 :where(.cad button:not(.pfx):not(:disabled):active){scale:.965;transition-duration:.08s}
 @media (max-width:767px){.cad-full{width:100%;max-width:100vw;min-height:100dvh}}
-@media (prefers-reduced-motion:reduce){.ping,.halo,.skel::after,.wm-shine::after,.dot1,.dot2,.dot3{animation:none}}
+@media (prefers-reduced-motion:reduce){.orca-wiegt,.ping,.halo,.skel::after,.dot1,.dot2,.dot3{animation:none}}
 .dp-ring .r{stroke-dasharray:1;stroke-dashoffset:1}
 .dp.holding .dp-ring .r{stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
 .dp-wave{position:absolute;inset:0;border-radius:9999px;border:1.5px solid rgba(17,17,19,.32);opacity:0;pointer-events:none}
@@ -500,60 +490,14 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
-   13 · MARKE: Metronom-A (Nadel schwingt um ihre Achse), Wortmarke, Icons
+   13 · MARKE: der Orca und sein Schriftzug (src/orca)
    ──────────────────────────────────────────────────────────────────────────── */
-const A_BODY_PATHS = A_BODY;
-/** Nadel-Schwingung per rAF: Keyframes mit kurzem Halt an den Umkehrpunkten (Uhrwerk-Charakter) */
-function swingNeedle(el, { frames = [0, 14, 14, -14, -14, 0], times = [0, 0.21, 0.31, 0.62, 0.72, 1], duration = 1700, onDone } = {}) {
-  if (!el) return () => {};
-  let raf = 0; let t0 = 0;
-  const ease = (t) => 0.5 - Math.cos(Math.PI * t) / 2;
-  const step = (now) => {
-    if (!t0) t0 = now;
-    const p = Math.min(1, (now - t0) / duration);
-    let i = 0; while (i < times.length - 2 && p > times[i + 1]) i++;
-    const span = times[i + 1] - times[i] || 1;
-    const a = frames[i] + (frames[i + 1] - frames[i]) * ease(clamp((p - times[i]) / span, 0, 1));
-    el.setAttribute('transform', `rotate(${a.toFixed(2)} ${A_PIVOT[0]} ${A_PIVOT[1]})`);
-    if (p < 1) raf = requestAnimationFrame(step); else if (onDone) onDone();
-  };
-  raf = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(raf);
+/** Kopfzeilen: Orca und Schriftzug. height ist die Höhe der kleinen Buchstaben. */
+export function Wordmark({ height = 18, color = C.ink, className = '', ziel = false }) {
+  return <span role="img" aria-label={APP_NAME} translate="no" className={`inline-flex items-center gap-[6px] ${className}`}><OrcaBild size={height * 2} ziel={ziel} /><OrcaWort height={height * 1.75} hell={color === '#fff'} /></span>;
 }
-export function MetronomeA({ size = 40, swing = 0, color = C.ink, glas = false, className = '', onSwingEnd, swingOpts }) {
-  const needle = useRef(null);
-  const reduce = useReducedMotion();
-  const endRef = useRef(onSwingEnd); endRef.current = onSwingEnd;
-  const optsRef = useRef(swingOpts); optsRef.current = swingOpts;
-  useEffect(() => {
-    if (!swing) return undefined;
-    if (reduce) { if (endRef.current) endRef.current(); return undefined; }
-    return swingNeedle(needle.current, { ...optsRef.current, onDone: () => endRef.current && endRef.current() });
-  }, [swing, reduce]);
-  return (
-    <svg viewBox={`${A_BOX.x} ${A_BOX.y} ${A_BOX.w} ${A_BOX.h}`} height={size} width={(size * A_BOX.w) / A_BOX.h} className={className} style={{ overflow: 'visible' }} aria-hidden="true">
-      {glas ? <GlasA /> : <path d={A_BODY_PATHS} fill={color} fillRule="evenodd" />}
-      <g ref={needle}><path d={A_NEEDLE} fill={color} /></g>
-    </svg>
-  );
-}
-export function Wordmark({ height = 18, color = C.ink, className = '' }) {
-  return (
-    <svg viewBox={`${WM_X} 0 ${WM_W} ${WM_H}`} height={height} width={(height * WM_W) / WM_H} className={className} role="img" aria-label={APP_NAME}>
-      {WM.map((l, i) => (l.d ? <path key={i} d={l.d} fill={color} fillRule="evenodd" /> : null))}
-      <path d={A_BODY_PATHS} fill={color} fillRule="evenodd" /><path d={A_NEEDLE} fill={color} />
-    </svg>
-  );
-}
-export function AppIcon({ size = 76 }) {
-  return (
-    <span className="relative inline-flex items-center justify-center overflow-hidden" style={{ width: size, height: size, borderRadius: size * 0.2237,
-      background: 'radial-gradient(120% 90% at 20% 0%, #FFFFFF 0%, #F3F3F6 45%, #E4E4E9 100%)',
-      boxShadow: '0 1px 1px rgba(17,17,19,.06), 0 12px 28px -10px rgba(17,17,19,.28), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(17,17,19,.06)' }}>
-      <MetronomeA glas size={size * 0.62} />
-    </span>
-  );
-}
+/** Das ganze Zeichen auf Weiß: beim Anmelden landet hier der Orca aus dem Intro. */
+export const AppIcon = ({ size = 76, ziel = false }) => <OrcaBild size={size} ziel={ziel} />;
 /** Mechanischer Zahlen-Roller: Ziffern rollen per translateY ein (Baseline bleibt dank Platzhalter-Ziffer exakt) */
 const ROLL_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 export function RollingNumber({ value, className = '' }) {

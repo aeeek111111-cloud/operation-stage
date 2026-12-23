@@ -2,7 +2,7 @@
 import { Check, Info } from 'lucide-react';
 import { BRAND } from '../../brand.js';
 import { APP_NAME, de, hm, num0, sportWort } from '../core/basis.jsx';
-import { A_BODY, A_BOX, A_NEEDLE } from '../ui/kit.jsx';
+import orca from '../orca/orca-klein.webp';
 import { loc, sprache, t } from './i18n.js';
 
 const W = 1080; const H = 1920; const SERIF = 'Newsreader, Georgia, serif'; const SANS = '-apple-system, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif';
@@ -37,7 +37,8 @@ function scheibe(g, x, y, w, h, r) {
   g.lineWidth = 9; g.strokeStyle = 'rgba(255,255,255,.95)'; rund(g, x + 4, y + 4, w - 8, h - 8, r - 4); g.stroke(); g.restore();
   g.lineWidth = 2; g.strokeStyle = 'rgba(17,17,19,.17)'; rund(g, x, y, w, h, r); g.stroke();
 }
-export function zeichne(cv, d) {
+const orcaBild = () => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = orca; });
+export function zeichne(cv, d, tier = null) {
   cv.width = W; cv.height = H; const g = cv.getContext('2d'); const M = W / 2;
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#FFFFFF'); bg.addColorStop(0.55, '#F3F3F6'); bg.addColorStop(1, '#E4E4E9'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
@@ -51,8 +52,8 @@ export function zeichne(cv, d) {
   g.font = `400 38px ${SANS}`; g.fillStyle = GRAU; umbruch((s) => g.measureText(s).width, d.satz, 740, 5).forEach((z, i) => g.fillText(z, M, 1008 + i * 52));
   const n = d.zahlen.length; const b = 760 / Math.max(1, n); g.fillStyle = 'rgba(17,17,19,.1)'; g.fillRect(160, 1272, 760, 2);
   d.zahlen.forEach(([k, v], i) => { const x = 160 + b * (i + 0.5); text(v, x, 1356, `600 50px ${SANS}`, TINTE, b - 24); text(k, x, 1402, `400 28px ${SANS}`, GRAU, b - 24); });
-  const k = 92 / A_BOX.h; g.save(); g.translate(M - (A_BOX.w * k) / 2, 1520); g.scale(k, k); g.translate(-A_BOX.x, -A_BOX.y); g.fillStyle = TINTE; g.fill(new Path2D(A_BODY), 'evenodd'); g.fill(new Path2D(A_NEEDLE)); g.restore();
-  g.font = `400 32px ${SERIF}`; g.fillStyle = GRAU; g.fillText(APP_NAME.split('').join('\u2009\u2009'), M, 1664);
+  if (tier) g.drawImage(tier, M - 74, 1474, 148, 148);
+  g.font = `400 40px ${SERIF}`; g.fillStyle = GRAU; g.fillText(APP_NAME, M, 1672);
 }
 let merk = { key: '', bild: null };
 /** Schon beim Anzeigen der Note rechnen: iOS öffnet das Teilen-Menü nur direkt nach dem Tippen. */
@@ -60,7 +61,7 @@ export function bereiteBild(karte) {
   const { key } = karte; if (merk.key === key) return merk.bild;
   const bild = (async () => {
     try { await Promise.all([document.fonts.load('400 330px Newsreader', '8,4 / 10'), document.fonts.load('600 50px Inter', '12')]); } catch { /* dann Georgia */ }
-    const cv = document.createElement('canvas'); zeichne(cv, karte); return new Promise((ok, no) => { cv.toBlob((b) => (b ? ok(b) : no(new Error('blob'))), 'image/png'); });
+    const cv = document.createElement('canvas'); zeichne(cv, karte, await orcaBild()); return new Promise((ok, no) => { cv.toBlob((b) => (b ? ok(b) : no(new Error('blob'))), 'image/png'); });
   })(); bild.catch(() => { if (merk.key === key) merk = { key: '', bild: null }; }); merk = { key, bild }; return bild;
 }
 export async function teileNote(karte, notify) {

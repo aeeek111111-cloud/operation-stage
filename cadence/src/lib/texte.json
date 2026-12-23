@@ -1779,5 +1779,11 @@
 ["Ihr seid dann nicht mehr verbunden, und der Chat verschwindet bei euch beiden. {0} bekommt keine Meldung. Ihr könnt euch später wieder hinzufügen. Ein laufender Pact geht weiter.","You’ll no longer be connected and the chat disappears for both of you. {0} won’t be notified. You can add each other again later. A running pact continues.","Vous ne serez plus liés et la discussion disparaît pour vous deux. {0} ne reçoit aucune notification. Vous pourrez vous rajouter plus tard. Un pact en cours continue."],
 ["Auflösen","End it","Rompre"],
 ["Du und {0} seid nicht mehr verbunden","You and {0} are no longer connected","{0} et toi n’êtes plus liés"],
-["Nicht aufgelöst – keine Verbindung","Not ended – no connection","Non rompu – pas de connexion"]
+["Nicht aufgelöst – keine Verbindung","Not ended – no connection","Non rompu – pas de connexion"],
+["Keiner trainiert allein.","Nobody trains alone.","Personne ne s’entraîne seul."],
+["Keiner trainiert","Nobody trains","Personne ne s’entraîne"],
+["allein.","alone.","seul."],
+["Mit einem Konto bleibt alles gespeichert.","An account keeps everything saved.","Avec un compte, tout reste enregistré."],
+["Intro ansehen","Watch the intro","Voir l’intro"],
+["Zwei Orcas nebeneinander: du und {0}","Two orcas side by side: you and {0}","Deux orques côte à côte : toi et {0}"]
 ]

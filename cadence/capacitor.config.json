@@ -1,9 +1,9 @@
 {
   "appId": "app.cadence.rhythm",
-  "appName": "AVRAN",
+  "appName": "Orcaloo",
   "webDir": "www",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#F7F6F2"
+    "backgroundColor": "#FBFBFC"
   }
 }

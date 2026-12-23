@@ -27,8 +27,8 @@ function fatal(err, wait = 6) {
       location.reload();
     };
     box.append(
-      el('p', 'margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em', 'Kurz aus dem Takt.'),
-      el('p', 'margin:8px 0 0;max-width:320px;font-size:14px;line-height:1.4;color:#686C72', 'CADENCE konnte nicht starten. Deine Daten in der Cloud sind sicher.'),
+      el('p', 'margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em', 'Kurz untergetaucht.'),
+      el('p', 'margin:8px 0 0;max-width:320px;font-size:14px;line-height:1.4;color:#686C72', 'Orcaloo konnte nicht starten. Deine Daten in der Cloud sind sicher.'),
       el('p', 'margin:10px 0 0;max-width:320px;font-size:12px;color:#8E9298;word-break:break-word', msg),
       reload,
       reset,

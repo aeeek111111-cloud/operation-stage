@@ -70,13 +70,8 @@ if (offline) {
   leafletJs = `<script>${inlineScript(fs.readFileSync(path.join(dist, 'leaflet.js'), 'utf8'))}</script>\n`;
 }
 
-// 4 · Favicon aus dem Metronom-A der Wortmarke
-const grab = (name) => (src.match(new RegExp(`const ${name} = "([^"]+)"`)) || [])[1];
-const body = grab('A_BODY'), needle = grab('A_NEEDLE');
-const favicon = body && needle
-  ? `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#FBFBFC"/><g transform="translate(-110 109) scale(.68)" fill="#111113"><path d="${body}"/><path d="${needle}"/></g></svg>`)}">\n`
-  : '';
+// 4 · Favicon: der Orca
+const favicon = `<link rel="icon" type="image/png" href="data:image/png;base64,${fs.readFileSync(path.join(here, 'src/orca/fav.png')).toString('base64')}">\n`;
 // PWA & Capacitor: Home-Bildschirm-Icon und Manifest – alle Pfade relativ (kopierbar nach www/)
 const pwaLinks = '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<link rel="manifest" href="manifest.webmanifest">\n';
 const manifest = {
@@ -109,7 +104,7 @@ ${favicon}${pwaLinks}<style>
 /* Weiße Bühne, schwarze Tinte, Newsreader für Titel und Zahlen, SF Pro für alles Kleine, Liquid Glass nur für das, was man drückt oder was schwebt. */
 :root{color-scheme:light}
 html,body{margin:0;height:100%;background:#FBFBFC;overflow:hidden;overscroll-behavior:none}
-#boot{position:fixed;inset:0;display:grid;place-items:center;color:transparent;font:15px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;letter-spacing:.32em}
+#boot{position:fixed;inset:0;display:grid;place-items:center;color:transparent;font:15px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;}
 ${css}
 </style>
 ${leafletCss}</head>

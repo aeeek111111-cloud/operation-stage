@@ -25,7 +25,7 @@ export function TaktStart({ onDone, onLogin }) {
   return (
     <div className="ambient absolute inset-0 flex flex-col overflow-hidden" style={{ paddingTop: 'calc(var(--top) + 6px)', paddingBottom: 'calc(var(--bot) + 14px)' }}>
       <div className="flex h-[40px] shrink-0 items-center px-5">
-        {akt ? <IconBtn label="Zurück" onClick={() => setAkt(0)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn> : <Wordmark height={14} />}
+        {akt ? <IconBtn label="Zurück" onClick={() => setAkt(0)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn> : <Wordmark height={14} ziel />}
         <button type="button" onClick={onLogin} className="tap ml-auto h-[40px] pl-3 text-f14 font-medium text-grau">Ich habe schon ein Konto</button>
       </div>
       <div className="flex min-h-0 flex-1 items-end px-5 pb-6 pt-6"><Woche voll={[6, 5, 4, 3, 2, 1, 0].map((v, i) => (akt ? i < wort : tage.includes(v)))} /></div>

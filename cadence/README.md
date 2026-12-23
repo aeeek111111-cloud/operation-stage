@@ -1,4 +1,4 @@
-# AVRAN: Dein Takt. Dein Wort.
+# Orcaloo: Keiner trainiert allein.
 
 > Projektname **CADENCE**. Der sichtbare Name steht nur in [`brand.js`](brand.js). Interne Kennungen
 > (localStorage-Präfix `cadence.v2.`, Supabase-Projekt, Bundle-ID, Pages-Pfad `/cadence/`) bleiben stabil.
@@ -8,7 +8,7 @@ Daraus entstehen vier Ansichten:
 
 | Ansicht | Was dort passiert | Code |
 |---|---|---|
-| **Heute** | Metronom im Rhythmus deiner letzten 7 Tage, Workout starten, Tap-In, dein Rivale, zu zweit | `src/takt`, `src/stunde`, `src/zweiter`, `src/haelfte`, `src/tapin` |
+| **Heute** | Workout starten, Tap-In, dein Rivale, zu zweit | `src/takt`, `src/stunde`, `src/zweiter`, `src/haelfte`, `src/tapin` |
 | **Runden** | Feste Wochentermine für 4 bis 6 Menschen, Bring a Friend, geheime Wahl danach. Events weltweit, Clubs und Karte | `src/runden`, `src/events`, `src/karte` |
 | **Chat** | Alle Chats, jeder mit Schild „Training“ oder „Date“ | `src/nachrichten` |
 | **Date** | Nur, wenn selbst eingeschaltet: Tür in drei Stufen, Workout-Date, dann der Chat | `src/date` |
@@ -51,7 +51,7 @@ Ein Push auf einen anderen Branch ändert dort nichts.
 - **Frauen-Räume** prüfen nur `takt_prefs.gender` auf dem Server. Die Angabe ist eine Selbstauskunft und 90 Tage fest.
 - **Tap-In:** Code 30 Sekunden sichtbar, einmal gültig. „Gemeinsam bestätigt“ braucht zusätzlich zwei Server-Stunden mit mindestens 15 Minuten Überschneidung.
 - **Design:** 7 Schriftgrößen, 11 Farben (`tokens.json`), Glas nur aus `src/ui/glas.ts` (an Apples Bildern gemessen), Berührung in `druck.ts`, der Tropfen unter dem Finger in `tropfen.ts`, Lichtbrechung für Chrome in `linse.ts`, Schriften eingebettet. `tests/design.test.ts` prüft das.
-- **Metronom:** 0 3D-Bilder in Ruhe. Die Nadeln schwingen als fertige Ebenen weiter, gerechnet wird nur beim Ziehen und bei Ereignissen.
+- **Intro:** Der Orca (`src/orca`) wird aus dem Logo-Bild auf ein Gitter gespannt und in einem eigenen Thread gerechnet. Einmal am Tag lang, sonst kurz. `?intro` zeigt immer das lange.
 
 ## Sprachen
 

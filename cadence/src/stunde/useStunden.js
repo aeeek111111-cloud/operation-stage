@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CLOUD } from '../core/basis.jsx';
 import { ds } from '../core/backend.js';
-import { taktSignal } from '../takt/Metronom.tsx';
 import { fehlerText, stundeAus, uhrVersatz } from './stunden.ts';
 
 const LEER = { bereit: false, fehlt: false, offen: null, versatz: 0, summe: null, satz: null, live: [], prefs: {} };
@@ -14,14 +13,12 @@ const ALT = (uid) => `date.oben.${uid}`;
 /** altDate = auf diesem Handy war Date schon vor dem Server-Schalter an */
 export function useStunden({ uid, active, setData, notify, dateAlt = false }) {
   const prefsNr = useRef(0); const altDate = useRef(dateAlt); altDate.current = dateAlt;
-  const [st, setSt] = useState(LEER); const ref = useRef(LEER); const uidRef = useRef(uid); uidRef.current = uid; const nochmal = useRef(0); const kannte = useRef(null);
+  const [st, setSt] = useState(LEER); const ref = useRef(LEER); const uidRef = useRef(uid); uidRef.current = uid; const nochmal = useRef(0);
   const patch = useCallback((p) => { ref.current = { ...ref.current, ...p }; setSt(ref.current); }, []);
 
   const ladeLive = useCallback(async () => {
     const live = ((await ds.rpc('live_friends')) || []).map((x) => ({ uid: x.user_id, sport: x.sport, start: Date.parse(x.started_at) }));
-    // Nur echte neue Starts lassen das Metronom doppelt schlagen
-    const neu = kannte.current && live.some((x) => !kannte.current.has(`${x.uid}:${x.start}`)); kannte.current = new Set(live.map((x) => `${x.uid}:${x.start}`));
-    patch({ live }); if (neu) taktSignal('freundin');
+    patch({ live });
   }, [patch]);
 
   const lade = useCallback(async () => {
@@ -42,7 +39,7 @@ export function useStunden({ uid, active, setData, notify, dateAlt = false }) {
   }, [ladeLive, patch, setData]);
 
   useEffect(() => {
-    if (!active || !uid) { patch(LEER); kannte.current = null; return undefined; }
+    if (!active || !uid) { patch(LEER); return undefined; }
     lade();
     const iv = setInterval(() => { if (document.visibilityState === 'visible' && !ref.current.fehlt) ladeLive().catch(() => {}); }, 60000);
     const vis = () => { if (document.visibilityState === 'visible') lade(); };

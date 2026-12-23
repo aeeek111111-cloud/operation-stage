@@ -1,7 +1,7 @@
 {
-  "name": "AVRAN",
-  "short_name": "AVRAN",
-  "description": "Dein Takt. Dein Wort.",
+  "name": "Orcaloo",
+  "short_name": "Orcaloo",
+  "description": "Keiner trainiert allein.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

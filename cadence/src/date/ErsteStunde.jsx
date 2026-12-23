@@ -7,7 +7,7 @@ import { CalendarPlus, Check, Loader2, X } from 'lucide-react';
 import { EASE, SPORTS, clockStr, countdown, sportOf, useNow } from '../core/basis.jsx';
 import { Haptics, SoundEngine, fx } from '../core/fx.js';
 import { Chip, IconBtn, LayerCtx, Press, useApp } from '../ui/kit.jsx';
-import { Metronom } from '../takt/Metronom.tsx';
+import { OrcaBild } from '../orca/Orca.jsx';
 import { Anstrengung } from '../stunde/LiveSheet.jsx';
 import { phaseVon, wannDate } from './dates.ts';
 
@@ -19,7 +19,6 @@ export function ErsteStunde({ v, onClose }) {
   useEffect(() => { if (v) { setStop(false); setEffort(null); setWeg(false); } }, [v && v.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const phase = x ? phaseVon(x, now) : 'vorher'; const warDa = useRef(false);
   useEffect(() => { if (x && x.ichDa && x.andereDa && !warDa.current) { warDa.current = true; SoundEngine.matchPulse(); Haptics.success(); } }, [x]);
-  const zustand = useMemo(() => ({ eigene: { ausschlag: 0.24, dauer: 1.75 }, zweite: null, paar: true }), []);
   if (!layer) return null; const name = x ? x.mensch.name : ''; const tu = async (f) => { setBusy(true); await f(); setBusy(false); };
   const lauf = x && x.meine && x.meine.laeuft ? Math.max(0, now + stunden.versatz - x.meine.start) / 1000 : 0; const beide = x && x.ichDa && x.andereDa;
   const fertig = () => tu(async () => { const r = await stunden.ende({ effort }); if (r && r.zaehlt) fx.sync(); setStop(false); await dates.lade(false); });
@@ -29,7 +28,7 @@ export function ErsteStunde({ v, onClose }) {
       {v && x && (
         <motion.div key="es" role="dialog" aria-modal="true" aria-label={`Workout-Date mit ${name}`} className="pointer-events-auto absolute inset-0 z-[60] flex flex-col overflow-y-auto bg-obsidian text-papier" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ duration: 0.4, ease: EASE }} style={{ paddingTop: 'calc(var(--top) + 8px)', paddingBottom: 'calc(var(--bot) + 18px)' }}>
           <div className="flex h-[40px] shrink-0 items-center justify-between px-5"><span className="text-f14 text-nebel">{wannDate(x.at)}</span>{phase !== 'laeuft' && <IconBtn label="Schließen" onClick={onClose} size={36} tone="soft" className="!bg-graphit !text-papier"><X size={17} /></IconBtn>}</div>
-          <div className="mx-4 mt-2 shrink-0 overflow-hidden rounded-[30px]" style={{ background: 'radial-gradient(90% 80% at 50% 40%, #FBFBFC, #E4E4E9)' }}><Metronom zustand={zustand} hoehe="min(34vh, 290px)" label={`Zwei Metronome im selben Takt: du und ${name}`} /></div>
+          <div className="mx-4 mt-2 shrink-0 overflow-hidden rounded-[30px]" style={{ background: 'radial-gradient(90% 80% at 50% 40%, #FBFBFC, #E4E4E9)' }}><div role="img" aria-label={t(`Zwei Orcas nebeneinander: du und ${name}`)} className="flex items-center justify-center" style={{ height: 'min(34vh, 290px)' }}><OrcaBild size={150} className="orca-wiegt" /><OrcaBild size={150} className="orca-wiegt zwei -ml-3" /></div></div>
           <div className="flex flex-1 flex-col px-6 pt-7 text-center">
             <h1 className="serif text-f34 leading-[1.02]">{Kopf}</h1>
             {phase === 'vorher' && <><p className="tnum mt-3 text-f18 font-semibold text-silber">in {countdown(x.at - now)}</p><p className="mx-auto mt-3 max-w-[300px] text-f16 leading-snug text-nebel">Jeder in seinem Gym. Ab 30 Minuten vorher checkt ihr hier ein.</p></>}

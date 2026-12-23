@@ -14,7 +14,6 @@ import { bewerte, coachFuer, hefte, pruefeKI, telemetrie } from '../lib/workoutC
 import { karteAct } from '../lib/shareCard.js';
 import { CoachBefund, CoachFuss, kopfZeile } from '../components/CoachBreakdownSheet.jsx';
 import { FxBoundary, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
-import { taktSignal } from '../takt/Metronom.tsx';
 import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
 import { NO_STRIDE, curveFromTrack, curveStore, strideM, mitWerten } from '../training/analyse.js';
@@ -155,7 +154,7 @@ export function LiveSessionSheet({ open, onClose }) {
     setErgebnis((e) => (e && e.act.id === act.id ? { ...e, act: ende, laedt: false } : e));
   };
   const befund = ergebnis ? coachFuer(ergebnis.act, (appData && appData.activities) || [], sprache()) : null; const karte = useMemo(() => (befund ? karteAct(ergebnis.act, befund) : null), [befund]); // eslint-disable-line react-hooks/exhaustive-deps
-  const zu = () => { const e = ergebnis; onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); if (e && e.zaehlt) taktSignal('stunde'); }, 340); };
+  const zu = () => { onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); }, 340); };
 
   const s = S.current; const now = Date.now(); const lauft = s ? s.sport : sport; const strecke = !!STRECKE[lauft]; const paused = !!s && !s.runFrom;
   const secs = s ? aktivMs(s, now) / 1000 : 0; const km = s ? s.dist / 1000 : 0; const ruhe = s ? pauseMs(s, now) / 1000 : 0; const zaehler = ZAEHLER[lauft];

@@ -7,7 +7,7 @@ import path from 'node:path';
 const root = path.join(import.meta.dirname, '..');
 const tokens = JSON.parse(fs.readFileSync(path.join(root, 'src/design/tokens.json'), 'utf8')) as { farben: Record<string, string>; groessen: Record<string, number> };
 /** 3D-Materialien sind keine Oberflächen-Farben. */
-const MATERIAL = ['src/takt/taktEngine.ts', 'src/takt/glasMaterial.ts'];
+const MATERIAL = ['src/orca/motor.js'];
 
 const files = (function walk(dir: string): string[] {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {

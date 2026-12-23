@@ -1,8 +1,8 @@
 /**
- * AVRAN (Projektname CADENCE): Hülle der App. Name und Texte der Marke stehen in brand.js.
+ * Orcaloo (Projektname CADENCE): Hülle der App. Name und Texte der Marke stehen in brand.js.
  *
  * Hier liegen nur noch Anmeldung, Start, Navigation und das, was alle Ansichten gemeinsam brauchen.
- * Die Ansichten selbst: src/takt (Metronom), src/haus (Stadt, Clubs, Events), src/nachrichten, src/date.
+ * Der Orca (Zeichen und Intro): src/orca. Die Ansichten selbst: src/takt (Heute), src/haus (Stadt, Clubs, Events), src/nachrichten, src/date.
  * Regeln und Rechte entscheidet immer der Server (supabase.sql), nie diese Datei.
  */
 import { useSprache, roh, t, wahl } from './src/lib/i18n.js';
@@ -15,11 +15,10 @@ import { BRAND } from './brand.js';
 import { Analytics, EV } from './analytics.js';
 import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, driveTabPill } from './src/components/SpatialMotion.jsx';
 
-import { Berge } from './src/ui/Berge.jsx';
+import { OrcaStart, OrcaWort, TabOrca } from './src/orca/Orca.jsx';
 import { TaktTab } from './src/takt/TaktTab.jsx';
 import { TaktStart } from './src/takt/TaktStart.jsx';
 import { ProfilSheet } from './src/profil/ProfilTab.jsx';
-import { taktSignal } from './src/takt/Metronom.tsx';
 import { useStunden } from './src/stunde/useStunden.js';
 import { useHaelften } from './src/haelfte/useHaelften.js';
 import { useZweiter } from './src/zweiter/useZweiter.js';
@@ -55,7 +54,7 @@ import { Geo } from './src/core/geo.js';
 import { PROMPTS, PEERS, byId, EMPTY_DATA, USERNAME_RE, msgFromRow, applyMessage, ds, checkCode } from './src/core/backend.js';
 import {
   C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, LiveDot, IconBtn, useShake, Field, sheetPull, Sheet, 
-  MetronomeA, Wordmark, AppIcon } from './src/ui/kit.jsx';
+  AppIcon } from './src/ui/kit.jsx';
 import { useLinse } from './src/ui/linse.ts';
 import { fass, leiste, motivVon } from './src/ui/tropfen.ts';
 import { isRun, mitWerten, trainingFrom } from './src/training/analyse.js';
@@ -65,7 +64,7 @@ import { LiveSessionSheet } from './src/stunde/LiveSheet.jsx';
 import { CoachBreakdownSheet } from './src/components/CoachBreakdownSheet.jsx';
 import { cleanUsername, AppleLogo, ModePicker, CityField, SportWahl, PromptEditor, UsernameField, LegalSheet } from './src/profil/Einstellungen.jsx';
 import { FriendsSheet, UserActionsSheet } from './src/freunde/Freunde.jsx';
-import { nextWeekday, MetroIcon, ChatGlyph, lastMsg, chatIds, isUnread, ChatSheet } from './src/nachrichten/Chat.jsx';
+import { nextWeekday, ChatGlyph, lastMsg, chatIds, isUnread, ChatSheet } from './src/nachrichten/Chat.jsx';
 import { Scenes } from './src/ui/Szenen.jsx';
 import { liveLabel, EventPassSheet, LiveActivity, placeOf, EventSheet } from './src/karte/Einheiten.jsx';
 import { PlannedSheet } from './src/karte/Geplant.jsx';
@@ -75,7 +74,7 @@ import { useClubHub, ClubSheet, CreateClubSheet } from './src/karte/Clubs.jsx';
 
 /** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
 const REQUIRE_INVITE_CODE = true;
-const INVITE_CODES = ['CADENCE-BETA', `${BRAND.APP_NAME}-BETA`];
+const INVITE_CODES = ['CADENCE-BETA', 'AVRAN-BETA', `${BRAND.APP_NAME}-BETA`];
 
 const WATCHES = [
   { id: 'apple', name: 'Apple Watch', sub: 'Apple Health & Apple Watch' },
@@ -161,39 +160,6 @@ const HealthBridge = {
     return { today: { km: Math.round(days[6] * 100) / 100, kcal: Math.round(kcal), steps: Math.round(steps) }, days: days.map((v) => Math.round(v * 100) / 100), stepDays, workouts, at: Date.now() };
   },
 };
-/** Launch bei jedem App-Start (1,2 s): Alabaster → schwingendes Metronom-A → Wortmarke → weicher Übergang auf „Heute“. */
-function LaunchIntro({ onDone }) {
-  const reduce = useReducedMotion();
-  const [stage, setStage] = useState(0);
-  const doneRef = useRef(onDone); doneRef.current = onDone; const fired = useRef(false);
-  useEffect(() => {
-    const t1 = setTimeout(() => setStage(1), reduce ? 0 : 520);
-    const t2 = setTimeout(() => { if (!fired.current) { fired.current = true; doneRef.current(); } }, reduce ? 450 : 1150);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [reduce]);
-  return (
-    <motion.div className="absolute inset-0 z-[80] flex items-center justify-center" style={{ background: C.bg }} aria-hidden="true"
-      initial={false} exit={{ opacity: 0, scale: reduce ? 1 : 1.02, transition: { duration: 0.3, ease: EASE } }}>
-      {!reduce && stage === 0 && [0, 1].map((i) => (
-        <motion.span key={`ring${i}`} className="pointer-events-none absolute h-[120px] w-[120px] rounded-full" style={{ border: '1px solid rgba(17,17,19,0.10)' }}
-          initial={{ scale: 0.55, opacity: 0 }} animate={{ scale: [0.55, 1.55], opacity: [0.9, 0] }}
-          transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1], delay: i * 0.28, repeat: 1, repeatDelay: 0 }} />
-      ))}
-      <AnimatePresence initial={false}>
-        {stage === 0 ? (
-          <motion.span key="a" className="absolute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.2, ease: EASE }}>
-            <MetronomeA glas size={104} swing={1} swingOpts={{ frames: [0, 15, -15, 0], times: [0, 0.32, 0.74, 1], duration: 560 }} />
-          </motion.span>
-        ) : (
-          <motion.span key="w" className="absolute" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: EASE }}>
-            <span className="relative block"><Wordmark height={30} />{!reduce && <span className="wm-shine wm-shine-fast pointer-events-none absolute inset-0" />}</span>
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-}
-
 /* ────────────────────────────────────────────────────────────────────────────
    14 · GERÄTERAHMEN, STATUSLEISTE, TAB-BAR MIT CHAT-BUBBLE, TOAST
    ──────────────────────────────────────────────────────────────────────────── */
@@ -267,7 +233,7 @@ function PhoneFrame({ compact, scale, children }) {
 
 /** Vier Ansichten. Ohne Date heißt die vierte „Freunde“. */
 const TABS = [
-  { id: 'takt', label: 'Heute', icon: MetroIcon },
+  { id: 'takt', label: 'Heute', icon: TabOrca },
   { id: 'runden', label: 'Runden', icon: Users },
   { id: 'post', label: 'Chat', icon: ChatGlyph },
   { id: 'date', label: 'Date', icon: Heart },
@@ -602,8 +568,8 @@ function AuthScreen({ onAuthed, restoring = false }) {
   return (
     <div className="ambient absolute inset-0 flex flex-col overflow-y-auto noscroll px-5" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingBottom: 'calc(var(--bot) + 18px)' }}>
       <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
-        <AppIcon size={78} />
-        <Wordmark height={22} className="mt-6" />
+        <AppIcon size={132} ziel />
+        <OrcaWort height={56} glas className="mt-2" />
         <p className="serif mt-3 text-f24 leading-[1.08] text-graphit">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
       </motion.div>
       <div className="min-h-[24px] flex-1" />
@@ -770,29 +736,6 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         {step === 4 && !profile.watch && <p className="mt-2 text-center text-f12 text-grau">Kann jederzeit später verbunden werden</p>}
       </div>
     </div>
-  );
-}
-
-/* ── Öffnen: zarte Berge, das Zeichen, dann löst sich alles in die weiße Seite auf. Auch wenn du nach einer Weile zurückkommst. Hält nie auf. ── */
-const SPRING_EASE = [0.22, 1, 0.36, 1];
-function BrandSplash() {
-  const reduce = useReducedMotion(); const [on, setOn] = useState('start');
-  useEffect(() => { if (!on) return undefined; let t = 0; let r = requestAnimationFrame(() => { r = requestAnimationFrame(() => { t = setTimeout(() => setOn(false), reduce ? 400 : on === 'start' ? 1150 : 450); }); }); const not = setTimeout(() => setOn(false), 4000); return () => { cancelAnimationFrame(r); clearTimeout(t); clearTimeout(not); }; }, [on, reduce]);
-  useEffect(() => {
-    let weg = 0;
-    const f = () => { if (document.hidden) weg = Date.now(); else if (weg && Date.now() - weg > 30000 && !document.querySelector('[role="dialog"]')) setOn('zurueck'); };
-    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
-  }, []);
-  return (
-    <AnimatePresence>
-      {on && (
-        <motion.div key="splash" role="presentation" data-splash="" className="pointer-events-none absolute inset-0 z-[1195] flex items-center justify-center overflow-hidden"
-          style={{ background: '#FBFBFC' }} initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: reduce ? 0.2 : 0.9, ease: [0.4, 0, 0.2, 1] } }}>
-          <motion.div aria-hidden className="absolute inset-0" initial={{ opacity: 0, y: reduce ? 0 : 18 }} animate={{ opacity: 1, y: 0 }} exit={{ y: reduce ? 0 : 26, transition: { duration: 0.9, ease: [0.4, 0, 0.2, 1] } }} transition={{ duration: reduce ? 0.2 : 0.9, ease: SPRING_EASE }}><Berge /></motion.div>
-          <motion.div className="relative" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }} transition={{ duration: reduce ? 0.2 : 0.6, ease: SPRING_EASE }}><Wordmark height={26} /></motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 }
 
@@ -1044,9 +987,8 @@ function CadenceApp() {
   const boot = useMemo(() => ds.snapshot(), []);
   const initialPhase = boot.uid ? (boot.profile.onboarded ? 'app' : 'wizard') : boot.device.introSeen ? 'auth' : 'intro';
   const [phase, setPhase] = useState(initialPhase); const lang = useSprache(); // Sprachwechsel zeichnet alles neu
-  useEffect(() => { document.title = wahl(BRAND.META_TITLE, `${APP_NAME} – Your rhythm in real hours`, `${APP_NAME} – Ton rythme en heures réelles`); }, [lang]);
+  useEffect(() => { document.title = wahl(BRAND.META_TITLE, `${APP_NAME} – Meet people through sport`, `${APP_NAME} – Rencontrer des gens par le sport`); }, [lang]);
   const [tutorial, setTutorial] = useState(!boot.device.tutorialSeen); const tutorialZu = useCallback(() => { setTutorial(false); ds.setDevice({ tutorialSeen: true }); }, []);
-  const [launch, setLaunch] = useState(initialPhase !== 'intro' && initialPhase !== 'app'); // Launch-Intro bei jedem Start (Onboarding nur für Neue)
   const [uid, setUid] = useState(boot.uid);
   const [profile, setProfileState] = useState(boot.profile);
   const [data, setDataState] = useState(boot.data);
@@ -1421,7 +1363,6 @@ function CadenceApp() {
     const m = msgFromRow(row, me);
     setData((d) => applyMessage({ ...d, chats: { ...d.chats, [peer]: (d.chats[peer] || []).map((x) => (x.id === m.id ? { ...x, pending: false } : x)) } }, me, peer, m));
     if (row.sender_id === me) return;
-    taktSignal('nachricht');
     const show = () => {
       const p = byId(peer); if (!p) return;
       if (m.type === 'accept') { fx.sync(); notify(`${p.name} hat zugesagt · im Kalender`, CalendarCheck); return; }
@@ -1698,15 +1639,14 @@ function CadenceApp() {
                 )}
               </AnimatePresence>
               <div ref={dimm} aria-hidden className="pointer-events-none absolute inset-0 z-[70] bg-black" style={{ opacity: 0 }} />
-              <AnimatePresence>{launch && phase !== 'intro' && <LaunchIntro key="launch" onDone={() => setLaunch(false)} />}</AnimatePresence>
             </div>
-            <AnimatePresence>{hCode && phase !== 'wizard' && !(launch && phase === 'app') && (
+            <AnimatePresence>{hCode && phase !== 'wizard' && (
               <motion.div key="haelfte" className="absolute inset-0 z-[990]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
                 <HaelfteSeite key={phase === 'app' ? 'app' : 'gast'} code={hCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? hZu : null} onKonto={hZu} onFertig={() => haelften.lade()} />
               </motion.div>
             )}</AnimatePresence>
-            {rCode && phase !== 'wizard' && !(launch && phase === 'app') && <div className="absolute inset-0 z-[990]"><RundeSeite key={phase === 'app' ? 'app' : 'gast'} code={rCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { rZu(); setTab('runden'); } : null} onKonto={() => { rZu(); if (phase === 'intro') introDone(); }} onFertig={() => runden.lade()} /></div>}
-            {pCode && phase !== 'wizard' && !(launch && phase === 'app') && (phase === 'app' || !pWart) && <div className="absolute inset-0 z-[989]"><PactSeite key={phase === 'app' ? 'app' : 'gast'} code={pCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { pactLink.weg(); setPCode(null); setTab('takt'); } : null} onKonto={() => { setPWart(true); if (phase === 'intro') introDone(); }} onFertig={() => pacts.lade()} /></div>}
+            {rCode && phase !== 'wizard' && <div className="absolute inset-0 z-[990]"><RundeSeite key={phase === 'app' ? 'app' : 'gast'} code={rCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { rZu(); setTab('runden'); } : null} onKonto={() => { rZu(); if (phase === 'intro') introDone(); }} onFertig={() => runden.lade()} /></div>}
+            {pCode && phase !== 'wizard' && (phase === 'app' || !pWart) && <div className="absolute inset-0 z-[989]"><PactSeite key={phase === 'app' ? 'app' : 'gast'} code={pCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { pactLink.weg(); setPCode(null); setTab('takt'); } : null} onKonto={() => { setPWart(true); if (phase === 'intro') introDone(); }} onFertig={() => pacts.lade()} /></div>}
             {tapScan && phase !== 'wizard' && <div className="absolute inset-0 z-[991]"><TapSeite scan={tapScan} angemeldet={phase === 'app'} onZu={() => setTapScan(null)} onKonto={() => { setTapScan(null); if (phase === 'intro') introDone(); }} onFertig={() => { stunden.lade(); kreis.lade(); }} /></div>}
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             <AnimatePresence>{(tutorial === 'ruf' || (tutorial && !perLink && phase !== 'wizard')) && <MiniTutorial key="tutorial" onZu={tutorialZu} />}</AnimatePresence>
@@ -1737,7 +1677,7 @@ function CadenceApp() {
                 <SceneHost />
               </>
             )}
-            <BrandSplash />
+            <OrcaStart bereit={phase !== 'app' || !!(profile && data)} />
             <Toast toast={toast} depth={depth} />
           </AppCtx.Provider>
         </LayerCtx.Provider>
