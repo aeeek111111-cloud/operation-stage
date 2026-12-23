@@ -116,9 +116,7 @@ const CSS = `
 .met-needle{transform-origin:13px 22.5px;transform:rotate(calc((var(--pp,0) - .5) * 56deg))}
 .ptr-busy .met-needle{animation:cadMet .46s ease-in-out infinite alternate}
 @keyframes cadMet{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
-.orca-fliegt [data-orca-ziel]{opacity:0!important}
 .orca-wiegt{animation:orcaWiegt 4.2s ease-in-out infinite}.orca-wiegt.zwei{animation-name:orcaWiegt2;animation-delay:-1.4s}@keyframes orcaWiegt{0%,100%{transform:translateY(3px) rotate(-3deg)}50%{transform:translateY(-5px) rotate(3deg)}}@keyframes orcaWiegt2{0%,100%{transform:scaleX(-1) translateY(3px) rotate(-3deg)}50%{transform:scaleX(-1) translateY(-5px) rotate(3deg)}}
-.orca-still{animation:orcaStill .85s ease both}@keyframes orcaStill{0%,55%{opacity:1}100%{opacity:0}}
 .ptr-on .ptr-body{transform:translate3d(0,var(--pull,0px),0)}
 .ptr-rel .ptr-body{transition:transform .45s cubic-bezier(.22,1,.36,1)}
 .pcard{position:relative;overflow:hidden;isolation:isolate}
@@ -496,7 +494,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
 export function Wordmark({ height = 18, color = C.ink, className = '', ziel = false }) {
   return <span role="img" aria-label={APP_NAME} translate="no" className={`inline-flex items-center gap-[6px] ${className}`}><OrcaBild size={height * 2} ziel={ziel} /><OrcaWort height={height * 1.75} hell={color === '#fff'} /></span>;
 }
-/** Das ganze Zeichen auf Weiß: beim Anmelden landet hier der Orca aus dem Intro. */
+/** Das ganze Zeichen auf Weiß: beim Anmelden landet hier der Orca vom Start-Bildschirm. */
 export const AppIcon = ({ size = 76, ziel = false }) => <OrcaBild size={size} ziel={ziel} />;
 /** Mechanischer Zahlen-Roller: Ziffern rollen per translateY ein (Baseline bleibt dank Platzhalter-Ziffer exakt) */
 const ROLL_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];

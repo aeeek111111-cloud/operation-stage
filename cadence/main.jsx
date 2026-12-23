@@ -39,6 +39,7 @@ function fatal(err, wait = 6) {
 window.onerror = (message, _src, _line, _col, error) => { fatal(error || message); };
 window.addEventListener('unhandledrejection', (e) => fatal(e.reason));
 
-import('./App.jsx')
-  .then(({ default: App }) => createRoot(root).render(<App />))
-  .catch((e) => fatal(e, 0));
+const los = () => import('./App.jsx').then(({ default: App }) => createRoot(root).render(<App />)).catch((e) => fatal(e, 0));
+/* Der Start-Bildschirm steht schon im HTML. Erst zwei Bilder zeichnen lassen, dann rechnen: So ist seine Bewegung beim Grafikchip und läuft weiter, während hier die App startet. */
+let an = false; const einmal = () => { if (!an) { an = true; los(); } };
+if (document.getElementById('start')) { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(einmal))); setTimeout(einmal, 250); } else einmal();

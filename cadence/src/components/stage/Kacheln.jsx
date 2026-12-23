@@ -6,7 +6,7 @@ import { Haptics } from '../../core/fx.js';
 import { FEDERN, clamp, feder, reducedMotion, runLoop, waageZiel } from '../../lib/springPhysics.js';
 import { Press } from '../../ui/kit.jsx';
 import { BOGEN, Bild, Perle, WAAGE, bogenPunkt, ortBei, winkelBei } from '../LiquidGlassDefs.jsx';
-import { auf, profil } from './glasBand.js';
+import { TISCH, auf, profil } from './glasBand.js';
 import { zeitText } from './GlasWelle.jsx';
 
 const NAME = { pact: 'Pact', rivale: 'Rivale', woche: 'Tag & Woche' };
@@ -20,8 +20,8 @@ function MiniWaage({ r }) {
 }
 function MiniWelle({ b, W }) {
   const f = useMemo(() => {
-    const B = W + 8; const X = b.tage.map((t, i) => ({ x: (10 + (i + 0.5) * (B / 7)) / 0.75, h: t.min > 0 ? t.hoehe * 0.27 : 0, t })); const z = profil(X); const vor = []; const hin = []; for (let x = -6; x < B / 0.75 + 8; x += 1.6) { const a = auf(x, 0, z(x)); const c = auf(x, 13, z(x)); vor.push(`${a[0].toFixed(1)},${(76 + a[1]).toFixed(1)}`); hin.push(`${c[0].toFixed(1)},${(76 + c[1]).toFixed(1)}`); }
-    return { vor: `M${vor.join('L')}`, hin: `M${hin.join('L')}`, fl: `M${vor.join('L')}L${[...hin].reverse().join('L')}Z`, p: X.filter((q) => q.h > 0).map((q) => { const c = auf(q.x, 6, q.h + 6.5); return [c[0], 76 + c[1]]; }) };
+    const B = W + 8; const X = b.tage.map((t, i) => ({ x: (10 + (i + 0.5) * (B / 7)) / 0.75, h: t.min > 0 ? t.hoehe * 0.27 : 0, t })); const z = profil(X); const vor = []; const hin = []; for (let x = -6; x < B / 0.75 + 8; x += 1.6) { const h = z(x) - TISCH * x; const a = auf(x, 0, h); const c = auf(x, 13, h); vor.push(`${a[0].toFixed(1)},${(68 + a[1]).toFixed(1)}`); hin.push(`${c[0].toFixed(1)},${(68 + c[1]).toFixed(1)}`); }
+    return { vor: `M${vor.join('L')}`, hin: `M${hin.join('L')}`, fl: `M${vor.join('L')}L${[...hin].reverse().join('L')}Z`, p: X.filter((q) => q.h > 0).map((q) => { const c = auf(q.x, 6, q.h + 6.5 - TISCH * q.x); return [c[0], 68 + c[1]]; }) };
   }, [b, W]);
   return <span className="absolute inset-x-0 top-0 h-[88px] overflow-hidden rounded-t-[26px]"><svg width={W} height="88" className="absolute left-0 top-0"><path d={f.fl} fill="rgba(110,120,140,.12)" /><path d={f.hin} fill="none" stroke="rgba(90,96,110,.35)" strokeWidth=".8" /><path d={f.vor} fill="none" stroke="rgba(96,103,118,.5)" strokeWidth="2.6" /><path d={f.vor} fill="none" stroke="rgba(255,255,255,.85)" strokeWidth="1.1" /></svg>{f.p.map(([x, y], i) => <span key={i} className="absolute" style={{ left: x, top: y }}><Perle r={6} /></span>)}</span>;
 }

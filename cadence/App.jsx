@@ -2,12 +2,12 @@
  * Orcaloo (Projektname CADENCE): Hülle der App. Name und Texte der Marke stehen in brand.js.
  *
  * Hier liegen nur noch Anmeldung, Start, Navigation und das, was alle Ansichten gemeinsam brauchen.
- * Der Orca (Zeichen und Intro): src/orca. Die Ansichten selbst: src/takt (Heute), src/haus (Stadt, Clubs, Events), src/nachrichten, src/date.
+ * Der Orca (Zeichen und Start-Bildschirm): src/orca. Die Ansichten selbst: src/takt (Heute), src/haus (Stadt, Clubs, Events), src/nachrichten, src/date.
  * Regeln und Rechte entscheidet immer der Server (supabase.sql), nie diese Datei.
  */
 import { useSprache, roh, t, wahl } from './src/lib/i18n.js';
 import { MiniTutorial } from './src/components/MiniTutorial.jsx';
-import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
@@ -15,7 +15,8 @@ import { BRAND } from './brand.js';
 import { Analytics, EV } from './analytics.js';
 import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, driveTabPill } from './src/components/SpatialMotion.jsx';
 
-import { OrcaStart, OrcaWort, TabOrca } from './src/orca/Orca.jsx';
+import { OrcaWort, TabOrca } from './src/orca/Orca.jsx';
+import { startBereit } from './src/orca/start.js';
 import { TaktTab } from './src/takt/TaktTab.jsx';
 import { TaktStart } from './src/takt/TaktStart.jsx';
 import { ProfilSheet } from './src/profil/ProfilTab.jsx';
@@ -1595,6 +1596,7 @@ function CadenceApp() {
     return () => { clearTimeout(t); los(); };
   }, [sunk, eckig, phase]); useDunklerRand(sunk && compact);
   const introDone = (patch) => { ds.setDevice({ introSeen: true, ...patch }); setPhase('auth'); };
+  useLayoutEffect(() => { startBereit(); }, []); // Der erste Bildschirm steht: Der Orca darf auf seinen Platz gleiten
   const showStatus = !compact;
   return (
     <PhoneFrame compact={compact} scale={scale}>
@@ -1677,7 +1679,6 @@ function CadenceApp() {
                 <SceneHost />
               </>
             )}
-            <OrcaStart bereit={phase !== 'app' || !!(profile && data)} />
             <Toast toast={toast} depth={depth} />
           </AppCtx.Provider>
         </LayerCtx.Provider>

@@ -6,7 +6,10 @@ import { FEDERN, Saite, clamp, feder, reducedMotion, runLoop } from '../../lib/s
 const C = Math.cos(0.72257); const S = Math.sin(0.72257); const CP = Math.cos(0.32812); const SP = Math.sin(0.32812);
 export const TIEFE = 42; export const DICKE = 8.2; export const RAND = 46;        // Tiefe und Dicke des Streifens, Überstand links und rechts
 const GEWAEHLT = 1.17;                                                                             // so viel größer ist die Perle des gewählten Tags
-const ANSTIEG = 0.232; const ALPHA = 1.1; const MAX = 620; const FELD = 8;      // steilster Hang 63°
+const ALPHA = 1.1; const MAX = 620; const FELD = 8;      // steilster Hang 63°
+/* Die Grundlinie liegt auf dem Bild waagerecht. TISCH hebt die Drehung der Kamera genau auf. SIMULIERT ist die Neigung, mit der das Glas vorgerechnet wurde:
+   Winkel zählen ab der Grundlinie, sonst sähe ein freier Tag aus wie ein Hang. */
+export const TISCH = (S * SP) / CP; const SIMULIERT = 0.0413;
 const TUPFER = 72; const ZEILEN = 116; const UB = 1.396;                                           // Zeilen der Tabelle, Winkel ±80°
 
 const VERT = 'attribute vec4 a;attribute vec4 b;varying vec4 p;varying vec2 q;uniform vec2 G;void main(){p=vec4(a.zw,b.xy);q=b.zw;gl_Position=vec4(a.x/G.x*2.-1.,1.-a.y/G.y*2.,0.,1.);}';
@@ -26,10 +29,8 @@ const VERT2 = 'attribute vec2 a;varying vec2 u;uniform vec2 G;uniform vec4 k;uni
 const FRAG2 = 'precision mediump float;varying vec2 u;uniform sampler2D t;uniform float o;uniform float s;void main(){vec4 c=texture2D(t,u);float l=dot(c.rgb,vec3(.3,.59,.11));gl_FragColor=mix(c,vec4(vec3(l*.97,l*.98,l),c.a),s*.55)*o;}';
 
 const lade = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-/** Punkt im Raum → Punkt auf dem Bild (y nach unten). x entlang des Bandes, y in die Tiefe, z hoch */
-/** Steigung des Tischs an der Stelle x, auf dem Bild */
-const m0 = (m, x) => -m * (x || 0) * CP;
 const ECKEN = [[-1, -1], [1, -1], [-1, 1], [1, -1], [-1, 1], [1, 1]];
+/** Punkt im Raum → Punkt auf dem Bild (y nach unten). x entlang des Bandes, y in die Tiefe, z hoch */
 export const auf = (x, y, z) => [x * C - y * S, -((x * S + y * C) * SP + z * CP)];
 
 /** Profil eines Bergs: Bogen, gerader Hang, Bogen. h = Höhe über dem Tal, r = Rundung. Gibt halbe Breite und Hangwinkel */
@@ -77,10 +78,10 @@ export class GlasBand {
     if (this.ruhig) this.p.forEach((q) => q.h.set(q.h.t[0])); this.setze(); this.wecke();
   }
   setze() {
-    const { W, k } = this; this.m = (S * SP - ANSTIEG * C) / CP; this.y0 = this.H - 74 * k; // Tischhöhe links, darunter bleibt Platz für den Schatten
+    const { W, k } = this; this.m = TISCH; this.y0 = this.H - 74 * k; // darunter bleibt Platz für den Schatten
     (this.plaetze || []).forEach((q, i) => { if (this.p[i]) this.p[i].X = (10 + q * (W - 20) + 0.5 * TIEFE * k * S) / C; }); this.gross = this.p.filter((q) => q.min > 0).length > 5 ? 15.8 : 17.2;
-    // Bleibt oben Luft, rückt das Band in die Mitte. Gerechnet mit den Zielhöhen, damit es beim Einlauf nicht wandert.
-    const oben = Math.max(60, ...this.p.map((q) => auf(q.X || 0, TIEFE * k * 0.5, 0)[1] * -1 + m0(this.m, q.X) + q.h.t[0] * k * CP + 2.36 * this.gross * k + 30)); this.y0 -= clamp((this.y0 - oben - 40) * 0.5, 0, 96);
+    // Die Grundlinie liegt immer gleich tief, egal wie hoch die Berge sind. So springt nichts, wenn das erste Workout dazukommt.
+    const luft = this.H - (74 + 232) * k; this.y0 -= clamp(luft * 0.4, 0, 72 * k);
   }
   waehle(i) { if (this.wahl === i) return; this.wahl = i; this.p.forEach((q, j) => q.r.to(j === i ? GEWAEHLT : 1)); this.wecke(); }
   /** Bildschirm-x → Ort auf der Saite */
@@ -102,15 +103,21 @@ export class GlasBand {
   /** Form rechnen: Punkte entlang des Bandes mit Winkel und Krümmung */
   form() {
     const { k, W, m, zeit } = this; const gip = this.p.map((q) => ({ x: q.X, h: Math.max(0, q.h.x) * k, q })); const z = profil(gip); const a = -RAND / C; const e = (W + RAND + TIEFE * k * S) / C; const X = []; const Z = []; let x = a;
-    const hoch = (u) => z(u) + (1.5 + 1.2 * Math.sin(zeit * 0.55 + u * 0.004)) * k * Math.sin(u * 0.036 - zeit * 0.62) + this.saite.hoehe((u - a) / (e - a)) - m * u;
+    const hoch = (u) => z(u) + 0.55 * k * Math.sin(u * 0.021 - zeit * 0.5) + this.saite.hoehe((u - a) / (e - a)) - m * u;
     let zz = hoch(x); while (x <= e && X.length < MAX - 1) { X.push(x); Z.push(zz); let d = 2.4; let n = hoch(x + d); const steil = Math.abs(n - zz) / d; if (steil > 0.6) { d = 2.4 / Math.sqrt(1 + steil * steil) + 0.25; n = hoch(x + d); } x += d; zz = n; }
     return { X, Z, hoch, z, n: X.length };
   }
+  /** Freie Tage: von wo bis wo ist es daneben flach? Nur dort passt ihr Schild hin, ohne in einen Hang zu ragen. */
+  strecken(f, D) {
+    const key = this.p.map((q) => Math.round(q.h.x)).join() + this.W; if (this.flach === key) return; this.flach = key; const ende = (this.W + RAND) / C;
+    this.p.forEach((q) => { if (q.min > 0) return; let l = q.X; let r = q.X; while (l > -RAND && f.z(l) < 18 * this.k) l -= 3; while (r < ende && f.z(r) < 9 * this.k) r += 3; q.ab = l * C; q.zu = r * C - D * S; });
+  }
   male() {
     const { k, W, H, m, y0 } = this; const f = this.form(); const { X, Z, n } = f; const D = TIEFE * k; const T = DICKE * k; const w = new Float32Array(n); const kr = new Float32Array(n);
-    for (let i = 0; i < n; i += 1) { const a = Math.max(0, i - 1); const b = Math.min(n - 1, i + 1); w[i] = Math.atan2(Z[b] - Z[a], X[b] - X[a]); }
+    for (let i = 0; i < n; i += 1) { const a = Math.max(0, i - 1); const b = Math.min(n - 1, i + 1); const d = X[b] - X[a]; w[i] = Math.atan2(Z[b] - Z[a] + (m - SIMULIERT) * d, d); }
     for (let i = 0; i < n; i += 1) { const a = Math.max(0, i - 2); const b = Math.min(n - 1, i + 2); kr[i] = -(w[b] - w[a]) / Math.max(1, Math.hypot(X[b] - X[a], Z[b] - Z[a])) * 21 * k; }
     this.p.forEach((q) => { const h = f.hoch(q.X); q.R = (q.min > 0 ? this.gross : q.heute ? 11.5 : 0) * k * q.r.x * clamp(0.55 + 0.45 * (q.min > 0 ? q.h.x / Math.max(1, q.h.t[0]) : 1), 0, 1.1); const c = auf(q.X, D / 2, h + T / 2 + q.R); q.x = c[0]; q.y = y0 + c[1]; const o = auf(q.X, D, h + T / 2); q.ox = o[0]; q.oy = y0 + o[1]; });
+    this.strecken(f, D);
     if (this.g2) { this.male2d(f, D, T); if (this.onBild) this.onBild(this.p); return; }
     const { gl, d } = this; let o = 0; const pt = (x, y, u, v, kk, art, al, ko) => { d[o] = x + RAND; d[o + 1] = y; d[o + 2] = u; d[o + 3] = v; d[o + 4] = kk; d[o + 5] = art; d[o + 6] = al; d[o + 7] = ko; o += FELD; };
     const u = (i) => clamp((w[i] + UB) / (2 * UB), 0.004, 0.996); const teile = []; const merke = (fn) => { const a = o / FELD; for (let i = 0; i < n; i += 1) fn(i); teile.push([a, o / FELD - a]); };
@@ -118,7 +125,7 @@ export class GlasBand {
     const glatt = (g, mal) => { let q = new Float32Array(n); for (let i = 0; i < n; i += 1) q[i] = Z[i] + m * X[i]; for (let l = 0; l < mal; l += 1) { const aus = new Float32Array(n); let sum = 0; for (let i = -g; i <= g; i += 1) sum += q[clamp(i, 0, n - 1)]; for (let i = 0; i < n; i += 1) { aus[i] = sum / (2 * g + 1); sum += q[Math.min(n - 1, i + g + 1)] - q[Math.max(0, i - g)]; } q = aus; } return q; };
     const zg = glatt(6, 1); const zl = glatt(15, 2); const ort6 = (x, y, bx, by, art, al) => { for (const [a, b] of ECKEN) pt(x + a * bx, y + b * by, a, b, 0, art, al, 0); }; const boden = (i, z, dx, dy) => { const b = auf(X[i], D / 2, -m * X[i]); return [b[0] + dx * k + 0.95 * z, y0 + b[1] + dy * k - 0.06 * z]; };
     const tupfer = o / FELD; const ab = (X[n - 1] - X[0]) / (TUPFER - 1); let vx = null; for (let q = 0; q < TUPFER; q += 1) { const i = Math.round((q / (TUPFER - 1)) * (n - 1)); const z = Math.max(0, zg[i]); const [x, y] = boden(i, z, 14, 17); const dicht = vx == null ? 1 : clamp(Math.abs(x - vx) / (ab * C), 0.25, 1.15); vx = x; ort6(x, y, (36 + 0.34 * z) * (0.5 + 0.5 * k), (15 + 0.2 * z) * (0.5 + 0.5 * k), 3, (0.036 * dicht) / (1 + 0.004 * z)); } teile.push([tupfer, o / FELD - tupfer]);
-    merke((i) => { const z = zl[i]; const [x, y] = boden(i, z, 8, 20); const h = Math.min(n - 1, i + 1); const offen = clamp(((boden(h, zl[h], 8, 20)[0] - x) / Math.max(0.1, (X[h] - X[i]) * C) - 0.45) / 0.4, 0, 1); const al = offen * clamp(-0.1 + 1.3 * Math.sin(X[i] * 0.0215 + 0.6 + z * 0.02), 0, 1); const br = 1.7 + 0.045 * z; pt(x, y - br, 0, -1, 0, 4, al, 0); pt(x, y + br, 0, 1, 0, 4, al, 0); });
+    merke((i) => { const z = zl[i]; const [x, y] = boden(i, z, 8, 20); const h = Math.min(n - 1, i + 1); const offen = clamp(((boden(h, zl[h], 8, 20)[0] - x) / Math.max(0.1, (X[h] - X[i]) * C) - 0.45) / 0.4, 0, 1); const al = offen * clamp(z / (24 * k), 0, 1) * clamp(-0.1 + 1.3 * Math.sin(X[i] * 0.0215 + 0.6 + z * 0.02), 0, 1); /* nur gewölbtes Glas bündelt Licht */ const br = 1.7 + 0.045 * z; pt(x, y - br, 0, -1, 0, 4, al, 0); pt(x, y + br, 0, 1, 0, 4, al, 0); });
     const kante = (yy, br, art, halb) => (i) => { const nx = -Math.sin(w[i]); const nz = Math.cos(w[i]); let ko = 0; if (!art) for (const q of this.p) if (q.min > 0) { const dd = (X[i] - q.X - 4 * k) / (6.5 * k); if (Math.abs(dd) < 3) ko = Math.max(ko, Math.exp(-dd * dd) * 0.75); } const g = this.finger == null ? 1 : 1 + 0.3 * Math.exp(-(((auf(X[i], D / 2, 0)[0] - this.finger) / 52) ** 2)); for (const s of [-1, 1]) { const [x, y] = auf(X[i] + nx * br * s, yy, Z[i] + nz * br * s); pt(x, y0 + y, u(i), s < 0 ? 0 : 1, clamp(kr[i], -1, 1), art, halb * Math.min(1.12, g) * (art ? 1 - 0.5 * clamp((-w[i] - 0.15) / 0.6, 0, 1) : 1), ko); } }; // hinter dem Hang nach unten schimmert die Rückkante nur noch durch
     merke(kante(D, T * 0.62, 1, 0.9));
     // Fläche: Hänge kühl und grau, an Gipfel und Tal liegt das Fensterlicht

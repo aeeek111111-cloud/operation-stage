@@ -51,7 +51,7 @@ Ein Push auf einen anderen Branch ändert dort nichts.
 - **Frauen-Räume** prüfen nur `takt_prefs.gender` auf dem Server. Die Angabe ist eine Selbstauskunft und 90 Tage fest.
 - **Tap-In:** Code 30 Sekunden sichtbar, einmal gültig. „Gemeinsam bestätigt“ braucht zusätzlich zwei Server-Stunden mit mindestens 15 Minuten Überschneidung.
 - **Design:** 7 Schriftgrößen, 11 Farben (`tokens.json`), Glas nur aus `src/ui/glas.ts` (an Apples Bildern gemessen), Berührung in `druck.ts`, der Tropfen unter dem Finger in `tropfen.ts`, Lichtbrechung für Chrome in `linse.ts`, Schriften eingebettet. `tests/design.test.ts` prüft das.
-- **Intro:** Der Orca (`src/orca`) wird aus dem Logo-Bild auf ein Gitter gespannt und in einem eigenen Thread gerechnet. Einmal am Tag lang, sonst kurz. `?intro` zeigt immer das lange.
+- **Start:** 1× pro Sitzung, höchstens 1,1 s. Steht fest im HTML (`src/orca/start.mjs`), bewegt nur Deckkraft, Größe, Lage und Schärfe auf dem Grafikchip. Abgang in `src/orca/start.js`, Zeiten in `src/orca/zeiten.js`.
 
 ## Sprachen
 

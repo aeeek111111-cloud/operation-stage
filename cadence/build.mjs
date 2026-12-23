@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND } from './brand.js';
 import { ANALYTICS_CONFIG } from './analytics.js';
+import { START_CSS, startHtml } from './src/orca/start.mjs';
 
 // Launch-Check: fehlende Pflichtangaben laut ausgeben (Build läuft trotzdem)
 for (const [k, v] of [['brand.js → SUPPORT_EMAIL', BRAND.SUPPORT_EMAIL], ['brand.js → LEGAL_RESPONSIBLE', BRAND.LEGAL_RESPONSIBLE], ['analytics.js → ANALYTICS_CONFIG.key', ANALYTICS_CONFIG.key]]) {
@@ -82,6 +83,8 @@ const manifest = {
 
 // 5 · HTML (Marke aus brand.js, HTML-escaped)
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Der Start-Bildschirm kommt zuerst, die großen Teile (Schriften, Stile, App) danach. So steht der Orca im ersten Bild, auch bei schlechtem Netz.
+const satz = JSON.parse(fs.readFileSync(path.join(here, 'src/lib/texte.json'), 'utf8')).find((w) => w[0] === BRAND.TAGLINE) || [BRAND.TAGLINE, BRAND.TAGLINE, BRAND.TAGLINE];
 const html = `<!DOCTYPE html>
 <html lang="de">
 <head>
@@ -104,12 +107,14 @@ ${favicon}${pwaLinks}<style>
 /* Weiße Bühne, schwarze Tinte, Newsreader für Titel und Zahlen, SF Pro für alles Kleine, Liquid Glass nur für das, was man drückt oder was schwebt. */
 :root{color-scheme:light}
 html,body{margin:0;height:100%;background:#FBFBFC;overflow:hidden;overscroll-behavior:none}
-#boot{position:fixed;inset:0;display:grid;place-items:center;color:transparent;font:15px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;}
+#boot{position:fixed;inset:0;display:grid;place-items:center;color:transparent;font:15px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif}${START_CSS}</style>
+</head>
+<body>
+${startHtml(satz)}
+<style>
 ${css}
 </style>
-${leafletCss}</head>
-<body>
-<div id="root"><div id="boot">${esc(BRAND.APP_NAME)}</div></div>
+${leafletCss}<div id="root"><div id="boot">${esc(BRAND.APP_NAME)}</div></div>
 ${offline ? '<script>window.CADENCE_LOCAL_IMAGES = "img/";</script>\n' : ''}${leafletJs}<script>${js}</script>
 </body>
 </html>

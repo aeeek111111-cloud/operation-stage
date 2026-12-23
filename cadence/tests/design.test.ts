@@ -6,15 +6,13 @@ import path from 'node:path';
 /* Wächter für die Design-Regeln: 9 Schriftgrößen, 10 Farben (streng monochrom, dazu ein leises Rot nur für Löschen und Fehler), Glas nur aus src/ui/glas.ts, keine Schrift von fremden Servern. */
 const root = path.join(import.meta.dirname, '..');
 const tokens = JSON.parse(fs.readFileSync(path.join(root, 'src/design/tokens.json'), 'utf8')) as { farben: Record<string, string>; groessen: Record<string, number> };
-/** 3D-Materialien sind keine Oberflächen-Farben. */
-const MATERIAL = ['src/orca/motor.js'];
 
 const files = (function walk(dir: string): string[] {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
     const p = `${dir}/${e.name}`;
     return e.isDirectory() ? walk(p) : /\.(jsx?|tsx?)$/.test(e.name) ? [p] : [];
   });
-})('src').concat('App.jsx').filter((f) => !MATERIAL.includes(f));
+})('src').concat('App.jsx');
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('genau 10 Farben und 9 Größen', () => {

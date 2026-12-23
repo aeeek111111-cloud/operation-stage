@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { FEDERN, NEIGUNG, Saite, Waage, feder, ordnePerlen, project, rubberBand, waageZiel, zielSeite } from '../src/lib/springPhysics.js';
 import { LANG, RUHE, Z, entscheide, schiedsrichter } from '../src/lib/gestureArbitrator.js';
 import { alleEinheiten, bergHoehe, luecken, montag, nachSport, ordneBuehne, tagPlaetze, wochenBild } from '../src/lib/wochenBild.js';
+import { TISCH, auf, profil } from '../src/components/stage/glasBand.js';
 import { geplantes, offeneBeiFreunden } from '../src/lib/geplant.js';
 import { EVENT_FILTER, eventAus, ordne, passt } from '../src/lib/globalEvents.js';
 
@@ -23,6 +24,15 @@ test('Waage: Gleichstand 0°, höchstens 11°, schwingt über und kommt zur Ruhe
 });
 test('Perle schnalzt zurück: gedämpfte Feder mit Überschwingen', () => {
   const f = feder(60, FEDERN.perle); f.to(0); let min = 0; let n = 0; while (f.step(1 / 60) && n < 900) { n += 1; min = Math.min(min, f.x); } assert.ok(min < -1, String(min)); assert.ok(Math.abs(f.x) < 0.05 && n < 300, `${f.x} nach ${n} Bildern`);
+});
+test('Glasband: freie Tage liegen waagerecht auf einer Linie, nur trainierte Tage wölben sich nach oben', () => {
+  const wochen = [[0, 0, 0, 0, 0, 0, 0], [0, 48, 127, 0, 0, 0, 0], [62, 0, 35, 0, 95, 0, 0], [0, 0, 0, 0, 0, 0, 90]];
+  for (const min of wochen) {
+    const tage = min.map((m, i) => ({ i, min: m, hoehe: bergHoehe(m), heute: i === 2, zukunft: i > 2 })); const X = tagPlaetze(tage as never).map((q: number) => (10 + q * 420) / 0.75); const z = profil(X.map((x: number, i: number) => ({ x, h: tage[i]!.hoehe })));
+    const y = (x: number) => auf(x, 0, z(x) - TISCH * x)[1]!; // auf dem Bild, nach oben negativ
+    tage.forEach((t, i) => { if (t.min > 0) assert.ok(y(X[i]!) < -9, `${min} Tag ${i} wölbt sich nicht`); else assert.ok(Math.abs(y(X[i]!)) < 0.5, `${min} Tag ${i} liegt nicht flach: ${y(X[i]!)}`); });
+    if (min[4] === 0 && min[6] === 0) assert.ok(Math.abs(y(590)) < 0.01, 'läuft rechts nicht flach aus');
+  }
 });
 test('Glasband: gibt unter dem Finger nach, die Welle klingt ab, nichts läuft davon', () => {
   const s = new Saite(); s.druck(0.5, -10); for (let i = 0; i < 40; i += 1) s.step(1 / 60); assert.ok(s.hoehe(0.5) < -3); assert.ok(Math.abs(s.hoehe(0.02)) < Math.abs(s.hoehe(0.5))); s.los();
