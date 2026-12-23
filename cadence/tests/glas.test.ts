@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KOERPER } from '../src/ui/glas.ts';
+import { GLAS_CSS, KANTE, KOERPER, TON_KANTE } from '../src/ui/glas.ts';
 import { biegung, kante } from '../src/ui/linse.ts';
 import { istGlas, schwall } from '../src/ui/druck.ts';
 
-/* Das Glas ist an Apples eigenen Bildern gemessen. Diese Werte dürfen nicht unbemerkt weglaufen. */
-test('Körper: tiefstes Grau zwölf Punkte unter der Oberkante, unten wieder weiß', () => {
-  const senkrecht = KOERPER.slice(KOERPER.indexOf('linear-gradient(180deg'));
-  const stufen = [...senkrecht.matchAll(/rgba\(0,0,0,([\d.]+)\) (?:min\(|max\(calc\(100% - )?([\d.]+)(px|%)/g)].map((m) => [Number(m[2]), Number(m[1]), m[3]]);
-  const tief = stufen.reduce((a, b) => (b[1] > a[1] ? b : a)); assert.equal(tief[0], 12); assert.equal(Math.round(255 * (1 - (tief[1] as number))), 241);
-  assert.equal(stufen[0][1], 0); assert.equal(stufen[stufen.length - 1][1], 0);
+/* Das Glas bleibt ruhig: eine flache Farbe, eine feine Linie. Glanz darf nicht unbemerkt zurückkommen. */
+test('Glas ist flach: kein Verlauf im Körper, höchstens zwei Kanten innen, keine kräftige Lichtkante', () => {
+  assert.equal(new Set(KOERPER.match(/rgba\([^)]*\)/g)).size, 1);
+  for (const k of [KANTE, TON_KANTE]) assert.ok((k.match(/inset/g) || []).length <= 2, k);
+  assert.ok([...TON_KANTE.matchAll(/255,255,255,([\d.]+)/g)].every((m) => Number(m[1]) <= 0.2));
+  assert.equal((GLAS_CSS.match(/\.ink\.rauch[^}]*gradient/g) || []).length, 0);
 });
 test('Lichtbrechung: am Rand am stärksten, dahinter nichts', () => {
   let vor = Infinity; for (let d = 0.4; d < 15; d += 0.5) { const b = biegung(d, 15, 14); assert.ok(b >= 0 && b <= vor + 1e-9, `${d}: ${b}`); vor = b; }
