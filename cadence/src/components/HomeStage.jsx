@@ -47,10 +47,10 @@ function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu })
     </div>
   );
 }
-function RivalenAnsicht({ r, letzte, k, W, aktiv, griff, onAuf, onFinde, grund }) {
+function RivalenAnsicht({ r, letzte, k, W, H, aktiv, griff, onAuf, onFinde, grund }) {
   const now = useNow(60000); const kopf = r ? rivaleKopf(r.seit, r.bis, now) : letzte ? { titel: letzte.offen ? 'Reveal' : 'Kein Reveal', unter: letzte.offen ? 'Dein Umschlag ist offen' : 'Neue Woche, neuer Rivale' } : { titel: 'Dein Rivale', unter: grund === 'erst_trainieren' ? 'Ab deinem ersten Workout' : 'Sieben Tage, ein Unbekannter auf deinem Level' };
   return (
-    <div className="flex h-full flex-col justify-center gap-10 pb-3">
+    <div className="flex h-full flex-col justify-center pb-3" style={{ gap: clamp((H - 250) * 0.42, 6, 40) }}>
       <Titel unter={kopf.unter}>{kopf.titel}</Titel>
       <div>
         <RivalenWaage ref={griff} ich={r ? r.ich : LEER} er={r ? r.andere : LEER} leer={!r} nameEr={r && r.name ? r.name : 'Rivale'} k={k} W={W} aktiv={aktiv} onAuf={r || letzte ? onAuf : onFinde} />
@@ -59,14 +59,14 @@ function RivalenAnsicht({ r, letzte, k, W, aktiv, griff, onAuf, onFinde, grund }
     </div>
   );
 }
-const PUNKT = <span aria-hidden className="mx-[7px] text-nebel max-[389px]:mx-[5px]">·</span>;
+const PUNKT = <span aria-hidden className="mx-[7px] text-nebel max-[389px]:mx-[5px] max-[359px]:mx-[3px]">·</span>;
 function WochenAnsicht({ bild, k, W, H, aktiv, griff, onAuf, onNote }) {
   const oben = clamp((H - 380) * 0.2, 0, 22); const [tag, setTag] = useState(Math.max(0, bild.heute)); const z = bild.tage[tag] || bild.tage[0];
   return (
     <div className="flex h-full flex-col justify-between" style={{ paddingTop: oben }}>
       <TagesKopf tag={z} />
       <GlasWelle ref={griff} bild={bild} k={k} W={W} H={H - oben - 58 - 54} aktiv={aktiv} onAuf={onAuf} onTag={setTag} />
-      <div className="mx-6 flex h-[52px] shrink-0 items-center border-y hair text-f18 max-[389px]:text-f16 max-[359px]:text-f14" data-woche="">
+      <div className="mx-6 flex h-[52px] shrink-0 items-center border-y hair text-f18 max-[389px]:text-f16 max-[359px]:mx-5 max-[359px]:text-f14" data-woche="">
         <button type="button" onClick={() => onAuf(null, 'woche')} className="tap flex h-full min-w-0 items-center text-left"><span className="tnum truncate">Woche{bild.n ? <>{PUNKT}{zeitText(bild.min)}{PUNKT}{bild.arten.length === 1 ? '1 Sportart' : `${bild.arten.length} Sportarten`}</> : <>{PUNKT}noch leer</>}</span></button>
         {bild.note > 0 && <button type="button" onClick={onNote} aria-label={`Durchschnitt ${de(bild.note)} von 10. Coach-Analyse öffnen`} className="tap tnum flex h-full min-w-[72px] flex-1 shrink-0 items-center whitespace-nowrap">{PUNKT}Ø {de(bild.note)}</button>}
       </div>
@@ -83,7 +83,7 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
   useEffect(() => { if (bereit) buehne.merkeStart(reihe[0]); }, [bereit, reihe[0]]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setGesehen((s) => (s.has(jetzt) ? s : new Set([...s, jetzt]))); if (onAnsicht) onAnsicht(jetzt); }, [jetzt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setTimeout(() => setGesehen(new Set(reihe)), 1600); return () => clearTimeout(t); }, [reihe.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { const e = box.current; if (!e) return undefined; const m = () => { const b = Math.max(280, e.clientWidth); const h = Math.max(320, e.clientHeight); setMass((x) => (x.W === b && Math.abs(x.H - h) < 1 ? x : { W: b, H: h })); }; m(); const o = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(m) : null; if (o) o.observe(e); return () => o && o.disconnect(); }, []);
+  useLayoutEffect(() => { const e = box.current; if (!e) return undefined; const m = () => { const b = Math.max(280, e.clientWidth); const h = Math.max(300, e.clientHeight); setMass((x) => (x.W === b && Math.abs(x.H - h) < 1 ? x : { W: b, H: h })); }; m(); const o = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(m) : null; if (o) o.observe(e); return () => o && o.disconnect(); }, []);
   /* ── Wischen mit Schwung ─ */
   const z = useRef({}); z.current = { reihe, i, W, jetzt, wackel }; const kachel = useRef(null);
   const griffe = { pact: useRef(null), rivale: useRef(null), woche: useRef(null) }; const S = useRef(null); if (!S.current) S.current = { x: feder(0, FEDERN.seite), lauf: null, reihe: '' }; const st = S.current;
@@ -111,14 +111,14 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
     const los = binde(el, a, was); el.addEventListener('pointermove', licht, { passive: true }); el.addEventListener('pointerleave', ruhe); el.addEventListener('pointerup', ruhe);
     return () => { los(); cancelAnimationFrame(raf); el.removeEventListener('pointermove', licht); el.removeEventListener('pointerleave', ruhe); el.removeEventListener('pointerup', ruhe); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const k = clamp(Math.min((hoehe - 64) / 304, W / 378), 0.72, 1.08); const an = (x) => aktiv && !wackel && x === jetzt;
+  const k = clamp(Math.min((hoehe - 64) / 304, W / 378), 0.7, 1.08); const an = (x) => aktiv && !wackel && x === jetzt;
   const inhalt = (x) => (x === 'pact' ? <PactAnsicht p={p} fertig={fertig} laeuft={!!pacts.da} k={k} W={W} H={hoehe} aktiv={an('pact')} griff={griffe.pact} onAuf={() => onPact(p, fertig)} onNeu={onNeu} />
-    : x === 'rivale' ? <RivalenAnsicht r={r} letzte={l} grund={zweiter.grund} k={1} W={W} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onFinde={() => bringeMit(profile, notify)} />
-      : <WochenAnsicht bild={bild} k={clamp((hoehe - 150) / 322, 0.72, 1.06)} W={W} H={hoehe} aktiv={an('woche')} griff={griffe.woche} onAuf={onWoche} onNote={onNote} />);
+    : x === 'rivale' ? <RivalenAnsicht r={r} letzte={l} grund={zweiter.grund} k={1} W={W} H={hoehe} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onFinde={() => bringeMit(profile, notify)} />
+      : <WochenAnsicht bild={bild} k={clamp((hoehe - 130) / 322, 0.5, 1.06)} W={W} H={hoehe} aktiv={an('woche')} griff={griffe.woche} onAuf={onWoche} onNote={onNote} />);
   const name = { pact: 'Pact', rivale: 'Rivale', woche: 'Tag & Woche' };
   const fertigSortiert = (neu, aus) => { buehne.merke(neu, aus); setWahl({ reihe: neu, aus }); setAnsicht(null); st.reihe = ''; setWackel(false); fx.tick(); };
   return (
-    <section className={`buehne relative mt-1 min-h-[336px] flex-1 ${aktiv && !wackel ? '' : 'ruht'}`} data-noswipe="" aria-label="Deine Woche in Glas" ref={box}>
+    <section className={`buehne relative mt-1 min-h-[310px] flex-1 ${aktiv && !wackel ? '' : 'ruht'}`} data-noswipe="" aria-label="Deine Woche in Glas" ref={box}>
       {/* Die Skulptur bleibt im Wackel-Modus unsichtbar stehen: Der Finger, der sie gedrückt hält, gehört noch ihr.
           Nie „visible“ setzen, sonst scheint sie durch, sobald ein anderer Tab offen ist. */}
       <motion.div className="absolute inset-x-0 top-0 overflow-x-clip" aria-hidden={wackel} style={{ height: hoehe, overflowY: 'visible', pointerEvents: wackel ? 'none' : undefined, visibility: wackel ? 'hidden' : undefined, transitionProperty: 'visibility', transitionDuration: '0s', transitionDelay: wackel ? '.26s' : '0s' }} initial={false} animate={wackel ? { opacity: 0, scale: 0.86 } : { opacity: 1, scale: 1 }} transition={wackel ? { duration: 0.22 } : { type: 'spring', stiffness: 300, damping: 24 }}>

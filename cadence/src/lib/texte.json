@@ -1661,7 +1661,7 @@
 ["nicht getrackt","not tracked","non suivi"],
 ["Nur getrackt · ab 20 Min. · Coach-Note ab 6,0","Tracked only · 20 min or more · coach score 6.0+","Suivi en direct · dès 20 min · note dès 6,0"],
 ["Führt","Leading","En tête"],
-["Zahlt gerade","Paying right now","Paie pour l’instant"],
+["Zahlt gerade","Paying now","Doit payer"],
 ["Noch","Time left","Temps restant"],
 ["Startet in","Starts in","Commence dans"],
 ["Zeit bis zum Ende","Time until the end","Temps avant la fin"],
@@ -1743,5 +1743,9 @@
 ["Dabeibleiben","Stay in","Rester"],
 ["Runden ansehen","See sessions","Voir les sessions"],
 ["Noch {0} Std.","{0} h left","Encore {0} h"],
-["Noch {0} Min.","{0} min left","Encore {0} min"]
+["Noch {0} Min.","{0} min left","Encore {0} min"],
+["Sek.","sec","s"],
+["· Note {0}","· Score {0}","· Note {0}"],
+["Ø RPE {0}","avg RPE {0}","RPE moyen {0}"],
+["{0} trainiert gerade","{0} is training right now","{0} s’entraîne en ce moment"]
 ]

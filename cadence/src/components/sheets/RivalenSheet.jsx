@@ -5,7 +5,7 @@ import { ChevronRight, Flag, Loader2, UserPlus } from 'lucide-react';
 import { EASE, de, useNow } from '../../core/basis.jsx';
 import { Haptics, SoundEngine, fx } from '../../core/fx.js';
 import { HoldToSign } from '../../ui/HoldToSign.jsx';
-import { Press, Sheet, useApp } from '../../ui/kit.jsx';
+import { LiveDot, Press, Sheet, useApp } from '../../ui/kit.jsx';
 import { bringeMit } from '../../zweiter/Zweiter.jsx';
 import { Umschlag } from '../../zweiter/Umschlag.jsx';
 import { oeffnetAm, rivaleKopf, standSatz } from '../../zweiter/zweiter.ts';
@@ -36,6 +36,7 @@ export function RivalenSheet({ open, onClose }) {
         <Countdown ende={r.bis} label="Zeit bis zum Reveal" />
         <div className="mt-9"><Vergleich ich={r.ich} er={r.andere} name={r.name} /></div>
         <p className="border-t hair pt-4 text-center text-f16 leading-snug text-graphit">{standSatz(r)}</p>
+        {r.laeuft && <p className="mt-2 flex items-center justify-center gap-2 text-f14 text-grau" role="status"><LiveDot size={7} /> <span>{`${wer} trainiert gerade`}</span></p>}
         <div className="mx-auto mt-10 w-[56%]"><Umschlag siegel={(r.ich.sealed ? 1 : 0) + (r.andere.sealed ? 1 : 0)} /></div>
         <p className="serif mt-6 text-center text-f24 leading-[1.18]">{r.frage}</p>
         {r.ich.sealed ? (

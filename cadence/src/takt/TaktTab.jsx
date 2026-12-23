@@ -11,8 +11,8 @@ import { MeineRunde, wichtig } from '../runden/RundenTab.jsx';
 import { ProfilKnopf } from '../ui/Kopf.jsx';
 import { Avatar, Press, SheetCtx, useApp } from '../ui/kit.jsx';
 
-/** „Mittwoch, 23. Dez.“ */
-const heuteText = (d = new Date()) => { const x = d.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'short' }); return x.charAt(0).toUpperCase() + x.slice(1); };
+/** „Mittwoch, 23. Dez.“, auf sehr schmalen Handys „Mi., 23. Dez.“ */
+const heuteText = (d = new Date()) => { const x = d.toLocaleDateString(loc(), { weekday: typeof window !== 'undefined' && window.innerWidth < 360 ? 'short' : 'long', day: 'numeric', month: 'short' }); return x.charAt(0).toUpperCase() + x.slice(1); };
 
 /** Freund:innen, deren Stunde gerade wirklich läuft */
 function Gerade() {
@@ -47,9 +47,9 @@ export function TaktTab({ termin = null }) {
         <Gerade />
         <HomeStage bild={bild} aktiv={tab === 'takt' && stack.length === 0} onAnsicht={setAnsicht} onNote={() => openWorkout({ woche: bild })}
           onPact={(p, fertig) => setBlatt({ art: fertig ? 'ergebnis' : 'pact', p })} onNeu={(was) => setBlatt({ art: 'neu', was })} onRivale={() => setBlatt({ art: 'rivale' })} onWoche={(t, teil) => setBlatt({ art: 'woche', teil: teil || 'tag', tag: t })} />
-        <div className="mx-[38px] mt-4 flex gap-[14px] max-[374px]:mx-5 max-[374px]:gap-2">
-          <Press onClick={openLive} className="ink rauch flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{stunden.offen ? 'Zum Workout' : 'Workout starten'}</span></Press>
-          <Press onClick={openTapIn} aria-label="Tap-In" className="soft klar flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-f16 font-medium"><ScanText size={18} strokeWidth={1.7} /> <span className={wahl('', '', 'max-[389px]:hidden')}>Tap-In</span></Press>
+        <div className="mx-[38px] mt-4 flex gap-[14px] max-[389px]:mx-5 max-[389px]:gap-2.5">
+          <Press onClick={openLive} className="ink rauch flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{stunden.offen ? 'Zum Workout' : wahl('Workout starten', 'Start workout', 'Démarrer')}</span></Press>
+          <Press onClick={openTapIn} aria-label="Tap-In" className="soft klar flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-f16 font-medium"><ScanText size={18} strokeWidth={1.7} /> <span className="max-[359px]:hidden">Tap-In</span></Press>
         </div>
         {fragen.length > 0 && <div className="mt-5 px-4">{fragen.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}
       </div>

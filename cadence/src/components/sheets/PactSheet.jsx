@@ -11,7 +11,7 @@ import { WortWahl } from '../../ui/WortWahl.jsx';
 import { Countdown, EinheitZeile, Punkte } from './teile.jsx';
 
 const Einsatz = ({ children }) => <span translate={EINSAETZE.includes(children) ? undefined : 'no'}>{children}</span>;
-const Regel = () => <p className="border-y hair py-3 text-center text-f14 text-grau" data-regel="">{REGEL_KURZ}</p>;
+const Regel = () => <p className="border-y hair py-3 text-center text-f14 text-grau [text-wrap:balance]" data-regel="">{REGEL_KURZ}</p>;
 
 /** Eigene Workouts dieser Woche: was zählt, und warum der Rest nicht zählt */
 function eigene(acts, p) {
@@ -31,7 +31,7 @@ function Mitglied({ x, platz, p, laeuft, liste, onCoach }) {
             <span className="mt-1.5 flex h-[14px] items-center gap-2.5"><Punkte n={da} ziel={p.ziel} />{zustand && <span className="truncate text-f12 text-grau">{zustand}</span>}</span>
           </span>
         </button>
-        {!x.ich && laeuft && !x.fertig && <Press disabled={busy || x.gestupst} onClick={stups} aria-label={x.gestupst ? `${x.name} ist angestupst` : `${x.name} anstupsen`} className="soft flex h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-f14 font-medium disabled:opacity-50">{busy ? <Loader2 size={14} className="spin" /> : x.gestupst ? 'Gestupst' : <><Hand size={14} /> Anstupsen</>}</Press>}
+        {!x.ich && laeuft && !x.fertig && <Press disabled={busy || x.gestupst} onClick={stups} aria-label={x.gestupst ? `${x.name} ist angestupst` : `${x.name} anstupsen`} className="soft flex h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-f14 font-medium disabled:opacity-50">{busy ? <Loader2 size={14} className="spin" /> : x.gestupst ? 'Gestupst' : <><Hand size={14} /> <span className="max-[359px]:hidden">Anstupsen</span></>}</Press>}
       </div>
       {auf && zeigbar && <motion.ul initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 340, damping: 32 }} className="ml-7">{liste.map((u) => <EinheitZeile key={u.id} x={u} grund={u.grund} uhr={!!u.act} onClick={() => onCoach(u.act || { ...u, score: u.note, source: 'gps', fremd: x.name })} />)}</motion.ul>}
     </li>
