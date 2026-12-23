@@ -6,6 +6,7 @@
  * Regeln und Rechte entscheidet immer der Server (supabase.sql), nie diese Datei.
  */
 import { useSprache, roh, t, wahl } from './src/lib/i18n.js';
+import { Macher } from './src/ui/Macher.jsx';
 import { MiniTutorial } from './src/components/MiniTutorial.jsx';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -548,7 +549,8 @@ function AuthScreen({ onAuthed, restoring = false }) {
           )}
         </AnimatePresence>
       </motion.div>
-      <p className="mt-4 px-4 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
+      <Macher className="mx-auto mt-2 shrink-0" />
+      <p className="mt-1 px-4 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
     </div>
   );

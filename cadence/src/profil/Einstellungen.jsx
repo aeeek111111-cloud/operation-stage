@@ -18,6 +18,7 @@ import { PROMPTS, USERNAME_RE, ds } from '../core/backend.js';
 import { ph, C, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, Field, Skeleton, Sheet, Wordmark } from '../ui/kit.jsx';
 import { SprachWahl } from '../ui/SprachWahl.jsx';
 import { calcPhysiology, BODY_FOCI } from '../training/analyse.js';
+import { fokusWerte } from '../lib/kalorien.js';
 import { LEGAL } from './recht.js';
 
 
@@ -303,11 +304,12 @@ function KiCoachRow() {
   const [an, setAn] = useState(kiAn);
   return <SettingRow icon={Sparkles} title="KI für Coach und Import" sub="Nutzt anonymisierte KI-Auswertung ohne deinen Namen" right={<Switch on={an} label="KI für Coach und Import" onChange={(v) => { setzeKi(v); setAn(v); }} />} />;
 }
-/** Körperdaten (privat, nur Berechnungen) – live mit Grundumsatz, Tagesbedarf & Max-Puls */
+/** Körperdaten (privat, nur Berechnungen) – live mit Tagesziel, Eiweiß und Puls je nach Fokus */
+const FOKUS_SATZ = { endurance: 'Lang und ruhig. Du kannst dabei noch reden.', strength: 'Etwas mehr essen, viel Eiweiß. Der Puls gilt fürs Aufwärmen.', hybrid: 'Kraft und Laufen zusammen. Zügig, aber nicht am Limit.', definition: 'Etwas weniger essen, viel Eiweiß. So bleiben die Muskeln.' };
 function BodyDataForm({ p, set }) {
   const b = p && p.body && typeof p.body === 'object' ? p.body : {};
   const put = (patch) => set({ body: { ...b, ...patch } });
-  const ph = calcPhysiology({ ...b, age: p && p.age });
+  const ph = calcPhysiology({ ...b, age: p && p.age }); const fokus = FOKUS_SATZ[b.goal_focus] ? b.goal_focus : 'hybrid'; const F = fokusWerte(ph, fokus); const zahl = (v) => (v ? v.toLocaleString(loc()) : '–');
   return (
     <div className="flex flex-col gap-3">
       <p className="flex items-start gap-1.5 rounded-[16px] bg-dunst px-3 py-2.5 text-f12 leading-snug text-grau"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat. Wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
@@ -318,12 +320,17 @@ function BodyDataForm({ p, set }) {
       <Field label="Ruhepuls (optional, bpm)" inputMode="numeric" value={b.resting_hr || ''} placeholder="58" onChange={(e) => put({ resting_hr: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
       <div>
         <p className="mb-1.5 px-1 text-f12 font-semibold text-grau">Trainingsfokus</p>
-        <div className="flex flex-wrap gap-1.5">{BODY_FOCI.map(([v, l]) => <Chip key={v} small active={(b.goal_focus || 'hybrid') === v} onClick={() => put({ goal_focus: v })}>{l}</Chip>)}</div>
+        <div className="flex flex-wrap gap-1.5">{BODY_FOCI.map(([v, l]) => <Chip key={v} small active={fokus === v} onClick={() => put({ goal_focus: v })}>{l}</Chip>)}</div>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
-        {[['Grundumsatz', ph.bmr ? ph.bmr.toLocaleString(loc()) : '–', 'kcal'], ['Tagesbedarf', ph.tdee ? ph.tdee.toLocaleString(loc()) : '–', 'kcal'], ['Max-Puls', String(ph.hrMax), 'bpm']].map(([k, v, u]) => (
+        {[['kcal am Tag', zahl(F.kcal), ''], ['Eiweiß am Tag', zahl(F.eiweiss), 'g'], ['Trainingspuls', F.puls.join('–'), '']].map(([k, v, u]) => (
           <div key={k} className="rounded-[16px] bg-[rgba(17,17,19,.05)] px-2 py-2.5"><span className="tnum block text-f16 font-semibold">{v}<span className="ml-0.5 text-f12 font-medium text-grau">{u}</span></span><span className="text-f12 text-grau">{k}</span></div>
         ))}
+      </div>
+      <p className="px-1 text-f14 leading-snug text-graphit">{FOKUS_SATZ[fokus]}</p>
+      <div className="border-t hair px-1 pt-3 text-f12 leading-relaxed text-grau">
+        {[['Max-Puls', `${ph.hrMax} bpm`], ['Grundumsatz', ph.bmr ? `${zahl(ph.bmr)} kcal` : '–']].map(([k, v]) => <p key={k} className="tnum flex justify-between"><span>{k}</span><span>{v}</span></p>)}
+        <p className="mt-1.5 leading-snug">Diese zwei hängen nur von Alter und Körper ab, nicht vom Fokus. Alles sind Schätzwerte.</p>
       </div>
     </div>
   );
@@ -467,7 +474,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
         <SettingRow icon={Volume2} title="Subtile App-Sounds" sub="Vier leise Signature-Sounds" right={<Switch on={profile.sounds !== false} label="Subtile App-Sounds" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
         {ds.cloud && <KiCoachRow />}
         {Analytics.enabled ? <AnalyticsConsentRow /> : null}
-        <SettingRow icon={Sparkles} title="Kurze Einführung" sub="Vier Karten, eine halbe Minute" onClick={openTutorial} />
+        <SettingRow icon={Sparkles} title="Kurze Einführung" sub="Was Orcaloo besonders macht" onClick={openTutorial} />
         <SettingRow icon={ArrowLeftRight} title="Account wechseln" onClick={onAccounts} />
         <SettingRow icon={LogOut} title="Abmelden" danger onClick={() => setEditing('logout')} right={null} />
       </Group>

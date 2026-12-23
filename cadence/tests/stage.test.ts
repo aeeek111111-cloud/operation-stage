@@ -108,7 +108,7 @@ test('Filter: HYROX zeigt nur HYROX, Trail nur Trail, Laufen nur Straße, nie he
 test('Kein geratenes Instagram- oder TikTok-Profil wird je gezeigt', () => {
   const g = { ig: 'pacechaserswuppertal', tt: 'geraten' }; assert.deepEqual([ev('A', 'run', g).ig, ev('A', 'run', g).tt], ['', '']); assert.equal(ev('A', 'run', { ...g, social: true }).ig, 'pacechaserswuppertal'); assert.equal(ev('A', 'run', { ...g, sicher: false }).ig, 'pacechaserswuppertal'); assert.equal(ev('A', 'run', { ig: 'a b', social: true }).ig, '');
   const b = lies('src/core/backend.js'); const seed = b.slice(b.indexOf('export const CLUB_SEED'), b.indexOf('].map(([slug')); assert.ok(seed.length > 2000 && !/pacechasers"|"@|instagram|tiktok/i.test(seed)); assert.match(b, /ig: \(r\.social_verified === true \|\| r\.source === 'user'\)/); assert.match(b, /lat, lng, ig: '', web/);
-  const mit = [...dateien('src'), 'App.jsx'].filter((f) => /www\.(instagram|tiktok)\.com|profil\.(ig|tt)\(/.test(lies(f)) && f !== 'src/lib/globalEvents.js'); assert.deepEqual(mit.sort(), ['src/events/SportEventSheet.jsx', 'src/karte/Clubs.jsx']);
+  const mit = [...dateien('src'), 'App.jsx'].filter((f) => /www\.(instagram|tiktok)\.com|profil\.(ig|tt)\(/.test(lies(f)) && f !== 'src/lib/globalEvents.js'); assert.deepEqual(mit.sort(), ['src/events/SportEventSheet.jsx', 'src/karte/Clubs.jsx', 'src/ui/Macher.jsx']);
   assert.match(lies('src/karte/Clubs.jsx'), /igUrl = c\.ig \? /); for (const x of ['ig', 'tt']) assert.match(lies('src/events/SportEventSheet.jsx'), new RegExp(`e\\.${x} && `));
 });
 test('Es gibt genau eine Analyse-Seite, die alte ist weg', () => {

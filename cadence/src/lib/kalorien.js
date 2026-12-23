@@ -37,3 +37,12 @@ export function kalorien({ sport, km = 0, sek = 0, auf = 0, rpe = null, kg = 0 }
   if (sport === 'bike' && m >= 500) return fertig((zwischen(RAD, m / 1000 / (min / 60)) * w * min) / 60, 'tempo');
   return fertig((metFuer(sport, rpe) * w * min) / 60, 'met');
 }
+
+/** Was der Trainingsfokus ändert: Essen, Eiweiß und der Puls, bei dem du trainierst. Max-Puls und Grundumsatz hängen nur an Alter und Körper.
+    Schätzwerte. Wer schon schlank ist, bekommt auch bei „Definition“ kein Minus, und unter den Grundumsatz geht es nie. */
+const FOKUS = { endurance: { kcal: 1.05, eiweiss: 1.4, puls: [0.6, 0.7] }, strength: { kcal: 1.1, eiweiss: 1.8, puls: [0.5, 0.6] }, hybrid: { kcal: 1, eiweiss: 1.6, puls: [0.7, 0.8] }, definition: { kcal: 0.9, eiweiss: 2, puls: [0.65, 0.75] } };
+export const fokusWerte = (ph, fokus) => {
+  const f = FOKUS[fokus] || FOKUS.hybrid; const hrr = Math.max(40, ph.hrMax - ph.rhr); const faktor = f.kcal < 1 && ph.bmi && ph.bmi < 21 ? 1 : f.kcal;
+  const kg = ph.h ? Math.min(ph.w, 27 * (ph.h / 100) ** 2) : ph.w;   // Eiweiß richtet sich nicht nach überschüssigem Gewicht
+  return { kcal: ph.tdee ? Math.max(ph.bmr, Math.round((ph.tdee * faktor) / 10) * 10) : null, eiweiss: kg ? Math.round((kg * f.eiweiss) / 5) * 5 : null, puls: f.puls.map((x) => Math.round(ph.rhr + hrr * x)) };
+};

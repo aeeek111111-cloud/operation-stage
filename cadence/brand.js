@@ -11,6 +11,7 @@ const marke = {
   // ⚠ VOR DEM BETA-START AUSFÜLLEN (Datenschutz & AGB lesen diese Felder; leer → sichtbarer Hinweis + Build-Warnung)
   SUPPORT_EMAIL: '', // z. B. 'hallo@…'
   LEGAL_RESPONSIBLE: '', // z. B. 'Vorname Nachname, Straße Nr., PLZ Ort, Deutschland'
+  MACHER_IG: 'ar.aeen', // steht beim Start, auf der ersten Karte und bei der Anmeldung
   LEGAL_CONTACT_NOTE: 'Anfragen zu deinen Daten beantworten wir innerhalb von 30 Tagen.',
 };
 /** Kostenloser Schlüssel von carto.com/basemaps/apikey. Mit ihm kommt die Karte als „Positron“ in doppelter Auflösung, ohne ihn von OpenStreetMap. */

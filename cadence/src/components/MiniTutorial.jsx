@@ -1,36 +1,55 @@
-/* Vier Karten, einmal beim ersten Start. Wischen, tippen oder überspringen. Im Profil jederzeit wieder da. */
+/* Fünf Karten beim ersten Start: Jede zeigt eine Sache, die Orcaloo besonders macht, und zwar in Bewegung statt in Text. Im Profil jederzeit wieder da. */
 import { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
-import { Dumbbell, Footprints, MapPin, Swords, Watch, Zap } from 'lucide-react';
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { de } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
+import { Schloss } from '../date/Schloss.jsx';
+import { OrcaBild, OrcaWort } from '../orca/Orca.jsx';
 import { PactBogen } from './stage/PactBogen.jsx';
-import { Press, Switch } from '../ui/kit.jsx';
+import { RivalenWaage } from './stage/RivalenWaage.jsx';
+import { Macher } from '../ui/Macher.jsx';
+import { Press } from '../ui/kit.jsx';
 import { SprachWahl } from '../ui/SprachWahl.jsx';
 
 const FEDER = { type: 'spring', stiffness: 260, damping: 30, mass: 0.9 };
-const Pille = ({ children, className = '' }) => <span className={`flex aspect-square w-full min-w-0 max-w-[58px] items-center justify-center rounded-full ${className}`}>{children}</span>;
-
-/* Zu jeder Karte ein stilles Bild statt noch mehr Text */
-const Wer = () => <div className="flex w-full items-center justify-center gap-3" aria-hidden="true"><Pille className="soft"><Dumbbell size={23} /></Pille><Pille className="soft"><Footprints size={23} /></Pille><Pille className="ink"><Zap size={23} /></Pille><Pille className="soft"><Swords size={23} /></Pille><Pille className="soft"><Watch size={23} /></Pille></div>;
-const Was = () => (
-  <div className="flex items-end gap-5" aria-hidden="true">
-    <p className="serif tnum text-f48 leading-none">{de(6.4)}<span className="text-f24 text-nebel"> / 10</span></p>
-    <span className="ink mb-1 flex h-[38px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><MapPin size={16} /> HYROX</span>
-  </div>
-);
-const BEISPIEL = { id: 'tour', einsatz: 'Matcha', ziel: 4, leute: [{ id: 'e', name: 'Eric', n: 3 }, { id: 'd', name: 'Du', ich: true, n: 2 }, { id: 'c', name: 'Ceylin', n: 1 }] };
-/** Dieselbe Skulptur wie auf „Heute“, nur kleiner */
-const Anders = ({ aktiv }) => <div className="pointer-events-none w-full max-w-[330px]" aria-hidden="true"><p className="serif text-center text-f28 font-medium leading-none">Matcha</p><PactBogen p={BEISPIEL} laeuft k={0.74} W={330} aktiv={aktiv} onAuf={() => {}} /></div>;
-function Dating() {
-  const [an, setAn] = useState(false);
-  return <div className="card rim flex w-full max-w-[300px] items-center justify-between rounded-[24px] px-5 py-4"><span><span className="serif block text-f24 leading-none">Date</span><span className="mt-1 block text-f12 text-grau">{an ? 'an, wenn du willst' : 'aus'}</span></span><Switch on={an} onChange={(v) => { Haptics.tap(); setAn(v); }} label="Date ausprobieren" /></div>;
+/** Spielt kleine Schritte ab, solange die Karte zu sehen ist. Danach wieder von vorn. */
+function useSchritte(aktiv, zeiten) {
+  const still = useReducedMotion(); const [s, setS] = useState(0); const letzter = zeiten.length;
+  useEffect(() => { if (!aktiv) { setS(0); return undefined; } if (still) { setS(letzter); return undefined; } const t = setTimeout(() => setS(s >= letzter ? 0 : s + 1), s >= letzter ? 3200 : zeiten[s]); return () => clearTimeout(t); }, [aktiv, s, still]); // eslint-disable-line react-hooks/exhaustive-deps
+  return s;
 }
+
+const Orca = () => <div className="flex flex-col items-center"><OrcaBild size={148} /><OrcaWort x={24} className="mt-5" /></div>;
+
+const LEUTE = [[1, 1, 1], [1, 2, 1], [2, 2, 1], [2, 3, 1], [4, 3, 1]];
+/** Dieselbe Skulptur wie auf „Heute“: Deine Perle zieht an den anderen vorbei */
+function Pact({ aktiv }) {
+  const s = useSchritte(aktiv, [1100, 800, 800, 800]); const [ich, eric, mia] = LEUTE[s]; const p = { id: 'tour', einsatz: 'Matcha', ziel: 4, leute: [{ id: 'e', name: 'Eric', n: eric }, { id: 'd', name: 'Du', ich: true, n: ich }, { id: 'c', name: 'Mia', n: mia }] };
+  return <div className="pointer-events-none relative w-full max-w-[330px]" aria-hidden="true"><p className="serif absolute left-[44%] top-1/2 -translate-x-1/2 -translate-y-1/2 text-f24 leading-none max-[340px]:hidden">Matcha</p><PactBogen p={p} laeuft k={0.74} W={330} aktiv={aktiv} onAuf={() => {}} /></div>;
+}
+const NOTEN = [[0, 'Nur rumgelegen'], [5.2, 'Locker gelaufen'], [9.1, 'Alles gegeben']];
+function Note({ aktiv }) {
+  const s = useSchritte(aktiv, [1500, 1700]); const [n, wort] = NOTEN[s];
+  return (
+    <div className="relative h-[150px] w-full" aria-hidden="true"><AnimatePresence initial={false}>
+      <motion.div key={s} className="absolute inset-0 flex flex-col items-center justify-center" initial={{ opacity: 0, y: 26, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -26, scale: 0.92 }} transition={FEDER}>
+        <p className="serif tnum text-f72 leading-none">{n ? de(n) : '0'}</p><p className="mt-3 text-f18 text-grau">{wort}</p>
+      </motion.div>
+    </AnimatePresence></div>
+  );
+}
+function Rivale({ aktiv }) {
+  const s = useSchritte(aktiv, [1300, 900, 900]); const [ich, er] = [[1, 2], [2, 2], [3, 2], [4, 2]][s];
+  return <div className="pointer-events-none w-full max-w-[330px]" aria-hidden="true"><RivalenWaage ich={{ units: ich, word: 4 }} er={{ units: er, word: 4 }} nameEr="???" k={0.95} W={330} aktiv={aktiv} onAuf={() => {}} /></div>;
+}
+function Date1({ aktiv }) { const s = useSchritte(aktiv, [1200]); return <div className="pt-6"><Schloss stufe={s} className="w-[124px]" /></div>; }
+
 const KARTEN = [
-  { bild: Wer, titel: 'Für alle, die wirklich durchziehen.', text: 'Gym, Laufen, HYROX, Tennis und mehr. Mit oder ohne Sportuhr.' },
-  { bild: Was, titel: 'Misst genau. Bewertet ehrlich.', text: 'Tracking übers Handy, nach jeder Einheit eine strenge Note von 0 bis 10. Dazu echte Sport-Events weltweit auf deiner Karte.' },
-  { bild: Anders, titel: 'Kein Feed. Kein leeres Swipen.', text: 'Pacts mit Freunden, ein anonymer 7-Tage-Rivale, Runden zu viert. Und Tap-In für echte Treffen.' },
-  { bild: Dating, titel: 'Sport zuerst. Dating nur, wenn du willst.', text: 'Date bleibt aus, bis du es einschaltest. Dann gibt es echte Workout-Dates statt endloser „Hey“-Chats.' },
+  { bild: Orca, titel: 'Keiner trainiert allein.', text: 'Andere Apps zählen Kilometer. Hier zählen Menschen.', macher: true },
+  { bild: Pact, titel: 'Trainieren oder zahlen.', text: 'Mach mit Freunden einen Pact. Wer es nicht schafft, gibt den Matcha aus.' },
+  { bild: Note, titel: 'Eine ehrliche Note.', text: 'Nach jedem Workout. Null gibt es wirklich.' },
+  { bild: Rivale, titel: 'Dein geheimer Gegner.', text: '7 Tage gegen jemanden, den du nicht kennst. Wer trainiert mehr?' },
+  { bild: Date1, titel: 'Erst Sport, dann Date.', text: 'Ein Workout öffnet das Schloss. Aber nur, wenn du willst.' },
 ];
 
 function Karte({ k, i, x, w, aktiv }) {
@@ -38,7 +57,7 @@ function Karte({ k, i, x, w, aktiv }) {
   return (
     <section className="flex h-full w-full min-w-full shrink-0 snap-center snap-always flex-col justify-end overflow-hidden px-6" aria-hidden={!aktiv} inert={aktiv ? undefined : ''}>
       <motion.div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ x: bildX, opacity: op }}><Bild aktiv={aktiv} /></motion.div>
-      <motion.div className="w-full" style={{ opacity: op }}><h2 className="serif min-h-[84px] text-f34 leading-[1.04] [overflow-wrap:break-word]">{k.titel}</h2><p className="mt-3 min-h-[92px] text-f16 leading-snug text-graphit">{k.text}</p></motion.div>
+      <motion.div className="w-full" style={{ opacity: op }}><h2 className="serif text-center text-f34 leading-[1.04] [overflow-wrap:break-word]">{k.titel}</h2><p className="mx-auto mt-3 min-h-[48px] max-w-[310px] text-center text-f16 leading-snug text-grau">{k.text}</p><div className="flex h-[44px] items-center justify-center">{k.macher && <Macher />}</div></motion.div>
     </section>
   );
 }
@@ -55,7 +74,7 @@ export function MiniTutorial({ onZu }) {
       <div ref={box} tabIndex={-1} onScroll={rollt} className="noscroll flex min-h-0 w-full flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none" data-noswipe="">
         {KARTEN.map((k, j) => <Karte key={j} k={k} i={j} x={x} w={w} aktiv={j === i} />)}
       </div>
-      <div className="shrink-0 px-6 pt-5">
+      <div className="shrink-0 px-6 pt-3">
         <div className="flex justify-center gap-2 pb-5" role="group" aria-label={`Karte ${i + 1} von ${n}`}>{KARTEN.map((_, j) => <button key={j} type="button" aria-label={`Karte ${j + 1}`} onClick={() => geh(j)} className="tap grid h-[20px] place-items-center"><motion.span className="block h-[6px] rounded-full" initial={false} animate={{ width: j === i ? 22 : 6, backgroundColor: j === i ? 'rgba(17,17,19,1)' : 'rgba(17,17,19,.2)' }} transition={FEDER} /></button>)}</div>
         <Press onClick={() => (i === n - 1 ? onZu() : geh(i + 1))} className="ink rauch flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">{i === n - 1 ? 'Los geht’s' : 'Weiter'}</Press>
       </div>

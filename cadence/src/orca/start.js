@@ -30,7 +30,7 @@ function abgang(e) {
     k.push({ ...bild(1), offset: 1 }); bahnen.push(el.animate(k, { duration: ganz, fill: 'forwards' }));
   };
   const $ = (s) => e.querySelector(s); e.style.pointerEvents = 'none'; const z = ruhig ? null : platz(); e.style.pointerEvents = 'auto'; const o = $('.sx').getBoundingClientRect();
-  lauf($('.sw'), (p) => ({ opacity: 1 - p }), 'ease-out', 0, 0.42);
+  lauf($('.sw'), (p) => ({ opacity: 1 - p }), 'ease-out', 0, 0.42); lauf($('.si'), (p) => ({ opacity: 1 - p }), 'ease-out', 0, 0.42);
   if (z) {
     const k = z.b / o.width; const x = z.x - (o.left + o.width / 2); const y = z.y - (o.top + o.height / 2); const hoch = federweg(255, flug);
     // Zur Seite einen Hauch schneller als nach oben: So kommt er am Rand hoch und streift weder „Heute · Bereit“ noch das Datum

@@ -113,3 +113,12 @@ test('Coach spricht drei Sprachen mit derselben Note', () => {
   const t = telemetrie(akt('run', 44, 8, { rpe: 8, splits: [300, 302, 305, 325, 345, 350, 355, 360] }), []); const en = bewerte(t, 'en'); const fr = bewerte(t, 'fr');
   assert.match(en.cons[0]!, /Faded from km 4, the second half was \d+% slower/); assert.match(fr.cons[0]!, /Craqué au km 4/); assert.equal(en.score, bewerte(t).score); assert.equal(fr.score, en.score); assert.notEqual(en.summary, fr.summary);
 });
+
+test('Trainingsfokus ändert Kalorien, Eiweiß und Puls, aber nicht den Max-Puls', async () => {
+  const { fokusWerte } = await import('../src/lib/kalorien.js');
+  const ph = { w: 78, h: 180, bmr: 1780, tdee: 2759, bmi: 24.1, rhr: 60, hrMax: 190 }; const w = ['endurance', 'strength', 'hybrid', 'definition'].map((f) => fokusWerte(ph, f));
+  for (const k of ['kcal', 'eiweiss', 'puls'] as const) assert.equal(new Set(w.map((x) => String(x[k]))).size, 4, k);
+  w.forEach((x) => { assert.ok(x.kcal >= ph.bmr); assert.ok(x.puls[1] < ph.hrMax); });
+  const schlank = { ...ph, w: 58, bmr: 1580, tdee: 2449, bmi: 17.9 }; assert.equal(fokusWerte(schlank, 'definition').kcal, fokusWerte(schlank, 'hybrid').kcal);
+  assert.equal(fokusWerte({ w: 0, h: 0, bmr: null, tdee: null, bmi: null, rhr: 60, hrMax: 190 }, 'strength').kcal, null);
+});
