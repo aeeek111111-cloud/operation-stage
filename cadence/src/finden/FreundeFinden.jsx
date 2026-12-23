@@ -1,7 +1,7 @@
 /* Neue Freunde zum Trainieren: wischen statt suchen. Nichts hier hat mit Date zu tun. */
 import { useEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
-import { Loader2, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { Loader2, Lock, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import matt from '../design/glas/perle-matt.webp';
 import licht from '../design/glas/perle-licht.webp';
 import perle from '../design/glas/perle.webp';
@@ -11,23 +11,39 @@ import { Kopf } from '../ui/Kopf.jsx';
 import { Avatar, Chip, IconBtn, Press, Segmented, Sheet, useApp } from '../ui/kit.jsx';
 import { ruf } from '../runden/runden.ts';
 import { nahText } from '../date/dates.ts';
+import { Schloss } from '../date/Schloss.jsx';
+import { Macher } from '../ui/Macher.jsx';
+import { Regeln } from '../ui/Regeln.jsx';
 import { Bild, MenschSheet } from '../date/Mensch.jsx';
 
 const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { value: 'd', label: 'Divers' }]; const ANDERE = [['w', 'Frauen'], ['m', 'Männer'], ['d', 'Diverse']]; const ALLE = ANDERE.map(([k]) => k);
+/** Einmal gewählt, bleibt es so */
+export const Fest = ({ l }) => <div className="flex min-h-[48px] items-center justify-between gap-3 rounded-[16px] bg-dunst px-4 py-2.5 text-f16"><span>{ALLE.every((k) => l.includes(k)) ? 'Alle' : ANDERE.filter(([k]) => l.includes(k)).map(([k, n]) => <span key={k} className="mr-2">{n}</span>)}</span><Lock size={15} className="shrink-0 text-nebel" /></div>;
 
-function Wahl({ alt = false, onFertig }) {
-  const { finden } = useApp(); const fest = finden.gender; const [g, setG] = useState(fest); const [seeks, setSeeks] = useState(alt ? finden.seeks : ALLE); const [busy, setBusy] = useState(false); const alle = ALLE.every((k) => seeks.includes(k));
-  const los = async () => { setBusy(true); const ok = await finden.rein({ gender: g, seeks }); setBusy(false); if (ok) { fx.sync(); if (onFertig) onFertig(); } };
+/** Was gilt, bevor ihr euch seht. alter und offen kommen vom eigenen Stand, der Rest gilt immer. */
+export const freundeRegeln = (offen, alter) => [['Ab 18 Jahren', alter], ['Ein Workout öffnet Freunde und Date', offen], ['Du siehst nur Leute, die auch trainiert haben und hier mitmachen', null], ['Es muss für beide passen', null], ['Höchstens 60 km entfernt', null], ['Hier geht es ums Training. Zum Daten gibt es Date', null]];
+
+function Wahl({ onFertig }) {
+  const { finden } = useApp(); const fest = finden.gender; const [g, setG] = useState(fest); const [seeks, setSeeks] = useState(() => (finden.fest ? finden.seeks : fest ? [fest] : [])); const beruehrt = useRef(false); const [busy, setBusy] = useState(false); const [sicher, setSicher] = useState(false); const alle = ALLE.every((k) => seeks.includes(k));
+  const waehle = (f) => { beruehrt.current = true; setSicher(false); setSeeks(f); };
+  const los = async () => { if (!sicher && !finden.fest) { setSicher(true); Haptics.tap('light'); return; } setBusy(true); const ok = await finden.rein({ gender: g, seeks }); setBusy(false); if (ok) { fx.sync(); if (onFertig) onFertig(); } };
+  if (finden.fest) return (
+    <div>
+      <p className="mb-2 text-f14 font-medium text-graphit">Du siehst</p><Fest l={finden.seeks} />
+      {!finden.drin && <Press disabled={busy} onClick={los} className="ink rauch mt-5 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Wieder mitmachen'}</Press>}
+    </div>
+  );
   return (
     <div>
-      {!fest && <><p className="mb-2 text-f14 font-medium text-graphit">Ich bin</p><Segmented value={g} onChange={setG} label="Ich bin" options={ICH} /><p className="mb-5 mt-1.5 px-1 text-f12 text-grau">Sieht niemand. Nur alle 90 Tage änderbar.</p></>}
+      {!fest && <><p className="mb-2 text-f14 font-medium text-graphit">Ich bin</p><Segmented value={g} onChange={(v) => { setG(v); setSicher(false); if (!beruehrt.current) setSeeks([v]); }} label="Ich bin" options={ICH} /><p className="mb-5 mt-1.5 px-1 text-f12 text-grau">Sieht niemand.</p></>}
       <p className="mb-2 text-f14 font-medium text-graphit">Ich möchte sehen</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Ich möchte sehen">
-        <Chip active={alle} aria-pressed={alle} onClick={() => setSeeks(ALLE)}>Alle</Chip>
-        {ANDERE.map(([k, name]) => { const an = !alle && seeks.includes(k); return <Chip key={k} active={an} aria-pressed={an} onClick={() => setSeeks((s) => (alle ? [k] : s.includes(k) ? s.filter((x) => x !== k) : [...s, k]))}>{name}</Chip>; })}
+        <Chip active={alle} aria-pressed={alle} onClick={() => waehle(ALLE)}>Alle</Chip>
+        {ANDERE.map(([k, name]) => { const an = !alle && seeks.includes(k); return <Chip key={k} active={an} aria-pressed={an} onClick={() => waehle((s) => (alle ? [k] : s.includes(k) ? s.filter((x) => x !== k) : [...s, k]))}>{name}</Chip>; })}
       </div>
-      <p className="mt-4 text-f12 leading-snug text-grau">Ihr seht euch nur, wenn es für beide passt. Deine Auswahl sieht niemand.</p>
-      <Press disabled={busy || !g || !seeks.length} onClick={los} className="ink rauch mt-5 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : alt ? 'Speichern' : 'Los geht’s'}</Press>
+      <p className="mt-4 text-f14 font-medium leading-snug">Das wählst du nur einmal. Danach lässt es sich nicht mehr ändern.</p>
+      <Press disabled={busy || !g || !seeks.length} onClick={los} className="ink rauch mt-4 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : sicher ? 'Ja, für immer so' : 'Los geht’s'}</Press>
+      {sicher && <p className="mt-2 text-center text-f12 text-grau" role="status">Sicher? Tipp noch einmal zum Bestätigen.</p>}
     </div>
   );
 }
@@ -69,8 +85,9 @@ function Karte({ m, vorn, tiefe, wurf, voll, onWisch, onAuf }) {
 }
 
 export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
-  const { finden, data, profile, openFriends, openChat, notify } = useApp(); const [auf, setAuf] = useState(null); const [treffer, setTreffer] = useState(null); const [sheet, setSheet] = useState(false); const [raus, setRaus] = useState(false); const wurf = useRef(null); const letzt = useRef(null); if (treffer) letzt.current = treffer; const T = treffer || letzt.current;
+  const { finden, data, profile, openFriends, openChat, openLive, notify } = useApp(); const [auf, setAuf] = useState(null); const [treffer, setTreffer] = useState(null); const [sheet, setSheet] = useState(false); const [raus, setRaus] = useState(false); const wurf = useRef(null); const letzt = useRef(null); if (treffer) letzt.current = treffer; const T = treffer || letzt.current;
   const weg = data.blocked || {}; const fr = data.friends || {}; const leute = finden.leute.filter((m) => !weg[m.id] && !fr[m.id]); const top = leute[0];
+  const alt = Number(profile.age) >= 18; const suchen = <button type="button" onClick={() => openFriends()} className="tap mx-auto mt-2 flex h-[46px] items-center gap-2 px-4 text-f14 font-medium text-grau"><Search size={16} /> Jemanden nach Namen suchen</button>;
   const wisch = async (m, ja) => { const beide = await finden.wisch(m, ja); if (beide) { fx.match(); setTreffer(m); } };
   const rest = finden.likes ? finden.likes.rest : null; const voll = rest === 0 ? () => { Haptics.tap('light'); notify('Für heute genug. Morgen geht es weiter.'); } : null;
   const wirf = (ja) => { if (wurf.current) wurf.current(ja); };
@@ -79,12 +96,24 @@ export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
     <div className="noscroll absolute inset-0 flex flex-col overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 104px)' }} data-finden="">
       <Kopf titel={titel}>{finden.drin && <IconBtn label="Auswahl ändern" onClick={() => setSheet(true)}><SlidersHorizontal size={18} /></IconBtn>}</Kopf>
       {oben}
-      {!finden.bereit ? <div className="flex flex-1 items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : !finden.drin ? (
+      {!finden.bereit ? <div className="flex flex-1 items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : finden.gesperrt ? (
+        <div className="px-7 pt-14 text-center"><p className="serif text-f28 leading-[1.08]">Freunde ist für dich geschlossen.</p><p className="mx-auto mt-3 max-w-[310px] text-f16 leading-snug text-grau">Mehrere Leute haben gemeldet, dass du hier nur daten willst. Dafür gibt es Date. Deine Freunde, Chats und Pacts bleiben.</p><p className="mt-5 text-f14 text-grau">Ein Irrtum? Schreib uns.</p><Macher /></div>
+      ) : !finden.offen ? (
+        <div className="px-6 pt-[clamp(8px,calc(26vh-150px),84px)]">
+          <Schloss freunde className="w-[104px]" />
+          <h2 className="serif mt-[clamp(20px,calc(18vh-104px),56px)] text-center text-f28 leading-[1.05]">Ein Workout öffnet Freunde.</h2>
+          <p className="mx-auto mt-3 max-w-[310px] text-center text-f16 leading-snug text-grau">Hier ist nur, wer wirklich trainiert.</p>
+          <Press onClick={openLive} className="ink rauch mt-6 h-[56px] w-full rounded-full text-f16 font-semibold">Workout starten</Press>
+          {suchen}
+          <Regeln className="mt-5" titel="So funktioniert es" l={freundeRegeln(false, alt)} />
+        </div>
+      ) : !finden.drin ? (
         <div className="px-6 pt-3">
           <Perlen klein />
           <h2 className="serif mt-4 text-center text-f28 leading-[1.05]">Finde Leute zum Trainieren.</h2>
           <p className="mx-auto mt-2 max-w-[310px] text-center text-f14 leading-snug text-grau">Wollt ihr beide, seid ihr Freunde und könnt schreiben.</p>
-          <div className="card rim mt-5 rounded-[28px] p-5"><Wahl /></div>
+          <div className="card rim mt-5 rounded-[28px] p-5"><Wahl /></div>{suchen}
+          <Regeln className="mt-4" titel="So funktioniert es" l={freundeRegeln(true, alt)} />
         </div>
       ) : top ? (
         <>
@@ -99,23 +128,24 @@ export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
           {rest != null && <p className="tnum mt-2.5 text-center text-f12 text-grau" data-likes={rest}>{rest === 0 ? 'Morgen gibt es neue Likes.' : rest === 1 ? 'Noch 1 Like heute' : `Noch ${rest} Likes heute`}</p>}
         </>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center px-8 pb-6 text-center">
-          <Perlen /><p className="serif mt-7 text-f24 leading-[1.1]">Gerade ist niemand Neues hier.</p><p className="mt-3 max-w-[290px] text-f14 leading-snug text-grau">Nur echte Menschen aus deiner Nähe. Lade jemanden ein oder schau später wieder rein.</p>
-          <Press onClick={() => openFriends()} className="ink rauch mt-6 h-[52px] rounded-full px-7 text-f16 font-semibold">Freunde einladen</Press>
-          {finden.letzter && <button type="button" onClick={finden.zurueck} className="tap mt-2 flex h-[44px] items-center gap-2 px-4 text-f14 font-medium text-grau"><RotateCcw size={15} /> Letzte Karte zurückholen</button>}
+        <div className="px-7 pb-6 pt-8 text-center">
+          <Perlen klein /><p className="serif mt-4 text-f24 leading-[1.1]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-2 max-w-[300px] text-f14 leading-snug text-grau">Fehlt ein Freund? Er muss auch trainiert und hier auf „Los geht’s“ getippt haben. Oder such ihn direkt.</p>
+          <Press onClick={() => openFriends()} className="ink rauch mx-auto mt-5 flex h-[52px] items-center gap-2 rounded-full px-7 text-f16 font-semibold"><Search size={17} /> Nach Namen suchen</Press>
+          {finden.letzter && <button type="button" onClick={finden.zurueck} className="tap mx-auto mt-2 flex h-[44px] items-center gap-2 px-4 text-f14 font-medium text-grau"><RotateCcw size={15} /> Letzte Karte zurückholen</button>}
+          <Regeln className="mt-7" titel="Wen du hier siehst" l={freundeRegeln(true, alt)} />
         </div>
       )}
       <MenschSheet m={auf} onClose={() => setAuf(null)} fuss={<div className="flex gap-2.5 px-5 pt-2"><Press onClick={() => ausProfil(false)} className="soft h-[54px] flex-1 rounded-full text-f16 font-semibold">Weiter</Press><Press onClick={() => ausProfil(true)} className="ink rauch h-[54px] flex-[1.7] rounded-full text-f16 font-semibold">Zusammen trainieren</Press></div>} />
       <Sheet open={!!treffer} onClose={() => setTreffer(null)} size="auto" title="Ihr wollt beide">
         {T && <div className="px-5 pb-3 text-center">
           <div className="flex justify-center -space-x-4 pt-2"><span className="rounded-full ring-4 ring-white"><Avatar src={profile.photos && profile.photos[0]} name={profile.name} size={92} /></span><span className="rounded-full ring-4 ring-white"><Avatar src={T.photos[0]} name={T.name} size={92} /></span></div>
-          <p className="serif mt-5 text-f28 leading-[1.1]">{`Du und ${T.name} seid jetzt befreundet`}</p><p className="mt-2 text-f14 text-grau">Schreibt euch und macht ein Workout aus.</p>
-          <Press onClick={() => { const id = T.id; setTreffer(null); setTimeout(() => openChat(id), 320); }} className="ink rauch mt-6 h-[54px] w-full rounded-full text-f16 font-semibold">Schreiben</Press>
+          <p className="serif mt-5 text-f28 leading-[1.1]">{`Du und ${T.name} seid jetzt befreundet`}</p><p className="mt-2 text-f14 text-grau">Mach den ersten Schritt: ein Workout, ein Pact oder ein Duell.</p>
+          <Press onClick={() => { const id = T.id; setTreffer(null); setTimeout(() => openChat(id), 320); }} className="ink rauch mt-6 h-[54px] w-full rounded-full text-f16 font-semibold">Eis brechen</Press>
           <button type="button" onClick={() => setTreffer(null)} className="tap mt-1 h-[46px] w-full text-f14 font-medium text-grau">Weiter schauen</button>
         </div>}
       </Sheet>
       <Sheet open={sheet} onClose={() => { setSheet(false); setRaus(false); }} size="auto" title="Auswahl">
-        <div className="px-5 pb-3 pt-1"><Wahl key={sheet ? 'auf' : 'zu'} alt onFertig={() => setSheet(false)} />
+        <div className="px-5 pb-3 pt-1"><Wahl key={sheet ? 'auf' : 'zu'} onFertig={() => setSheet(false)} /><Regeln className="mt-6" l={freundeRegeln(true, alt)} />
           <button type="button" onClick={async () => { if (!raus) { setRaus(true); return; } if (await finden.raus()) { setSheet(false); setRaus(false); } }} className="tap mt-1 h-[46px] w-full text-f14 font-medium text-grau">{raus ? 'Wirklich aufhören? Freunde bleiben.' : 'Nicht mehr mitmachen'}</button></div>
       </Sheet>
     </div>

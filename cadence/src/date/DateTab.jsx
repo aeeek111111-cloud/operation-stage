@@ -5,23 +5,28 @@ import { useNow } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
 import { Kopf } from '../ui/Kopf.jsx';
 import { Chip, IconBtn, Press, Segmented, Sheet, Switch, useApp } from '../ui/kit.jsx';
-import { DATE_FRAGE, phaseVon, wannDate } from './dates.ts';
+import { Regeln } from '../ui/Regeln.jsx';
+import { DATE_FRAGE, SUCHT, phaseVon, wannDate } from './dates.ts';
 import { ErsteStunde } from './ErsteStunde.jsx';
 import { Bild, MenschKarte, MenschSheet, StundeAnbieten } from './Mensch.jsx';
-import { FreundeFinden } from '../finden/FreundeFinden.jsx';
+import { Fest, FreundeFinden } from '../finden/FreundeFinden.jsx';
 import { Schloss } from './Schloss.jsx';
 
 const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { value: 'd', label: 'Divers' }]; const ANDERE = [['w', 'Frauen'], ['m', 'Männer'], ['d', 'Diverse']];
 
+/** Was gilt, bevor ihr euch seht */
+const dateRegeln = (d, profile) => [['Ab 18 Jahren', Number(profile.age) >= 18], ['Ein Workout öffnet Date', d.stufe >= 1], ['Ein Foto von dir', (profile.photos || []).some(Boolean)], ['An 3 Tagen trainiert, dann kannst du Workout-Dates senden', d.stufe >= 2], ['Du siehst nur Leute, die auch trainiert haben', null], ['Es muss für beide passen, höchstens 60 km entfernt', null], ['Höchstens 3 offene Anfragen gleichzeitig', null]];
+
 function Angaben({ onFertig, alt = null }) {
-  const { dates, profile, openProfil, stunden } = useApp(); const fest = stunden.prefs.gender || ''; const [g, setG] = useState(fest || (alt && alt.gender) || ''); const [seeks, setSeeks] = useState((alt && alt.seeks) || []); const [satz, setSatz] = useState((alt && alt.satz) || ''); const [busy, setBusy] = useState(false); const foto = (profile.photos || []).some(Boolean);
+  const { dates, profile, openProfil, stunden } = useApp(); const fest = stunden.prefs.gender || ''; const [g, setG] = useState(fest || (alt && alt.gender) || ''); const [seeks, setSeeks] = useState((alt && alt.seeks) || []); const [satz, setSatz] = useState((alt && alt.satz) || ''); const [sucht, setSucht] = useState((alt && alt.sucht) || ''); const [sicher, setSicher] = useState(false); const einmal = (alt && alt.fest && alt.seeks) || stunden.prefs.date_seeks || null; const [busy, setBusy] = useState(false); const foto = (profile.photos || []).some(Boolean);
   return (
     <div>
       {!fest && <><p className="mb-2 text-f14 font-medium text-graphit">Ich bin</p><Segmented value={g} onChange={setG} label="Ich bin" options={ICH} className="mb-5" /></>}
-      <p className="mb-2 text-f14 font-medium text-graphit">Ich möchte sehen</p><div className="flex flex-wrap gap-2">{ANDERE.map(([k, t]) => <Chip key={k} active={seeks.includes(k)} onClick={() => setSeeks((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]))}>{t}</Chip>)}</div>
+      <p className="mb-2 text-f14 font-medium text-graphit">Ich möchte sehen</p>{einmal ? <Fest l={einmal} /> : <><div className="flex flex-wrap gap-2">{ANDERE.map(([k, t]) => <Chip key={k} active={seeks.includes(k)} onClick={() => { setSicher(false); setSeeks((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k])); }}>{t}</Chip>)}</div><p className="mt-3 text-f14 font-medium leading-snug">Das wählst du nur einmal. Danach lässt es sich nicht mehr ändern.</p></>}
+      <p className="mb-2 mt-5 text-f14 font-medium text-graphit">Was suchst du? <span className="font-normal text-grau">(freiwillig)</span></p><div className="flex flex-wrap gap-2" role="group" aria-label="Was suchst du?">{SUCHT.map(([k, t]) => <Chip key={k} active={sucht === k} aria-pressed={sucht === k} onClick={() => setSucht((x) => (x === k ? '' : k))}>{t}</Chip>)}</div>
       <label className="mt-5 block"><span className="mb-2 block text-f14 font-medium text-graphit">{DATE_FRAGE} <span className="font-normal text-grau">(freiwillig)</span></span><textarea value={satz} onChange={(e) => setSatz(e.target.value.slice(0, 140))} rows={2} placeholder="z. B. Pommes am Kanal, in Laufschuhen" className="field" /></label>
       <p className="mt-4 text-f12 leading-snug text-grau">Wen du suchst, sieht niemand. Dass du hier bist, sieht nur, wer auch hier ist.</p>
-      {foto ? <Press disabled={busy || !g || !seeks.length} onClick={async () => { setBusy(true); const ok = await (alt ? dates.aendere : dates.rein)({ gender: g, seeks, satz }); setBusy(false); if (ok) { fx.sync(); if (onFertig) onFertig(); } }} className="ink mt-4 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : alt ? 'Speichern' : 'Los geht’s'}</Press>
+      {foto ? <Press disabled={busy || !g || !(einmal || seeks).length} onClick={async () => { if (!einmal && !sicher) { setSicher(true); return; } setBusy(true); const ok = await (alt ? dates.aendere : dates.rein)({ gender: g, seeks: einmal || seeks, satz, sucht }); setBusy(false); if (ok) { fx.sync(); if (onFertig) onFertig(); } }} className="ink mt-4 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : sicher && !einmal ? 'Ja, für immer so' : alt ? 'Speichern' : 'Los geht’s'}</Press>
         : <Press onClick={() => openProfil('ich')} className="ink mt-4 h-[54px] w-full rounded-full text-f16 font-semibold">Zuerst ein Foto hinzufügen</Press>}
     </div>
   );
@@ -48,18 +53,19 @@ export function DateTab() {
   return teil === 'freunde' && finden.da ? <FreundeFinden oben={oben} /> : <DateAnsicht oben={oben} />;
 }
 function DateAnsicht({ oben }) {
-  const { dates, openLive } = useApp(); const now = useNow(15000); const [mensch, setMensch] = useState(null); const [stunde, setStunde] = useState(null); const [sheet, setSheet] = useState(false);
+  const { dates, openLive, profile } = useApp(); const regeln = dateRegeln(dates, profile); const now = useNow(15000); const [mensch, setMensch] = useState(null); const [stunde, setStunde] = useState(null); const [sheet, setSheet] = useState(false);
   const offen = dates.liste.filter((v) => !v.ja); const ja = dates.liste.filter((v) => v.ja && !(v.gesehen && v.chat)); const fehlt = Math.max(0, 3 - dates.tage);
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 124px)' }}>
       <Kopf titel="Date">{dates.drin && <IconBtn label="Date einstellen" onClick={() => setSheet(true)}><SlidersHorizontal size={18} /></IconBtn>}</Kopf>
       {oben}
       {!dates.bereit ? <div className="flex h-[50vh] items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : !dates.drin ? (
-        <div className={`px-6 ${dates.stufe ? 'pt-12' : 'pt-[clamp(8px,calc(30vh-160px),120px)]'}`}>
+        <div className={`px-6 ${dates.stufe ? 'pt-12' : 'pt-[clamp(8px,calc(26vh-150px),84px)]'}`}>
           <Schloss stufe={dates.stufe ? 1 : 0} className="w-[104px]" />
-          <h2 className={`serif text-center text-f28 leading-[1.05] ${dates.stufe ? 'mt-7' : 'mt-[clamp(24px,calc(22vh-110px),84px)]'}`}>{dates.stufe ? 'Date ist offen.' : dates.vorschau ? `${dates.vorschau} Menschen sind schon da.` : 'Ein Workout öffnet Date.'}</h2>
+          <h2 className={`serif text-center text-f28 leading-[1.05] ${dates.stufe ? 'mt-7' : 'mt-[clamp(20px,calc(18vh-104px),56px)]'}`}>{dates.stufe ? 'Date ist offen.' : dates.vorschau ? `${dates.vorschau} Menschen sind schon da.` : 'Ein Workout öffnet Date.'}</h2>
           <p className="mx-auto mt-3.5 max-w-[310px] text-center text-f16 leading-snug text-grau">{dates.stufe ? 'Zwei Angaben, dann siehst du alle.' : 'Hier ist nur, wer wirklich trainiert.'}</p>
           {dates.stufe ? <div className="card rim mt-7 rounded-[28px] p-5"><Angaben /></div> : <Press onClick={openLive} className="ink rauch mt-7 h-[56px] w-full rounded-full text-f16 font-semibold">Workout starten</Press>}
+          <Regeln className="mt-8" titel="So funktioniert es" l={regeln} />
         </div>
       ) : (
         <div className="px-5 pt-2">
@@ -68,7 +74,7 @@ function DateAnsicht({ oben }) {
           {ja.length > 0 && <div className="mb-6 flex flex-col gap-3">{ja.map((v) => { const p = phaseVon(v, now); return <button key={v.id} type="button" onClick={() => setStunde(v.id)} className="tap flex w-full items-center gap-4 ink rounded-[28px] p-4 text-left" aria-label={`${STAND[p]}: ${v.mensch.name}, ${wannDate(v.at)}`}><Bild src={v.mensch.photos[0]} name={v.mensch.name} className="h-[64px] w-[54px] shrink-0 rounded-[14px]" /><span className="min-w-0 flex-1"><span className="block text-f12 text-silber">{STAND[p]}</span><span className="block truncate text-f18 font-semibold tracking-[-0.02em]">{v.mensch.name}</span><span className="tnum block text-f14 text-nebel">{wannDate(v.at)}</span></span><ChevronRight size={18} className="text-nebel" /></button>; })}</div>}
           {offen.length > 0 && <div className="mb-6 flex flex-col gap-3">{offen.map((v) => <Angebot key={v.id} v={v} />)}</div>}
           {dates.menschen.length ? <><div className="flex flex-col gap-5">{dates.menschen.map((m) => <MenschKarte key={m.id} m={m} onClick={() => setMensch(m)} />)}</div></>
-            : !offen.length && !ja.length && <div className="px-2 pt-10 text-center"><p className="serif text-f24 leading-[1.08]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">Nur echte Menschen aus deiner Nähe. Schau später wieder rein.</p></div>}
+            : !offen.length && !ja.length && <div className="px-2 pt-10 text-center"><p className="serif text-f24 leading-[1.08]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">Nur echte Menschen aus deiner Nähe. Schau später wieder rein.</p><Regeln className="mt-7" titel="Wen du hier siehst" l={regeln} /></div>}
         </div>
       )}
       <MenschSheet m={mensch} onClose={() => setMensch(null)} />
@@ -76,7 +82,7 @@ function DateAnsicht({ oben }) {
       <Sheet open={sheet} onClose={() => setSheet(false)} title="Date einstellen">
         <div className="px-5 pb-5 pt-1">
           <div className="mb-6 flex items-center justify-between gap-4 rounded-[20px] bg-dunst px-4 py-3.5"><span className="min-w-0"><span className="block text-f16 font-medium">Unsichtbar</span><span className="block text-f12 leading-snug text-grau">Dich sieht nur, wem du schreibst</span></span><Switch on={!!(dates.ich && dates.ich.hidden)} label="Unsichtbar" onChange={(x) => dates.versteckt(x)} /></div>
-          <Angaben alt={dates.ich} onFertig={() => setSheet(false)} />
+          <Angaben key={sheet ? 'auf' : 'zu'} alt={dates.ich} onFertig={() => setSheet(false)} /><Regeln className="mt-7" l={regeln} />
         </div>
       </Sheet>
     </div>

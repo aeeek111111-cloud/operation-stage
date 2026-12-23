@@ -8,7 +8,7 @@ import { IconBtn, Press, Sheet, useApp } from '../ui/kit.jsx';
 import { einheitenAus } from '../takt/einheiten.ts';
 import { WannWahl } from '../takt/NaechsteStunde.jsx';
 import { vorschlag } from '../takt/einheiten.ts';
-import { nahText, rhythmus, wannDate } from './dates.ts';
+import { nahText, rhythmus, suchtText, wannDate } from './dates.ts';
 
 export function Bild({ src, name, className = '' }) {
   const [kaputt, setKaputt] = useState(false);
@@ -19,7 +19,7 @@ export function MenschKarte({ m, onClick }) {
     <button type="button" onClick={onClick} className="tap card rim block w-full overflow-hidden rounded-[28px] text-left" aria-label={`${m.name}, ${m.age}, ${nahText(m)} · ${ruf(m.minutes, m.kept, m.von)}`}>
       <span className="relative block"><Bild src={m.photos[0]} name={m.name} className="aspect-[4/5] w-full" /><span className="absolute inset-x-0 bottom-0 h-[46%]" style={{ background: 'linear-gradient(180deg, rgba(17,17,19,0), rgba(17,17,19,.72))' }} />
         <span className="absolute inset-x-5 bottom-4 text-white"><span className="serif block text-f34 leading-tight">{m.name}, {m.age}</span><span className="block text-f14 text-white/80">{nahText(m)}</span></span></span>
-      <span className="block px-5 py-4"><span className="tnum block text-f16 font-medium">{ruf(m.minutes, m.kept, m.von)}</span>{m.buergen > 0 && <span className="mt-1 flex items-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(m.buergen)}</span>}</span>
+      <span className="block px-5 py-4"><span className="tnum block text-f16 font-medium">{ruf(m.minutes, m.kept, m.von)}</span>{m.sucht && <span className="mt-0.5 block text-f14 text-graphit">Sucht: <span>{suchtText(m.sucht)}</span></span>}{m.buergen > 0 && <span className="mt-1 flex items-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(m.buergen)}</span>}</span>
     </button>
   );
 }
@@ -56,6 +56,7 @@ export function MenschSheet({ m, onClose, nurSehen = false, fuss = null }) {
             <Bild src={m.photos[0]} name={m.name} className="aspect-[4/5] w-full rounded-[26px]" />
             {m.satz && <p className="serif mt-6 text-center text-f18 leading-snug text-obsidian">{m.satz}</p>}
             <div className="mt-6 border-y hair py-4 text-center"><p className="serif text-f24 leading-tight">{ruf(m.minutes, m.kept, m.von)}</p>{m.buergen > 0 && <p className="mt-1 flex items-center justify-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(m.buergen)}</p>}</div>
+            {m.sucht && <p className="mt-4 text-f16 text-graphit">Sucht: <span className="font-medium text-obsidian">{suchtText(m.sucht)}</span></p>}
             <p className="mt-4 text-f16 font-medium">{rhythmus(ich, m)}</p>
             <div className="mt-3 flex flex-wrap gap-2">{m.sports.map((x) => { const S = sportOf(x); return <span key={x} className="flex h-[34px] items-center gap-1.5 rounded-full bg-dunst px-3 text-f14"><S.icon size={14} /> {S.short}</span>; })}</div>
             {m.prompts.map((x) => <div key={x.q} className="mt-6"><p className="text-f14 text-grau">{x.q}</p><p className="serif mt-1 text-f24 leading-[1.12] [overflow-wrap:anywhere]" translate="no">{x.a}</p></div>)}

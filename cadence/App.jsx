@@ -52,7 +52,7 @@ import {
   Ban, AtSign, UserCheck, Play, Handshake, CalendarDays } from 'lucide-react';
 import {
   APP_NAME, CLOUD, IS_NATIVE, EASE, spring, DEFAULT_CENTER, WDL, clamp, pad2, paceStr, timeStr, dayKey, newId, 
-  firstName, hashStr, mulberry32, R_EARTH, toRad, useNow, buildICS, downloadFile, copyText, uuid, num0 } from './src/core/basis.jsx';
+  firstName, hashStr, R_EARTH, toRad, useNow, buildICS, downloadFile, copyText, uuid, num0 } from './src/core/basis.jsx';
 import { capPlugin, SoundEngine, Haptics, fx } from './src/core/fx.js';
 import { Geo } from './src/core/geo.js';
 import { PROMPTS, PEERS, byId, EMPTY_DATA, USERNAME_RE, msgFromRow, applyMessage, ds, checkCode } from './src/core/backend.js';
@@ -88,12 +88,6 @@ const WATCHES = [
   { id: 'polar', name: 'Polar', sub: 'Polar Flow' },
 ];
 const watchName = (id) => (WATCHES.find((w) => w.id === id) || {}).name || '';
-function destination(p, km, bearing) {
-  const d = km / R_EARTH, b = toRad(bearing), l1 = toRad(p.lat), g1 = toRad(p.lng);
-  const l2 = Math.asin(Math.sin(l1) * Math.cos(d) + Math.cos(l1) * Math.sin(d) * Math.cos(b));
-  const g2 = g1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(l1), Math.cos(d) - Math.sin(l1) * Math.sin(l2));
-  return { lat: (l2 * 180) / Math.PI, lng: ((((g2 * 180) / Math.PI) + 540) % 360) - 180 };
-}
 const msgId = () => (CLOUD ? uuid() : newId('m_'));
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -831,12 +825,9 @@ const REPLIES = [
   'Perfekt. Und danach Kaffee?',
   'Bin dabei, sag einfach, wann.',
 ];
-const MEET = ['Parkeingang Nord', 'Brücke am Fluss', 'Stadion-Vorplatz', 'Uferpromenade', 'Café am Markt', 'Waldparkplatz'];
 function chatSession(me, partnerId, idea) {
   const home = me.coords || DEFAULT_CENTER;
-  const rnd = mulberry32(hashStr(`${partnerId}:${idea.title}:${idea.start}`));
-  const pos = destination(home, 0.8 + rnd() * 1.6, rnd() * 360);
-  return { ...idea, id: newId('p_'), short: idea.km ? `${idea.km} km` : idea.title, lat: pos.lat, lng: pos.lng, place: MEET[Math.floor(rnd() * MEET.length)], pace: idea.sport === 'run' || idea.sport === 'trail' ? `${paceStr((me.pace || 330) + 15)} /km` : 'Locker' };
+  return { ...idea, id: newId('p_'), short: idea.km ? `${idea.km} km` : idea.title, lat: Math.round(home.lat * 100) / 100, lng: Math.round(home.lng * 100) / 100, place: idea.place || '', pace: idea.sport === 'run' || idea.sport === 'trail' ? `${paceStr((me.pace || 330) + 15)} /km` : 'Locker' };
 }
 function seedData(profile) {
   const now = Date.now(); const day = dayKey(now);

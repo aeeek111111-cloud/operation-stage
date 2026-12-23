@@ -10,12 +10,13 @@ import { wortVon } from '../takt/einheiten.ts';
 import { Umschlag } from './Umschlag.jsx';
 import { zweiterFehler } from './zweiter.ts';
 
-export async function bringeMit(profile, notify, ladeEin) {
-  let code = null; try { code = await ds.createDuelInvite({ title: 'Dein Rivale', type: 'sessions', target: wortVon(profile), stake: '–', days: 7 }); } catch (e) { notify(zweiterFehler(e)); return; }
-  if (!code) { notify('Der Link konnte nicht erstellt werden'); return; }
+export async function rivaleEinladung(profile, notify) {
+  let code = null; try { code = await ds.createDuelInvite({ title: 'Dein Rivale', type: 'sessions', target: wortVon(profile), stake: '–', days: 7 }); } catch (e) { notify(zweiterFehler(e)); return null; }
+  if (!code) { notify('Der Link konnte nicht erstellt werden'); return null; }
   const url = `${appUrl()}?duel=${code}`; const text = t('Sieben Tage, du gegen mich. Machst du mit?');
-  ladeEin({ art: 'rivale', code, titel: '7 Tage, du gegen mich', text, url, einer: true });
+  return { art: 'rivale', code, titel: '7 Tage, du gegen mich', text, url, einer: true };
 }
+export async function bringeMit(profile, notify, ladeEin) { const e = await rivaleEinladung(profile, notify); if (e) ladeEin(e); }
 
 /** Link ?duel=…: Jemand möchte dich als Zweiten */
 export function EinladungSheet({ duel, onClose }) {

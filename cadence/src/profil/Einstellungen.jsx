@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 
 import { Analytics, EV } from '../../analytics.js';
+import { BRAND } from '../../brand.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
   ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
@@ -414,7 +415,7 @@ export function AccountsSheet({ open, onClose }) {
   );
 }
 
-/** Eine Angabe für alles: Frauen-Runden, Rivale, Date und Kalorien. Danach 90 Tage fest, damit Frauen-Räume geschützt bleiben. */
+/** Eine Angabe für alles: Frauen-Runden, Rivale, Date und Kalorien. Einmal gewählt bleibt es so, damit Frauen-Räume geschützt sind. */
 function Geschlecht({ className = '' }) {
   const { stunden, setProfile } = useApp(); const g = stunden.prefs.gender; const zu = stunden.prefs.gender_fest; const [neu, setNeu] = useState(null); const NAME = { w: 'Frau', m: 'Mann', d: 'Divers' };
   const setze = async () => { const x = neu; const r = await stunden.setPrefs({ gender: x }); if (r) { setProfile((p) => ({ body: { ...(p.body || {}), sex: { w: 'female', m: 'male', d: 'diverse' }[x] } })); setNeu(null); } };
@@ -422,7 +423,7 @@ function Geschlecht({ className = '' }) {
     <div className={className}>
       <p className="mb-1.5 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geschlecht</p>
       {zu ? <p className="field flex items-center justify-between"><span>{NAME[g]}</span><Lock size={15} className="text-nebel" /></p> : <Segmented value={neu || g || ''} onChange={setNeu} label="Geschlecht" options={['w', 'm', 'd'].map((x) => ({ value: x, label: NAME[x] }))} />}
-      {neu && neu !== g && !zu ? <Press onClick={setze} className="ink mt-2 h-[46px] w-full rounded-full text-f14 font-semibold">{NAME[neu]} speichern, 90 Tage fest</Press> : <p className="mt-1.5 px-1 text-f12 text-grau">{zu ? 'Nur alle 90 Tage änderbar' : 'Sieht niemand'}</p>}
+      {neu && neu !== g && !zu ? <Press onClick={setze} className="ink mt-2 h-[46px] w-full rounded-full text-f14 font-semibold">{NAME[neu]} für immer festlegen</Press> : <p className="mt-1.5 px-1 text-f12 text-grau">{zu ? `Einmal festgelegt. Falsch? Schreib @${BRAND.MACHER_IG} auf Instagram` : 'Sieht niemand. Du wählst es nur einmal'}</p>}
     </div>
   );
 }

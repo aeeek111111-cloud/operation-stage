@@ -1,10 +1,10 @@
 /* Date: Tür in drei Stufen, Angebote statt Likes, die erste Stunde. Diese Datei formt nur, was der Server freigibt. */
 import { WDL, pad2 } from '../core/basis.jsx';
 
-export interface Mensch { id: string; name: string; age: number; city: string; photos: string[]; sports: string[]; prompts: { q: string; a: string }[]; minutes: number; min7: number; units7: number; kept: number; von: number; offen: boolean; buergen: number; satz: string; nah: number | null }
+export interface Mensch { id: string; name: string; age: number; city: string; photos: string[]; sports: string[]; prompts: { q: string; a: string }[]; minutes: number; min7: number; units7: number; kept: number; von: number; offen: boolean; buergen: number; satz: string; sucht: string; nah: number | null }
 export interface Stunde { minutes: number; effort: number | null; sport: string; laeuft: boolean; start: number }
 interface Verabredung { id: string; vonMir: boolean; at: number; ja: boolean; mensch: Mensch; chat: boolean; chatAb: number; ichDa: boolean; andereDa: boolean; meine: Stunde | null; andere: Stunde | null; gesehen: boolean }
-interface DateStand { bereit: boolean; tage: number; stufe: 0 | 1 | 2; drin: boolean; vorschau: number | null; offene: number; ich: { gender: string; seeks: string[]; hidden: boolean; satz: string } | null; kontakte: { id: string; name: string; at: number }[]; liste: Verabredung[]; menschen: Mensch[] }
+interface DateStand { bereit: boolean; tage: number; stufe: 0 | 1 | 2; drin: boolean; vorschau: number | null; offene: number; ich: { gender: string; seeks: string[]; hidden: boolean; satz: string; sucht: string; fest: boolean } | null; kontakte: { id: string; name: string; at: number }[]; liste: Verabredung[]; menschen: Mensch[] }
 
 type Roh = Record<string, unknown> | null | undefined;
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0); const s = (v: unknown, k = 200) => (typeof v === 'string' ? v.slice(0, k) : ''); const l = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -12,16 +12,19 @@ export const LEER: DateStand = { bereit: false, tage: 0, stufe: 0, drin: false, 
 /** Die eine Date-Frage. Sie steht nur hinter der Wand. */
 export const DATE_FRAGE = 'Mein perfektes Date nach einem langen Lauf …';
 
+/** Freiwillig, steht auf der Karte. Jeder soll vorher wissen, woran er ist. */
+export const SUCHT: [string, string][] = [['fest', 'Etwas Festes'], ['locker', 'Etwas Lockeres'], ['offen', 'Mal schauen']];
+export const suchtText = (k: string) => (SUCHT.find(([x]) => x === k) || ['', ''])[1];
 export const menschAus = (r: Roh): Mensch => ({
   id: s(r?.id), name: s(r?.name, 24) || 'Jemand', age: n(r?.age), city: s(r?.city, 40), photos: l(r?.photos).filter((x): x is string => typeof x === 'string' && /^https:/.test(x)), sports: l(r?.sports).filter((x): x is string => typeof x === 'string'),
-  prompts: l(r?.prompts).map((x) => ({ q: s((x as Roh)?.q, 120), a: s((x as Roh)?.a, 300) })).filter((x) => x.q && x.a), minutes: n(r?.minutes), min7: n(r?.min7), units7: n(r?.units7), kept: n((r?.word as Roh)?.kept), von: n((r?.word as Roh)?.of), offen: r?.offen === true, buergen: n(r?.buergen), satz: s(r?.satz, 160), nah: r?.nah == null ? null : n(r?.nah),
+  prompts: l(r?.prompts).map((x) => ({ q: s((x as Roh)?.q, 120), a: s((x as Roh)?.a, 300) })).filter((x) => x.q && x.a), minutes: n(r?.minutes), min7: n(r?.min7), units7: n(r?.units7), kept: n((r?.word as Roh)?.kept), von: n((r?.word as Roh)?.of), offen: r?.offen === true, buergen: n(r?.buergen), satz: s(r?.satz, 160), sucht: SUCHT.some(([k]) => k === r?.sucht) ? s(r?.sucht, 10) : '', nah: r?.nah == null ? null : n(r?.nah),
 });
 const stundeAus = (r: Roh): Stunde | null => (r ? { minutes: n(r.minutes), effort: r.effort == null ? null : n(r.effort), sport: s(r.sport, 24), laeuft: r.laeuft === true, start: Date.parse(s(r.start)) } : null);
 export function standAus(r: Roh, menschen: unknown): DateStand {
   const ich = r?.ich as Roh;
   return {
     bereit: true, tage: n(r?.tage), stufe: (n(r?.stufe) >= 2 ? 2 : n(r?.stufe) >= 1 ? 1 : 0), drin: r?.drin === true, vorschau: r?.vorschau == null ? null : n(r?.vorschau), offene: n(r?.offene),
-    ich: ich ? { gender: s(ich.gender, 1), seeks: l(ich.seeks).filter((x): x is string => typeof x === 'string'), hidden: ich.hidden === true, satz: s((l(ich.prompts)[0] as Roh)?.a, 300) } : null,
+    ich: ich ? { gender: s(ich.gender, 1), seeks: l(ich.seeks).filter((x): x is string => typeof x === 'string'), hidden: ich.hidden === true, sucht: s(ich.sucht, 10), fest: ich.fest === true, satz: s((l(ich.prompts)[0] as Roh)?.a, 300) } : null,
     kontakte: l(r?.kontakte).map((x) => ({ id: s((x as Roh)?.id), name: s((x as Roh)?.name, 24), at: Date.parse(s((x as Roh)?.at)) })),
     liste: l(r?.liste).map((y) => { const x = y as Roh; return { id: s(x?.id), vonMir: x?.von_mir === true, at: Date.parse(s(x?.at)), ja: x?.status === 'yes', mensch: menschAus(x?.mensch as Roh), chat: x?.chat === true, chatAb: Date.parse(s(x?.chat_ab)), ichDa: x?.ich_da === true, andereDa: x?.andere_da === true, meine: stundeAus(x?.meine_stunde as Roh), andere: stundeAus(x?.andere_stunde as Roh), gesehen: x?.gesehen === true }; }),
     menschen: l(menschen).map((x) => menschAus(x as Roh)),

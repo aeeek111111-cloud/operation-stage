@@ -28,7 +28,7 @@ export function fehlerText(e: unknown): string {
   if (c === 'update') return 'Das Datenbank-Update fehlt noch.';
   if (c === 'netz') return 'Keine Verbindung.';
   if (/too many starts/.test(m)) return 'Heute waren es schon zwölf Starts. Morgen geht es weiter.';
-  if (/gender locked|woman locked/.test(m)) return 'Das lässt sich nur alle 90 Tage ändern.';
+  if (/gender locked|woman locked/.test(m)) return 'Das legst du nur einmal fest.';
   if (/women only/.test(m)) return 'Das gibt es nur für Frauen.';
   if (/not authenticated|jwt/i.test(m)) return 'Du bist nicht mehr angemeldet. Bitte neu anmelden.';
   return m ? `Der Server sagt: ${m.slice(0, 80)}` : 'Das hat gerade nicht geklappt.';

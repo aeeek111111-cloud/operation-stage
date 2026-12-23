@@ -31,7 +31,7 @@ export function useDates({ uid, active, an, notify, stunden }) {
     if (error && error.code === '23505') ({ error } = await sb.from('dating_profiles').update(werte).eq('user_id', id));   // alter Eintrag ohne Angaben
     if (error) throw Object.assign(new Error(error.message), { code: /42P01|PGRST205|42703|PGRST204/.test(error.code || '') ? 'update' : error.code });
   }), [tu]);
-  const zeile = (f) => ({ gender: f.gender, seeks: f.seeks, prompts: f.satz && f.satz.trim().length > 2 ? [{ q: DATE_FRAGE, a: f.satz.trim().slice(0, 200) }] : [] });
+  const zeile = (f) => ({ gender: f.gender, seeks: f.seeks, ...(f.sucht || st.ich && st.ich.sucht ? { sucht: f.sucht || null } : {}), prompts: f.satz && f.satz.trim().length > 2 ? [{ q: DATE_FRAGE, a: f.satz.trim().slice(0, 200) }] : [] });
   return {
     ...st, lade, rein: useCallback((f) => tabelle('rein', zeile(f)), [tabelle]), aendere: useCallback((f) => tabelle('update', zeile(f)), [tabelle]), raus: useCallback(() => tabelle('raus'), [tabelle]), versteckt: useCallback((v) => tabelle('update', { hidden: v }), [tabelle]),
     biete: useCallback((id, at) => tu(() => ds.rpc('offer_date', { p_to: id, p_at: new Date(at).toISOString() })), [tu]), antworte: useCallback((id, ja) => tu(() => ds.rpc('answer_date', { p_id: id, p_yes: ja })), [tu]), beende: useCallback((id) => tu(() => ds.rpc('leave_date', { p_id: id })), [tu]),

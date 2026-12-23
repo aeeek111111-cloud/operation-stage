@@ -36,7 +36,7 @@ function EventActions({ s, dark = false, onPass }) {
   return (
     <div className="grid grid-cols-3 gap-2">
       <button type="button" className={tile} onClick={() => saveToCalendar(s)}><CalendarPlus size={19} />In Kalender sichern</button>
-      <a className={tile} href={appleMapsUrl(s.lat, s.lng, s.place || s.title)} target="_blank" rel="noopener noreferrer"><MapPin size={19} />In Karten öffnen</a>
+      <a className={tile} href={s.kind === 'chat' ? `https://maps.apple.com/${s.place ? `?q=${encodeURIComponent(s.place)}` : ''}` : appleMapsUrl(s.lat, s.lng, s.place || s.title)} target="_blank" rel="noopener noreferrer"><MapPin size={19} />In Karten öffnen</a>
       <button type="button" className={tile} onClick={() => (onPass ? onPass() : openPass(s))}><Ticket size={19} />Event-Pass</button>
     </div>
   );
@@ -72,7 +72,7 @@ export function EventPassSheet({ s, onClose }) {
             <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 px-5 pb-4 pt-4">
               <PassField k="Teilnehmer" v={profile.name || 'Du'} />
               <PassField k="Pace-Gruppe" v={p.pace || '—'} />
-              <div className="col-span-2"><PassField k="Treffpunkt" v={p.place || 'Siehe Karte'} /></div>
+              <div className="col-span-2"><PassField k="Treffpunkt" v={p.place || (p.kind === 'chat' ? 'Macht ihr im Chat aus' : 'Siehe Karte')} /></div>
               <PassField k="Start" v={timeStr(p.start)} />
               <PassField k="Dauer" v={hm(p.dur || 60)} />
             </div>
@@ -145,7 +145,7 @@ export function LiveActivity({ s }) {
             </div>
             <p className="mt-3 text-f14 font-semibold" translate="no">{s.title}</p>
             <p className="mt-0.5 text-f12 text-white/60">{longWhen(s.start)}{s.pace ? ` · ${s.pace}` : ''}</p>
-            <p className="mt-0.5 flex items-center gap-1 truncate text-f12 text-white/60"><MapPin size={12} /> {s.place}{names.length ? ` · mit ${names.slice(0, 2).join(' & ')}` : ''}</p>
+            <p className="mt-0.5 flex items-center gap-1 truncate text-f12 text-white/60"><MapPin size={12} /> {s.place || 'Ort offen'}{names.length ? ` · mit ${names.slice(0, 2).join(' & ')}` : ''}</p>
             <div className="mt-3.5"><EventActions s={s} dark /></div>
           </motion.div>
         )}
