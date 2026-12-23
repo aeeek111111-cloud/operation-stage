@@ -113,3 +113,4 @@ test('Navigation: Jeder Tab bekommt genau seinen Anteil, nichts wird abgeschnitt
 test('.GPX öffnet den Dateibrowser, Kilometer nur bei Strecken-Sportarten', () => {
   const s = lies('src/training/ActivityLogger.jsx'); assert.match(s, /accept="\.gpx,application\/gpx\+xml,application\/xml,text\/xml"/); assert.match(s, /MIT_STRECKE = new Set\(\['run', 'walk', 'trail', 'hike', 'bike', 'swim', 'row'\]\)/); assert.match(s, /placeholder="z\. B\. 45"/);
 });
+test('Auch aus dem Zwischenspeicher alter Fassungen kommt kein geratenes Profil', () => { assert.match(lies('src/karte/Clubs.jsx'), /x\.echt \|\| x\.source === 'user' \? x : \{ \.\.\.x, ig: '' \}/); assert.match(lies('src/core/backend.js'), /echt: r\.social_verified === true/); });

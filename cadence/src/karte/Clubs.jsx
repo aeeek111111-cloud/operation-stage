@@ -60,7 +60,8 @@ async function osmClubs(at) {
 /* ── Sport-Hub: Clubs, Races & Gyms in der Nähe (Supabase + OpenStreetMap) ───────────────── */
 /** App-weiter Zustand: Clubs, eigene Mitgliedschaften/Anfragen, OSM-Fill, offenes ClubSheet */
 export function useClubHub({ uid, at, active, notify }) {
-  const [clubs, setClubs] = useState(() => { const c = CLOUD ? ds.s.get('cloud.clubs', null) : null; return Array.isArray(c) && c.length ? c : CLUB_SEED; });
+  // Im Zwischenspeicher älterer Fassungen stehen noch geratene Profile. Bis die frische Liste da ist, zeigen wir nur die von Mitgliedern.
+  const [clubs, setClubs] = useState(() => { const c = CLOUD ? ds.s.get('cloud.clubs', null) : null; return Array.isArray(c) && c.length ? c.map((x) => (x.echt || x.source === 'user' ? x : { ...x, ig: '' })) : CLUB_SEED; });
   const [mine, setMine] = useState({});
   const [extra, setExtra] = useState([]);
   const [osm, setOsm] = useState([]);

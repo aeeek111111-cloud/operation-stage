@@ -104,7 +104,7 @@ function clubFromRow(r) {
     desc: clubStr(r.description, 600), schedule: clubStr(r.schedule, 120), date: Number.isFinite(date) ? date : null, pace: clubStr(r.pace_info, 120),
     price: clubStr(r.price_info, 60) || 'Kostenlos', mode: CLUB_MODES.includes(r.join_mode) ? r.join_mode : 'open', place: clubStr(r.meeting_point, 120), city: clubStr(r.city, 80),
     lat: num(r.lat), lng: num(r.lng), ig: (r.social_verified === true || r.source === 'user') && /^[A-Za-z0-9._]{1,30}$/.test(r.instagram || '') ? r.instagram : '', // sonst führt der Link ins Leere
-    web: safeUrl(r.website) ? r.website : '',
+    echt: r.social_verified === true, web: safeUrl(r.website) ? r.website : '',
     priv: r.is_private === true, code: /^[a-z0-9-]{6,80}$/.test(r.invite_code || '') ? r.invite_code : '', source: ['curated', 'user', 'auto'].includes(r.source) ? r.source : 'user',
     creator: typeof r.creator_id === 'string' ? r.creator_id : null, perk: clubStr(r.pass_perk, 80),
   };

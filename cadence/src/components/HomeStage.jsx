@@ -131,7 +131,7 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
       </AnimatePresence>
       {!wackel && reihe.length > 1 && (
         <div className="absolute inset-x-0 bottom-0 flex h-[22px] items-end justify-center" role="tablist" aria-label="Ansicht wechseln">
-          {reihe.map((x) => <button key={x} type="button" role="tab" aria-selected={x === jetzt} aria-label={name[x]} onClick={() => setAnsicht(x)} className="pfx flex h-[22px] items-end px-[4px]"><span className="block h-[5px] rounded-full transition-all duration-300" style={{ width: x === jetzt ? 14 : 5, background: x === jetzt ? 'rgba(17,17,19,.72)' : 'rgba(17,17,19,.18)' }} /></button>)}
+          {reihe.map((x) => <button key={x} type="button" role="tab" aria-selected={x === jetzt} aria-label={name[x]} onClick={() => setAnsicht(x)} className="pfx flex h-[22px] items-end px-px"><span className="relative block h-[5px] w-[14px]"><span className="absolute left-[4.5px] top-0 h-[5px] w-[5px] rounded-full bg-[rgba(17,17,19,.18)] transition-opacity duration-300" style={{ opacity: x === jetzt ? 0 : 1 }} /><span className="absolute inset-0 rounded-full bg-[rgba(17,17,19,.72)]" style={{ opacity: x === jetzt ? 1 : 0, transform: `scaleX(${x === jetzt ? 1 : 0.36})`, transition: 'opacity .25s, transform .4s var(--feder)' }} /></span></button>)}
         </div>
       )}
     </section>
