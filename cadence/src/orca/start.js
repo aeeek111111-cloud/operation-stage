@@ -7,6 +7,8 @@ import { ZEIT } from './zeiten.js';
 export const federweg = (antwort, d) => { const x = (t) => { const u = ((2 * Math.PI) / antwort) * t; return 1 - (1 + u) * Math.exp(-u); }; const e = x(d); return (p) => (p >= 1 ? 1 : x(p * d) / e); };
 const html = () => document.documentElement;
 const weg = () => { const e = document.getElementById('start'); if (e) e.remove(); html().classList.remove('orca-fliegt'); };
+/** Er landet kräftig und tritt dann in die Kopfzeile zurück (.orca-leise). Nur nach einem Flug, nicht bei jedem Wechsel auf „Heute“. */
+const gelandet = () => { html().classList.add('orca-gelandet'); weg(); setTimeout(() => html().classList.remove('orca-gelandet'), 1400); };
 
 /** Wo landet der Orca? Nur dort, wo sein Platz wirklich zu sehen ist und kein Blatt darüber liegt. */
 function platz() {
@@ -39,7 +41,7 @@ function abgang(e) {
   lauf($('.sg'), (p) => ({ opacity: 1 - p }), 'cubic-bezier(.45,0,.55,1)', ruhig ? 0 : 0.48, 1);
   const frei = setTimeout(() => { e.style.pointerEvents = 'none'; }, halt); // ab hier gehört jeder Tipp der App
   e.addEventListener('pointerdown', () => { clearTimeout(frei); e.style.pointerEvents = 'none'; bahnen.forEach((b) => { if (b.currentTime < halt) b.currentTime = halt; }); }, { once: true });
-  const schluss = () => { clearTimeout(not); weg(); }; const not = setTimeout(schluss, ganz + 700); Promise.all(bahnen.map((b) => b.finished)).then(schluss, schluss);
+  const schluss = () => { clearTimeout(not); (z ? gelandet : weg)(); }; const not = setTimeout(schluss, ganz + 700); Promise.all(bahnen.map((b) => b.finished)).then(schluss, schluss);
 }
 
 let gerufen = false;

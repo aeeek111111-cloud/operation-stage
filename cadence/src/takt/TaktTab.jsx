@@ -36,7 +36,7 @@ export function TaktTab({ termin = null }) {
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain">
       <div className="heim flex min-h-full flex-col" style={{ paddingTop: 'calc(var(--top) + 6px)', paddingBottom: 'calc(var(--bot) + 96px)' }}>
         <header className="flex min-h-[56px] items-start gap-0.5 pl-5 pr-6">
-          <span aria-hidden className="mr-2 grid h-[52px] w-[48px] shrink-0 place-items-center"><OrcaBild size={48} ziel /></span>
+          <span aria-hidden className="mr-2 grid h-[52px] w-[48px] shrink-0 place-items-center"><OrcaBild size={48} ziel className="orca-leise" /></span>
           <div className="min-w-0 flex-1">
             {/* Über der Welle steht schon die Woche. Dann tritt die kleine Zeile zurück und das Datum rückt in die Mitte. */}
             <h1 className="serif truncate pt-1 text-f24 leading-[1.25] transition-transform duration-500" style={{ transform: welle ? 'translate3d(0,8px,0)' : 'none', transitionTimingFunction: 'var(--feder)' }}>{tag}</h1>
