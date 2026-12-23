@@ -1071,7 +1071,7 @@
 ["Hauptnavigation","Main navigation","Navigation principale"],
 ["Empfohlen","Recommended","Recommandé"],
 ["Weiter","Next","Continuer"],
-["Verbinden","Connect","Connecter"],
+["Verbinden","Connect","Se connecter"],
 ["Kilometer","Kilometres","Kilomètres"],
 ["Minuten","Minutes","Minutes"],
 ["Übung","Exercise","Exercice"],
@@ -1814,5 +1814,7 @@
 ["Erst Sport, dann Date.","Sport first, then a date.","D’abord le sport, puis le date."],
 ["Ein Workout öffnet das Schloss. Aber nur, wenn du willst.","One workout opens the lock. But only if you want.","Un entraînement ouvre le cadenas. Mais seulement si tu veux."],
 ["kcal am Tag","kcal per day","kcal par jour"],
-["Trainingspuls","Training pulse","Pouls d’effort"]
+["Trainingspuls","Training pulse","Pouls d’effort"],
+["Zieht ihr beide 7 Tage durch, wird er enthüllt. Und wenn ihr Lust habt, verbindet ihr euch.","If you both keep going for 7 days, you find out who it is. Feel like it? Connect.","Si vous tenez tous les deux 7 jours, tu découvres qui c’est. Et si ça vous dit, connectez-vous."],
+["Enthüllt!","Revealed!","Révélé !"]
 ]

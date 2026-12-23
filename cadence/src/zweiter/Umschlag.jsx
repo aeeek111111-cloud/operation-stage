@@ -8,7 +8,7 @@ const F = tokens.farben;
 function Siegel({ blass = false, className = '' }) {
   return (
     <span aria-hidden className={`grid place-items-center rounded-full ${className}`} style={{ width: '20cqw', height: '20cqw', background: blass ? 'transparent' : `radial-gradient(circle at 34% 28%, ${F.graphit}, ${F.obsidian} 62%)`, boxShadow: blass ? `inset 0 0 0 1.5px ${F.nebel}` : 'inset 0 2px 3px rgba(255,255,255,.2), 0 6px 14px -6px rgba(17,17,19,.6)' }}>
-      <span className="serif leading-none" style={{ fontSize: '10.5cqw', color: blass ? F.nebel : F.silber }}>A</span>
+      <span className="serif leading-none" style={{ fontSize: '10.5cqw', color: blass ? F.nebel : F.silber }}>o</span>
     </span>
   );
 }

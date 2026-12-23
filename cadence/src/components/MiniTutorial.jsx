@@ -5,7 +5,7 @@ import { de } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { Schloss } from '../date/Schloss.jsx';
 import { OrcaBild, OrcaWort } from '../orca/Orca.jsx';
-import { PactBogen } from './stage/PactBogen.jsx';
+import { Murmeln } from './stage/Murmeln.jsx';
 import { RivalenWaage } from './stage/RivalenWaage.jsx';
 import { Macher } from '../ui/Macher.jsx';
 import { Press } from '../ui/kit.jsx';
@@ -21,12 +21,8 @@ function useSchritte(aktiv, zeiten) {
 
 const Orca = () => <div className="flex flex-col items-center"><OrcaBild size={148} /><OrcaWort x={24} className="mt-5" /></div>;
 
-const LEUTE = [[1, 1, 1], [1, 2, 1], [2, 2, 1], [2, 3, 1], [4, 3, 1]];
-/** Dieselbe Skulptur wie auf „Heute“: Deine Perle zieht an den anderen vorbei */
-function Pact({ aktiv }) {
-  const s = useSchritte(aktiv, [1100, 800, 800, 800]); const [ich, eric, mia] = LEUTE[s]; const p = { id: 'tour', einsatz: 'Matcha', ziel: 4, leute: [{ id: 'e', name: 'Eric', n: eric }, { id: 'd', name: 'Du', ich: true, n: ich }, { id: 'c', name: 'Mia', n: mia }] };
-  return <div className="pointer-events-none relative w-full max-w-[330px]" aria-hidden="true"><p className="serif absolute left-[44%] top-1/2 -translate-x-1/2 -translate-y-1/2 text-f24 leading-none max-[340px]:hidden">Matcha</p><PactBogen p={p} laeuft k={0.74} W={330} aktiv={aktiv} onAuf={() => {}} /></div>;
-}
+const LEUTE = [{ id: 'd', name: 'Du', n: 4 }, { id: 'e', name: 'Eric', n: 3 }, { id: 'm', name: 'Mia', n: 1, sub: true }];
+const Pact = ({ aktiv }) => <Murmeln leute={LEUTE} ziel={4} wort="Matcha" k={0.74} W={330} aktiv={aktiv} />;
 const NOTEN = [[0, 'Nur rumgelegen'], [5.2, 'Locker gelaufen'], [9.1, 'Alles gegeben']];
 function Note({ aktiv }) {
   const s = useSchritte(aktiv, [1500, 1700]); const [n, wort] = NOTEN[s];
@@ -38,9 +34,17 @@ function Note({ aktiv }) {
     </AnimatePresence></div>
   );
 }
+/** Sieben Tage im Schnelllauf, dann fällt die Maske */
+const WOCHE = [[1, 0, 1], [3, 1, 2], [5, 2, 3], [7, 4, 4]];
 function Rivale({ aktiv }) {
-  const s = useSchritte(aktiv, [1300, 900, 900]); const [ich, er] = [[1, 2], [2, 2], [3, 2], [4, 2]][s];
-  return <div className="pointer-events-none w-full max-w-[330px]" aria-hidden="true"><RivalenWaage ich={{ units: ich, word: 4 }} er={{ units: er, word: 4 }} nameEr="???" k={0.95} W={330} aktiv={aktiv} onAuf={() => {}} /></div>;
+  const s = useSchritte(aktiv, [1000, 900, 900, 900]); const [tag, ich, er] = WOCHE[Math.min(s, 3)]; const auf = s > 3;
+  return (
+    <div className="pointer-events-none flex w-full max-w-[330px] flex-col items-center" aria-hidden="true">
+      <p className="tnum text-f14 text-grau">{auf ? 'Enthüllt!' : `Tag ${tag} von 7`}</p>
+      <RivalenWaage ich={{ units: ich, word: 4 }} er={{ units: er, word: 4 }} nameEr={auf ? 'Lena' : '???'} k={0.95} W={330} aktiv={aktiv} onAuf={() => {}} />
+      <motion.span className="ink rauch mt-1 flex h-[40px] items-center rounded-full px-5 text-f14 font-semibold" initial={false} animate={{ opacity: auf ? 1 : 0, y: auf ? 0 : 8, scale: auf ? 1 : 0.94 }} transition={FEDER}>Verbinden</motion.span>
+    </div>
+  );
 }
 function Date1({ aktiv }) { const s = useSchritte(aktiv, [1200]); return <div className="pt-6"><Schloss stufe={s} className="w-[124px]" /></div>; }
 
@@ -48,7 +52,7 @@ const KARTEN = [
   { bild: Orca, titel: 'Keiner trainiert allein.', text: 'Andere Apps zählen Kilometer. Hier zählen Menschen.', macher: true },
   { bild: Pact, titel: 'Trainieren oder zahlen.', text: 'Mach mit Freunden einen Pact. Wer es nicht schafft, gibt den Matcha aus.' },
   { bild: Note, titel: 'Eine ehrliche Note.', text: 'Nach jedem Workout. Null gibt es wirklich.' },
-  { bild: Rivale, titel: 'Dein geheimer Gegner.', text: '7 Tage gegen jemanden, den du nicht kennst. Wer trainiert mehr?' },
+  { bild: Rivale, titel: 'Dein geheimer Gegner.', text: 'Zieht ihr beide 7 Tage durch, wird er enthüllt. Und wenn ihr Lust habt, verbindet ihr euch.' },
   { bild: Date1, titel: 'Erst Sport, dann Date.', text: 'Ein Workout öffnet das Schloss. Aber nur, wenn du willst.' },
 ];
 
