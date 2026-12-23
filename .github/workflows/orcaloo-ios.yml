@@ -1,0 +1,35 @@
+name: Orcaloo iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/cadence-phase-ab]
+    paths: ['cadence/ios/**', 'cadence/package.json', 'cadence/capacitor.config.json', '.github/workflows/orcaloo-ios.yml']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: cadence } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run cap:www && npx cap sync ios
+      - name: Bauen
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build | tail -60
+      - name: Starten und Foto machen
+        run: |
+          ID=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" /tmp/dd/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$ID" app.orcaloo -AppleLanguages "(de)" -AppleLocale de_DE
+          sleep 25; xcrun simctl io "$ID" screenshot /tmp/start.png
+          xcrun simctl spawn "$ID" launchctl list | grep -i orcaloo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos, path: /tmp/start.png }
