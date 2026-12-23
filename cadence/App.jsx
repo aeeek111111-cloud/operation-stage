@@ -40,6 +40,10 @@ import { rundeLink } from './src/runden/runden.ts';
 import { pactLink, usePacts } from './src/lib/pacts.js';
 import { NeuesSheet } from './src/neues/Neues.jsx';
 import { useNeues } from './src/neues/useNeues.js';
+import { Rueckblick } from './src/rueckblick/Rueckblick.jsx';
+import { fenster, gesehen as rbGesehen, ladeFilm, wocheVon } from './src/rueckblick/rueckblick.js';
+import { ErsteEinladung, ersteFaellig, ersteMerken } from './src/freunde/ErsteEinladung.jsx';
+import { alleEinheiten, montag } from './src/lib/wochenBild.js';
 import { PactSeite } from './src/components/PactSeite.jsx';
 import { TapInSheet } from './src/tapin/TapIn.jsx';
 import { TapSeite, tapAusAdresse } from './src/tapin/TapSeite.jsx';
@@ -893,7 +897,7 @@ function CadenceApp() {
   const [uid, setUid] = useState(boot.uid);
   const [profile, setProfileState] = useState(boot.profile);
   const [data, setDataState] = useState(boot.data);
-  const [neuAuf, setNeuAuf] = useState(false);
+  const [neuAuf, setNeuAuf] = useState(false); const [rbWoche, setRbWoche] = useState(null); const [ersteWeg, setErsteWeg] = useState(0);
   const [events, setEvents] = useState(boot.events); const eventsRef = useRef(events); eventsRef.current = events; const neuLaden = useRef(() => {}); const ladeStunden = useRef(() => {});
   const [tab, setTabState] = useState('takt');
   const [visited, setVisited] = useState(() => new Set(['takt']));
@@ -1031,7 +1035,7 @@ function CadenceApp() {
     // Profil & Daten bleiben bis zur nächsten Anmeldung im Speicher, damit der ausblendende App-Screen
     // sauber weiterrendert; ohne uid wird nichts mehr gespeichert.
     uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setNeuAuf(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
+    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setNeuAuf(false); setRbWoche(null); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth');
   }, [flush]);
   /** Account & alle Daten löschen (Cloud: Storage-Dateien + RPC delete_own_account) – danach abgemeldet. */
@@ -1040,7 +1044,7 @@ function CadenceApp() {
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
     try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen. Bitte versuch es erneut', Trash2); return false; }
     clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setNeuAuf(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
+    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setNeuAuf(false); setRbWoche(null); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
     return true;
   }, [notify]);
@@ -1056,7 +1060,7 @@ function CadenceApp() {
     setProfile({ onboarded: true, step: 5, goal: { ...(p.goal || { type: 'km', value: 10 }), wort } });
     if (st && Array.isArray(st.vorab)) { setData((d) => ({ ...d, vorab: st.vorab.filter((x) => x && Number.isFinite(x.start) && Number.isFinite(x.min)).slice(0, 7) })); ds.setDevice({ start: null }); }
     if (!dataRef.current.seeded && !CLOUD) setData(() => seedData(p)); // Cloud: echte Community statt Demo-Daten
-    setTabState('takt'); setPhase('app');
+    setTabState('takt'); setPhase('app'); ersteMerken(uidRef.current);
   };
 
   /* ── Navigation & Sheets ─────────────────────────────────────────────── */
@@ -1523,6 +1527,10 @@ function CadenceApp() {
   const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 5 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = useMemo(() => TABS.map((t) => (t.id === 'date' && !dateAn ? { ...t, label: 'Freunde', icon: Handshake } : t)).filter((t) => t.id !== 'date' || dateAn || finden.da), [dateAn, finden.da]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
+  // Wochenrückblick: Sonntag ab 17 Uhr bis Dienstag, wenn es in der Woche ein Workout gab
+  const rbW = fenster(now); const rbVon = rbW === null ? 0 : wocheVon(rbW);
+  const rueckblick = useMemo(() => { if (rbW === null || !data) return null; const bis = montag(rbVon, 1); return alleEinheiten(data).some((x) => x.start >= rbVon && x.start < bis) ? { w: rbW, von: rbVon, neu: rbGesehen.lies() !== rbVon } : null; }, [rbW, rbVon, data && data.activities, data && data.stunden, rbWoche]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (rueckblick && rueckblick.neu) { const h = setTimeout(() => ladeFilm().catch(() => {}), 4000); return () => clearTimeout(h); } return undefined; }, [rueckblick]);
   const neues = useNeues({ uid, active: phase === 'app', data, dates, pacts, notify, marke: `${unread}.${friendReqs}.${friendIds.length}` });
   const punkte = { post: unread + friendReqs, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, runden: runden.meine.filter((r) => r.fragen || (r.stand === 'vorbei' && r.dabei && r.leute.some((p) => !p.ich && !p.gast) && !r.leute.some((p) => p.wahl || p.treffer))).length };
   const zweiter = useZweiter({ uid, active: phase === 'app', notify, stunden });
@@ -1546,7 +1554,7 @@ function CadenceApp() {
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, pacts, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v), openPerson: setPerson, trenne, neues, openNeues: () => setNeuAuf(true), ladeEin: setEinladen, sendeEinladung, oeffneEinladung, eventZiel, setEventZiel,
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v), openPerson: setPerson, trenne, rueckblick, openRueckblick: (w = 0) => setRbWoche(w), neues, openNeues: () => setNeuAuf(true), ladeEin: setEinladen, sendeEinladung, oeffneEinladung, eventZiel, setEventZiel,
   });
 
   const depth = stack.length;
@@ -1636,6 +1644,8 @@ function CadenceApp() {
                 </Sheet>
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
                 <EinladungSheet duel={duel} onClose={closeDuel} />
+                <Rueckblick offen={rbWoche} onClose={() => setRbWoche(null)} />
+                <ErsteEinladung key={ersteWeg} open={!tutorial && !pCode && !duel && !friendIds.length && ersteFaellig(uid)} onClose={() => setErsteWeg((n) => n + 1)} />
                 <NeuesSheet open={neuAuf} onClose={() => setNeuAuf(false)} />
                 <EinladenSheet e={einladen} onClose={() => setEinladen(null)} />
                 <PersonSheet id={person} chatOffen={chat.open && chat.id === person} onClose={() => setPerson(null)} />

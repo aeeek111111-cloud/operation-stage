@@ -10,7 +10,7 @@
     "check": "npm run typecheck && npm test && npm run build",
     "build": "node build.mjs",
     "build:offline": "node build.mjs --offline-images",
-    "cap:www": "node build.mjs && mkdir -p www && cp index.html manifest.webmanifest apple-touch-icon.png icon-512.png www/"
+    "cap:www": "node build.mjs && mkdir -p www && cp index.html film.js manifest.webmanifest apple-touch-icon.png icon-512.png www/"
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "^2.0.1",
@@ -20,6 +20,7 @@
     "@capgo/capacitor-health": "^9.0.1",
     "framer-motion": "11.11.17",
     "lucide-react": "0.460.0",
+    "mp4-muxer": "^5.2.2",
     "qrcode-generator": "1.4.4",
     "react": "18.3.1",
     "react-dom": "18.3.1"

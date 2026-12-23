@@ -8,7 +8,7 @@ import { fx } from '../core/fx.js';
 import { Avatar, Press, Sheet, useApp } from '../ui/kit.jsx';
 
 export const ARTEN = { pact: { icon: HeartHandshake, kopf: 'Pact', knopf: 'Pact ansehen' }, rivale: { icon: Swords, kopf: 'Herausforderung', knopf: 'Ansehen' }, club: { icon: Users, kopf: 'Club', knopf: 'Club ansehen' }, event: { icon: CalendarDays, kopf: 'Event', knopf: 'Event ansehen' }, termin: { icon: Ticket, kopf: 'Zusammen trainieren', knopf: 'Ansehen' } };
-async function perLink({ text, url }, notify) {
+export async function perLink({ text, url }, notify) {
   if (navigator.share) { try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   notify((await copyText(`${text} ${url}`)) ? 'Link kopiert' : 'Link konnte nicht kopiert werden');
 }

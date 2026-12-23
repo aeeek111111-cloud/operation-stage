@@ -4,6 +4,7 @@
 //                                      für Umgebungen ohne externe Bilder und Skripte, z. B. Sandbox-Vorschauen)
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,13 +36,18 @@ const schrift = `${font('newsreader.woff2', 'Newsreader', 400, 500)}\n${font('he
 const css = schrift + fs.readFileSync(twOut, 'utf8');
 fs.rmSync(twOut);
 
+// 2a · Der Film des Wochenrückblicks: eigenes Bündel, das erst beim Ansehen geladen wird
+const film = await build({ entryPoints: [path.join(here, 'src/film/main.js')], bundle: true, minify: true, format: 'iife', globalName: 'OrcalooFilm', write: false, target: ['es2020', 'safari15'], legalComments: 'none', loader: { '.webp': 'dataurl' } });
+fs.writeFileSync(path.join(outDir, 'film.js'), film.outputFiles[0].text);
+const FILM = createHash('sha256').update(film.outputFiles[0].text).digest('hex').slice(0, 10);
+
 // 2 · JavaScript-Bundle (React, Framer Motion, Lucide, QR)
 const result = await build({
   entryPoints: [path.join(here, 'main.jsx')],
   bundle: true, minify: true, format: 'iife', write: false, jsx: 'automatic', jsxImportSource: 'sprache', alias: { sprache: path.join(here, 'src/lib/jsx') }, // übersetzt Texte beim Zeichnen
   target: ['es2020', 'safari15'], legalComments: 'none', loader: { '.webp': 'dataurl' },
   define: { // CAD_URL/CAD_ESM: nur für Testbuilds gegen eine lokale Datenbank, sonst leer
-    'process.env.NODE_ENV': '"production"', 'process.env.CAD_URL': JSON.stringify(process.env.CAD_URL || ''), 'process.env.CAD_ESM': JSON.stringify(process.env.CAD_ESM || ''),
+    'process.env.NODE_ENV': '"production"', 'process.env.FILM': JSON.stringify(`film.js?v=${FILM}`), 'process.env.CAD_URL': JSON.stringify(process.env.CAD_URL || ''), 'process.env.CAD_ESM': JSON.stringify(process.env.CAD_ESM || ''),
   },
 });
 const js = inlineScript(result.outputFiles[0].text);

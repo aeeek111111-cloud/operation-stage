@@ -10,6 +10,7 @@ import { wortVon } from '../../takt/einheiten.ts';
 import { Press, Segmented, Sheet, useApp } from '../../ui/kit.jsx';
 import { WortWahl } from '../../ui/WortWahl.jsx';
 import { useWoche } from '../HomeStage.jsx';
+import { OrcaBild } from '../../orca/Orca.jsx';
 import { zeitText } from '../stage/GlasWelle.jsx';
 import { EinheitZeile, Zahl } from './teile.jsx';
 
@@ -62,13 +63,14 @@ function Sportart({ s }) {
   );
 }
 function Woche({ w, onW, onCoach }) {
-  const { profile, setProfile } = useApp(); const bild = useWoche(w); const vor = useWoche(w - 1); const wort = wortVon(profile); const rpe = schnitt(bild.einheiten.map((u) => u.rpe)); const plus = bild.min - vor.min; const arten = nachSport(bild.einheiten);
+  const { profile, setProfile, openRueckblick } = useApp(); const bild = useWoche(w); const vor = useWoche(w - 1); const wort = wortVon(profile); const rpe = schnitt(bild.einheiten.map((u) => u.rpe)); const plus = bild.min - vor.min; const arten = nachSport(bild.einheiten);
   const pfeil = (l, d, I, aus) => <button type="button" aria-label={l} disabled={aus} onClick={() => { fx.tick(); onW(w + d); }} className="tap grid h-[44px] w-[44px] place-items-center text-graphit disabled:opacity-25"><I size={20} strokeWidth={1.7} /></button>;
   return (
     <div data-teil="woche">
       <div className="-mx-3 flex items-center justify-between">{pfeil('Woche davor', -1, ChevronLeft, w <= LETZTE)}<p className="tnum text-f14 text-grau" aria-live="polite">{w === 0 ? 'Diese Woche' : w === -1 ? 'Letzte Woche' : <span translate="no">{zeitraum(bild.von, bild.bis)}</span>}</p>{pfeil('Woche danach', 1, ChevronRight, w >= 0)}</div>
       <h3 className="serif tnum mt-3 text-center text-f48 leading-none">{bild.min > 0 ? zeitText(bild.min) : 'Noch leer'}</h3>
       <p className="tnum mt-2.5 h-[20px] text-center text-f14 text-grau">{vor.min > 0 && bild.min > 0 ? (w === 0 ? `Letzte Woche ${zeitText(vor.min)}` : `${plus >= 0 ? '+' : '−'}${zeitText(Math.abs(plus))} zur Woche davor`) : null}</p>
+      {bild.n > 0 && <Press onClick={() => openRueckblick(w)} className="soft klar mx-auto mt-5 flex h-[48px] items-center gap-2 rounded-full pl-3 pr-5 text-f14 font-semibold"><OrcaBild size={30} /> Rückblick ansehen</Press>}
       {bild.n > 0 && (
         <div className="mt-6 grid grid-cols-2 gap-x-6">
           <Zahl k="Ø Note" v={bild.note ? de(bild.note) : '–'} u={bild.note ? '/ 10' : null} label={`Durchschnitt ${de(bild.note)} von 10. Coach-Analyse öffnen`} onClick={bild.note ? () => onCoach({ woche: bild }) : undefined} />

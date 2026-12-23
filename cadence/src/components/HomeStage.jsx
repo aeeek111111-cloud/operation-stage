@@ -12,6 +12,7 @@ import { actCal } from '../training/analyse.js';
 import { buehne, ordneBuehne, wochenBild } from '../lib/wochenBild.js';
 import { noteVon } from '../lib/workoutCoach.js';
 import { Press, useApp } from '../ui/kit.jsx';
+import { wortVon } from '../takt/einheiten.ts';
 import { rivaleKopf } from '../zweiter/zweiter.ts';
 import { bringeMit } from '../zweiter/Zweiter.jsx';
 import { GlasWelle, TagesKopf, zeitText } from './stage/GlasWelle.jsx';
@@ -47,13 +48,15 @@ function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu })
     </div>
   );
 }
-function RivalenAnsicht({ r, letzte, k, W, H, aktiv, griff, onAuf, onFinde, grund }) {
-  const now = useNow(60000); const kopf = r ? rivaleKopf(r.seit, r.bis, now) : letzte ? { titel: letzte.offen ? 'Reveal' : 'Kein Reveal', unter: letzte.offen ? 'Dein Umschlag ist offen' : 'Neue Woche, neuer Rivale' } : { titel: 'Dein Rivale', unter: grund === 'erst_trainieren' ? 'Ab deinem ersten Workout' : 'Sieben Tage, ein Unbekannter auf deinem Level' };
+function RivalenAnsicht({ r, letzte, k, W, H, aktiv, griff, onAuf, onFinde, onIch, grund }) {
+  // Noch kein Rivale? Dann ist dein erster Gegner deine letzte Woche. Echte Zahlen, niemand erfunden.
+  const { data, profile } = useApp(); const diese = useWoche(0); const davor = useWoche(-1); const ziel = wortVon(profile); const frueher = Math.max(davor.n, new Set((data.vorab || []).filter((x) => x.start >= davor.von && x.start < davor.bis).map((x) => new Date(x.start).toDateString())).size); const selbst = !r && !letzte && (diese.n > 0 || frueher > 0);
+  const now = useNow(60000); const kopf = selbst ? { titel: 'Du gegen letzte Woche', unter: diese.n > frueher ? 'Du liegst vorn' : diese.n === frueher ? 'Gleichstand' : frueher - diese.n === 1 ? 'Noch 1 Workout bis zum Gleichstand' : `Noch ${frueher - diese.n} Workouts bis zum Gleichstand` } : r ? rivaleKopf(r.seit, r.bis, now) : letzte ? { titel: letzte.offen ? 'Reveal' : 'Kein Reveal', unter: letzte.offen ? 'Dein Umschlag ist offen' : 'Neue Woche, neuer Rivale' } : { titel: 'Dein Rivale', unter: grund === 'erst_trainieren' ? 'Ab deinem ersten Workout' : 'Sieben Tage, ein Unbekannter auf deinem Level' };
   return (
     <div className="flex h-full flex-col justify-center pb-3" style={{ gap: clamp((H - 250) * 0.42, 6, 40) }}>
       <Titel unter={kopf.unter}>{kopf.titel}</Titel>
       <div>
-        <RivalenWaage ref={griff} ich={r ? r.ich : LEER} er={r ? r.andere : LEER} leer={!r} nameEr={r && r.name ? r.name : 'Rivale'} k={k} W={W} aktiv={aktiv} onAuf={r || letzte ? onAuf : onFinde} />
+        <RivalenWaage ref={griff} ich={r ? r.ich : selbst ? { units: diese.n, word: ziel } : LEER} er={r ? r.andere : selbst ? { units: frueher, word: ziel } : LEER} leer={!r && !selbst} nameEr={r && r.name ? r.name : selbst ? 'Vorwoche' : 'Rivale'} k={k} W={W} aktiv={aktiv} onAuf={r || letzte ? onAuf : selbst ? onIch : onFinde} />
         {!r && !letzte && <div className="mt-6 flex justify-center"><Press onClick={onFinde} className="soft klar flex h-[48px] items-center rounded-full px-6 text-f16 font-semibold">Jemanden herausfordern</Press></div>}
       </div>
     </div>
@@ -116,7 +119,7 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const k = clamp(Math.min((hoehe - 64) / 304, W / 378), 0.7, 1.08); const an = (x) => aktiv && !wackel && x === jetzt;
   const inhalt = (x) => (x === 'pact' ? <PactAnsicht p={p} fertig={fertig} laeuft={!!pacts.da} k={k} W={W} H={hoehe} aktiv={an('pact')} griff={griffe.pact} onAuf={() => onPact(p, fertig)} onNeu={onNeu} />
-    : x === 'rivale' ? <RivalenAnsicht r={r} letzte={l} grund={zweiter.grund} k={1} W={W} H={hoehe} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onFinde={() => bringeMit(profile, notify, ladeEin)} />
+    : x === 'rivale' ? <RivalenAnsicht r={r} letzte={l} grund={zweiter.grund} k={1} W={W} H={hoehe} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onIch={() => onWoche(null, 'woche')} onFinde={() => bringeMit(profile, notify, ladeEin)} />
       : <WochenAnsicht bild={bild} k={clamp((hoehe - 130) / 322, 0.5, 1.06)} W={W} H={hoehe} aktiv={an('woche')} griff={griffe.woche} onAuf={onWoche} onNote={onNote} />);
   const name = { pact: 'Pact', rivale: 'Rivale', woche: 'Tag & Woche' };
   const fertigSortiert = (neu, aus) => { buehne.merke(neu, aus); setWahl({ reihe: neu, aus }); setAnsicht(null); st.reihe = ''; setWackel(false); fx.tick(); };
