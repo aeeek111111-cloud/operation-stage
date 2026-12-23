@@ -29,8 +29,8 @@ fs.writeFileSync(twIn, '@tailwind base;\n@tailwind components;\n@tailwind utilit
 try {
   execFileSync(path.join(here, 'node_modules/.bin/tailwindcss'), ['-c', path.join(here, 'tailwind.config.cjs'), '-i', twIn, '-o', twOut, '--minify'], { stdio: 'pipe' });
 } finally { fs.rmSync(twIn, { force: true }); }
-const font = (datei, name, von, bis) => `@font-face{font-family:${name};font-style:normal;font-weight:${von} ${bis};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(here, 'src/design', datei)).toString('base64')}) format('woff2')}`;
-const schrift = `${font('newsreader.woff2', 'Newsreader', 400, 500)}\n${font('inter.woff2', 'Inter', 100, 900)}\n`;   // eingebettet: kein Abruf bei Google
+const font = (datei, name, von, bis, nur = '') => `@font-face{font-family:${name};font-style:normal;font-weight:${von} ${bis};font-display:swap;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(here, 'src/design', datei)).toString('base64')}) format('woff2')${nur && `;unicode-range:${nur}`}}`;
+const schrift = `${font('newsreader.woff2', 'Newsreader', 400, 500)}\n${font('heim.woff2', 'Heim', 400, 400)}\n${font('heim-ext.woff2', 'Heim', 400, 400, 'U+100-151,U+154-17F,U+218-21B')}\n${font('inter.woff2', 'Inter', 100, 900)}\n`;   // eingebettet: kein Abruf bei Google
 const css = schrift + fs.readFileSync(twOut, 'utf8');
 fs.rmSync(twOut);
 

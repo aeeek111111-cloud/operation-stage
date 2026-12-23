@@ -18,8 +18,8 @@ export function TagesKopf({ tag }) {
   const wann = tag.heute ? 'Heute' : wt(tag.i); const sport = tag.sport ? sportWort(tag.sport) : ''; const n = tag.einheiten.length;
   return (
     <div className="px-6" aria-live="polite" data-tageskopf="">
-      <h2 className="serif tnum truncate text-f28 font-medium leading-[1.14] max-[374px]:text-f24">{t(wann)}<span> · </span>{tag.min > 0 ? minText(tag.min) : tag.heute ? 'Bereit' : tag.zukunft ? 'Kommt noch' : 'Frei'}</h2>
-      <p className="tnum mt-1 h-[22px] truncate text-f16 leading-[1.35] text-grau">{tag.min > 0 ? <>{sport}{n > 1 && <> +{n - 1}</>}{tag.note > 0 && <> · Note {de(tag.note)}</>}{tag.kcal > 0 && <> · {tag.kcal} kcal</>}</> : tag.heute ? 'Noch kein Workout heute' : tag.zukunft ? 'Noch offen' : 'Kein Workout'}</p>
+      <h2 className="serif tnum truncate text-f24 leading-[1.25]">{t(wann)}<span> · </span>{tag.min > 0 ? minText(tag.min) : tag.heute ? 'Bereit' : tag.zukunft ? 'Kommt noch' : 'Frei'}</h2>
+      <p className="tnum mt-1 h-[22px] truncate text-f14 leading-[1.4] text-grau">{tag.min > 0 ? <>{sport}{n > 1 && <> +{n - 1}</>}{tag.note > 0 && <> · Note {de(tag.note)}</>}{tag.kcal > 0 && <> · {tag.kcal} kcal</>}</> : tag.heute ? 'Noch kein Workout heute' : tag.zukunft ? 'Noch offen' : 'Kein Workout'}</p>
     </div>
   );
 }

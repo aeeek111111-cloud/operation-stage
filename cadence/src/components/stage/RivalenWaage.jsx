@@ -39,7 +39,7 @@ export const RivalenWaage = forwardRef(function RivalenWaage({ ich, er, k = 1, W
           <span ref={balken} className="absolute left-0 top-0" style={{ willChange: 'transform' }}><Bild {...WAAGE.balken} /></span>
           {[0, 1].map((i) => <span key={i} ref={(e) => { kugel.current[i] = e; }} className="absolute left-0 top-0" style={{ willChange: 'transform', opacity: 0 }}><span className="absolute" style={{ left: -24, top: WAAGE.ball - 5, width: 48, height: 9, background: 'radial-gradient(closest-side,rgba(17,17,19,.3),rgba(17,17,19,0))' }} /><Perle r={WAAGE.ball} hell={i === 1} /></span>)}
         </span>
-        {!leer && [[nameIch, ich], [nameEr, er]].map(([n, s], i) => <span key={i} ref={(e) => { text.current[i] = e; }} className="absolute left-0 top-0 flex h-[22px] items-center whitespace-nowrap text-f16 tracking-[-0.01em]" style={{ opacity: 0 }}><span className="max-w-[128px] truncate" translate={i && n !== 'Rivale' ? 'no' : undefined}>{n}</span><span className="px-[5px]">·</span><span className="tnum">{zahl(s)}</span></span>)}
+        {!leer && [[nameIch, ich], [nameEr, er]].map(([n, s], i) => <span key={i} ref={(e) => { text.current[i] = e; }} className="absolute left-0 top-0 flex h-[22px] items-center whitespace-nowrap text-f14 tracking-[-0.01em]" style={{ opacity: 0 }}><span className="max-w-[128px] truncate" translate={i && n !== 'Rivale' ? 'no' : undefined}>{n}</span><span className="px-[5px]">·</span><span className="tnum">{zahl(s)}</span></span>)}
       </span>
     </button>
   );

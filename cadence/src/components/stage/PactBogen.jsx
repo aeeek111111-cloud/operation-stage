@@ -4,7 +4,7 @@ import { FEDERN, clamp, feder, ordnePerlen, reducedMotion, rubberBand, runLoop }
 import { sprache } from '../../lib/i18n.js';
 import { BOGEN, Bild, Kragen, KragenVorn, LAENGE, Perle, bogenPunkt, ortBei, richtung, winkelBei } from '../LiquidGlassDefs.jsx';
 
-let messer = null; const breite = (s, fett = 450, px = 16) => { try { if (!messer) messer = document.createElement('canvas').getContext('2d'); messer.font = `${fett} ${px}px -apple-system, BlinkMacSystemFont, Inter, sans-serif`; return messer.measureText(s).width; } catch { return s.length * px * 0.55; } };
+let messer = null; const breite = (s, fett = 450, px = 14) => { try { if (!messer) messer = document.createElement('canvas').getContext('2d'); messer.font = `${fett} ${px}px -apple-system, BlinkMacSystemFont, Inter, sans-serif`; return messer.measureText(s).width; } catch { return s.length * px * 0.55; } };
 const ueber = (a, b, l = 0) => a.x < b.x + b.b + l && a.x + a.b + l > b.x && a.y < b.y + b.h + l && a.y + a.h + l > b.y;
 /** Schilder so setzen, dass sie weder Perlen, Glas, Rand noch einander berühren. mx = Mitte des Bogens in der Bühne (Breite W) */
 export function legeSchilder(perlen, { W, mx, k, R }) {
@@ -71,7 +71,7 @@ export const PactBogen = forwardRef(function PactBogen({ p, laeuft, k = 1, W = 3
           ))}
           {plan.map((q, i) => (
             <span key={`s${q.id}`} ref={(e) => { schild.current[i] = e; }} className="absolute left-0 top-0 leading-[22px]" style={{ width: q.schild.b }}>
-              <span className="flex items-baseline gap-[6px] text-f16"><span className="truncate font-semibold tracking-[-0.01em]" translate="no">{q.name}</span><span className="tnum shrink-0 text-grau">{q.stand}</span></span>
+              <span className="flex items-baseline gap-[6px] text-f14"><span className="truncate font-semibold tracking-[-0.01em]" translate="no">{q.name}</span><span className="tnum shrink-0 text-grau">{q.stand}</span></span>
               {q.sub && <span className="block whitespace-nowrap text-f12 leading-[14px] text-grau">Zahlt gerade</span>}
             </span>
           ))}

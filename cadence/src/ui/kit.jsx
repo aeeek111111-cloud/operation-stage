@@ -61,6 +61,7 @@ const CSS = `
 .cad .searchbox:focus-within{box-shadow:0 0 0 3px rgba(17,17,19,.24),0 8px 24px -8px rgba(17,17,19,.12)}
 .cad :focus:not(:focus-visible){outline:none}
 .serif{font-family:Newsreader,ui-serif,"New York",Georgia,serif;font-weight:400;letter-spacing:-.022em;text-wrap:balance;font-feature-settings:"pnum"}
+.heim .serif{font-family:Heim,ui-serif,"New York",Georgia,serif;letter-spacing:-.012em} /* Startseite: schmaler, gerader Schnitt wie in der Vorlage */
 .serif.tnum{font-feature-settings:"tnum"}
 .serif.truncate{text-wrap:nowrap}
 .tnum{font-variant-numeric:tabular-nums}

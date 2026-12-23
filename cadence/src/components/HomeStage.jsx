@@ -28,13 +28,13 @@ export function useWoche(woche = 0) {
 /** „4,2 Std. · Ø 8,1“ oder ein ruhiger Satz */
 export const wochenText = (b) => (b.n ? <><span className="tnum">{zeitText(b.min)}</span>{b.note > 0 && <span className="tnum"> · Ø {de(b.note)}</span>}</> : 'Noch kein Workout diese Woche');
 
-const Titel = ({ children, unter }) => <div className="px-8 text-center"><h2 className="serif line-clamp-2 text-f28 font-medium leading-[1.14] [overflow-wrap:anywhere]">{children}</h2><p className="tnum mt-1 text-f16 leading-[1.3] text-grau">{unter}</p></div>;
+const Titel = ({ children, unter }) => <div className="px-8 text-center"><h2 className="serif line-clamp-2 pb-[3px] -mb-[3px] text-f24 leading-[1.2] [overflow-wrap:anywhere]">{children}</h2><p className="tnum mt-1 text-f14 leading-[1.35] text-grau">{unter}</p></div>;
 
 function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu }) {
   const now = useNow(30000); sprache();
   if (!p) return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-4 text-center">
-      <h2 className="serif text-f34 leading-[1.08]">Worum geht’s diese Woche?</h2><p className="mt-2.5 text-f16 text-grau">Wer das Ziel verfehlt, lädt ein.</p>
+      <h2 className="serif text-f28 leading-[1.12]">Worum geht’s diese Woche?</h2><p className="mt-2 text-f14 text-grau">Wer das Ziel verfehlt, lädt ein.</p>
       <div className="mt-8 flex flex-wrap justify-center gap-2.5" role="group" aria-label="Einsatz wählen">{EINSAETZE.map((x) => <Press key={x} onClick={() => onNeu(x)} className="soft klar flex h-[48px] items-center rounded-full px-6 text-f16 font-semibold">{x}</Press>)}</div>
       <Press onClick={() => onNeu('eigen')} className="mt-3 flex h-[44px] items-center gap-1.5 rounded-full px-5 text-f16 font-medium text-grau"><Plus size={16} /> Eigenes Ziel</Press>
     </div>
@@ -66,7 +66,7 @@ function WochenAnsicht({ bild, k, W, H, aktiv, griff, onAuf, onNote }) {
     <div className="flex h-full flex-col justify-between" style={{ paddingTop: oben }}>
       <TagesKopf tag={z} />
       <GlasWelle ref={griff} bild={bild} k={k} W={W} H={H - oben - 58 - 54} aktiv={aktiv} onAuf={onAuf} onTag={setTag} />
-      <div className="mx-6 flex h-[52px] shrink-0 items-center border-y hair text-f18 max-[389px]:text-f16 max-[359px]:mx-5 max-[359px]:text-f14" data-woche="">
+      <div className="mx-6 flex h-[52px] shrink-0 items-center border-y hair text-f16 max-[389px]:text-f14 max-[359px]:mx-5 max-[359px]:text-f14" data-woche="">
         <button type="button" onClick={() => onAuf(null, 'woche')} className="tap flex h-full min-w-0 items-center text-left"><span className="tnum truncate">Woche{bild.n ? <>{PUNKT}{zeitText(bild.min)}{PUNKT}{bild.arten.length === 1 ? '1 Sportart' : `${bild.arten.length} Sportarten`}</> : <>{PUNKT}noch leer</>}</span></button>
         {bild.note > 0 && <button type="button" onClick={onNote} aria-label={`Durchschnitt ${de(bild.note)} von 10. Coach-Analyse öffnen`} className="tap tnum flex h-full min-w-[72px] flex-1 shrink-0 items-center whitespace-nowrap">{PUNKT}Ø {de(bild.note)}</button>}
       </div>

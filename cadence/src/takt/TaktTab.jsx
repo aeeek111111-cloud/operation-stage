@@ -33,12 +33,12 @@ export function TaktTab({ termin = null }) {
   const fragen = wichtig(runden.meine, now).filter((r) => r.fragen || r.stand === 'vorbei').slice(0, 1); // nur was eine Antwort von dir braucht
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain">
-      <div className="flex min-h-full flex-col" style={{ paddingTop: 'calc(var(--top) + 6px)', paddingBottom: 'calc(var(--bot) + 96px)' }}>
+      <div className="heim flex min-h-full flex-col" style={{ paddingTop: 'calc(var(--top) + 6px)', paddingBottom: 'calc(var(--bot) + 96px)' }}>
         <header className="flex min-h-[56px] items-start gap-0.5 pl-6 pr-6">
           <div className="min-w-0 flex-1">
             {/* Über der Welle steht schon die Woche. Dann tritt die kleine Zeile zurück und das Datum rückt in die Mitte. */}
-            <h1 className={`serif truncate pt-0.5 font-medium leading-[1.16] transition-transform duration-500 ${tag.length > 19 ? 'text-f24' : 'text-f28 max-[374px]:text-f24'}`} style={{ transform: welle ? 'translate3d(0,8px,0)' : 'none', transitionTimingFunction: 'var(--feder)' }}>{tag}</h1>
-            <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f16 leading-[1.35] text-graphit transition-opacity duration-300" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild)}</button>
+            <h1 className="serif truncate pt-1 text-f24 leading-[1.25] transition-transform duration-500" style={{ transform: welle ? 'translate3d(0,8px,0)' : 'none', transitionTimingFunction: 'var(--feder)' }}>{tag}</h1>
+            <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f14 leading-[1.4] text-grau transition-opacity duration-300" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild)}</button>
           </div>
           <button type="button" onClick={openPlanned} aria-label={geplant ? `Geplant: ${geplant}` : 'Geplant'} className="tap relative grid h-[50px] w-[44px] shrink-0 place-items-center text-graphit"><CalendarDays size={21} strokeWidth={1.6} />{geplant > 0 && <span data-geplant={geplant} className="tnum absolute right-[3px] top-[6px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-semibold leading-none text-white">{geplant}</span>}</button>
           <ProfilKnopf />
