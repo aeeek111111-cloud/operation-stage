@@ -31,7 +31,7 @@ export function wochenBild(data, { jetzt = Date.now(), woche = 0, note = () => 0
     return { i, ab, heute: ab === heute0.getTime(), zukunft: ab > heute0.getTime(), einheiten: l, min: l.reduce((s, x) => s + x.min, 0), kcal: l.reduce((s, x) => s + x.kcal, 0), note: mittel(l.map((x) => x.note)), sport: nachZeit(l, 'sport')[0] || null, hoehe: bergHoehe(last) };
   });
   const min = alle.reduce((s, x) => s + x.min, 0); const arten = nachZeit(alle, 'sport');
-  return { von, bis, tage, heute: tage.findIndex((t) => t.heute), einheiten: alle, n: alle.length, min, kcal: alle.reduce((s, x) => s + x.kcal, 0), arten, note: mittel(alle.map((x) => x.note)), konstanz: tage.filter((t) => t.min >= 20).length };
+  return { von, bis, tage, heute: tage.findIndex((t) => t.heute), einheiten: alle, n: alle.length, min, kcal: alle.reduce((s, x) => s + x.kcal, 0), arten, note: mittel(alle.map((x) => x.note)), konstanz: tage.filter((t) => t.min >= 5).length };
 }
 /** Aufschlüsselung nach Sportart: Zeit, Anteil, Kalorien, Schnitte und das, was zur Sportart passt */
 export function nachSport(einheiten) {

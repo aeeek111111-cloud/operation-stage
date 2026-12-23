@@ -7,6 +7,7 @@ import { Plus, Check, ChevronLeft, MapPin, Ticket, Hourglass, CircleCheck, Arrow
 import { EASE, spring, SPORTS, SPORT_KEYS, WD, WDL, timeStr, dayDiff, firstName, tagMonat } from '../core/basis.jsx';
 
 import { byId } from '../core/backend.js';
+import { EinladungKarte } from '../freunde/Einladen.jsx';
 import { useApp, Press, Avatar, IconBtn, Sheet } from '../ui/kit.jsx';
 
 
@@ -39,6 +40,7 @@ export const lastMsg = (msgs) => (msgs && msgs.length ? msgs[msgs.length - 1] : 
 export const msgPreview = (m, name) => {
   if (!m) return 'Schreib den ersten Satz.';
   if (m.type === 'proposal') return `${m.from === 'me' ? 'Du' : name}: Session · ${WD[new Date(m.session.start).getDay()]} ${timeStr(m.session.start)}`;
+  if (m.type === 'einladung') return `${m.from === 'me' ? 'Du' : name}: Einladung`;
   if (m.type === 'system') return m.text;
   return roh(`${m.from === 'me' ? `${t('Du:')} ` : ''}${m.text}`);
 };
@@ -119,7 +121,7 @@ function ChatView({ id, bodyRef }) {
               <p className="my-2 text-center text-f12 text-grau">{m.text}</p>
             ) : (
               <motion.div className={`flex ${mine ? 'justify-end' : 'justify-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={m.ts > seit.current ? { opacity: 0, y: 8, scale: 0.98 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
-                {m.type === 'proposal' ? (
+                {m.type === 'einladung' ? <EinladungKarte m={m} /> : m.type === 'proposal' ? (
                   <div className="flex flex-col items-end gap-1.5" style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
                     <ProposalCard m={m} partner={p} onAccept={() => acceptProposal(id, m.id)} />
                     {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-f12 font-semibold text-obsidian"><Ticket size={13} /> Event-Pass öffnen</button>}

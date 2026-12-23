@@ -28,12 +28,12 @@ export const ausschlagVon = (stunden: number) => clamp(0.05 + 0.045 * Math.max(0
 export const dauerVon = (proWoche: number) => clamp(2.9 - 0.24 * Math.max(0, gut(proWoche)), 1.2, 2.9);
 export const nadelVon = (stunden: number, proWoche: number): Nadel => ({ ausschlag: ausschlagVon(stunden), dauer: dauerVon(proWoche) });
 
-/** Einheiten unter 20 Minuten zählen nicht, eine Einheit höchstens 4 Stunden. */
+/** Fehlstarts unter 5 Minuten zählen nicht, eine Einheit höchstens 4 Stunden. */
 export function taktAus(list: readonly Einheit[] | null | undefined, jetzt = Date.now()): Takt {
   let m7 = 0; let n7 = 0; let n28 = 0; let erst = jetzt;
   for (const e of list || []) {
     const start = gut(e && e.start); const min = clamp(gut(e && e.min), 0, 240); const alter = jetzt - start;
-    if (min < 20 || alter < -60000 || alter > 28 * TAG) continue;
+    if (min < 5 || alter < -60000 || alter > 28 * TAG) continue;
     n28 += 1; erst = Math.min(erst, start);
     if (alter <= 7 * TAG) { n7 += 1; m7 += min; }
   }

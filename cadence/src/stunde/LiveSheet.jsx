@@ -7,6 +7,7 @@ import { Analytics, EV, bucket } from '../../analytics.js';
 import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf, sportWort } from '../core/basis.jsx';
 import { capPlugin, fx } from '../core/fx.js';
 import { Slider } from '../ui/Regler.jsx';
+import { unbelegt } from '../lib/pacts.js';
 import { STRECKE, aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, tempo, weiter } from '../lib/trackingEngine.js';
 import { kalorien } from '../lib/kalorien.js';
 import { kiAn } from '../lib/kiCoach.js';
@@ -48,6 +49,7 @@ export function Anstrengung({ value, onChange }) {
   );
 }
 const RPE = ['sehr leicht', 'leicht', 'locker', 'spürbar', 'fordernd', 'anstrengend', 'hart', 'sehr hart', 'fast alles', 'alles gegeben'];
+const SATZSPORT = new Set(['strength', 'hybrid', 'climb']);
 const ZAEHLER = { strength: 'Satz', hybrid: 'Station', climb: 'Route', martial: 'Runde', tennis: 'Satz', yoga: null, swim: 'Bahn' };
 
 export function LiveSessionSheet({ open, onClose }) {
@@ -128,7 +130,8 @@ export function LiveSessionSheet({ open, onClose }) {
     fx.tick();
   };
   /** Beim Beenden bleibt die Uhr stehen, die Bewertung kostet keine Zeit. */
-  const beende = () => { if (S.current) friere(S.current); setStop(true); };
+  const fehltBeleg = useRef(false); // ohne Bewegung und Sätze fragen wir am Ende kurz nach
+  const beende = () => { const s = S.current; if (s) { friere(s); fehltBeleg.current = SATZSPORT.has(s.sport) && !s.saetze && !(messwerte(s).bew >= 0.02); } setStop(true); };
   const dochWeiter = () => { if (S.current) weiter(S.current); setStop(false); };
   const zaehle = (d) => { const s = S.current; if (!s) return; s.saetze = Math.max(0, s.saetze + d); fx.tick(); setTick((x) => x + 1); };
   const reset = (p = 'pick') => { stopSensors(); clearLive(uid); S.current = null; setSaved(null); setPhase(p); setStop(false); setGps('idle'); };
@@ -162,6 +165,7 @@ export function LiveSessionSheet({ open, onClose }) {
     setErgebnis((e) => (e && e.act.id === act.id ? { ...e, act: ende, laedt: false } : e));
   };
   const befund = ergebnis ? coachFuer(ergebnis.act, (appData && appData.activities) || [], sprache()) : null; const karte = useMemo(() => (befund ? karteAct(ergebnis.act, befund) : null), [befund]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gezaehlt = !!ergebnis && ergebnis.zaehlt && !unbelegt(ergebnis.act);
   const zu = () => { onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); }, 340); };
 
   const s = S.current; const now = Date.now(); const lauft = s ? s.sport : sport; const strecke = !!STRECKE[lauft]; const paused = !!s && !s.runFrom;
@@ -204,7 +208,7 @@ export function LiveSessionSheet({ open, onClose }) {
             {mehr && <div className="mt-6 border-t hair pt-6"><div className="flex flex-wrap gap-2.5">{rest.map(wahlPille)}</div></div>}
           </div>
           <button type="button" onClick={() => setMehr((x) => !x)} aria-expanded={mehr} className="tap mt-3 flex h-[44px] items-center gap-1 px-1 text-f14 font-medium text-grau">{mehr ? 'Weniger zeigen' : 'Andere Sportart'} <ChevronDown size={15} className={`transition-transform duration-300 ${mehr ? 'rotate-180' : ''}`} /></button>
-          <p className="mt-3 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : 'Nur die Uhr'} · zählt voll ab 20 Minuten</p>
+          <p className="mt-3 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : SATZSPORT.has(sport) ? 'Zähl deine Sätze mit' : 'Mit Stoppuhr'}</p>
           {stunden.fehlt && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Datenbank-Update fehlt: Deine Zeit wird nur in deinem Log gespeichert.</p>}
           <Press onClick={() => start()} className="ink rauch mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
         </div>
@@ -215,7 +219,6 @@ export function LiveSessionSheet({ open, onClose }) {
           <div className={strecke ? '' : 'pb-4 pt-14 text-center'}>
             <p className="serif tnum text-f48 leading-none" aria-live="off">{clockStr(secs)}</p>
             <p className={`mt-1.5 flex items-center gap-1.5 text-f12 text-grau ${strecke ? '' : 'justify-center'}`}>{paused ? <><Pause size={12} /> {s.auto ? 'Auto-Pause' : 'Pausiert'}</> : <><LiveDot size={6} /> Aktive Zeit</>}{ruhe >= 5 && <span className="tnum"> · Pause {clockStr(ruhe)}</span>}</p>
-            {!strecke && <p className="serif mx-auto mt-6 max-w-[260px] text-f18 leading-snug text-graphit">{secs < 1200 ? `Noch ${Math.max(1, Math.ceil(20 - secs / 60))} Minuten, dann zählt es voll.` : 'Zählt voll.'}</p>}
           </div>
           {!strecke && zaehler && !stop && (
             <div className="flex items-center justify-center gap-3">
@@ -249,6 +252,10 @@ export function LiveSessionSheet({ open, onClose }) {
               <motion.div key="stop" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.28, ease: EASE }} className="card rim mt-6 rounded-[26px] p-4">
                 <p className="text-f16 font-semibold">Wie hart war es?</p>
                 <div className="mt-3"><Anstrengung value={effort} onChange={setEffort} /></div>
+                {fehltBeleg.current && <div className="mt-4 border-t hair pt-4" data-saetze="">
+                  <div className="flex items-center justify-between gap-3"><p className="text-f16 font-semibold">{lauft === 'climb' ? 'Wie viele Routen?' : lauft === 'hybrid' ? 'Wie viele Stationen?' : 'Wie viele Sätze?'}</p><span className="flex items-center gap-2"><Press scale={0.94} onClick={() => zaehle(-1)} disabled={!s.saetze} aria-label="Weniger" className="soft grid h-[42px] w-[42px] place-items-center rounded-full disabled:opacity-40"><Minus size={17} /></Press><span className="serif tnum w-9 text-center text-f24 leading-none">{s.saetze}</span><Press scale={0.94} onClick={() => zaehle(1)} aria-label="Mehr" className="soft grid h-[42px] w-[42px] place-items-center rounded-full"><Plus size={17} /></Press></span></div>
+                  <p className="mt-1.5 text-f12 leading-snug text-grau">{s.saetze ? 'Danke, so zählt es.' : 'Dein Handy hat keine Bewegung gemerkt. Ohne Angabe zählt es nicht für Pact und Rivale.'}</p>
+                </div>}
                 <Press onClick={finish} disabled={busy} className="ink rauch mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> Speichern</>}</Press>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Press onClick={dochWeiter} className="soft flex h-[44px] items-center justify-center rounded-full text-f14 font-semibold">Weiter trainieren</Press>
@@ -263,8 +270,8 @@ export function LiveSessionSheet({ open, onClose }) {
         <div className="pb-8 pt-2" data-analyse="1">
           <CoachBefund c={befund} act={ergebnis.act} kopf={kopfZeile(ergebnis.act)} laedt={ergebnis.laedt} hinweis={(
             <div className="mt-6 flex flex-col items-center">
-              <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{ergebnis.zaehlt ? `Zählt voll, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Im persönlichen Log gespeichert. ${ergebnis.grund || (ergebnis.act.min < 20 ? 'Ab 20 Minuten zählt es voll.' : 'Der Start kam nicht beim Server an, darum zählt es nicht voll.')}`}</span></p>
-              {ergebnis.zaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-4 flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-f14 font-semibold"><QrCode size={17} /> Zusammen trainiert? Tap-In</Press>}
+              <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{gezaehlt ? `Zählt, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Nur für dich gespeichert. ${ergebnis.grund || (ergebnis.act.min < 5 ? 'Das war zu kurz.' : unbelegt(ergebnis.act) ? 'Es fehlen Sätze.' : 'Der Start kam nicht beim Server an.')}`}</span></p>
+              {gezaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-4 flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-f14 font-semibold"><QrCode size={17} /> Zusammen trainiert? Tap-In</Press>}
             </div>
           )} />
         </div>

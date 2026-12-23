@@ -34,7 +34,7 @@ export function TaktStart({ onDone, onLogin }) {
           <h1 className="serif text-f34 leading-[1.02]">{akt ? 'Wie oft willst du wirklich?' : 'Wann hast du zuletzt trainiert?'}</h1>
           <p className="mt-2 min-h-[42px] text-f16 leading-snug text-grau" aria-live="polite">{akt ? 'Workouts pro Woche. Jederzeit änderbar.' : TEXTE[tage.length]}</p>
           <div className="mt-4">
-            {akt ? <WortWahl value={wort} onChange={setWort} /> : (
+            {akt ? <WortWahl ab={2} value={wort} onChange={setWort} /> : (
               <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Tage mit Training">
                 {[6, 5, 4, 3, 2, 1, 0].map((vor) => {
                   const d = new Date(heute); d.setDate(d.getDate() - vor); const an = tage.includes(vor);
@@ -48,7 +48,7 @@ export function TaktStart({ onDone, onLogin }) {
             )}
           </div>
           <Press onClick={weiter} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{akt ? 'Das ist mein Ziel' : tage.length ? 'Weiter' : 'Ich fange neu an'} <ArrowRight size={18} /></Press>
-          <p className="mt-3 text-center text-f12 text-grau">{akt ? 'Jeder Sport zählt, ab 20 Minuten.' : 'Das bleibt auf deinem Handy. Nur du siehst es.'}</p>
+          <p className="mt-3 text-center text-f12 text-grau">{akt ? 'Jeder Sport zählt.' : 'Das bleibt auf deinem Handy. Nur du siehst es.'}</p>
         </motion.div>
       </AnimatePresence>
     </div>

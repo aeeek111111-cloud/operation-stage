@@ -76,7 +76,7 @@ function Woche({ w, onW, onCoach }) {
         </div>
       )}
       {arten.length > 0 && <section className="mt-9"><h3 className="serif pb-2.5 text-f24 leading-[1.15]">Nach Sportart</h3><ul>{arten.map((s) => <Sportart key={s.sport} s={s} />)}</ul></section>}
-      {w === 0 && <section className="mt-9 border-t hair pt-5" data-ziel=""><h3 className="serif text-f24 leading-[1.15]">Dein Ziel</h3><p className="mb-3 mt-1 text-f14 text-grau">Workouts pro Woche</p><WortWahl value={wort} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} /></section>}
+      {w === 0 && <section className="mt-9 border-t hair pt-5" data-ziel=""><h3 className="serif text-f24 leading-[1.15]">Dein Ziel</h3><p className="mb-3 mt-1 text-f14 text-grau">Workouts pro Woche</p><WortWahl ab={2} value={wort} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} /></section>}
     </div>
   );
 }

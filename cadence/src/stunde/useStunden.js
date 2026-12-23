@@ -64,7 +64,7 @@ export function useStunden({ uid, active, setData, notify, dateAlt = false }) {
     if (!o || !o.id) return { min: 0, zaehlt: false, grund: o && o.fehler ? o.fehler : 'Ohne Netz gestartet, darum zählt es nur für dich.' };
     try {
       const r = stundeAus(await ds.rpc('finish_hour', { p_id: o.id, p_effort: effort, p_minutes: min })); lade();
-      return { ...r, zaehlt: r.min >= 20, grund: '' };
+      return { ...r, zaehlt: r.min >= 5, grund: '' };
     } catch (e) {
       if (e.code === 'netz') { merk.setze(id, { id: o.id, effort, min }); return { min: min || 0, zaehlt: false, grund: 'Kein Netz. Es zählt, sobald du wieder online bist.' }; }
       return { min: 0, zaehlt: false, grund: fehlerText(e) };

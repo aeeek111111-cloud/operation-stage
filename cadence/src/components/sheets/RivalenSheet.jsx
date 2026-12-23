@@ -24,7 +24,7 @@ function Vergleich({ ich, er, name }) {
   );
 }
 export function RivalenSheet({ open, onClose }) {
-  const { zweiter, stunden, profile, notify } = useApp(); const now = useNow(60000); const r = zweiter.jetzt; const [text, setText] = useState(''); const [frag, setFrag] = useState(null); const [busy, setBusy] = useState(false); const tu = async (f) => { setBusy(true); await f(); setBusy(false); };
+  const { zweiter, stunden, profile, notify, ladeEin } = useApp(); const now = useNow(60000); const r = zweiter.jetzt; const [text, setText] = useState(''); const [frag, setFrag] = useState(null); const [busy, setBusy] = useState(false); const tu = async (f) => { setBusy(true); await f(); setBusy(false); };
   useEffect(() => { if (open) { setText(''); setFrag(null); } }, [open]);
   if (!r) return <Sheet open={false} onClose={onClose} />;
   const wer = r.name || 'Dein Rivale'; const kopf = rivaleKopf(r.seit, r.bis, now); const frage = r.ice || (r.ich.sealed ? r.frage : '');
@@ -57,7 +57,7 @@ export function RivalenSheet({ open, onClose }) {
             </>}
         </div>
         <div className="mt-7 border-t hair">
-          {!r.name && <button type="button" onClick={() => bringeMit(profile, notify)} className="tap flex h-[54px] w-full items-center gap-3 border-b hair text-left text-f16"><UserPlus size={18} className="text-grau" /><span className="flex-1">Lieber jemanden herausfordern</span><ChevronRight size={16} className="text-nebel" /></button>}
+          {!r.name && <button type="button" onClick={() => bringeMit(profile, notify, ladeEin)} className="tap flex h-[54px] w-full items-center gap-3 border-b hair text-left text-f16"><UserPlus size={18} className="text-grau" /><span className="flex-1">Lieber jemanden herausfordern</span><ChevronRight size={16} className="text-nebel" /></button>}
           {!r.name && <button type="button" onClick={async () => { if (frag !== 'melden') { setFrag('melden'); return; } if (await zweiter.melde(r.id)) { notify('Gemeldet. Dieses Paar gibt es nicht mehr.', Flag); onClose(); } }} className="tap flex h-[54px] w-full items-center gap-3 border-b hair text-left text-f16"><Flag size={18} className="text-grau" /><span className="flex-1">{frag === 'melden' ? 'Wirklich melden? Nochmal tippen' : 'Melden und beenden'}</span></button>}
           <button type="button" onClick={async () => { if (frag !== 'aus') { setFrag('aus'); return; } if (await stunden.setPrefs({ rival_on: false })) onClose(); }} className="tap flex h-[54px] w-full items-center text-left text-f16 text-grau">{frag === 'aus' ? 'Wirklich ausschalten? Nochmal tippen' : 'Rivalen ausschalten'}</button>
         </div>

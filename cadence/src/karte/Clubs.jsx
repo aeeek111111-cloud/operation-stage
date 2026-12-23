@@ -5,10 +5,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Analytics, EV } from '../../analytics.js';
 import {
   Users, Plus, Check, X, MapPin, CalendarDays, Send, Trophy, Route, Lock, Ticket, Trash2, Loader2, Info, Hourglass, CircleCheck, 
-  UserPlus, Copy, Share, AtSign, UserCheck, Euro } from 'lucide-react';
+  UserPlus, Share, AtSign, UserCheck, Euro } from 'lucide-react';
 import {
   APP_NAME, CLOUD, WD, safeUrl, EASE, SPORTS, SPORT_KEYS, raceIn, clamp, de, int, paceStr, startOfDay, haversine, fmtDist, 
-  copyText, appleMapsUrl, appUrl, num0 } from '../core/basis.jsx';
+  appleMapsUrl, appUrl, num0 } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
 import { byId, CLUB_CATS, CLUB_SEED, clubStr, ds } from '../core/backend.js';
 import { C, useApp, Press, Avatar, Switch, Segmented, Chip, Field, Sheet } from '../ui/kit.jsx';
@@ -202,14 +202,7 @@ export function ClubHub() {
   );
 }
 
-async function shareClub(c, notify) {
-  const url = `${appUrl()}?club=${encodeURIComponent(c.code)}`;
-  const text = t(`${c.name} auf ${APP_NAME}, komm mit!`);
-  if (navigator.share) {
-    try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-  }
-  notify((await copyText(url)) ? 'Link kopiert' : url, Copy);
-}
+const clubEinladung = (c) => ({ art: 'club', code: c.code, titel: c.name, text: t(`${c.name} auf ${APP_NAME}, komm mit!`), url: `${appUrl()}?club=${encodeURIComponent(c.code)}` });
 
 const ClubFact = ({ icon: I, label, value, sub, href }) => (
   <div className="card flex min-h-[96px] min-w-0 flex-col rounded-[20px] p-3.5">
@@ -221,7 +214,7 @@ const ClubFact = ({ icon: I, label, value, sub, href }) => (
 );
 
 export function ClubSheet() {
-  const { hub, uid, profile, notify, training: tr } = useApp();
+  const { hub, uid, profile, notify, ladeEin, training: tr } = useApp();
   const live = hub.openId ? hub.byId(hub.openId) : null;
   const last = useRef(null); if (live) last.current = live;
   const c = live || last.current;
@@ -273,7 +266,7 @@ export function ClubSheet() {
   const big = 'flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold';
   const state = (icon, text, tone) => <div className={`${big} ${tone}`} role="status">{icon}{text}</div>;
   let primary;
-  if (owner) primary = <Press onClick={() => shareClub(c, notify)} disabled={!c.code} className={`ink ${big}`}><Share size={17} /> {c.priv ? 'Einladungslink teilen' : 'Club teilen'}</Press>;
+  if (owner) primary = <Press onClick={() => ladeEin(clubEinladung(c))} disabled={!c.code} className={`ink ${big}`}><Share size={17} /> Freunde einladen</Press>;
   else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-dunst text-obsidian');
   else if (isPending) primary = state(<Hourglass size={17} />, 'Anfrage gesendet · wartet auf Freigabe', 'soft !text-f16');
   else if (ext) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Ticket size={17} /> Teilnehmen & Anmelden</>}</Press>;
@@ -284,7 +277,7 @@ export function ClubSheet() {
       {c.ig ? <><AtSign size={15} /> {c.ig} auf Instagram ↗</> : 'Website öffnen ↗'}
     </a>
   ) : null;
-  const share = !owner && c.code ? <Press scale={0.94} onClick={() => shareClub(c, notify)} aria-label="Club teilen" className={`soft flex h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-f14 font-semibold ${link ? '' : 'flex-1'}`}><Share size={16} /> Teilen</Press> : null;
+  const share = !owner && c.code ? <Press scale={0.94} onClick={() => ladeEin(clubEinladung(c))} aria-label="Freunde einladen" className={`soft flex h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-f14 font-semibold ${link ? '' : 'flex-1'}`}><Share size={16} /> Teilen</Press> : null;
   const sub = [c.source === 'auto' ? c.pace : CLUB_CATS[c.cat], c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
   return (
     <Sheet open={open} onClose={() => hub.open(null)} label={c.name} title={<span translate="no">{c.name}</span>} subtitle={sub} bodyClass="pb-[190px]"

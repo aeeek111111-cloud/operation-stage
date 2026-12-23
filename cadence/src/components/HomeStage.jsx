@@ -75,7 +75,7 @@ function WochenAnsicht({ bild, k, W, H, aktiv, griff, onAuf, onNote }) {
 }
 
 export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNote, onNeu, onAnsicht }) {
-  const { pacts, zweiter, profile, notify } = useApp(); const still = reducedMotion(); const box = useRef(null); const bahn = useRef(null); const [mass, setMass] = useState({ W: 393, H: 414 }); const { W } = mass; const hoehe = mass.H - 22; const [wahl, setWahl] = useState(buehne.lies); const [ansicht, setAnsicht] = useState(null); const [wackel, setWackel] = useState(false); const [gesehen, setGesehen] = useState(() => new Set());
+  const { pacts, zweiter, profile, notify, ladeEin } = useApp(); const still = reducedMotion(); const box = useRef(null); const bahn = useRef(null); const [mass, setMass] = useState({ W: 393, H: 414 }); const { W } = mass; const hoehe = mass.H - 22; const [wahl, setWahl] = useState(buehne.lies); const [ansicht, setAnsicht] = useState(null); const [wackel, setWackel] = useState(false); const [gesehen, setGesehen] = useState(() => new Set());
   const p = pacts.letzte || pacts.da || pacts.bald; const fertig = !!pacts.letzte; const r = zweiter.jetzt; const l = zweiter.letzte;
   // Bis der Server geantwortet hat, gilt, was beim letzten Mal vorn war. So springt nichts.
   const bereit = pacts.bereit && zweiter.bereit; const merk = useRef(buehne.zuletzt()); const reihung = ordneBuehne({ pact: bereit ? !!p : merk.current === 'pact', rivale: bereit ? !!(r || l) : merk.current === 'rivale', rivaleDa: zweiter.an !== false, wahl }); const { reihe } = reihung;
@@ -116,7 +116,7 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const k = clamp(Math.min((hoehe - 64) / 304, W / 378), 0.7, 1.08); const an = (x) => aktiv && !wackel && x === jetzt;
   const inhalt = (x) => (x === 'pact' ? <PactAnsicht p={p} fertig={fertig} laeuft={!!pacts.da} k={k} W={W} H={hoehe} aktiv={an('pact')} griff={griffe.pact} onAuf={() => onPact(p, fertig)} onNeu={onNeu} />
-    : x === 'rivale' ? <RivalenAnsicht r={r} letzte={l} grund={zweiter.grund} k={1} W={W} H={hoehe} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onFinde={() => bringeMit(profile, notify)} />
+    : x === 'rivale' ? <RivalenAnsicht r={r} letzte={l} grund={zweiter.grund} k={1} W={W} H={hoehe} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onFinde={() => bringeMit(profile, notify, ladeEin)} />
       : <WochenAnsicht bild={bild} k={clamp((hoehe - 130) / 322, 0.5, 1.06)} W={W} H={hoehe} aktiv={an('woche')} griff={griffe.woche} onAuf={onWoche} onNote={onNote} />);
   const name = { pact: 'Pact', rivale: 'Rivale', woche: 'Tag & Woche' };
   const fertigSortiert = (neu, aus) => { buehne.merke(neu, aus); setWahl({ reihe: neu, aus }); setAnsicht(null); st.reihe = ''; setWackel(false); fx.tick(); };

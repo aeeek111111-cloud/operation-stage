@@ -7,6 +7,7 @@ import { byId, ds } from '../core/backend.js';
 import { useApp, Press, Avatar, IconBtn, Skeleton, Sheet } from '../ui/kit.jsx';
 import { verbunden } from './Person.jsx';
 import { praesenz } from '../tapin/useKreis.js';
+import { entfernt } from './entfernt.js';
 import { shareProfile, AddPass, SettingRow } from '../profil/Einstellungen.jsx';
 
 
@@ -45,7 +46,8 @@ export function FriendsSheet({ open, query = '', onClose }) {
     }, 250);
     return () => { off = true; clearTimeout(tm); };
   }, [q, uid]); // eslint-disable-line react-hooks/exhaustive-deps
-  const friends = data.friends || {};
+  const friends = data.friends || {}; const [frueher, setFrueher] = useState([]);
+  useEffect(() => { if (!open) return undefined; let da = true; const ids = entfernt.lies(uid).map((x) => x.id); if (!ids.length) { setFrueher([]); return undefined; } Promise.resolve(ds.fetchPeers ? ds.fetchPeers(ids, profile) : []).then(() => { if (da) setFrueher(ids); }).catch(() => {}); return () => { da = false; }; }, [open, uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const ids = (pred) => Object.keys(friends).filter((id) => pred(friends[id]) && !blocked[id] && byId(id));
   const incoming = ids((f) => f.status === 'pending' && f.dir === 'in');
   const accepted = ids((f) => f.status === 'accepted');
@@ -55,7 +57,7 @@ export function FriendsSheet({ open, query = '', onClose }) {
     if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Send size={14} /> Chat</Press>;
     if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>;
     if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(17,17,19,.06)] px-3.5 text-f14 font-semibold text-grau"><Clock size={13} /> Angefragt</span>;
-    return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><UserPlus size={14} /> Adden</Press>;
+    return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><UserPlus size={14} /> Hinzufügen</Press>;
   };
   const more = (p) => <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={32} tone="soft"><Ellipsis size={17} /></IconBtn>;
   const list = (res || []).filter((p) => !blocked[p.id]);
@@ -100,6 +102,12 @@ export function FriendsSheet({ open, query = '', onClose }) {
               {!accepted.length && <p className="px-4 py-5 text-f14 leading-snug text-grau">Noch niemand. Such einen @Namen oder teil deinen Pass.</p>}
             </div>
           </section>
+          {frueher.some((id) => byId(id) && !friends[id] && !blocked[id]) && (
+            <section className="mt-5">
+              <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Zuletzt entfernt</p>
+              <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">{frueher.filter((id) => byId(id) && !friends[id] && !blocked[id]).map((id) => <PersonRow key={id} p={byId(id)} onProfil={() => openPerson(id)}>{action(byId(id))}</PersonRow>)}</div>
+            </section>
+          )}
           <section className="mt-5 px-4">
             {profile.username ? (
               <>

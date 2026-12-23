@@ -388,6 +388,7 @@ export function msgFromRow(r, me) {
   const base = { id: r.id, from: r.sender_id === me ? 'me' : r.sender_id, ts: Date.parse(r.created_at) || Date.now() };
   if (r.kind === 'proposal') { const s = cleanSession(p.session); return s ? { ...base, type: 'proposal', session: s, status: 'pending' } : { ...base, type: 'text', text: 'Session-Vorschlag', context: null }; }
   if (r.kind === 'accept') return { ...base, type: 'accept', ref: typeof p.ref === 'string' ? p.ref.slice(0, 64) : '' };
+  const e = p.einladung; if (e && ['pact', 'rivale', 'club', 'event', 'termin'].includes(e.art) && /^[A-Za-z0-9-]{1,80}$/.test(e.code || '')) return { ...base, type: 'einladung', text: String(r.body || ''), einladung: { art: e.art, code: e.code, titel: String(e.titel || '').slice(0, 80) } };
   return { ...base, type: 'text', text: String(r.body || ''), context: typeof p.context === 'string' ? p.context.slice(0, 140) : null };
 }
 const chatSessionFor = (uid, chatId, m) => ({ ...m.session, id: `s_${chatId}_${m.id}`, kind: 'chat', ref: `${chatId}:${m.id}`, with: [chatId], code: checkCode(`${uid}:${chatId}:${m.id}`), createdAt: m.ts });
@@ -561,7 +562,7 @@ class CloudBackend extends DataService {
   async sendMessage(uid, chatId, msg) {
     const sb = await this.client();
     const kind = msg.type === 'proposal' || msg.type === 'accept' ? msg.type : 'text';
-    const payload = msg.type === 'proposal' ? { session: msg.session } : msg.type === 'accept' ? { ref: msg.ref } : msg.context ? { context: msg.context } : null;
+    const payload = msg.type === 'proposal' ? { session: msg.session } : msg.type === 'accept' ? { ref: msg.ref } : msg.type === 'einladung' ? { einladung: msg.einladung } : msg.context ? { context: msg.context } : null;
     const { error } = await sb.from('messages').insert({ id: msg.id, sender_id: uid, receiver_id: chatId, kind, body: (msg.text || '').slice(0, 4000), payload });
     if (error) throw this._err(error);
     return msg;

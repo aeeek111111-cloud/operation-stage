@@ -100,7 +100,7 @@ export function ProfilSheet({ ansicht, onClose }) {
         <div className="mt-3"><SatzFuss /></div>
       </div>
       <div className="mt-2 px-5"><Segmented value={view} onChange={setView} label="Profilbereich" options={[{ value: 'stunden', label: 'Workouts', icon: TrendingUp }, { value: 'ich', label: 'Einstellungen', icon: Settings }]} /></div>
-      {view === 'stunden' ? <Einheiten /> : <MyProfileView onPreview={dates.drin ? () => setSheet('vorschau') : null} onAccounts={() => setSheet('konten')} />}
+      {view === 'stunden' ? <Einheiten /> : <MyProfileView bearbeiten={ansicht === 'ich'} onPreview={dates.drin ? () => setSheet('vorschau') : null} onAccounts={() => setSheet('konten')} />}
       <MenschSheet m={ich} nurSehen onClose={() => setSheet(null)} />
       <AccountsSheet open={sheet === 'konten'} onClose={() => setSheet(null)} />
       <Sheet open={sheet === 'pass'} onClose={() => setSheet(null)} size="auto" title="Freundes-Pass" subtitle="Zum schnellen Hinzufügen scannen lassen">

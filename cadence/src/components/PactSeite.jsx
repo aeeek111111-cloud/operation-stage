@@ -24,7 +24,7 @@ export function PactSeite({ code, angemeldet, onZu, onKonto, onFertig }) {
         <div className="flex flex-1 flex-col px-5 pt-[7vh]">
           <p className="px-1 text-f16 text-grau">{p.dabei ? 'Du bist dabei.' : p.von ? `${p.von} lädt dich in einen Pact ein.` : 'Du bist in einen Pact eingeladen.'}</p>
           <h1 className="serif mt-1 px-1 text-f48 leading-[1] [overflow-wrap:anywhere]"><span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span></h1>
-          <p className="mt-3 px-1 text-f16 leading-snug text-graphit">{`Wer ${p.ziel} ${p.ziel === 1 ? 'Workout' : 'Workouts'} verfehlt, lädt ein.`}</p>
+          <p className="mt-3 px-1 text-f16 leading-snug text-graphit">{p.ziel === 1 ? 'Wer kein Workout schafft, lädt ein.' : `Wer keine ${p.ziel} Workouts schafft, lädt ein.`}</p>
           <div className="glaskarte mt-6 rounded-[28px] p-5">
             <p className="tnum text-f14 text-grau">{p.beginn > now ? pactZeile(p, now) : <>{pactZeile(p, now)}<span className="text-nebel"> · </span>bis {letzterTag(p.ende)}</>}</p>
             {p.leute.map((x, i) => <p key={i} className="flex items-center gap-3 pt-3 text-f16"><span className="min-w-0 flex-1 truncate font-medium" translate="no">{x.name}</span><Punkte n={Math.min(x.n, p.ziel)} ziel={p.ziel} /><span className="tnum w-7 text-right text-grau">{Math.min(x.n, p.ziel)}/{p.ziel}</span></p>)}

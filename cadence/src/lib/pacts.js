@@ -1,14 +1,15 @@
 /* Pacts: eine verbindliche Woche mit Freunden. Was zählt, entscheidet der Server (supabase/migrations/pacts_and_polish.sql). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { roh, t, wahl } from './i18n.js';
-import { APP_NAME, CLOUD, WD, appUrl, copyText } from '../core/basis.jsx';
+import { CLOUD, WD, appUrl } from '../core/basis.jsx';
 import { ds } from '../core/backend.js';
 import { ausAdresse } from '../runden/runden.ts';
 
-/** Seit fair_and_private.sql zählt jedes getrackte Workout ab 20 Minuten. Vorher brauchte es Note 6,0. Der Server sagt, was gilt. */
-let regelAlt = false; export const setzeRegel = (n) => { regelAlt = n !== 2; };
-export const zaehltNicht = (note) => (note < 2 ? 'nur die Uhr lief' : regelAlt && note < 6 ? 'Note unter 6,0' : null); export const EINSAETZE = ['Kaffee', 'Matcha', 'Abendessen'];
-export const regelKurz = () => (regelAlt ? 'Nur getrackt · ab 20 Min. · Coach-Note ab 6,0' : 'Nur live getrackt · ab 20 Min.'); export const regel = () => (regelAlt ? 'Es zählt nur, was live getrackt ist: ab 20 Minuten und mit Coach-Note ab 6,0.' : 'Es zählt jedes Workout, das live getrackt ist und mindestens 20 Minuten dauert.');
+/** Es zählt jedes getrackte Workout und alles von der Uhr. Kraft braucht einen Beleg: Sätze oder Bewegung (supabase/migrations/no_twenty_minutes.sql). */
+export const zaehltNicht = (note) => (note < 2 ? 'nur die Uhr lief' : null); export const EINSAETZE = ['Kaffee', 'Matcha', 'Abendessen'];
+const BELEG = new Set(['strength', 'hybrid', 'climb']); const AB = Date.parse('2026-12-24T00:00:00+01:00');
+export const unbelegt = (a) => { const x = (a && a.tele) || {}; return !!a && a.source === 'gps' && BELEG.has(a.sport) && a.start >= AB && !(a.km >= 0.3) && !(x.saetze >= 1) && !(x.bew >= 0.02); };
+export const regelKurz = () => 'Jedes getrackte Workout zählt'; export const regel = () => 'Es zählt jedes Workout, das du live trackst oder das von deiner Uhr kommt.';
 const TAG = 86400000; const s = (v, k = 40) => (typeof v === 'string' ? v.slice(0, k) : ''); const z = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const person = (r) => ({ id: s(r.id), ich: r.ich === true, name: s(r.name, 24) || 'Jemand', foto: /^https:/.test(s(r.foto, 500)) ? s(r.foto, 500) : '', n: z(r.n), gestupst: r.gestupst === true });
 export const pactAus = (r) => ({ id: s(r.id), code: s(r.code, 12), einsatz: s(r.einsatz), ziel: Math.max(1, z(r.ziel)), beginn: Date.parse(r.beginn), ende: Date.parse(r.ende), meins: r.meins === true, dabei: r.dabei === true, voll: r.voll === true, von: s(r.von, 24), leute: (r.leute || []).map(person) });
@@ -30,7 +31,7 @@ export function pactWoche(naechste = false, jetzt = Date.now()) { const d = new 
 /** „So, 03.01.“ Der letzte Tag, nicht der Montag danach */
 export const letzterTag = (ende) => { const d = new Date(ende - 1); const z = (n) => String(n).padStart(2, '0'); const w = WD[d.getDay()]; return wahl(`${w}, ${z(d.getDate())}.${z(d.getMonth() + 1)}.`, `${w}, ${z(d.getDate())}/${z(d.getMonth() + 1)}`, `${w} ${z(d.getDate())}/${z(d.getMonth() + 1)}`); };
 /** Die eine Zeile unter dem Einsatz. Ein Pact der nächsten Woche zählt nie die Tage der laufenden herunter. */
-export const pactZeile = (p, jetzt = Date.now()) => (p.beginn > jetzt ? roh(wahl(`Startet Montag · bis ${letzterTag(p.ende)}`, `Starts Monday · until ${letzterTag(p.ende)}`, `Dès lundi · jusqu’au ${letzterTag(p.ende)}`)) : roh(`${gross(t(restText(p.ende, jetzt)))}${regelAlt ? ` · ${wahl('ab Note 6,0', 'score 6.0+', 'note dès 6,0')}` : ` · ${p.ziel} ${wahl('Workouts', 'workouts', 'séances')}`}`));
+export const pactZeile = (p, jetzt = Date.now()) => (p.beginn > jetzt ? roh(wahl(`Startet Montag · bis ${letzterTag(p.ende)}`, `Starts Monday · until ${letzterTag(p.ende)}`, `Dès lundi · jusqu’au ${letzterTag(p.ende)}`)) : roh(`${gross(t(restText(p.ende, jetzt)))} · ${p.ziel} ${wahl('Workouts', 'workouts', 'séances')}`));
 /** „Ceylin lädt ein.“ */
 export function laedtEin(e) {
   if (e.art === 'alle') return 'Alle haben es geschafft.'; if (e.art === 'keiner') return 'Keiner hat es geschafft.';
@@ -57,11 +58,10 @@ export const pactLink = {
   da: () => { try { return !!localStorage.getItem(LINK); } catch { return false; } },
   url: (code) => `${appUrl()}?pact=${code}`,
 };
-export async function teilePact(p, notify) {
+export function pactEinladung(p) {
   const url = pactLink.url(p.code); const e = p.einsatz;
   const text = wahl(`Pact: ${p.ziel} Workouts in einer Woche. Wer es nicht schafft, lädt ein: ${e}. Bist du dabei?`, `Pact: ${p.ziel} workouts in one week. Whoever misses it treats the rest: ${e}. Are you in?`, `Pact : ${p.ziel} séances en une semaine. Qui n’y arrive pas invite les autres : ${e}. Tu en es ?`);
-  if (navigator.share) { try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (x) { if (x && x.name === 'AbortError') return; } }
-  notify((await copyText(`${text} ${url}`)) ? 'Link kopiert' : 'Link konnte nicht kopiert werden');
+  return { art: 'pact', code: p.code, titel: e, text, url, schon: p.leute.map((x) => x.id) };
 }
 export function pactFehler(e) {
   const m = String((e && e.message) || ''); const c = e && e.code; if (c === 'update') return 'Dafür fehlt noch das Datenbank-Update.'; if (c === 'netz') return 'Keine Verbindung.';
@@ -75,7 +75,7 @@ export function usePacts({ uid, active, marke, notify }) {
   const lade = useCallback(async () => {
     const id = wer.current; if (!CLOUD || !id) return;
     try {
-      const r = await ds.rpc('my_week_pacts'); if (wer.current !== id || !r) return; setzeRegel(r.regel); setListe((r.pacts || []).map(pactAus)); setBereit(true);
+      const r = await ds.rpc('my_week_pacts'); if (wer.current !== id || !r) return; setListe((r.pacts || []).map(pactAus)); setBereit(true);
       const st = (r.stupser || []).filter((x) => typeof x === 'string'); if (st.length) notify(st.length === 1 ? `${st[0]} stupst dich an` : `${st.length} Freunde stupsen dich an`);
     } catch { setBereit(true); /* offline oder Update fehlt: die Frage bleibt stehen */ }
   }, [notify]);
@@ -90,7 +90,7 @@ export function usePacts({ uid, active, marke, notify }) {
     neu: useCallback(async (einsatz, ziel, naechste) => { const r = await tu('pact_new', { p_stake: einsatz, p_goal: ziel, p_next: naechste }); return r && r.id ? pactAus(r) : null; }, [tu]),
     stups: useCallback((id, wen) => tu('pact_nudge', { p_id: id, p_to: wen }), [tu]), raus: useCallback((id) => tu('pact_leave', { p_id: id }), [tu]),
     /** Gezählte Workouts aller Mitglieder: Tag, Sportart, Dauer, Note. null = das Datenbank-Update fehlt noch */
-    einheiten: useCallback(async (id) => { try { const r = await ds.rpc('pact_units', { p_id: id }); return (Array.isArray(r) ? r : []).map((u, i) => ({ id: `p${i}_${s(u.wer)}`, wer: s(u.wer), start: Date.parse(u.start), sport: s(u.sport, 24) || 'other', min: z(u.min), km: 0, note: z(u.note), grund: null })).filter((u) => Number.isFinite(u.start) && u.note > 0); } catch { return null; } }, []),
+    einheiten: useCallback(async (id) => { try { const r = await ds.rpc('pact_units', { p_id: id }); return (Array.isArray(r) ? r : []).map((u, i) => ({ id: `p${i}_${s(u.wer)}`, wer: s(u.wer), start: Date.parse(u.start), sport: s(u.sport, 24) || 'other', min: z(u.min), km: 0, note: u.note == null ? null : z(u.note), grund: null })).filter((u) => Number.isFinite(u.start) && u.note > 0); } catch { return null; } }, []),
     weglegen: useCallback((id) => { try { localStorage.setItem(GESEHEN, id); } catch { /* privater Modus */ } setGesehen(id); }, []),
   };
 }

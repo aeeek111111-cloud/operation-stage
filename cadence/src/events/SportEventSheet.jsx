@@ -1,6 +1,6 @@
-/* Ein Event von innen: wann, wo, wer dahintersteckt. Zusagen oder eine 4er-Runde dazu finden. */
+/* Ein Event von innen: wann, wo, wer dahintersteckt. Zusagen, Freunde einladen oder Leute dafür finden. */
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, BadgeCheck, CalendarPlus, Check, Clock, Instagram, Loader2, MapPin, Music2, Users } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, CalendarPlus, Check, Clock, Instagram, Loader2, MapPin, Music2, UserPlus, Users } from 'lucide-react';
 import { BRAND } from '../../brand.js';
 import { buildICS, downloadFile, fmtDist, sportOf } from '../core/basis.jsx';
 import { t } from '../lib/i18n.js';
@@ -11,7 +11,7 @@ const Zeile = ({ icon: I, href, children, sub }) => (
   <a href={href} target="_blank" rel="noopener noreferrer" className="tap flex items-center gap-3 border-t hair py-3.5"><I size={18} className="shrink-0 text-graphit" /><span className="min-w-0 flex-1"><span className="block text-f16 leading-snug [overflow-wrap:anywhere]" translate="no">{children}</span>{sub && <span className="block text-f12 text-grau">{sub}</span>}</span><ArrowUpRight size={16} className="shrink-0 text-nebel" /></a>
 );
 export function SportEventSheet({ e: roh, ev, onClose }) {
-  const { openRunde, notify } = useApp(); const alt = useRef(roh); if (roh) alt.current = roh; const e = alt.current; const [busy, setBusy] = useState(''); const [weg1, setWeg1] = useState(false); useEffect(() => { setWeg1(false); }, [roh && roh.id]);
+  const { openRunde, notify, ladeEin } = useApp(); const alt = useRef(roh); if (roh) alt.current = roh; const e = alt.current; const [busy, setBusy] = useState(''); const [weg1, setWeg1] = useState(false); useEffect(() => { setWeg1(false); }, [roh && roh.id]);
   if (!e) return <Sheet open={false} onClose={onClose} />;
   const S = sportOf(e.sport); const k = karten(e); const apple = istApple(); const d = weg(ev.hier, e);
   const tu = async (was, f) => { setBusy(was); const r = await f(); setBusy(''); return r; };
@@ -29,7 +29,8 @@ export function SportEventSheet({ e: roh, ev, onClose }) {
           {e.url && <Zeile icon={ArrowUpRight} href={e.url} sub={e.sicher ? 'Quelle und Anmeldung' : 'Post'}>{seite(e.url)}</Zeile>}
         </div>
         <Press disabled={!!busy} onClick={() => tu('geh', () => ev.geh(e, !e.dabei))} aria-pressed={e.dabei || undefined} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy === 'geh' ? <Loader2 size={18} className="spin" /> : e.dabei ? <><Check size={18} /> Du bist dabei</> : e.spot ? 'Hier trainiere ich' : 'Ich bin dabei'}</Press>
-        {!e.spot && !e.tbc && <Press disabled={!!busy} onClick={async () => { const id = e.runde || await tu('runde', () => ev.runde(e)); if (id) { onClose(); setTimeout(() => openRunde(id), 380); } }} className="soft mt-2.5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy === 'runde' ? <Loader2 size={18} className="spin" /> : <><Users size={18} /> {e.runde ? 'Zu deiner 4er-Runde' : '4er-Runde finden'}</>}</Press>}
+        <Press onClick={() => ladeEin({ art: 'event', code: e.id, titel: e.title, text: `${e.title}, ${wann(e, true)}`, url: e.url || '' })} className="soft mt-2.5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><UserPlus size={18} /> Freunde einladen</Press>
+        {!e.spot && !e.tbc && <Press disabled={!!busy} onClick={async () => { const id = e.runde || await tu('runde', () => ev.runde(e)); if (id) { onClose(); setTimeout(() => openRunde(id), 380); } }} className="soft mt-2.5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy === 'runde' ? <Loader2 size={18} className="spin" /> : <><Users size={18} /> {e.runde ? 'Zu deiner Gruppe' : 'Leute dafür finden'}</>}</Press>}
         {!e.spot && !e.runde && e.suchen > 0 && <p className="mt-2 text-center text-f12 text-grau">{e.suchen} suchen gerade Leute</p>}
         <div className="mt-4 flex items-center justify-center gap-1 text-f14 font-medium text-grau">
           {!e.spot && !e.tbc && <button type="button" onClick={kalender} className="tap flex h-[44px] items-center gap-1.5 px-3"><CalendarPlus size={15} /> Kalender</button>}

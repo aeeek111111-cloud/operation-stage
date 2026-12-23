@@ -41,7 +41,7 @@ type Phase = 'vorher' | 'tuer' | 'da' | 'laeuft' | 'warten' | 'rueckblick' | 'vo
 /** In welchem Moment der ersten Stunde sind wir? */
 export function phaseVon(v: Verabredung, jetzt = Date.now()): Phase {
   if (v.meine?.laeuft) return 'laeuft';
-  if (v.meine && !v.meine.laeuft) return v.andere && !v.andere.laeuft && v.andere.minutes >= 20 && v.meine.minutes >= 20 ? 'rueckblick' : v.andere?.laeuft ? 'warten' : jetzt > v.at + 5 * 3600000 ? 'vorbei' : 'warten';
+  if (v.meine && !v.meine.laeuft) return v.andere && !v.andere.laeuft && v.andere.minutes >= 5 && v.meine.minutes >= 5 ? 'rueckblick' : v.andere?.laeuft ? 'warten' : jetzt > v.at + 5 * 3600000 ? 'vorbei' : 'warten';
   if (jetzt > v.at + 90 * 60000) return 'vorbei'; if (jetzt < v.at - 30 * 60000) return 'vorher';
   return v.ichDa ? 'da' : 'tuer';
 }

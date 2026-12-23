@@ -1,8 +1,7 @@
 /* Zu zweit: das Ticket einer Verabredung. Aufgelistet wird es unter „Geplant“ (src/karte/Geplant.jsx). */
 import { t } from '../lib/i18n.js';
 import { useState } from 'react';
-import { CalendarPlus, Copy, MessageCircle, Share } from 'lucide-react';
-import { APP_NAME, copyText } from '../core/basis.jsx';
+import { CalendarPlus, MessageCircle, UserPlus } from 'lucide-react';
 import { Haptics, SoundEngine } from '../core/fx.js';
 import { Press, Sheet, useApp } from '../ui/kit.jsx';
 import { Glas } from './Glas.jsx';
@@ -11,14 +10,10 @@ import { datumText, haelfteLink, sportText, zeitText } from './haelfte.ts';
 
 const seiten = (h) => (h.meine ? { links: { oben: sportText(h), name: 'Du' }, rechts: { oben: h.status === 'taken' ? 'dabei' : 'offen', name: h.status === 'taken' ? h.mit || 'Dabei' : '…' } } : { links: { oben: sportText(h), name: h.von }, rechts: { oben: h.dabei ? 'dabei' : 'offen', name: h.dabei ? 'Du' : 'Du?' } });
 
-export async function teileHaelfte(h, notify) {
-  const url = haelfteLink(h.code); const text = t(`${zeitText(h.start)}, ${sportText(h)}. Trainierst du mit?`);
-  if (navigator.share) { try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  notify((await copyText(`${text} ${url}`)) ? 'Link kopiert' : 'Link konnte nicht kopiert werden', Copy);
-}
+export const terminEinladung = (h) => ({ art: 'termin', code: h.code, titel: `${zeitText(h.start)}, ${sportText(h)}`, text: t(`${zeitText(h.start)}, ${sportText(h)}. Trainierst du mit?`), url: haelfteLink(h.code), einer: true });
 
 export function TicketSheet({ h, onClose }) {
-  const { haelften, notify, openChat } = useApp(); const [weg, setWeg] = useState(false); if (!h) return <Sheet open={false} onClose={onClose} />;
+  const { haelften, openChat, ladeEin } = useApp(); const [weg, setWeg] = useState(false); if (!h) return <Sheet open={false} onClose={onClose} />;
   const zu = h.status === 'taken'; const partner = h.meine ? h.mitId : h.vonId; const name = h.meine ? h.mit : h.von;
   const raus = async () => { if (!weg && zu) { setWeg(true); return; } await haelften.absagen(h.code); setWeg(false); onClose(); };
   return (
@@ -28,7 +23,7 @@ export function TicketSheet({ h, onClose }) {
         {h.status === 'off' && <p className="mt-5 text-center text-f16 text-grau">Abgesagt.</p>}
         {h.status !== 'off' && (
           <div className="mt-6 flex flex-col gap-2">
-            {h.meine && !zu && <Press onClick={() => teileHaelfte(h, notify)} className="ink flex h-[54px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={17} /> Link verschicken</Press>}
+            {h.meine && !zu && <Press onClick={() => ladeEin(terminEinladung(h))} className="ink flex h-[54px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><UserPlus size={17} /> Jemanden einladen</Press>}
             {!h.meine && !h.dabei && <Press onClick={async () => { const r = await haelften.nimm(h.code); if (r) { SoundEngine.impact(); Haptics.impact(); onClose(); } }} className="ink h-[54px] rounded-full text-f16 font-semibold">Ich bin dabei</Press>}
             {zu && partner && <Press onClick={() => { onClose(); setTimeout(() => openChat(partner), 320); }} className="ink flex h-[54px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><MessageCircle size={17} /> {name} schreiben</Press>}
             {zu && <Press onClick={() => kalender(h)} className="soft flex h-[50px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><CalendarPlus size={17} /> In den Kalender</Press>}

@@ -23,6 +23,6 @@ test('Rivalen-Nadel: endet, wo sie anfängt, und bleibt im Rahmen', () => {
   const n = w.length - 1; const t = l.dauer * 0.3; const { a, p } = l.bei(t); assert.ok(Math.abs(a * Math.cos(p) - w[Math.round((t / l.dauer) * n)]) < 0.04);
 });
 test('Log zeigt auch kurze Workouts, zählen tun sie nicht', () => {
-  const d = { activities: [{ id: 'k', start: 1e12, min: 7, sport: 'run' }, { id: 'l', start: 1e12 + 9e7, min: 40, sport: 'run' }] };
+  const d = { activities: [{ id: 'k', start: 1e12, min: 4, sport: 'run' }, { id: 'l', start: 1e12 + 9e7, min: 40, sport: 'run' }] };
   assert.equal(einheitenAus(d).length, 1); assert.equal(einheitenAus(d, 1).length, 2);
 });

@@ -6,6 +6,8 @@
  * Regeln und Rechte entscheidet immer der Server (supabase.sql), nie diese Datei.
  */
 import { useSprache, roh, t, wahl } from './src/lib/i18n.js';
+import { entfernt } from './src/freunde/entfernt.js';
+import { EinladenSheet } from './src/freunde/Einladen.jsx';
 import { Macher } from './src/ui/Macher.jsx';
 import { MiniTutorial } from './src/components/MiniTutorial.jsx';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, useLayoutEffect } from 'react';
@@ -45,9 +47,9 @@ import { linkCode } from './src/haelfte/haelfte.ts';
 import { readLive } from './src/training/liveStore.ts';
 
 import {
-  Users, Watch, Plus, Check, X, ChevronLeft, CalendarPlus, Activity, Heart, Send, Route, Lock, Eye, EyeOff, 
+  Watch, Plus, Check, X, ChevronLeft, CalendarPlus, Activity, Heart, Send, Route, Lock, Eye, EyeOff, 
   ArrowLeftRight, RotateCcw, Camera, Trash2, Mail, ArrowRight, Loader2, Info, CircleCheck, UserPlus, ScanFace, CalendarCheck, Flag, 
-  Ban, AtSign, UserCheck, Play, Handshake } from 'lucide-react';
+  Ban, AtSign, UserCheck, Play, Handshake, CalendarDays } from 'lucide-react';
 import {
   APP_NAME, CLOUD, IS_NATIVE, EASE, spring, DEFAULT_CENTER, WDL, clamp, pad2, paceStr, timeStr, dayKey, newId, 
   firstName, hashStr, mulberry32, R_EARTH, toRad, useNow, buildICS, downloadFile, copyText, uuid, num0 } from './src/core/basis.jsx';
@@ -235,7 +237,7 @@ function PhoneFrame({ compact, scale, children }) {
 /** Vier Ansichten. Ohne Date heißt die vierte „Freunde“. */
 const TABS = [
   { id: 'takt', label: 'Heute', icon: TabOrca },
-  { id: 'runden', label: 'Runden', icon: Users },
+  { id: 'runden', label: 'Events', icon: CalendarDays },
   { id: 'post', label: 'Chat', icon: ChatGlyph },
   { id: 'date', label: 'Date', icon: Heart },
 ];
@@ -556,7 +558,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
   );
 }
 
-const WIZ = { 1: { t: 'Wer bist du?', s: 'Ein Foto kann warten.' }, 2: { t: 'Dein Sport.', s: 'Wähl alles aus, was du machst.' }, 5: { t: 'Nur Sport oder auch Date?', s: 'Jederzeit änderbar.' } };
+const WIZ = { 1: { t: 'Wer bist du?', s: 'Ein Foto kannst du später hinzufügen.' }, 2: { t: 'Dein Sport.', s: 'Wähl alles aus, was du machst.' }, 5: { t: 'Nur Sport oder auch Date?', s: 'Jederzeit änderbar.' } };
 function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const { uid } = useApp() || {};
   const wStep = clamp(profile.step || 1, 1, 5);
@@ -1190,6 +1192,10 @@ function CadenceApp() {
   }, [sendProposal, notify]);
 
 
+  /* ── Einladen: Karte im Chat, ein Tipp öffnet sie ── */
+  const [einladen, setEinladen] = useState(null); const [eventZiel, setEventZiel] = useState(null);
+  const sendeEinladung = useCallback((pid, e) => commitMessage(pid, { id: msgId(), from: 'me', type: 'einladung', einladung: { art: e.art, code: e.code, titel: e.titel }, text: [e.text, e.url].filter(Boolean).join(' '), ts: Date.now() }), [commitMessage]);
+
   /* ── Freunde, Melden, Blockieren ─────────────────────────────────────── */
   const respondFriend = useCallback(async (pid, accept) => {
     const id = uidRef.current; if (!id) return;
@@ -1321,6 +1327,9 @@ function CadenceApp() {
     if (phase !== 'app' || !CLOUD || !uid) return undefined;
     let code = null; try { code = localStorage.getItem(DUEL_KEY); } catch { /* privater Modus */ }
     if (!code || !/^[a-f0-9]{12}$/.test(code)) return undefined;
+    return zeigDuell(code);
+  }, [phase, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zeigDuell = (code) => {
     let off = false;
     const drop = () => { try { localStorage.removeItem(DUEL_KEY); } catch { /* privater Modus */ } };
     ds.duelPreview(code).then((p) => {
@@ -1332,7 +1341,7 @@ function CadenceApp() {
       setDuel({ ...p, code });
     }).catch(() => {});
     return () => { off = true; };
-  }, [phase, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
   const closeDuel = useCallback((accepted) => {
     try { localStorage.removeItem(DUEL_KEY); } catch { /* privater Modus */ }
     setDuel(null);
@@ -1464,7 +1473,7 @@ function CadenceApp() {
     const fehlt = [...new Set([...ids, ...haelften.liste.map((h) => h.vonId).filter(Boolean)])].filter((id) => id !== uid && !PEERS.has(id)); if (fehlt.length && ds.cloud) ds.fetchPeers(fehlt, profileRef.current).then(() => setPeersVer((v) => v + 1)).catch(() => {});
   }, [haelften.liste, dates.kontakte, runden.kontakte]); // eslint-disable-line react-hooks/exhaustive-deps
   // Deine belegten letzten 7 Tage, Vergleichsmaß im Date-Bereich
-  const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 20 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 5 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = useMemo(() => TABS.map((t) => (t.id === 'date' && !dateAn ? { ...t, label: 'Freunde', icon: Handshake } : t)).filter((t) => t.id !== 'date' || dateAn || finden.da), [dateAn, finden.da]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
   const punkte = { post: unread, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, runden: runden.meine.filter((r) => r.fragen || (r.stand === 'vorbei' && r.dabei && r.leute.some((p) => !p.ich && !p.gast) && !r.leute.some((p) => p.wahl || p.treffer))).length };
@@ -1473,9 +1482,13 @@ function CadenceApp() {
   /** Freundschaft, Match und alle anderen Verbindungen lösen, ohne zu blockieren */
   const trenne = async (p) => {
     try { await ds.rpc('unlink_person', { p_to: p.id }); } catch (e) { notify(e && e.code === 'update' ? 'Das Datenbank-Update fehlt noch.' : 'Nicht aufgelöst. Keine Verbindung', Info); return false; }
-    const ohne = (o) => { const n = { ...(o || {}) }; delete n[p.id]; return n; }; setData((d) => ({ ...d, friends: ohne(d.friends), matches: ohne(d.matches), kontakte: ohne(d.kontakte) }));
+    const ohne = (o) => { const n = { ...(o || {}) }; delete n[p.id]; return n; }; entfernt.merke(uidRef.current, p); setData((d) => ({ ...d, friends: ohne(d.friends), matches: ohne(d.matches), kontakte: ohne(d.kontakte) }));
     setChat((c) => (c.id === p.id ? { open: false, id: null } : c)); setPerson(null); notify(`Du und ${p.name} seid nicht mehr verbunden`, UserCheck);
     socialLoad.current(false); dates.lade(); runden.lade(); haelften.lade(); kreis.lade(); return true;
+  };
+  const oeffneEinladung = (e) => {
+    const los = { pact: () => setPCode(e.code), rivale: () => zeigDuell(e.code), termin: () => setHCode(e.code), club: () => hub.openCode(e.code).then((ok) => { if (!ok) notify('Einladung nicht gefunden', Info); }), event: () => { setTab('runden'); setEventZiel(e.code); } }[e.art];
+    setChat((c) => ({ ...c, open: false })); if (los) setTimeout(los, 340);
   };
   const ctx = useStabil({
     lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin,
@@ -1484,7 +1497,7 @@ function CadenceApp() {
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, pacts, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v), openPerson: setPerson, trenne,
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v), openPerson: setPerson, trenne, ladeEin: setEinladen, sendeEinladung, oeffneEinladung, eventZiel, setEventZiel,
   });
 
   const depth = stack.length;
@@ -1575,6 +1588,7 @@ function CadenceApp() {
                 </Sheet>
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
                 <EinladungSheet duel={duel} onClose={closeDuel} />
+                <EinladenSheet e={einladen} onClose={() => setEinladen(null)} />
                 <PersonSheet id={person} chatOffen={chat.open && chat.id === person} onClose={() => setPerson(null)} />
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
                 <ClubSheet />

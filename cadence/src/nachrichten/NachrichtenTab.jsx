@@ -41,7 +41,7 @@ export function NachrichtenTab() {
         {!ids.length && !zu.length && (
           <div className="px-5 pt-[14vh] text-center">
             <p className="serif text-f24 leading-[1.08]">Noch schreibt dir niemand.</p>
-            <p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">Chats entstehen mit Freunden, nach Runden und nach Workout-Dates.</p>
+            <p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">Chats entstehen mit Freunden, Matches und nach Workout-Dates.</p>
             <Press onClick={() => openFriends()} className="ink mx-auto mt-6 flex h-[50px] items-center gap-2 rounded-full px-6 text-f16 font-semibold"><UserPlus size={17} /> Freunde finden</Press>
           </div>
         )}

@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { ChevronDown, Hand, Loader2, UserPlus } from 'lucide-react';
 import { Haptics, SoundEngine, fx } from '../../core/fx.js';
 import { sprache } from '../../lib/i18n.js';
-import { EINSAETZE, regelKurz, zaehltNicht, besserNaechste, ergebnis, laedtEin, letzterTag, pactWoche, pactZeile, rangliste, teilePact } from '../../lib/pacts.js';
+import { EINSAETZE, regelKurz, zaehltNicht, besserNaechste, ergebnis, laedtEin, letzterTag, pactWoche, pactZeile, rangliste, pactEinladung, unbelegt } from '../../lib/pacts.js';
 import { noteVon } from '../../lib/workoutCoach.js';
 import { Avatar, Chip, Field, Press, Segmented, Sheet, useApp } from '../../ui/kit.jsx';
 import { WortWahl } from '../../ui/WortWahl.jsx';
@@ -15,7 +15,7 @@ const Regel = () => <p className="border-y hair py-3 text-center text-f14 text-g
 
 /** Eigene Workouts dieser Woche: was zählt, und warum der Rest nicht zählt */
 function eigene(acts, p) {
-  return acts.filter((a) => a.start >= p.beginn && a.start < p.ende && a.min >= 1).sort((a, b) => a.start - b.start).map((a) => { const note = noteVon(a, acts); const grund = a.source !== 'gps' ? 'nicht getrackt' : a.min < 20 ? 'unter 20 Min.' : zaehltNicht(note); return { id: a.id, act: a, start: a.start, sport: a.sport, min: a.min, km: a.km || 0, note, grund }; });
+  return acts.filter((a) => a.start >= p.beginn && a.start < p.ende && a.min >= 1).sort((a, b) => a.start - b.start).map((a) => { const note = noteVon(a, acts); const grund = a.source === 'health' ? null : a.source !== 'gps' ? 'von Hand eingetragen' : a.min < 5 ? 'zu kurz' : unbelegt(a) ? 'Sätze fehlen' : zaehltNicht(note); return { id: a.id, act: a, start: a.start, sport: a.sport, min: a.min, km: a.km || 0, note, grund }; });
 }
 function Mitglied({ x, platz, p, laeuft, liste, onCoach }) {
   const { pacts } = useApp(); const [auf, setAuf] = useState(false); const [busy, setBusy] = useState(false); const da = Math.min(x.n, p.ziel); const zeigbar = liste && liste.length > 0; const zustand = x.fertig ? 'Geschafft' : laeuft && x.fuehrt ? 'Führt' : laeuft && x.zahlt ? 'Zahlt gerade' : null;
@@ -46,7 +46,7 @@ function useGezaehltes(p, open) {
 }
 
 export function PactSheet({ open, p: jetzt, onClose, onCoach }) {
-  const { pacts, notify } = useApp(); const letzte = useRef(jetzt); if (jetzt) letzte.current = jetzt; const p = jetzt || letzte.current; const [frag, setFrag] = useState(false); const [busy, setBusy] = useState(false); const liste = useGezaehltes(p, open);
+  const { pacts, ladeEin } = useApp(); const letzte = useRef(jetzt); if (jetzt) letzte.current = jetzt; const p = jetzt || letzte.current; const [frag, setFrag] = useState(false); const [busy, setBusy] = useState(false); const liste = useGezaehltes(p, open);
   useEffect(() => { if (open) setFrag(false); }, [open]); if (!p) return <Sheet open={false} onClose={onClose} />;
   const laeuft = p.beginn <= Date.now(); const allein = p.leute.length < 2;
   const raus = async () => { setBusy(true); const ok = await pacts.raus(p.id); setBusy(false); if (ok) { fx.tick(); onClose(); } };
@@ -56,9 +56,9 @@ export function PactSheet({ open, p: jetzt, onClose, onCoach }) {
         <p className="mb-4 text-center text-f14 text-grau">{laeuft ? 'Noch' : 'Startet in'}</p>
         <Countdown ende={laeuft ? p.ende : p.beginn} label={laeuft ? 'Zeit bis zum Ende' : 'Zeit bis zum Start'} />
         <div className="mt-7"><Regel /></div>
-        <p className="mt-6 pb-3 text-f16 leading-snug text-graphit">{p.ziel === 1 ? 'Wer sein Workout verfehlt, lädt ein.' : `Wer ${p.ziel} Workouts verfehlt, lädt ein.`}</p>
+        <p className="mt-6 pb-3 text-f16 leading-snug text-graphit">{p.ziel === 1 ? 'Wer kein Workout schafft, lädt ein.' : `Wer keine ${p.ziel} Workouts schafft, lädt ein.`}</p>
         <ol>{rangliste(p).map((x, i) => <Mitglied key={x.id} x={x} platz={i + 1} p={p} laeuft={laeuft} liste={liste(x)} onCoach={onCoach} />)}</ol>
-        {p.leute.length < 6 && <Press onClick={() => teilePact(p, notify)} className={`${allein ? 'ink rauch' : 'soft klar'} mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}><UserPlus size={18} /> Freunde einladen</Press>}
+        {p.leute.length < 6 && <Press onClick={() => ladeEin(pactEinladung(p))} className={`${allein ? 'ink rauch' : 'soft klar'} mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}><UserPlus size={18} /> Freunde einladen</Press>}
         {!frag ? <button type="button" onClick={() => { setFrag(true); Haptics.micro(); }} className="tap mt-1.5 h-[48px] w-full text-f14 font-medium text-grau">Aussteigen</button> : (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-5 border-t hair pt-5 text-center" role="alertdialog" aria-label="Aussteigen bestätigen">
             <p className="serif text-f24 leading-[1.15]">Wirklich aussteigen?</p><p className="mx-auto mt-1.5 max-w-[280px] text-f14 leading-snug text-grau">Dein Stand in diesem Pact ist dann weg. Die anderen machen weiter.</p>
@@ -88,10 +88,10 @@ export function PactErgebnis({ open, p: jetzt, onClose, onNeu, onCoach }) {
 
 /** Pact starten. was = angetippter Einsatz oder „eigen“ */
 export function PactStart({ open, was: vor, onClose }) {
-  const { pacts, notify } = useApp(); const [was, setWas] = useState('Kaffee'); const [eigen, setEigen] = useState(''); const [ziel, setZiel] = useState(3); const [woche, setWoche] = useState('jetzt'); const [busy, setBusy] = useState(false);
+  const { pacts, ladeEin } = useApp(); const [was, setWas] = useState('Kaffee'); const [eigen, setEigen] = useState(''); const [ziel, setZiel] = useState(3); const [woche, setWoche] = useState('jetzt'); const [busy, setBusy] = useState(false);
   useEffect(() => { if (open) { setWas(vor || 'Kaffee'); setEigen(''); setZiel(3); setWoche(besserNaechste() || pacts.da ? 'dann' : 'jetzt'); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const einsatz = was === 'eigen' ? eigen.trim() : was; const w = pactWoche(woche === 'dann');
-  const los = async () => { setBusy(true); const p = await pacts.neu(einsatz, ziel, woche === 'dann'); setBusy(false); if (!p) return; fx.sync(); onClose(); setTimeout(() => teilePact(p, notify), 380); };
+  const los = async () => { setBusy(true); const p = await pacts.neu(einsatz, ziel, woche === 'dann'); setBusy(false); if (!p) return; fx.sync(); onClose(); setTimeout(() => ladeEin(pactEinladung(p)), 380); };
   return (
     <Sheet open={open} onClose={onClose} title="Pact starten" subtitle="Mit 2 bis 6 Freunden" size="auto"
       footer={<div className="px-5 pt-2"><Press onClick={los} disabled={busy || einsatz.length < 2} className="ink rauch flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Starten und Freunde einladen'}</Press></div>}>

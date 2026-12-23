@@ -32,7 +32,7 @@ export function TapInSheet({ open, onClose }) {
             <motion.div key="ok" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={spring} className="py-6 text-center">
               <span className="ink mx-auto grid h-[84px] w-[84px] place-items-center rounded-full"><Check size={34} /></span>
               <p className="serif mt-6 text-f34 leading-[1.04]">{stand.mit || 'Dabei'}</p>
-              <p className="mt-2 text-f16 leading-snug text-grau">{stand.bestaetigt ? 'Gemeinsam bestätigt.' : stand.gast ? 'War als Gast dabei.' : 'Zählt als gemeinsam, sobald ihr beide mindestens 20 Minuten gespeichert habt.'}</p>
+              <p className="mt-2 text-f16 leading-snug text-grau">{stand.bestaetigt ? 'Gemeinsam bestätigt.' : stand.gast ? 'War als Gast dabei.' : 'Zählt als gemeinsam, sobald ihr beide euer Workout gespeichert habt.'}</p>
               {p && p.n > 0 && !p.buerge && <Press onClick={() => kreis.buerge(p.id, true)} className="soft mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><ShieldCheck size={18} /> Für {stand.mit} bürgen</Press>}
               <Press onClick={neu} className="ink mt-2 h-[52px] w-full rounded-full text-f16 font-semibold">Noch jemand</Press>
             </motion.div>

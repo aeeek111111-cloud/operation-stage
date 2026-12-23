@@ -4,7 +4,7 @@ import { CalendarPlus, Loader2 } from 'lucide-react';
 import { SPORTS, pad2, startOfDay, tagNr, mitTag } from '../core/basis.jsx';
 import { Chip, Field, Press, Segmented, Sheet, Slider, useApp } from '../ui/kit.jsx';
 import { Reihe } from '../ui/Reihe.jsx';
-import { teileHaelfte } from '../haelfte/Haelften.jsx';
+import { terminEinladung } from '../haelfte/Haelften.jsx';
 import { KREISE } from '../haelfte/haelfte.ts';
 import { vorschlag } from './einheiten.ts';
 
@@ -34,13 +34,13 @@ function KreisWahl({ value, onChange }) {
     <div>
       <p className="mb-2 text-f14 font-medium text-graphit">Wer darf dazukommen?</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Wer darf dazukommen?">{kreise.map((x) => <Chip key={x.id} active={value === x.id} onClick={() => onChange(x.id)}>{x.label}</Chip>)}</div>
-      <p className="mt-2.5 text-f14 leading-snug text-grau">{zuKlein ? `Geht ab 30 Aktiven in deiner Stadt. ${haelften.aktiv ? `Gerade sind es ${haelften.aktiv}.` : 'Noch sind es zu wenige.'} Verschick bis dahin den Link.` : k.text}</p>
+      <p className="mt-2.5 text-f14 leading-snug text-grau">{zuKlein ? `Geht ab 30 Aktiven in deiner Stadt. ${haelften.aktiv ? `Gerade sind es ${haelften.aktiv}.` : 'Noch sind es zu wenige.'} Lade bis dahin direkt ein.` : k.text}</p>
     </div>
   );
 }
 
 export function NaechsteStunde({ open, onClose, einheiten, start = 0 }) {
-  const { profile, data, setData, saveToCalendar, haelften, stunden, notify } = useApp();
+  const { profile, data, setData, saveToCalendar, haelften, stunden, notify, ladeEin } = useApp();
   const alt = data.versprechen; const meine = (profile.sports || []).filter((s) => SPORTS[s]); const [wann, setWann] = useState(0); const [sport, setSport] = useState('run');
   const [zwei, setZwei] = useState(false); const [titel, setTitel] = useState(''); const [ort, setOrt] = useState(''); const [kreis, setKreis] = useState('link'); const [busy, setBusy] = useState(false);
   useEffect(() => { if (open) { setWann(start || (alt && alt.start > Date.now() ? alt.start : vorschlag(einheiten))); setSport((alt && alt.sport) || meine[0] || 'run'); setZwei(false); setTitel(''); setOrt(''); setKreis('link'); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -49,14 +49,14 @@ export function NaechsteStunde({ open, onClose, einheiten, start = 0 }) {
   const los = async () => {
     if (!zwei) { merke(); onClose(); return; }
     setBusy(true); const h = await haelften.neu({ sport, title: titel, ort, start: wann, kreis }); setBusy(false); if (!h) return;
-    merke(h.id); onClose(); if (kreis === 'link') setTimeout(() => teileHaelfte(h, notify), 350); else notify('Dein Platz ist offen');
+    merke(h.id); onClose(); if (kreis === 'link') setTimeout(() => ladeEin(terminEinladung(h)), 350); else notify('Dein Platz ist offen');
   };
   return (
     <Sheet open={open} onClose={onClose} title="Nächstes Workout" size={zwei ? 'large' : 'auto'}
       footer={(
         <div className="flex gap-2 px-5 pt-2">
           {!zwei && <Press onClick={() => { const v = merke(); saveToCalendar({ id: v.id, title: SPORTS[sport].label, start: v.start, dur: 60, place: '' }); onClose(); }} disabled={zuFrueh} aria-label="Eintragen und in den Kalender" className="soft flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full disabled:opacity-40"><CalendarPlus size={19} /></Press>}
-          <Press onClick={los} disabled={gesperrt} className="ink flex h-[52px] flex-1 items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : zuFrueh ? 'Liegt schon hinter dir' : zwei ? (kreis === 'link' ? 'Link verschicken' : 'Platz öffnen') : 'Eintragen'}</Press>
+          <Press onClick={los} disabled={gesperrt} className="ink flex h-[52px] flex-1 items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : zuFrueh ? 'Liegt schon hinter dir' : zwei ? (kreis === 'link' ? 'Jemanden einladen' : 'Platz öffnen') : 'Eintragen'}</Press>
         </div>
       )}>
       <div className="px-5 pb-4 pt-1">

@@ -10,7 +10,7 @@ test('mehr Stunden = weiterer Ausschlag, öfter = schneller', () => {
   assert.equal(ausschlagVon(500), 0.42); assert.equal(dauerVon(99), 1.2); assert.equal(ausschlagVon(Number.NaN), 0.05);
 });
 test('Woche und Wochenschnitt aus echten Einheiten', () => {
-  const t = taktAus([{ start: T - TAG, min: 90 }, { start: T - 3 * TAG, min: 60 }, { start: T - 9 * TAG, min: 60 }, { start: T - 2 * TAG, min: 19 }, { start: T - 40 * TAG, min: 60 }], T);
+  const t = taktAus([{ start: T - TAG, min: 90 }, { start: T - 3 * TAG, min: 60 }, { start: T - 9 * TAG, min: 60 }, { start: T - 2 * TAG, min: 4 }, { start: T - 40 * TAG, min: 60 }], T);
   assert.equal(t.stunden7, 2.5); assert.equal(t.einheiten7, 2); assert.equal(t.proWoche, 2.3);
 });
 test('neu dabei: vier leere Wochen ziehen den Schnitt nicht runter', () => assert.equal(taktAus([{ start: T - TAG, min: 60 }, { start: T - 2 * TAG, min: 60 }], T).proWoche, 2));

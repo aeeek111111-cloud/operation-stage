@@ -13,8 +13,8 @@ interface Daten { activities?: Roh[]; vorab?: Roh[]; stunden?: Roh[] }
 
 const zahl = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
-/** ab = Mindestdauer. 20 Minuten für alles, was zählt; 0 für dein persönliches Log */
-export function einheitenAus(data: Daten | null | undefined, ab = 20): Stunde[] {
+/** ab = Mindestdauer. 5 Minuten für alles, was zählt (keine Fehlstarts); 0 für dein persönliches Log */
+export function einheitenAus(data: Daten | null | undefined, ab = 5): Stunde[] {
   const out: Stunde[] = [];
   const frei = (start: number, min: number) => !out.some((x) => {
     const teil = Math.min(start + min * 60000, x.start + x.min * 60000) - Math.max(start, x.start);
@@ -46,5 +46,5 @@ export function vorabAus(tage: readonly number[], jetzt = Date.now()): { start: 
 }
 export const wortVon = (p: { goal?: { type?: string; value?: number; wort?: number } | null } | null | undefined): number => {
   const g = p?.goal; const w = zahl(g?.wort) || (g?.type === 'sessions' ? zahl(g.value) : 0) || 3;
-  return Math.min(7, Math.max(1, Math.round(w)));
+  return Math.min(7, Math.max(2, Math.round(w)));
 };

@@ -9,7 +9,7 @@ import { Analytics, EV } from '../../analytics.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
   ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
-  Sparkles, Languages,
+  Sparkles, Languages, UserRound, Dumbbell, Flag,
 } from 'lucide-react';
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
@@ -17,6 +17,8 @@ import { Geo } from '../core/geo.js';
 import { PROMPTS, USERNAME_RE, ds } from '../core/backend.js';
 import { ph, C, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, Field, Skeleton, Sheet, Wordmark } from '../ui/kit.jsx';
 import { SprachWahl } from '../ui/SprachWahl.jsx';
+import { WortWahl } from '../ui/WortWahl.jsx';
+import { wortVon } from '../takt/einheiten.ts';
 import { calcPhysiology, BODY_FOCI } from '../training/analyse.js';
 import { fokusWerte } from '../lib/kalorien.js';
 import { LEGAL } from './recht.js';
@@ -81,7 +83,7 @@ export function ModePicker({ value, onChange }) {
    17 · PROFIL-ASSISTENT (5 Schritte) — Basics · Sport & Rhythmus · Prompts · Watch · Sichtbarkeit
    ──────────────────────────────────────────────────────────────────────────── */
 
-function PhotoPicker({ photos, onChange, notify, max = 3 }) {
+function PhotoPicker({ photos, onChange, notify, max = 3, pflicht = false }) {
   const { uid } = useApp() || {};
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -95,9 +97,9 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     } catch (x) { notify(photoErr(x), Camera); }
     finally { setBusy(false); }
   };
-  const last = photos.length <= 1;
+  const last = pflicht && photos.length <= 1;
   const drop = (i) => {
-    if (last) { notify('Mindestens 1 Profilfoto erforderlich. Lade erst ein neues hoch', Camera); return; }
+    if (last) { notify('Für Date brauchst du ein Foto. Lade erst ein neues hoch', Camera); return; }
     const src = photos[i]; onChange(photos.filter((_, j) => j !== i)); if (ds.cloud) ds.removePhoto(uid, src).catch(() => {});
   };
   const slot = (i, big) => {
@@ -109,7 +111,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
           <Photo id={src} className="absolute inset-0" eager />
           {i > 0 && <button type="button" onClick={() => onChange([src, ...photos.filter((_, j) => j !== i)])} className="glass-ph tap absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-f12 font-semibold">Als Hauptfoto</button>}
           {i === 0 && <span className="glass-ph absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-f12 font-semibold">Hauptfoto</span>}
-          <button type="button" aria-label={last ? 'Letztes Foto. Mindestens 1 Profilfoto erforderlich' : 'Foto entfernen'} aria-disabled={last} onClick={() => drop(i)} className={`glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full ${last ? 'opacity-40' : ''}`}><X size={15} /></button>
+          <button type="button" aria-label={last ? 'Letztes Foto, für Date nötig' : 'Foto entfernen'} aria-disabled={last} onClick={() => drop(i)} className={`glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full ${last ? 'opacity-40' : ''}`}><X size={15} /></button>
         </div>
       );
     }
@@ -135,7 +137,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     <div>
       <div className="grid h-[236px] grid-cols-[1.45fr_1fr] grid-rows-2 gap-2.5">{[0, 1, 2].map((i) => slot(i, i === 0))}</div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <p className="mt-2 px-1 text-f12 text-grau">{photos.length === 1 ? 'Mindestens 1 Profilfoto erforderlich. Zum Ersetzen erst ein neues hochladen. ' : !photos.length ? 'Mindestens 1 Foto ist Pflicht. ' : ''}Fotos werden auf deinem Gerät auf max. 900 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
+      <p className="mt-2 px-1 text-f12 text-grau">{photos.length ? 'Das Hauptfoto sehen alle.' : 'Mit Foto finden dich andere leichter.'}</p>
     </div>
   );
 }
@@ -425,10 +427,10 @@ function Geschlecht({ className = '' }) {
   );
 }
 
-export function MyProfileView({ onPreview, onAccounts }) {
+export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
   const { uid, profile, setProfile, notify, openTutorial, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate, finden } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
   const date = async (an) => { setDateBusy(true); await schalteDate(an); setDateBusy(false); };
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState(null); useEffect(() => { if (!bearbeiten) return undefined; const h = setTimeout(() => setEditing('profil'), 420); return () => clearTimeout(h); }, [bearbeiten]);
   const [legal, setLegal] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [uname, setUname] = useState(profile.username || ''); const [ust, setUst] = useState('idle');
@@ -437,55 +439,53 @@ export function MyProfileView({ onPreview, onAccounts }) {
   const setPrompt = (i, v) => { const next = prompts.slice(); next[i] = v; setProfile({ prompts: next }); };
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
-      <div className="px-4 pt-4">
-        <PhotoPicker photos={profile.photos} onChange={(photos) => setProfile({ photos })} notify={notify} />
-        {onPreview && <Press onClick={onPreview} className="card mt-3 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Eye size={17} /> So sieht dich jemand im Date-Bereich</Press>}
-      </div>
-      <Group title="Basics">
-        <div className="flex flex-col gap-3 p-4">
-          <Field label="Vorname" value={profile.name} onChange={(e) => setProfile({ name: e.target.value.slice(0, 24) })} />
-          <UsernameField value={uname} current={profile.username || ''} uid={uid} onChange={setUname} onStatus={setUst} />
-          <Field label="Alter" type="number" inputMode="numeric" value={profile.age} onChange={(e) => setProfile({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
-          <CityField city={profile.city} notify={notify} onPick={(v) => setProfile(v)} />
-          <Geschlecht />
-        </div>
-      </Group>
-      <Group title="Sport"><div className="p-4"><SportWahl p={profile} set={setProfile} /></div></Group>
-      <Group title="Körperdaten (privat)"><div className="p-4"><BodyDataForm p={profile} set={setProfile} /></div></Group>
-      <Group title="Prompts">
-        <div className="flex flex-col gap-3 p-3">
-          {prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} onChange={(v) => setPrompt(i, v)} />)}
-        </div>
-      </Group>
-      <Group title="Uhr">
+      <Group title="Du">
+        <SettingRow icon={UserRound} title="Profil bearbeiten" sub="Fotos, Name, Stadt, Sportarten, Fragen" onClick={() => setEditing('profil')} />
+        <SettingRow icon={Dumbbell} title="Körper und Fokus" sub="Größe, Gewicht, Kalorien, Puls. Bleibt privat" onClick={() => setEditing('koerper')} />
+        <SettingRow icon={Flag} title="Wochenziel" sub={`${wortVon(profile)} Workouts pro Woche`} onClick={() => setEditing('ziel')} />
         <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Uhr verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Mit der iPhone-App · hier eintragen oder .GPX'} onClick={openWatch}
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-nebel" /></span> : undefined} />
       </Group>
-      <Group title="Date">
-        <SettingRow icon={Heart} title="Date" sub={dateAn ? 'Eigener Tab. Sieht nur, wer auch hier ist' : finden.da ? 'Aus. Der vierte Tab zeigt Freunde' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
-      </Group>
-      <Group title="Dein Rivale">
-        <SettingRow icon={Swords} title="Dein Rivale" sub="Sieben Tage, ein echter Mensch" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Dein Rivale" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
-        {frau && <SettingRow icon={ShieldCheck} title="Nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
-      </Group>
-      <Group title="Einstellungen">
-        <SettingRow icon={Languages} title="Sprache" right={<SprachWahl breit={126} />} />
+      <Group title="Menschen">
+        <SettingRow icon={Heart} title="Date" sub={dateAn ? 'An. Sieht nur, wer auch hier ist' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
+        <SettingRow icon={Swords} title="Geheimer Gegner" sub="Jede Woche ein anderer Mensch" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Geheimer Gegner" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
+        {frau && <SettingRow icon={ShieldCheck} title="Gegner nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Gegner nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
         <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
-        <SettingRow icon={Volume2} title="Subtile App-Sounds" sub="Vier leise Signature-Sounds" right={<Switch on={profile.sounds !== false} label="Subtile App-Sounds" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
+      </Group>
+      <Group title="App">
+        <SettingRow icon={Languages} title="Sprache" right={<SprachWahl breit={126} />} />
+        <SettingRow icon={Volume2} title="Töne" right={<Switch on={profile.sounds !== false} label="Töne" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
         {ds.cloud && <KiCoachRow />}
         {Analytics.enabled ? <AnalyticsConsentRow /> : null}
         <SettingRow icon={Sparkles} title="Kurze Einführung" sub="Was Orcaloo besonders macht" onClick={openTutorial} />
+      </Group>
+      <Group title="Konto">
         <SettingRow icon={ArrowLeftRight} title="Account wechseln" onClick={onAccounts} />
-        <SettingRow icon={LogOut} title="Abmelden" danger onClick={() => setEditing('logout')} right={null} />
+        <SettingRow icon={FileText} title="AGB" onClick={() => setLegal('agb')} />
+        <SettingRow icon={ShieldCheck} title="Datenschutz" onClick={() => setLegal('privacy')} />
+        <SettingRow icon={LogOut} title="Abmelden" onClick={() => setEditing('logout')} right={null} />
+        <SettingRow icon={Trash2} title="Account löschen" danger onClick={() => setEditing('delete')} right={null} />
       </Group>
-      <Group title="Rechtliches">
-        <SettingRow icon={FileText} title="AGB" sub="Nutzungsbedingungen & Community-Regeln" onClick={() => setLegal('agb')} />
-        <SettingRow icon={ShieldCheck} title="Datenschutz" sub={`Welche Daten ${APP_NAME} nutzt und wofür`} onClick={() => setLegal('privacy')} />
-      </Group>
-      <div className="mt-6 px-4">
-        <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(163,33,43,.18)] bg-dunst text-f16 font-semibold text-rot"><Trash2 size={17} /> Account & alle Daten löschen</Press>
-      </div>
-      <p className="mt-4 px-6 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
+      <p className="mt-4 px-6 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Alles wird verschlüsselt übertragen. Dein genauer Standort verlässt dein Handy nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
+      <Sheet open={editing === 'profil'} onClose={() => setEditing(null)} title="Profil bearbeiten">
+        <div className="pb-8">
+          <div className="px-4 pt-2"><PhotoPicker photos={profile.photos} pflicht={dateAn} onChange={(photos) => setProfile({ photos })} notify={notify} />
+            {onPreview && <Press onClick={onPreview} className="card mt-3 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Eye size={17} /> So sieht dich jemand im Date-Bereich</Press>}</div>
+          <Group title="Über dich">
+            <div className="flex flex-col gap-3 p-4">
+              <Field label="Vorname" value={profile.name} onChange={(e) => setProfile({ name: e.target.value.slice(0, 24) })} />
+              <UsernameField value={uname} current={profile.username || ''} uid={uid} onChange={setUname} onStatus={setUst} />
+              <Field label="Alter" type="number" inputMode="numeric" value={profile.age} onChange={(e) => setProfile({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
+              <CityField city={profile.city} notify={notify} onPick={(v) => setProfile(v)} />
+              <Geschlecht />
+            </div>
+          </Group>
+          <Group title="Sport"><div className="p-4"><SportWahl p={profile} set={setProfile} /></div></Group>
+          <Group title="Fragen für dein Profil"><div className="flex flex-col gap-3 p-3">{prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} onChange={(v) => setPrompt(i, v)} />)}</div></Group>
+        </div>
+      </Sheet>
+      <Sheet open={editing === 'koerper'} onClose={() => setEditing(null)} title="Körper und Fokus"><div className="px-5 pb-8 pt-2"><BodyDataForm p={profile} set={setProfile} /></div></Sheet>
+      <Sheet open={editing === 'ziel'} onClose={() => setEditing(null)} size="auto" title="Wochenziel" subtitle="Workouts pro Woche"><div className="px-5 pb-4 pt-2"><WortWahl ab={2} value={wortVon(profile)} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} /><p className="mt-4 text-f14 leading-snug text-grau">Schaffst du es und dein Rivale auch, könnt ihr euch enthüllen. Ein neues Ziel gilt ab dem nächsten Rivalen.</p></div></Sheet>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
       <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Stunden, Chats, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
         <div className="flex flex-col gap-2.5 px-4">
