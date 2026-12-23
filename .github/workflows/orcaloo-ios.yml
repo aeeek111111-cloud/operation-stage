@@ -2,7 +2,7 @@ name: Orcaloo iPhone
 on:
   workflow_dispatch:
   push:
-    branches: [claude/cadence-phase-ab]
+    branches: [claude/cadence-phase-ab, claude/cadence-mobile-app-yj9lp3]
     paths: ['cadence/ios/**', 'cadence/package.json', 'cadence/capacitor.config.json', '.github/workflows/orcaloo-ios.yml']
 permissions:
   contents: read

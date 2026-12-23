@@ -8,3 +8,6 @@ DerivedData/
 .swiftpm/config/registries.json
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
+
+# Entsteht bei "cap sync" und zeigt auf node_modules. Als toter Link bricht sie GitHub Pages.
+symlinks
