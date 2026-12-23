@@ -8,6 +8,7 @@ import { StageDetailSheets } from '../components/StageDetailSheets.jsx';
 import { geplantes } from '../lib/geplant.js';
 import { loc, wahl } from '../lib/i18n.js';
 import { MeineRunde, wichtig } from '../runden/RundenTab.jsx';
+import { Glocke, Wartet } from '../neues/Neues.jsx';
 import { OrcaBild } from '../orca/Orca.jsx';
 import { ProfilKnopf } from '../ui/Kopf.jsx';
 import { Avatar, Press, SheetCtx, useApp } from '../ui/kit.jsx';
@@ -43,8 +44,10 @@ export function TaktTab({ termin = null }) {
             <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f14 leading-[1.4] text-grau transition-opacity duration-300" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild)}</button>
           </div>
           <button type="button" onClick={openPlanned} aria-label={geplant ? `Geplant: ${geplant}` : 'Geplant'} className="tap relative grid h-[50px] w-[44px] shrink-0 place-items-center text-graphit"><CalendarDays size={21} strokeWidth={1.6} />{geplant > 0 && <span data-geplant={geplant} className="tnum absolute right-[3px] top-[6px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-semibold leading-none text-white">{geplant}</span>}</button>
+          <Glocke />
           <ProfilKnopf />
         </header>
+        <Wartet />
         {termin}
         <Gerade />
         <HomeStage bild={bild} aktiv={tab === 'takt' && stack.length === 0} onAnsicht={setAnsicht} onNote={() => openWorkout({ woche: bild })}

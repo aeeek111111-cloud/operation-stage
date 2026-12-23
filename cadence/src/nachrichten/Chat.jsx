@@ -25,12 +25,12 @@ export const ChatGlyph = ({ size = 24, className = '' }) => (
 );
 
 export const lastMsg = (msgs) => (msgs && msgs.length ? msgs[msgs.length - 1] : null);
-const antwortText = (m, name) => { const ich = m.from === 'me'; return m.art === 'nein' ? (ich ? 'Du kannst nicht' : `${name} kann nicht`) : m.zu ? (ich ? 'Du hast abgesagt' : `${name} hat abgesagt`) : ich ? 'Du hast den Vorschlag zurückgezogen' : `${name} hat den Vorschlag zurückgezogen`; };
+const antwortText = (m, name) => { const ich = m.from === 'me'; return m.art === 'ja' ? (ich ? 'Du machst mit' : `${name} macht mit`) : m.art === 'nein' ? (ich ? 'Du kannst nicht' : `${name} kann nicht`) : m.zu ? (ich ? 'Du hast abgesagt' : `${name} hat abgesagt`) : ich ? 'Du hast den Vorschlag zurückgezogen' : `${name} hat den Vorschlag zurückgezogen`; };
 export const msgPreview = (m, name) => {
   if (!m) return 'Schreib den ersten Satz.';
   if (m.type === 'antwort') return antwortText(m, name);
   if (m.type === 'proposal') return `${m.from === 'me' ? 'Du' : name}: Session · ${WD[new Date(m.session.start).getDay()]} ${timeStr(m.session.start)}`;
-  if (m.type === 'einladung') return `${m.from === 'me' ? 'Du' : name}: Einladung`;
+  if (m.type === 'einladung') return roh(`${m.from === 'me' ? t('Du') : name}: ${m.einladung.art === 'pact' ? `Pact · ${t(m.einladung.titel)}` : t(m.einladung.titel)}`);
   if (m.type === 'system') return m.text;
   return roh(`${m.from === 'me' ? `${t('Du:')} ` : ''}${m.text}`);
 };
@@ -116,7 +116,7 @@ function ChatView({ id, bodyRef, onVorschlag }) {
               <p className="my-2 text-center text-f12 text-grau" data-antwort="">{antwortText(m, p.name)}</p>
             ) : (
               <motion.div className={`flex flex-col ${mine ? 'items-end' : 'items-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={m.ts > seit.current ? { opacity: 0, y: 8, scale: 0.98 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
-                {m.type === 'einladung' ? <EinladungKarte m={m} onGegen={() => onVorschlag('training', m.id)} /> : m.type === 'proposal' ? (
+                {m.type === 'einladung' ? <EinladungKarte m={m} chat={id} name={p.name} onGegen={() => onVorschlag('training', m.id)} /> : m.type === 'proposal' ? (
                   <ProposalCard m={m} partner={p} onAccept={() => acceptProposal(id, m.id)} onGegen={() => onVorschlag('training', m.id)} />
                 ) : (
                   <span data-torque="" translate="no" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-f16 leading-[1.3] ${mine ? 'bg-obsidian text-white' : 'bg-linie/80 text-obsidian'}`}

@@ -391,7 +391,7 @@ function cleanSession(s) {
 export function msgFromRow(r, me) {
   const p = r.payload && typeof r.payload === 'object' ? r.payload : {};
   const base = { id: r.id, from: r.sender_id === me ? 'me' : r.sender_id, ts: Date.parse(r.created_at) || Date.now(), ...(UUID.test(p.statt || '') ? { statt: p.statt } : {}) };
-  if (p.antwort && ['nein', 'weg'].includes(p.antwort.art) && UUID.test(p.antwort.ref || '')) return { ...base, type: 'antwort', art: p.antwort.art, ref: p.antwort.ref, text: String(r.body || '') };
+  if (p.antwort && ['ja', 'nein', 'weg'].includes(p.antwort.art) && UUID.test(p.antwort.ref || '')) return { ...base, type: 'antwort', art: p.antwort.art, ref: p.antwort.ref, text: String(r.body || '') };
   if (r.kind === 'proposal') { const s = cleanSession(p.session); return s ? { ...base, type: 'proposal', session: s, status: 'pending' } : { ...base, type: 'text', text: 'Session-Vorschlag', context: null }; }
   if (r.kind === 'accept') return { ...base, type: 'accept', ref: typeof p.ref === 'string' ? p.ref.slice(0, 64) : '' };
   const e = p.einladung; if (e && ['pact', 'rivale', 'club', 'event', 'termin'].includes(e.art) && /^[A-Za-z0-9-]{1,80}$/.test(e.code || '')) return { ...base, type: 'einladung', text: String(r.body || ''), einladung: { art: e.art, code: e.code, titel: String(e.titel || '').slice(0, 80) } };
@@ -413,8 +413,10 @@ export function applyMessage(d, uid, chatId, m) {
   if (veraltet(m) || list.some((x) => x.id === m.id)) return d;
   let sessions = d.sessions || [];
   if (m.type === 'antwort') { // „Kann nicht“ sagt der Gefragte, zurückziehen der Fragende, absagen nach der Zusage beide
+    const ein = list.find((x) => x.id === m.ref && x.type === 'einladung');
+    if (ein) { if (ein.status || ein.from === m.from || m.art === 'weg') return d; return { ...d, chats: { ...d.chats, [chatId]: [...setze(m.ref, m.art), m].sort((a, b) => a.ts - b.ts) } }; }
     const prop = list.find((x) => x.id === m.ref && x.type === 'proposal'); const zu = prop && prop.status === 'accepted';
-    if (!prop || !(zu ? m.art === 'weg' : prop.status === 'pending' && (m.art === 'nein') === (prop.from !== m.from))) return d;
+    if (!prop || m.art === 'ja' || !(zu ? m.art === 'weg' : prop.status === 'pending' && (m.art === 'nein') === (prop.from !== m.from))) return d;
     list = setze(m.ref, zu ? 'abgesagt' : m.art); if (zu) sessions = sessions.filter((x) => x.ref !== `${chatId}:${m.ref}`); m = { ...m, zu };
   } else if (m.statt) { const alt = list.find((x) => x.id === m.statt); if (alt && alt.from !== m.from && (alt.type === 'einladung' ? !alt.status : alt.status === 'pending')) list = setze(m.statt, 'statt'); }
   return { ...d, sessions, chats: { ...d.chats, [chatId]: [...list, m].sort((a, b) => a.ts - b.ts) } };

@@ -35,14 +35,14 @@ export function EinladenSheet({ e, onClose }) {
   );
 }
 /** Die Karte im Chat */
-export function EinladungKarte({ m, onGegen }) {
-  const { oeffneEinladung } = useApp(); const A = ARTEN[m.einladung.art] || ARTEN.pact; const mir = m.from !== 'me';
+export function EinladungKarte({ m, onGegen, chat, name }) {
+  const { oeffneEinladung, antworte, pacts } = useApp(); const mein = [pacts.da, pacts.bald].find((p) => p && p.code === m.einladung.code); const beide = m.status === 'ja' || (!!mein && mein.leute.some((x) => x.id === chat) && mein.leute.some((x) => x.ich)); const zwei = ['pact', 'rivale'].includes(m.einladung.art); const A = ARTEN[m.einladung.art] || ARTEN.pact; const mir = m.from !== 'me';
   return (
     <div className="card rim w-[250px] rounded-[24px] p-4 text-left" data-einladung={m.einladung.art}>
       <p className="flex items-center gap-1.5 text-f12 text-grau"><A.icon size={14} /> {A.kopf}</p>
       <p className="serif mt-1.5 text-f24 leading-[1.08] [overflow-wrap:anywhere]">{m.einladung.titel}</p>
-      {m.status === 'statt' ? <p className="mt-4 text-f14 text-grau">Gegenangebot gemacht</p> : <><Press onClick={() => oeffneEinladung(m.einladung)} className={`${mir ? 'ink rauch' : 'soft'} mt-4 h-[44px] w-full rounded-full text-f14 font-semibold`}>{mir ? A.knopf : 'Ansehen'}</Press>
-      {mir && onGegen && ['pact', 'rivale'].includes(m.einladung.art) && <Press onClick={onGegen} className="soft mt-1.5 h-[44px] w-full rounded-full text-f14 font-medium">Gegenangebot</Press>}</>}
+      {m.status === 'statt' || m.status === 'nein' ? <p className="mt-4 text-f14 text-grau">{m.status === 'nein' ? 'Klappt nicht' : 'Gegenangebot gemacht'}</p> : beide ? <><p className="mt-3 flex items-center gap-1.5 text-f14 font-medium" data-dabei=""><Check size={15} /> Ihr seid beide dabei</p>{m.einladung.art === 'pact' && <Press onClick={() => oeffneEinladung(m.einladung)} className="soft mt-3 h-[44px] w-full rounded-full text-f14 font-semibold">Ansehen</Press>}</> : <>{!mir && zwei && <p className="mt-3 text-f14 text-grau">{`Wartet auf ${name}`}</p>}<Press onClick={() => oeffneEinladung(m.einladung, mir ? { chat, id: m.id } : null)} className={`${mir ? 'ink rauch' : 'soft'} mt-4 h-[44px] w-full rounded-full text-f14 font-semibold`}>{mir ? A.knopf : 'Ansehen'}</Press>
+      {mir && onGegen && zwei && <><Press onClick={onGegen} className="soft mt-1.5 h-[44px] w-full rounded-full text-f14 font-medium">Gegenangebot</Press><button type="button" onClick={() => antworte(chat, m.id, 'nein')} className="tap mt-1 h-[36px] w-full text-f14 font-medium text-grau">Kann nicht</button></>}</>}
     </div>
   );
 }

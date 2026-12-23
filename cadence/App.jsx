@@ -38,6 +38,8 @@ import { RundeSeite } from './src/runden/RundeSeite.jsx';
 import { useRunden } from './src/runden/useRunden.js';
 import { rundeLink } from './src/runden/runden.ts';
 import { pactLink, usePacts } from './src/lib/pacts.js';
+import { NeuesSheet } from './src/neues/Neues.jsx';
+import { useNeues } from './src/neues/useNeues.js';
 import { PactSeite } from './src/components/PactSeite.jsx';
 import { TapInSheet } from './src/tapin/TapIn.jsx';
 import { TapSeite, tapAusAdresse } from './src/tapin/TapSeite.jsx';
@@ -891,6 +893,7 @@ function CadenceApp() {
   const [uid, setUid] = useState(boot.uid);
   const [profile, setProfileState] = useState(boot.profile);
   const [data, setDataState] = useState(boot.data);
+  const [neuAuf, setNeuAuf] = useState(false);
   const [events, setEvents] = useState(boot.events); const eventsRef = useRef(events); eventsRef.current = events; const neuLaden = useRef(() => {}); const ladeStunden = useRef(() => {});
   const [tab, setTabState] = useState('takt');
   const [visited, setVisited] = useState(() => new Set(['takt']));
@@ -1028,7 +1031,7 @@ function CadenceApp() {
     // Profil & Daten bleiben bis zur nächsten Anmeldung im Speicher, damit der ausblendende App-Screen
     // sauber weiterrendert; ohne uid wird nichts mehr gespeichert.
     uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
+    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setNeuAuf(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth');
   }, [flush]);
   /** Account & alle Daten löschen (Cloud: Storage-Dateien + RPC delete_own_account) – danach abgemeldet. */
@@ -1037,7 +1040,7 @@ function CadenceApp() {
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
     try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen. Bitte versuch es erneut', Trash2); return false; }
     clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
+    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setNeuAuf(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
     return true;
   }, [notify]);
@@ -1164,7 +1167,7 @@ function CadenceApp() {
   /** „Kann nicht“, „Zurückziehen“ und „Absagen“ zu einem Vorschlag im Chat */
   const antworte = useCallback((chatId, mid, art) => {
     const p = (dataRef.current.chats[chatId] || []).find((x) => x.id === mid); if (!p) return; const zu = p.status === 'accepted'; fx.tick(); if (zu && p.session.ev && p.from !== 'me') leaveEvent(p.session.ev);
-    commitMessage(chatId, { id: msgId(), from: 'me', type: 'antwort', art, ref: mid, text: art === 'nein' ? 'Kann leider nicht.' : zu ? 'Hat abgesagt.' : 'Hat den Vorschlag zurückgezogen.', ts: Date.now() });
+    commitMessage(chatId, { id: msgId(), from: 'me', type: 'antwort', art, ref: mid, text: art === 'ja' ? 'Bin dabei.' : art === 'nein' ? 'Kann leider nicht.' : zu ? 'Hat abgesagt.' : 'Hat den Vorschlag zurückgezogen.', ts: Date.now() });
   }, [commitMessage, leaveEvent]);
   const reply = useCallback((chatId, text, delay = 1500) => {
     later(() => setTyping((t) => ({ ...t, [chatId]: true })), 500);
@@ -1300,7 +1303,7 @@ function CadenceApp() {
     const show = () => {
       const p = byId(peer); if (!p) return;
       if (m.type === 'accept') { fx.sync(); notify(`${p.name} hat zugesagt`, CalendarCheck); return; }
-      if (m.type === 'antwort') { const x = ((dataRef.current.chats || {})[peer] || []).find((y) => y.id === m.id); notify(m.art === 'nein' ? `${p.name} kann nicht` : x && x.zu ? `${p.name} hat abgesagt` : `${p.name} hat den Vorschlag zurückgezogen`, Info); return; }
+      if (m.type === 'antwort') { const x = ((dataRef.current.chats || {})[peer] || []).find((y) => y.id === m.id); notify(m.art === 'ja' ? `${p.name} macht mit` : m.art === 'nein' ? `${p.name} kann nicht` : x && x.zu ? `${p.name} hat abgesagt` : `${p.name} hat den Vorschlag zurückgezogen`, Info); return; }
       if (!(chatRef.current.open && chatRef.current.id === peer)) notify(roh(`${p.name}: ${m.type === 'proposal' ? t('Session-Vorschlag') : m.text}`), m.type === 'proposal' ? CalendarPlus : Send);
     };
     if (byId(peer)) show(); else ds.fetchPeers([peer], profileRef.current).then(() => { setPeersVer((v) => v + 1); show(); }).catch(() => {});
@@ -1366,11 +1369,14 @@ function CadenceApp() {
     }).catch(() => {});
     return () => { off = true; };
   };
+  // Kam die Einladung aus einem Chat, steht die Zusage danach auch dort: „macht mit“
+  const offeneEinladung = useRef(null);
+  const zusage = useCallback(() => { const x = offeneEinladung.current; offeneEinladung.current = null; if (x) antworte(x.chat, x.id, 'ja'); }, [antworte]);
   const closeDuel = useCallback((accepted) => {
     try { localStorage.removeItem(DUEL_KEY); } catch { /* privater Modus */ }
-    setDuel(null);
+    setDuel(null); if (accepted) zusage(); else offeneEinladung.current = null;
     if (accepted) { socialLoad.current(false); }
-  }, []);
+  }, [zusage]);
   // Deep Link ?club=CODE (Einladungs-/Teilen-Link) → nach dem Login direkt das ClubSheet öffnen
   useEffect(() => {
     if (phase !== 'app' || typeof location === 'undefined') return;
@@ -1517,7 +1523,8 @@ function CadenceApp() {
   const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 5 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = useMemo(() => TABS.map((t) => (t.id === 'date' && !dateAn ? { ...t, label: 'Freunde', icon: Handshake } : t)).filter((t) => t.id !== 'date' || dateAn || finden.da), [dateAn, finden.da]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
-  const punkte = { post: unread, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, runden: runden.meine.filter((r) => r.fragen || (r.stand === 'vorbei' && r.dabei && r.leute.some((p) => !p.ich && !p.gast) && !r.leute.some((p) => p.wahl || p.treffer))).length };
+  const neues = useNeues({ uid, active: phase === 'app', data, dates, pacts, notify, marke: `${unread}.${friendReqs}.${friendIds.length}` });
+  const punkte = { post: unread + friendReqs, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, runden: runden.meine.filter((r) => r.fragen || (r.stand === 'vorbei' && r.dabei && r.leute.some((p) => !p.ich && !p.gast) && !r.leute.some((p) => p.wahl || p.treffer))).length };
   const zweiter = useZweiter({ uid, active: phase === 'app', notify, stunden });
 
   /** Freundschaft, Match und alle anderen Verbindungen lösen, ohne zu blockieren */
@@ -1527,7 +1534,8 @@ function CadenceApp() {
     setChat((c) => (c.id === p.id ? { open: false, id: null } : c)); setPerson(null); notify(`Du und ${p.name} seid nicht mehr verbunden`, UserCheck);
     socialLoad.current(false); dates.lade(); runden.lade(); haelften.lade(); kreis.lade(); return true;
   };
-  const oeffneEinladung = (e) => {
+  const oeffneEinladung = (e, von = null) => {
+    offeneEinladung.current = von && von.id ? { ...von, code: e.code } : null;
     const los = { pact: () => setPCode(e.code), rivale: () => zeigDuell(e.code), termin: () => setHCode(e.code), club: () => hub.openCode(e.code).then((ok) => { if (!ok) notify('Einladung nicht gefunden', Info); }), event: () => { setTab('runden'); setEventZiel(e.code); } }[e.art];
     setChat((c) => ({ ...c, open: false })); if (los) setTimeout(los, 340);
   };
@@ -1538,7 +1546,7 @@ function CadenceApp() {
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, pacts, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v), openPerson: setPerson, trenne, ladeEin: setEinladen, sendeEinladung, oeffneEinladung, eventZiel, setEventZiel,
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v), openPerson: setPerson, trenne, neues, openNeues: () => setNeuAuf(true), ladeEin: setEinladen, sendeEinladung, oeffneEinladung, eventZiel, setEventZiel,
   });
 
   const depth = stack.length;
@@ -1607,7 +1615,7 @@ function CadenceApp() {
               </motion.div>
             )}</AnimatePresence>
             {rCode && phase !== 'wizard' && <div className="absolute inset-0 z-[990]"><RundeSeite key={phase === 'app' ? 'app' : 'gast'} code={rCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { rZu(); setTab('runden'); } : null} onKonto={() => { rZu(); if (phase === 'intro') introDone(); }} onFertig={() => runden.lade()} /></div>}
-            {pCode && phase !== 'wizard' && (phase === 'app' || !pWart) && <div className="absolute inset-0 z-[989]"><PactSeite key={phase === 'app' ? 'app' : 'gast'} code={pCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { pactLink.weg(); setPCode(null); setTab('takt'); } : null} onKonto={() => { setPWart(true); if (phase === 'intro') introDone(); }} onFertig={() => pacts.lade()} /></div>}
+            {pCode && phase !== 'wizard' && (phase === 'app' || !pWart) && <div className="absolute inset-0 z-[989]"><PactSeite key={phase === 'app' ? 'app' : 'gast'} code={pCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { offeneEinladung.current = null; pactLink.weg(); setPCode(null); setTab('takt'); } : null} onKonto={() => { setPWart(true); if (phase === 'intro') introDone(); }} onFertig={() => { zusage(); pacts.lade(); }} /></div>}
             {tapScan && phase !== 'wizard' && <div className="absolute inset-0 z-[991]"><TapSeite scan={tapScan} angemeldet={phase === 'app'} onZu={() => setTapScan(null)} onKonto={() => { setTapScan(null); if (phase === 'intro') introDone(); }} onFertig={() => { stunden.lade(); kreis.lade(); }} /></div>}
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
             <AnimatePresence>{(tutorial === 'ruf' || (tutorial && !perLink && phase !== 'wizard')) && <MiniTutorial key="tutorial" onZu={tutorialZu} />}</AnimatePresence>
@@ -1628,6 +1636,7 @@ function CadenceApp() {
                 </Sheet>
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
                 <EinladungSheet duel={duel} onClose={closeDuel} />
+                <NeuesSheet open={neuAuf} onClose={() => setNeuAuf(false)} />
                 <EinladenSheet e={einladen} onClose={() => setEinladen(null)} />
                 <PersonSheet id={person} chatOffen={chat.open && chat.id === person} onClose={() => setPerson(null)} />
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
