@@ -18,6 +18,7 @@ export function useZweiter({ uid, active, notify, stunden }) {
   const tu = useCallback(async (name, args) => { try { const r = await ds.rpc(name, args); await lade(); return r ?? true; } catch (e) { notify(zweiterFehler(e)); return null; } }, [lade, notify]);
   return {
     ...st, lade,
+    will: useCallback((id, an) => tu('want_second', { p_id: id, p_an: an }), [tu]), ziehe: useCallback((id, neu) => tu('ice_second', { p_id: id, p_neu: neu }), [tu]),
     versiegle: useCallback((id, text) => tu('seal_second', { p_id: id, p_text: text }), [tu]), kontakt: useCallback((id) => tu('keep_second', { p_id: id }), [tu]),
     weglegen: useCallback((id) => tu('ack_second', { p_id: id }), [tu]), melde: useCallback((id) => tu('report_second', { p_id: id, p_reason: 'abuse' }), [tu]), nimmAn: useCallback((code) => tu('accept_second', { p_code: code }), [tu]),
   };

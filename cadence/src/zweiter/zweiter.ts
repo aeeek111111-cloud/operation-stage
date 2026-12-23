@@ -3,8 +3,8 @@ import { WDL, tagKurz } from '../core/basis.jsx';
 import { wahl } from '../lib/i18n.js';
 
 export interface Seite { units: number; minutes: number; word: number; prozent: number; min7: number; units7: number; sealed: boolean; note: number | null; tage: number | null }
-interface Runde { id: string; seit: number; bis: number; frage: string; antwort: string; ich: Seite; andere: Seite; laeuft: boolean; name: string }
-interface Ergebnis { id: string; frage: string; gehalten: boolean; offen: boolean; ich: Seite; antwort: string; andereAntwort: string; name: string; gefragt: boolean; peer: string | null }
+interface Runde { id: string; seit: number; bis: number; frage: string; ice: string; will: boolean; antwort: string; ich: Seite; andere: Seite; laeuft: boolean; name: string }
+interface Ergebnis { id: string; frage: string; ice: string; gehalten: boolean; offen: boolean; ich: Seite; antwort: string; andereAntwort: string; name: string; gefragt: boolean; peer: string | null }
 interface ZweiterStand { an: boolean; grund: string; neu: boolean; jetzt: Runde | null; letzte: Ergebnis | null }
 
 type Roh = Record<string, unknown> | null | undefined;
@@ -15,8 +15,8 @@ export function standAus(r: Roh): ZweiterStand {
   const j = r?.jetzt as Roh; const l = r?.letzte as Roh;
   return {
     an: r?.an !== false, grund: s(r?.grund, 30), neu: r?.neu === true,
-    jetzt: j ? { id: s(j.id), seit: Date.parse(s(j.seit)), bis: Date.parse(s(j.bis)), frage: s(j.frage), antwort: s(j.antwort), ich: seite(j.ich as Roh), andere: seite(j.andere as Roh), laeuft: j.laeuft === true, name: s(j.name, 24) } : null,
-    letzte: l ? { id: s(l.id), frage: s(l.frage), gehalten: l.gehalten === true, offen: l.offen === true, ich: seite(l.ich as Roh), antwort: s(l.antwort), andereAntwort: s(l.andere_antwort), name: s(l.name, 24), gefragt: l.gefragt === true, peer: s(l.peer, 40) || null } : null,
+    jetzt: j ? { id: s(j.id), seit: Date.parse(s(j.seit)), bis: Date.parse(s(j.bis)), frage: s(j.frage), ice: s(j.ice), will: j.will === true, antwort: s(j.antwort), ich: seite(j.ich as Roh), andere: seite(j.andere as Roh), laeuft: j.laeuft === true, name: s(j.name, 24) } : null,
+    letzte: l ? { id: s(l.id), frage: s(l.frage), ice: s(l.ice), gehalten: l.gehalten === true, offen: l.offen === true, ich: seite(l.ich as Roh), antwort: s(l.antwort), andereAntwort: s(l.andere_antwort), name: s(l.name, 24), gefragt: l.gefragt === true, peer: s(l.peer, 40) || null } : null,
   };
 }
 const tagNr = (seit: number, jetzt: number) => Math.min(7, Math.max(1, Math.floor((jetzt - seit) / 86400000) + 1));

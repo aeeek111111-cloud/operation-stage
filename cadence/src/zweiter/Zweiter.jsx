@@ -26,7 +26,7 @@ export function EinladungSheet({ duel, onClose }) {
     <Sheet open={!!duel} onClose={() => onClose(false)} size="auto" title={`${name} fordert dich heraus`} subtitle="Sieben Tage">
       <div className="px-5 pb-3">
         <div className="mx-auto mt-2 w-[60%]"><Umschlag siegel={0} /></div>
-        <p className="mt-6 text-f16 leading-snug text-graphit">Schafft ihr beide euer Wochenziel, kommt nach sieben Tagen der Reveal.</p>
+        <p className="mt-6 text-f16 leading-snug text-graphit">Schafft ihr beide euer Wochenziel und seid neugierig, seht ihr nach sieben Tagen, wer es war.</p>
         <p className="mt-2 text-f14 leading-snug text-grau">Ihr werdet Freunde und seht nur Workouts und Stunden, nie einen Ort.</p>
         <Press onClick={ja} disabled={busy} className="ink mt-5 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Annehmen'}</Press>
         <button type="button" onClick={() => onClose(false)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Nicht jetzt</button>

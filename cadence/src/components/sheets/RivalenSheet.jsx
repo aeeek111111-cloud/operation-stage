@@ -1,10 +1,9 @@
 /* Blatt hinter der Rivalen-Waage: Tag X von 7, Zeit bis zum Reveal und der Vergleich. Wer es ist, weiß nur der Server. */
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronRight, Flag, Loader2, UserPlus } from 'lucide-react';
+import { Check, ChevronRight, Flag, Loader2, UserPlus } from 'lucide-react';
 import { EASE, de, useNow } from '../../core/basis.jsx';
 import { Haptics, SoundEngine, fx } from '../../core/fx.js';
-import { HoldToSign } from '../../ui/HoldToSign.jsx';
 import { LiveDot, Press, Sheet, useApp } from '../../ui/kit.jsx';
 import { bringeMit } from '../../zweiter/Zweiter.jsx';
 import { Umschlag } from '../../zweiter/Umschlag.jsx';
@@ -25,10 +24,10 @@ function Vergleich({ ich, er, name }) {
   );
 }
 export function RivalenSheet({ open, onClose }) {
-  const { zweiter, stunden, profile, notify } = useApp(); const now = useNow(60000); const r = zweiter.jetzt; const [text, setText] = useState(''); const [zeig, setZeig] = useState(false); const [frag, setFrag] = useState(null);
-  useEffect(() => { if (open) { setText(''); setZeig(false); setFrag(null); } }, [open]);
+  const { zweiter, stunden, profile, notify } = useApp(); const now = useNow(60000); const r = zweiter.jetzt; const [text, setText] = useState(''); const [frag, setFrag] = useState(null); const [busy, setBusy] = useState(false); const tu = async (f) => { setBusy(true); await f(); setBusy(false); };
+  useEffect(() => { if (open) { setText(''); setFrag(null); } }, [open]);
   if (!r) return <Sheet open={false} onClose={onClose} />;
-  const wer = r.name || 'Dein Rivale'; const kopf = rivaleKopf(r.seit, r.bis, now);
+  const wer = r.name || 'Dein Rivale'; const kopf = rivaleKopf(r.seit, r.bis, now); const frage = r.ice || (r.ich.sealed ? r.frage : '');
   return (
     <Sheet open={open} onClose={onClose} title={kopf.titel} subtitle={r.name ? <><span translate="no">{r.name}</span> und du</> : 'Anonym bis zum Reveal'}>
       <div className="px-6 pb-6 pt-3" data-rivalen-blatt="">
@@ -37,22 +36,26 @@ export function RivalenSheet({ open, onClose }) {
         <div className="mt-9"><Vergleich ich={r.ich} er={r.andere} name={r.name} /></div>
         <p className="border-t hair pt-4 text-center text-f16 leading-snug text-graphit">{standSatz(r)}</p>
         {r.laeuft && <p className="mt-2 flex items-center justify-center gap-2 text-f14 text-grau" role="status"><LiveDot size={7} /> <span>{`${wer} trainiert gerade`}</span></p>}
-        <div className="mx-auto mt-10 w-[56%]"><Umschlag siegel={(r.ich.sealed ? 1 : 0) + (r.andere.sealed ? 1 : 0)} /></div>
-        <p className="serif mt-6 text-center text-f24 leading-[1.18]">{r.frage}</p>
-        {r.ich.sealed ? (
-          <div className="mt-3 text-center">
-            <p className="text-f14 text-grau">Deine Antwort ist versiegelt. {r.andere.sealed ? `${wer} hat auch geantwortet.` : `${wer} hat noch nicht geantwortet.`}</p>
-            {zeig && <p className="mt-3 rounded-[18px] bg-dunst px-4 py-3 text-left text-f16 leading-snug [overflow-wrap:anywhere]" translate="no">{r.antwort}</p>}
-            <div className="mt-2 flex justify-center gap-5"><button type="button" onClick={() => setZeig((x) => !x)} className="tap h-[44px] text-f14 font-medium text-grau">{zeig ? 'Verbergen' : 'Ansehen'}</button><button type="button" onClick={() => { fx.tick(); zweiter.versiegle(r.id, ''); }} className="tap h-[44px] text-f14 font-medium text-grau">Zurückziehen</button></div>
-          </div>
-        ) : (
-          <div className="mt-4">
-            <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 240))} rows={3} aria-label={r.frage} placeholder="Deine Antwort" className="w-full resize-none rounded-[20px] border border-linie bg-weiss px-4 py-3 text-f16 leading-snug outline-none focus:border-graphit" />
-            <p className="tnum mb-3 text-right text-f12 text-grau">{text.length} / 240</p>
-            <HoldToSign label="Halten zum Versiegeln" disabled={text.trim().length < 3} onSign={async () => { const ok = await zweiter.versiegle(r.id, text.trim()); if (!ok) throw new Error('siegel'); }} />
-          </div>
-        )}
-        <p className="mt-5 text-center text-f14 leading-snug text-grau">Reveal am {oeffnetAm(r.bis)}, wenn ihr beide euer Ziel schafft und geantwortet habt.</p>
+        {!r.name && <div className="mt-9">
+          <Press disabled={busy} aria-pressed={r.will} onClick={() => tu(async () => { if (await zweiter.will(r.id, !r.will)) { if (!r.will) fx.sync(); else fx.tick(); } })} className={`${r.will ? 'soft' : 'ink rauch'} flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>{r.will ? <><Check size={18} /> Du willst es wissen</> : 'Ich will wissen, wer es ist'}</Press>
+          <p className="mx-auto mt-3 max-w-[310px] text-center text-f14 leading-snug text-grau">{r.will ? `Drückt dein Rivale auch und schafft ihr beide euer Ziel, ist am ${oeffnetAm(r.bis)} Reveal.` : 'Drückt ihr beide und schafft euer Ziel, seht ihr am Ende, wer es war. Drückt nur einer, erfährt es niemand.'}</p>
+        </div>}
+        <div className="mt-9 border-t hair pt-6 text-center" data-icebreaker="">
+          {!frage ? <><p className="serif text-f24 leading-[1.1]">Icebreaker</p><p className="mx-auto mt-2 max-w-[290px] text-f14 leading-snug text-grau">Eine Frage, die zu euren Workouts passt. Nur, wenn du Lust hast.</p><Press disabled={busy} onClick={() => tu(async () => { if (await zweiter.ziehe(r.id, false)) fx.tick(); })} className="soft mt-4 h-[48px] rounded-full px-7 text-f16 font-semibold">Frage ziehen</Press></>
+            : <>
+              <p className="serif text-f24 leading-[1.18]">{frage}</p>
+              {r.andere.sealed && <p className="mt-3 text-f14 text-grau">{`${wer} hat schon geantwortet.`}</p>}
+              {r.ich.sealed ? <>
+                <p className="mt-4 rounded-[18px] bg-dunst px-4 py-3 text-left text-f16 leading-snug [overflow-wrap:anywhere]" translate="no">{r.antwort}</p>
+                <p className="mt-2 text-f12 text-grau">Das liest dein Rivale erst, wenn ihr enthüllt seid.</p>
+                <button type="button" onClick={() => { fx.tick(); zweiter.versiegle(r.id, ''); }} className="tap mt-1 h-[44px] px-4 text-f14 font-medium text-grau">Zurückziehen</button>
+              </> : <>
+                <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 240))} rows={2} aria-label={frage} placeholder="Deine Antwort" className="mt-4 w-full resize-none rounded-[20px] border border-linie bg-weiss px-4 py-3 text-left text-f16 leading-snug outline-none focus:border-graphit" />
+                <div className="mt-2 flex gap-2.5">{!r.andere.sealed && !!r.ice && <Press disabled={busy} onClick={() => tu(async () => { if (await zweiter.ziehe(r.id, true)) fx.tick(); })} className="soft h-[48px] flex-1 rounded-full text-f16 font-semibold">Andere Frage</Press>}
+                  <Press disabled={busy || text.trim().length < 2} onClick={() => tu(async () => { if (await zweiter.versiegle(r.id, text.trim())) { fx.sync(); setText(''); } })} className="ink rauch h-[48px] flex-1 rounded-full text-f16 font-semibold">Antworten</Press></div>
+              </>}
+            </>}
+        </div>
         <div className="mt-7 border-t hair">
           {!r.name && <button type="button" onClick={() => bringeMit(profile, notify)} className="tap flex h-[54px] w-full items-center gap-3 border-b hair text-left text-f16"><UserPlus size={18} className="text-grau" /><span className="flex-1">Lieber jemanden herausfordern</span><ChevronRight size={16} className="text-nebel" /></button>}
           {!r.name && <button type="button" onClick={async () => { if (frag !== 'melden') { setFrag('melden'); return; } if (await zweiter.melde(r.id)) { notify('Gemeldet. Dieses Paar gibt es nicht mehr.', Flag); onClose(); } }} className="tap flex h-[54px] w-full items-center gap-3 border-b hair text-left text-f16"><Flag size={18} className="text-grau" /><span className="flex-1">{frag === 'melden' ? 'Wirklich melden? Nochmal tippen' : 'Melden und beenden'}</span></button>}
@@ -75,11 +78,11 @@ export function RevealSheet({ open, onClose }) {
         <div className={`mx-auto w-[74%] ${l.offen ? 'mt-[24%]' : 'mt-6'}`}><Umschlag offen={l.offen && auf} siegel={l.offen ? 2 : 1}>{l.offen && <span className="serif text-f24 leading-none">{l.name}</span>}</Umschlag></div>
         {l.offen ? (
           <motion.div className="mt-7" initial={false} animate={{ opacity: auf ? 1 : 0, y: auf ? 0 : 14 }} transition={{ duration: 0.7, delay: auf ? 1.1 : 0, ease: EASE }} aria-hidden={!auf}>
-            <p className="text-center text-f14 text-grau">{l.frage}</p>
-            <p className="serif mt-4 text-center text-f24 leading-[1.12] [overflow-wrap:anywhere]" translate={l.andereAntwort ? 'no' : undefined}>„{l.andereAntwort || 'Zurückgezogen.'}“</p><p className="mt-2 text-center text-f14 text-grau">{l.name}</p>
+            {l.andereAntwort ? <><p className="text-center text-f14 text-grau">{l.ice || l.frage}</p><p className="serif mt-4 text-center text-f24 leading-[1.12] [overflow-wrap:anywhere]" translate="no">„{l.andereAntwort}“</p><p className="mt-2 text-center text-f14 text-grau">{l.name}</p></>
+              : <><p className="text-center text-f14 text-grau">Frag doch mal</p><p className="serif mt-3 text-center text-f24 leading-[1.14]">{l.ice || l.frage}</p></>}
             {l.antwort && <p className="mt-6 rounded-[18px] bg-dunst px-4 py-3 text-f14 leading-snug text-graphit [overflow-wrap:anywhere]"><span className="text-grau">Du: </span><span translate="no">{l.antwort}</span></p>}
           </motion.div>
-        ) : <><p className="serif mt-8 text-center text-f24 leading-[1.1]">{l.gehalten ? 'Du hast dein Ziel geschafft.' : 'Diese Woche hat es nicht ganz gereicht.'}</p><p className="mt-3 text-center text-f14 leading-snug text-grau">{l.gehalten ? 'Für den Reveal braucht es beide. Neue Woche, neuer Rivale.' : 'Neue Woche, neuer Rivale.'}</p></>}
+        ) : <><p className="serif mt-8 text-center text-f24 leading-[1.1]">{l.gehalten ? 'Du hast dein Ziel geschafft.' : 'Diese Woche hat es nicht ganz gereicht.'}</p><p className="mt-3 text-center text-f14 leading-snug text-grau">{l.gehalten ? 'Es müssen beide wollen und ihr Ziel schaffen. Neue Woche, neuer Rivale.' : 'Neue Woche, neuer Rivale.'}</p></>}
         <div className="mt-auto pt-8">
           {l.offen && (l.peer ? <Press onClick={() => { onClose(); setTimeout(() => openChat(l.peer), 320); }} className="ink rauch h-[54px] w-full rounded-full text-f16 font-semibold">{l.name} schreiben</Press>
             : <Press disabled={busy || l.gefragt} onClick={async () => { setBusy(true); await zweiter.kontakt(l.id); setBusy(false); }} className="ink rauch flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : l.gefragt ? `Wartet auf ${l.name}` : 'In Kontakt bleiben'}</Press>)}
