@@ -5,7 +5,7 @@
  * Die Ansichten selbst: src/takt (Metronom), src/haus (Stadt, Clubs, Events), src/nachrichten, src/date.
  * Regeln und Rechte entscheidet immer der Server (supabase.sql), nie diese Datei.
  */
-import { loc, useSprache, roh, t, wahl } from './src/lib/i18n.js';
+import { useSprache, roh, t, wahl } from './src/lib/i18n.js';
 import { MiniTutorial } from './src/components/MiniTutorial.jsx';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext } from 'react';
 import { createPortal } from 'react-dom';
@@ -32,7 +32,7 @@ import { RundeSeite } from './src/runden/RundeSeite.jsx';
 import { useRunden } from './src/runden/useRunden.js';
 import { rundeLink } from './src/runden/runden.ts';
 import { pactLink, usePacts } from './src/lib/pacts.js';
-import { PactSeite } from './src/components/PactHero.jsx';
+import { PactSeite } from './src/components/PactSeite.jsx';
 import { TapInSheet } from './src/tapin/TapIn.jsx';
 import { TapSeite, tapAusAdresse } from './src/tapin/TapSeite.jsx';
 import { useKreis } from './src/tapin/useKreis.js';
@@ -41,31 +41,31 @@ import { linkCode } from './src/haelfte/haelfte.ts';
 import { readLive } from './src/training/liveStore.ts';
 
 import {
-  Users, Watch, Plus, Check, X, ChevronRight, ChevronLeft, CalendarPlus, Activity, Heart, Send, Route, Lock, Medal, Eye, EyeOff, 
+  Users, Watch, Plus, Check, X, ChevronLeft, CalendarPlus, Activity, Heart, Send, Route, Lock, Eye, EyeOff, 
   ArrowLeftRight, RotateCcw, Camera, Trash2, Mail, ArrowRight, Loader2, Info, CircleCheck, UserPlus, ScanFace, CalendarCheck, Flag, 
-  Ban, AtSign, UserCheck, Play,
-} from 'lucide-react';
+  Ban, AtSign, UserCheck, Play } from 'lucide-react';
 import {
-  APP_NAME, CLOUD, IS_NATIVE, EASE, spring, SPORT_KEYS, DEFAULT_CENTER, WDL, clamp, de, pad2, paceStr, hm, timeStr, dayKey, newId, 
-  firstName, hashStr, mulberry32, R_EARTH, toRad, haversine, sportOf, useNow, buildICS, downloadFile, copyText, uuid, num0,
-} from './src/core/basis.jsx';
+  APP_NAME, CLOUD, IS_NATIVE, EASE, spring, DEFAULT_CENTER, WDL, clamp, pad2, paceStr, timeStr, dayKey, newId, 
+  firstName, hashStr, mulberry32, R_EARTH, toRad, useNow, buildICS, downloadFile, copyText, uuid, num0 } from './src/core/basis.jsx';
 import { capPlugin, SoundEngine, Haptics, fx } from './src/core/fx.js';
 import { Geo } from './src/core/geo.js';
 import { PROMPTS, PEERS, byId, EMPTY_DATA, USERNAME_RE, msgFromRow, applyMessage, ds, checkCode } from './src/core/backend.js';
 import {
-  C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, Chip, LiveDot, IconBtn, useShake, Field, SHEET_IN, sheetPull, Sheet, 
-  MetronomeA, Wordmark, AppIcon,
-} from './src/ui/kit.jsx';
+  C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, LiveDot, IconBtn, useShake, Field, SHEET_IN, sheetPull, Sheet, 
+  MetronomeA, Wordmark, AppIcon } from './src/ui/kit.jsx';
 import { useLinse } from './src/ui/linse.ts';
 import { fass, leiste, motivVon } from './src/ui/tropfen.ts';
-import { isRun, withAnalysis, trainingFrom } from './src/training/analyse.js';
+import { isRun, mitWerten, trainingFrom } from './src/training/analyse.js';
+import { ActivityLogger } from './src/training/ActivityLogger.jsx';
+import { useNachnote } from './src/training/useNachnote.js';
 import { LiveSessionSheet } from './src/stunde/LiveSheet.jsx';
-import { WorkoutSheet } from './src/training/WorkoutSheet.jsx';
+import { CoachBreakdownSheet } from './src/components/CoachBreakdownSheet.jsx';
 import { cleanUsername, AppleLogo, ModePicker, CityField, SportWahl, PromptEditor, UsernameField, LegalSheet } from './src/profil/Einstellungen.jsx';
 import { FriendsSheet, UserActionsSheet } from './src/freunde/Freunde.jsx';
 import { nextWeekday, MetroIcon, ChatGlyph, lastMsg, chatIds, isUnread, ChatSheet } from './src/nachrichten/Chat.jsx';
 import { Scenes } from './src/ui/Szenen.jsx';
-import { liveLabel, EventPassSheet, PlannedSheet, LiveActivity, placeOf, EventSheet } from './src/karte/Einheiten.jsx';
+import { liveLabel, EventPassSheet, LiveActivity, placeOf, EventSheet } from './src/karte/Einheiten.jsx';
+import { PlannedSheet } from './src/karte/Geplant.jsx';
 
 import { useClubHub, ClubSheet, CreateClubSheet } from './src/karte/Clubs.jsx';
 
@@ -195,6 +195,13 @@ function LaunchIntro({ onDone }) {
    14 · GERÄTERAHMEN, STATUSLEISTE, TAB-BAR MIT CHAT-BUBBLE, TOAST
    ──────────────────────────────────────────────────────────────────────────── */
 const SCREEN_W = 393, SCREEN_H = 852, BODY_PAD = 14;
+/** Hinter einem offenen Blatt ist der Rand dunkel. Safari färbt damit auch seine Leiste oben passend. */
+function useDunklerRand(an) {
+  useEffect(() => {
+    const m = document.querySelector('meta[name="theme-color"]'); const setze = (c) => { if (m) m.setAttribute('content', c); document.body.style.background = c; }; if (!an) return undefined;
+    setze('#111113'); return () => setze('#FBFBFC');
+  }, [an]);
+}
 function useViewport() {
   const get = () => {
     if (typeof window === 'undefined') return { compact: false, scale: 1 };
@@ -275,7 +282,7 @@ function TabBar({ tab, onTab, tabs: TABS, punkte }) {
   };
   return (
     <div className="pointer-events-none absolute inset-x-0 z-[60] flex items-center gap-[10px] px-4" style={{ bottom: 'calc(var(--bot) + 6px)' }}>
-      <nav ref={nav} className="glass-nav pointer-events-auto relative flex h-[64px] flex-1 items-center rounded-full p-[5px]" aria-label="Hauptnavigation" style={{ touchAction: 'pan-y' }}
+      <nav ref={nav} className="glass-nav pointer-events-auto relative mx-auto flex h-[64px] w-full items-center rounded-full p-[5px]" aria-label="Hauptnavigation" data-tabs={TABS.length} style={{ touchAction: 'pan-y', maxWidth: 58 + TABS.length * 92 }}
         onPointerDown={(e) => { if (e.button > 0) return; const n = nav.current; scrub.current?.griff?.weg(); scrub.current = { id: e.pointerId, x: e.clientX, on: false, last: Math.round(frac(e.clientX)), griff: fass({ bahn: n, pille: n.querySelector('.tropfen'), grund: leiste, motiv: motivVon(n), plus: [20, 18] }) }; }}
         onPointerMove={(e) => {
           const s = scrub.current; if (!s || s.id !== e.pointerId) return;
@@ -291,9 +298,9 @@ function TabBar({ tab, onTab, tabs: TABS, punkte }) {
           const A = t.id === tab;
           return (
             <button key={t.id} type="button" onPointerDown={(e) => { if (e.button === 0) onTab(t.id); }} onClick={(e) => { if (e.detail === 0) onTab(t.id); }} aria-current={A ? 'page' : undefined} aria-label={punkte[t.id] > 0 ? `${t.label}, Neues` : t.label}
-              className="tap relative z-[1] flex h-full flex-1 flex-col items-center justify-center gap-[2px]">
-              <span className="relative"><t.icon size={23} className={A ? 'text-obsidian' : 'text-grau'} />{punkte[t.id] > 0 && <span data-punkt="" className="absolute -right-[7px] -top-[3px] h-[9px] w-[9px] rounded-full bg-rot ring-2 ring-white" />}</span>
-              <span className={`text-f12 font-semibold tracking-[-0.005em] ${A ? 'text-obsidian' : 'text-grau'}`}>{t.label}</span>
+              className="tap relative z-[1] flex h-full shrink-0 flex-col items-center justify-center gap-[2px] px-1" style={{ width: `calc(100% / ${TABS.length})` }}>
+              <span className="relative"><t.icon size={23} className={A ? 'text-obsidian' : 'text-grau'} />{punkte[t.id] > 0 && <span data-punkt="" className="absolute -right-[7px] -top-[3px] h-[9px] w-[9px] rounded-full bg-obsidian ring-2 ring-white" />}</span>
+              <span className={`whitespace-nowrap text-f12 font-semibold tracking-[-0.005em] ${A ? 'text-obsidian' : 'text-grau'}`}>{t.label}</span>
             </button>
           );
         })}
@@ -334,7 +341,7 @@ function BrandTile({ id, size = 44 }) {
   if (id === 'apple') {
     return (
       <span className="relative flex shrink-0 items-center justify-center rounded-[12px] bg-white shadow-[0_1px_2px_rgba(17,17,19,.1),inset_0_0_0_.5px_rgba(17,17,19,.08)]" style={{ width: size, height: size }}>
-        <Heart size={Math.round(size * 0.5)} className="fill-rot text-rot" />
+        <Heart size={Math.round(size * 0.5)} className="fill-obsidian text-obsidian" />
       </span>
     );
   }
@@ -416,7 +423,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <AnimatePresence>
           {flash > 0 && (
             <motion.span key={flash} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -ml-[60px] -mt-[60px] h-[120px] w-[120px] rounded-full"
-              style={{ background: 'radial-gradient(circle, rgba(31,138,76,.55), rgba(31,138,76,0) 68%)' }}
+              style={{ background: 'radial-gradient(circle, rgba(17,17,19,.26), rgba(17,17,19,0) 68%)' }}
               initial={{ scale: 0.3, opacity: 1 }} animate={{ scale: 4.2, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 1.2, ease: EASE }} />
           )}
         </AnimatePresence>
@@ -439,122 +446,6 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <button type="button" onClick={onDisconnect} className="tap mx-auto mt-3 block px-4 py-2 text-f14 font-medium text-rot">Verbindung trennen</button>
       )}
       <p className="mt-3 flex items-start gap-1.5 px-1 text-f12 leading-snug text-grau"><Lock size={12} className="mt-[1px] shrink-0" /> Nur Lesezugriff auf Trainings, Distanz, Kalorien & Herzfrequenz. Garmin, Whoop, Coros, Polar & Xiaomi kommen über Apple Health.</p>
-    </div>
-  );
-}
-
-/** .GPX-Datei → Aktivität: Distanz aus den Trackpunkten, Dauer aus erstem/letztem Zeitstempel. */
-function parseGpx(text) {
-  const doc = new DOMParser().parseFromString(text, 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error('parse');
-  let pts = Array.from(doc.getElementsByTagName('trkpt'));
-  if (pts.length < 2) pts = Array.from(doc.getElementsByTagName('rtept'));
-  if (pts.length < 2) throw new Error('empty');
-  let km = 0, prev = null, t0 = NaN, t1 = NaN;
-  pts.forEach((p) => {
-    const pos = { lat: parseFloat(p.getAttribute('lat')), lng: parseFloat(p.getAttribute('lon')) };
-    if (!Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) return;
-    if (prev) km += haversine(prev, pos);
-    prev = pos;
-    const te = p.getElementsByTagName('time')[0]; const ts = te ? Date.parse(te.textContent) : NaN;
-    if (Number.isFinite(ts)) { if (!Number.isFinite(t0)) t0 = ts; t1 = ts; }
-  });
-  if (km < 0.05) throw new Error('empty');
-  const typeEl = doc.getElementsByTagName('type')[0]; const type = typeEl ? typeEl.textContent.trim().toLowerCase() : '';
-  const sport = /^1$|bik|cycl|rad/.test(type) ? 'bike' : /swim|schwimm/.test(type) ? 'swim' : /hik|trail|wander/.test(type) ? 'trail' : /walk|geh/.test(type) ? 'walk' : 'run';
-  const start = Number.isFinite(t0) ? t0 : Date.now();
-  const min = Number.isFinite(t0) && t1 > t0 ? Math.min(2880, Math.round((t1 - t0) / 60000)) : 0;
-  return { id: `gpx:${hashStr(`${start}:${km.toFixed(3)}`)}`, sport, start, km: Math.round(km * 100) / 100, min, kcal: null, source: 'gpx' };
-}
-const LOG_SPORTS = ['run', 'walk', ...SPORT_KEYS.filter((k) => k !== 'run')];
-/** Web: Aktivität eintragen oder .GPX importieren – wird live in Supabase gespeichert und füllt die Ringe. */
-function ActivityLogger() {
-  const { data, addActivities, profile, training: tr, openWorkout } = useApp();
-  const [sport, setSport] = useState('run');
-  const [km, setKm] = useState(''); const [min, setMin] = useState('');
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  const [pr, setPr] = useState({ label: '', w: '', reps: '' });
-  const file = useRef(null);
-  const recent = ((data && data.activities) || []).slice().sort((a, b) => b.start - a.start).slice(0, 5);
-  const num = (s) => parseFloat(String(s).replace(',', '.'));
-  const save = async () => {
-    if (busy) return;
-    const k = km.trim() ? num(km) : 0; const m = Math.round(num(min));
-    if (!Number.isFinite(k) || k < 0 || k > 1000) { setErr('Bitte Kilometer zwischen 0 und 1000 angeben.'); return; }
-    if (!Number.isFinite(m) || m < 1 || m > 2880) { setErr('Bitte die Dauer in Minuten angeben.'); return; }
-    const gym = sport === 'strength' || sport === 'hybrid'; const pl = gym ? pr.label.trim().slice(0, 40) : ''; const pw = num(pr.w); const prp = Math.round(num(pr.reps || '1'));
-    if (pl && (!Number.isFinite(pw) || pw <= 0 || pw > 1000 || !Number.isFinite(prp) || prp < 1 || prp > 100)) { setErr('Bitte Gewicht (kg) und Wiederholungen für den PR angeben.'); return; }
-    setBusy(true); setErr('');
-    try {
-      const act = withAnalysis({ id: newId('m_'), sport, start: Date.now() - m * 60000, km: Math.round(k * 100) / 100, min: m, kcal: null, source: 'manual', ...(pl ? { prLabel: pl, prWeight: Math.round(pw * 10) / 10, prReps: prp } : {}) }, profile, tr);
-      await addActivities([act]);
-      setKm(''); setMin(''); setPr({ label: '', w: '', reps: '' });
-      openWorkout(act);
-    } catch { setErr('Speichern fehlgeschlagen – bitte erneut versuchen.'); } finally { setBusy(false); }
-  };
-  const onGpx = async (e) => {
-    const f = e.target.files && e.target.files[0]; e.target.value = '';
-    if (!f || busy) return;
-    if (!/\.gpx$/i.test(f.name || '') && !/gpx|xml/i.test(f.type || '')) { setErr('Bitte eine .GPX-Datei wählen.'); return; }
-    if (f.size > 25 * 1024 * 1024) { setErr('Die Datei ist zu groß (max. 25 MB).'); return; }
-    setBusy(true); setErr('');
-    try {
-      const a = withAnalysis(parseGpx(await f.text()), profile, tr);
-      const n = await addActivities([a], { label: `${sportOf(a.sport).label} importiert · ${de(a.km)} km${a.min ? ` · ${hm(a.min)}` : ''}` });
-      if (!n) setErr('Diese Aktivität ist bereits gespeichert.'); else openWorkout(a);
-    } catch (x) { setErr(x && x.message === 'empty' ? 'In der Datei wurde kein Track gefunden.' : 'Diese .GPX-Datei konnte nicht gelesen werden.'); } finally { setBusy(false); }
-  };
-  return (
-    <div className="mt-6">
-      <p className="px-1 text-f16 font-semibold">Aktivität eintragen</p>
-      <div className="card rim mt-2 rounded-[24px] p-4">
-        <div className="noscroll -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-          {LOG_SPORTS.map((id) => <Chip key={id} small active={sport === id} icon={sportOf(id).icon} onClick={() => { setSport(id); setErr(''); }}>{sportOf(id).short}</Chip>)}
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <Field label="Kilometer" value={km} inputMode="decimal" placeholder={wahl('0,0', '0.0', '0,0')} onChange={(e) => { setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)); setErr(''); }} />
-          <Field label="Minuten" value={min} inputMode="numeric" placeholder="45" onChange={(e) => { setMin(e.target.value.replace(/\D/g, '').slice(0, 4)); setErr(''); }} />
-        </div>
-        {(sport === 'strength' || sport === 'hybrid') && (
-          <div className="mt-3 rounded-[18px] bg-dunst p-3">
-            <p className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau"><Medal size={13} /> Gym-PR (optional)</p>
-            <div className="noscroll -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">{PR_LIFTS.map((l) => <Chip key={l} small active={pr.label === l} onClick={() => { setPr((p) => ({ ...p, label: p.label === l ? '' : l })); setErr(''); }}>{l}</Chip>)}</div>
-            <Field className="mt-2" label="Übung" value={pr.label} placeholder="z. B. Bankdrücken" onChange={(e) => { setPr((p) => ({ ...p, label: e.target.value.slice(0, 40) })); setErr(''); }} />
-            <div className="mt-2 grid grid-cols-2 gap-2.5">
-              <Field label="Gewicht (kg)" value={pr.w} inputMode="decimal" placeholder="80" onChange={(e) => { setPr((p) => ({ ...p, w: e.target.value.replace(/[^\d.,]/g, '').slice(0, 6) })); setErr(''); }} />
-              <Field label="Wiederholungen" value={pr.reps} inputMode="numeric" placeholder="5" onChange={(e) => { setPr((p) => ({ ...p, reps: e.target.value.replace(/\D/g, '').slice(0, 3) })); setErr(''); }} />
-            </div>
-          </div>
-        )}
-        <p className="mt-3 flex items-center gap-1.5 px-1 text-f12 text-grau"><Info size={13} className="shrink-0" /> Von Hand eingetragen zählt nur für dich</p>
-        {err && <p role="alert" className="mt-2 px-1 text-f12 font-medium text-rot">{err}</p>}
-        <Press onClick={save} disabled={busy} className="ink mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
-          {busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Aktivität speichern</>}
-        </Press>
-        <input ref={file} type="file" className="hidden" onChange={onGpx} />
-        <Press onClick={() => file.current && file.current.click()} disabled={busy} className="soft mt-2 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold">
-          <Route size={16} /> .GPX-Lauf importieren
-        </Press>
-      </div>
-      {recent.length > 0 && (
-        <div className="card rim mt-3 rounded-[24px] px-4 py-1">
-          {recent.map((x, i) => {
-            const S = sportOf(x.sport);
-            return (
-              <button type="button" key={x.id} onClick={() => openWorkout(x)} aria-label={`Analyse: ${S.label}`} className={`tap flex w-full items-center gap-3 py-2.5 text-left ${i ? 'border-t hair' : ''}`}>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-dunst"><S.icon size={16} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-f14 font-medium">{x.sport === 'walk' ? 'Gehen' : S.label}{x.source === 'gpx' ? ' · GPX' : x.source === 'health' ? ' · Apple Health' : x.source === 'gps' ? ' · Live-GPS' : ''}</span>
-                  <span className="text-f12 text-grau">{new Date(x.start).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })}{CLOUD && x.synced === false ? ' · wird synchronisiert' : ''}</span>
-                </span>
-                <span className="tnum text-f14 text-grau">{x.km ? `${de(x.km)} km` : hm(x.min)}</span>
-                {x.score > 0 && <span className="serif tnum w-9 text-right text-f18" aria-label={`Note ${de(x.score)}`}>{de(x.score)}</span>}
-                <ChevronRight size={16} className="shrink-0 text-nebel" />
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
@@ -635,7 +526,7 @@ function AppleSheet({ open, onClose, onDone }) {
           ) : (
             <motion.div key="s" className="flex flex-col items-center py-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <motion.span className="relative flex h-[76px] w-[76px] items-center justify-center" animate={phase === 'scan' ? { scale: [1, 1.06, 1] } : { scale: 1 }} transition={{ duration: 0.9, repeat: phase === 'scan' ? Infinity : 0 }}>
-                {phase === 'ok' ? <CircleCheck size={64} className="text-gruen" /> : <ScanFace size={64} className="text-obsidian" />}
+                {phase === 'ok' ? <CircleCheck size={64} className="text-obsidian" /> : <ScanFace size={64} className="text-obsidian" />}
               </motion.span>
               <p className="mt-3 text-f16 font-medium">{phase === 'ok' ? 'Fertig' : 'Face ID'}</p>
             </motion.div>
@@ -907,8 +798,8 @@ function HomeTab() {
 }
 const FILL = {
   coffee: { title: 'Kaffee', sub: 'Frisch gebrüht' },
-  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F3F3F6', bot: '#1F8A4C', foam: '#F3F3F6', straw: '#1F8A4C', ice: true },
-  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#F3F3F6', bot: '#D70015', foam: '#F3F3F6', straw: '#D70015', ice: false },
+  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F3F3F6', bot: '#96969C', foam: '#FFFFFF', straw: '#66666C', ice: true },
+  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#E4E4E9', bot: '#66666C', foam: '#FFFFFF', straw: '#3A3A3F', ice: false },
   breakfast: { title: 'Frühstück', sub: 'Frisch aus dem Ofen' },
   route: { title: 'Route', sub: 'Gewinner:in wählt die Strecke' },
 };
@@ -945,7 +836,7 @@ function DrinkFill({ kind = 'coffee', size = 44 }) {
       <circle cx="16" cy="62" r="3.2" fill="#111113" />
       <motion.path d="M16 62 C 24 48, 12 40, 28 34 S 46 30, 46 22" stroke="#111113" strokeWidth="2.2" strokeLinecap="round"
         initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={T} />
-      <motion.path d="M46 6 c-4.4 0 -7.5 3.2 -7.5 7.3 c0 5.3 7.5 11.7 7.5 11.7 s7.5 -6.4 7.5 -11.7 c0 -4.1 -3.1 -7.3 -7.5 -7.3 z" fill="#1F8A4C"
+      <motion.path d="M46 6 c-4.4 0 -7.5 3.2 -7.5 7.3 c0 5.3 7.5 11.7 7.5 11.7 s7.5 -6.4 7.5 -11.7 c0 -4.1 -3.1 -7.3 -7.5 -7.3 z" fill="#111113"
         initial={{ y: reduce ? 0 : -10, opacity: reduce ? 1 : 0 }} animate={{ y: 0, opacity: 1 }} transition={reduce ? { duration: 0 } : { delay: 1.0, type: 'spring', stiffness: 420, damping: 18 }} />
       <circle cx="46" cy="13.3" r="2.4" fill="#FBFBFC" />
     </svg>
@@ -1053,13 +944,13 @@ function SceneHost() {
           className="pointer-events-auto absolute inset-0 z-[130] flex flex-col items-center justify-center px-8 text-center" style={glass}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}>
           <GateBarrier ok={sc.ok} reduce={reduce} />
-          <motion.p className={`mt-6 text-f12 font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-gruen' : 'text-grau'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
+          <motion.p className={`mt-6 text-f12 font-semibold uppercase tracking-[0.14em] ${sc.ok ? 'text-obsidian' : 'text-grau'}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.3) }}>Türsteher · {sc.club}</motion.p>
           <motion.p className={`serif mt-2 leading-[1.08] ${sc.ok ? 'text-f34' : 'text-f24'}`} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(sc.ok ? 0.6 : 0.45), duration: 0.6, ease: EASE }}>{sc.ok ? 'Zutritt gewährt' : sc.line}</motion.p>
           <motion.p className="mt-2 text-f16 text-graphit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.7) }}>{sc.ok ? (sc.ask ? 'Deine Anfrage geht jetzt an den Club' : 'Willkommen im Club') : sc.meta}</motion.p>
           {!sc.ok && (
             <motion.div className="mt-5 w-full max-w-[290px]" onClick={(e) => e.stopPropagation()} initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(0.8), duration: 0.5, ease: EASE }}>
               <div className="h-[8px] overflow-hidden rounded-full bg-[rgba(17,17,19,.08)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(num0(sc.progress), 0, 1) * 100)}>
-                <motion.div className="h-full origin-left rounded-full bg-gruen" initial={{ scaleX: reduce ? clamp(num0(sc.progress), 0, 1) : 0 }} animate={{ scaleX: clamp(num0(sc.progress), 0, 1) }} transition={{ delay: d(0.95), duration: d(0.8), ease: EASE }} />
+                <motion.div className="h-full origin-left rounded-full bg-obsidian" initial={{ scaleX: reduce ? clamp(num0(sc.progress), 0, 1) : 0 }} animate={{ scaleX: clamp(num0(sc.progress), 0, 1) }} transition={{ delay: d(0.95), duration: d(0.8), ease: EASE }} />
               </div>
               <p className="tnum mt-1.5 text-right text-f12 text-grau">{Math.round(clamp(num0(sc.progress), 0, 1) * 100)} % geschafft</p>
               <Press onClick={() => { close(); setTimeout(openLive, reduce ? 0 : 380); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
@@ -1073,7 +964,6 @@ function SceneHost() {
   );
 }
 /* Gym-PRs: geschätztes 1RM (Epley) */
-const PR_LIFTS = ['Bankdrücken', 'Kniebeuge', 'Kreuzheben', 'Schulterdrücken', 'Klimmzüge', 'Rudern'];
 const DUEL_KEY = 'cadence.v2.duel';
 /* ────────────────────────────────────────────────────────────────────────────
    24 · APP — Phasen (Intro · Anmeldung · Assistent · App), Zustand, Persistenz, Simulation
@@ -1650,6 +1540,7 @@ function CadenceApp() {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [uid, phase, syncActs]);
+  useNachnote({ aktiv: phase === 'app', acts: data && data.activities, speichere: addActivities });
   // iOS-App: Apple Health beim Start, bei Rückkehr in die App und alle 15 min lesen
   const hkBusy = useRef(false);
   const hkSync = useCallback(async (manual = false) => {
@@ -1659,7 +1550,7 @@ function CadenceApp() {
       const h = await HealthBridge.read();
       if (!h) throw new Error('unavailable');
       setHk(h);
-      await addActivities(h.workouts.map((w) => withAnalysis(w, profileRef.current, null)), { silent: true });
+      await addActivities(h.workouts.map((w) => mitWerten(w, profileRef.current)), { silent: true });
       const runs = h.workouts.filter(isRun);
       if (runs.length) { // echte Ø-Pace ins Profil (Matching & Supabase)
         const avg = Math.round(runs.reduce((s, x) => s + (x.min * 60) / x.km, 0) / runs.length);
@@ -1728,12 +1619,13 @@ function CadenceApp() {
   };
 
   const depth = stack.length;
-  // Hintergrund bei offenem Sheet nur abdunkeln (opacity) – kein Skalieren des ganzen DOMs; folgt beim Ziehen dem Finger
+  // Offenes Blatt: Der Hintergrund tritt wie auf dem iPhone auf 0,96 zurück, bekommt runde Ecken, wird dunkler und folgt beim Ziehen dem Finger
   const sunk = depth > 0;
   const sinkMv = useMotionValue(0);
   useEffect(() => { const c = animate(sinkMv, sunk ? 1 : 0, SHEET_IN); return () => c.stop(); }, [sunk, sinkMv]);
   const rootDim = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, 0.22 * s * (1 - p)));
-  const surfaceRadius = compact ? 0 : 28;
+  const tritt = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, Math.min(1, s)) * (1 - p)); const rund = useTransform(tritt, (v) => (v < 0.004 ? (compact ? 0 : 28) : Math.max(compact ? 0 : 28, 38 * Math.min(1, v * 4))));
+  const buehneY = useTransform(tritt, (v) => (v < 0.004 ? 'none' : `translate3d(0, calc(var(--top) * ${v.toFixed(4)}), 0) scale(${(1 - 0.04 * v).toFixed(5)})`)); useDunklerRand(sunk && compact);
   const introDone = (patch) => { ds.setDevice({ introSeen: true, ...patch }); setPhase('auth'); };
   const showStatus = !compact;
   return (
@@ -1743,7 +1635,7 @@ function CadenceApp() {
       <SheetCtx.Provider value={sheetCtx}>
         <LayerCtx.Provider value={layer}>
           <AppCtx.Provider value={ctx}>
-            <motion.div className="absolute inset-0 overflow-hidden" style={{ borderRadius: surfaceRadius }}>
+            <motion.div data-buehne="" className="absolute inset-0 overflow-hidden" style={{ borderRadius: rund, transform: buehneY, transformOrigin: '50% 0%' }}>
               <AnimatePresence mode="wait" initial={false}>
                 {phase === 'intro' && (
                   <motion.div key="intro" className="absolute inset-0" exit={{ opacity: 0, scale: 1.06, transition: { duration: 0.55, ease: EASE } }}>
@@ -1800,7 +1692,7 @@ function CadenceApp() {
                 <TapInSheet open={tapIn} onClose={() => setTapIn(false)} />
                 <RundeEbene id={runde} onClose={() => setRunde(null)} />
                 <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
-                <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch" subtitle="Verbinde deinen Rhythmus">
+                <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch">
                   <div className="px-5 pt-2">
                     <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify('Apple Health aktiv', Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Apple Health getrennt', Watch); }} />
                     {IS_NATIVE && profile.watch && <Press onClick={() => hkSync(true)} className="soft mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><RotateCcw size={16} /> Jetzt synchronisieren{hk ? ` · ${timeStr(hk.at)}` : ''}</Press>}
@@ -1813,7 +1705,7 @@ function CadenceApp() {
                 <ClubSheet />
                 <CreateClubSheet />
                 <LiveSessionSheet open={liveOpen} onClose={() => setLiveOpen(false)} />
-                <WorkoutSheet act={workout} onClose={() => setWorkout(null)} />
+                <CoachBreakdownSheet act={workout} onClose={() => setWorkout(null)} />
                 <SceneHost />
               </>
             )}

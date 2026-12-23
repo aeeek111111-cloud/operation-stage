@@ -5,15 +5,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Analytics, EV } from '../../analytics.js';
 import {
   Users, Plus, Check, X, MapPin, CalendarDays, Send, Trophy, Route, Lock, Ticket, Trash2, Loader2, Info, Hourglass, CircleCheck, 
-  UserPlus, Copy, Share, AtSign, UserCheck, Euro, Gift,
-} from 'lucide-react';
+  UserPlus, Copy, Share, AtSign, UserCheck, Euro } from 'lucide-react';
 import {
-  APP_NAME, CLOUD, WD, safeUrl, EASE, SPORTS, SPORT_KEYS, raceIn, clamp, de, int, paceStr, startOfDay, hashStr, haversine, fmtDist, 
-  copyText, appleMapsUrl, appUrl, num0,
-} from '../core/basis.jsx';
+  APP_NAME, CLOUD, WD, safeUrl, EASE, SPORTS, SPORT_KEYS, raceIn, clamp, de, int, paceStr, startOfDay, haversine, fmtDist, 
+  copyText, appleMapsUrl, appUrl, num0 } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
-import { P, byId, CLUB_CATS, CLUB_SEED, clubStr, ds } from '../core/backend.js';
-import { C, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, Field, Sheet } from '../ui/kit.jsx';
+import { byId, CLUB_CATS, CLUB_SEED, clubStr, ds } from '../core/backend.js';
+import { C, useApp, Press, Avatar, Switch, Segmented, Chip, Field, Sheet } from '../ui/kit.jsx';
+import { Reihe } from '../ui/Reihe.jsx';
+import { SportKopf } from '../ui/SportKopf.jsx';
 import { Scenes } from '../ui/Szenen.jsx';
 import { GlassTiltCard } from './Einheiten.jsx';
 
@@ -57,17 +57,6 @@ async function osmClubs(at) {
     return list;
   } catch { return []; } finally { clearTimeout(timer); }
 }
-const CLUB_IMG = {
-  run: ['runSunrise', 'streetRun', 'duskRun', 'sunsetRun', 'nightRun'], trail: ['trailHill', 'forest', 'hikers', 'mist'], hybrid: ['hybrid', 'boxJumps', 'ropes', 'row', 'pullups'],
-  strength: ['barbellBack', 'deadlift', 'dumbbells', 'cable', 'grip'], bike: ['peloton', 'coastRide', 'gravel', 'forestRide'], swim: ['openWater', 'pool'], tennis: ['tennis', 'court', 'clay'],
-  hike: ['hikers', 'trailHill', 'forest'], row: ['row', 'openWater'], climb: ['grip', 'pullups'], yoga: ['mist', 'forest'], martial: ['ropes', 'grip'],
-  football: ['track', 'trackAerial'], basketball: ['court'], volleyball: ['court', 'track'],
-};
-const clubImg = (c) => {
-  const l = c.pace === 'Laufbahn' ? ['track', 'trackAerial'] : c.cat === 'race' && c.sport === 'run' ? ['marathon', 'streetRun'] : CLUB_IMG[c.sport] || CLUB_IMG.run;
-  return P[l[hashStr(c.slug || c.id) % l.length]];
-};
-
 /* ── Sport-Hub: Clubs, Races & Gyms in der Nähe (Supabase + OpenStreetMap) ───────────────── */
 /** App-weiter Zustand: Clubs, eigene Mitgliedschaften/Anfragen, OSM-Fill, offenes ClubSheet */
 export function useClubHub({ uid, at, active, notify }) {
@@ -153,27 +142,26 @@ function ClubCard({ c, m, onOpen, breit = false }) {
   const kind = c.source === 'auto' ? c.pace : c.cat === 'gym' ? S.short : CLUB_CATS[c.cat];
   return (
     <button type="button" onClick={onOpen} aria-label={roh(wahl(`${c.name} öffnen`, `Open ${c.name}`, `Ouvrir ${c.name}`))}
-      className={`tap relative block h-[196px] ${breit ? 'w-full' : 'w-[272px] shrink-0 snap-start'} overflow-hidden rounded-[28px] bg-linie text-left shadow-[0_14px_30px_-18px_rgba(17,17,19,.45)]`}>
-      <Photo id={clubImg(c)} className="absolute inset-0" />
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(17,17,19,.3) 0%,rgba(17,17,19,0) 36%,rgba(17,17,19,.82) 100%)' }} />
+      className={`tap relative block h-[158px] ${breit ? 'w-full' : 'w-[272px] shrink-0 snap-start'} overflow-hidden rounded-[28px] bg-dunst text-left shadow-[inset_0_0_0_.7px_rgba(17,17,19,.1),0_14px_30px_-20px_rgba(17,17,19,.35)]`}>
+      <SportKopf sport={c.sport} />
       <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-        <span className="glass-ph flex h-[26px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-f12 font-semibold">
-          {c.cat === 'race' && c.date ? <><Trophy size={12} /> {raceIn(c.date)}</> : <><S.icon size={12} /> {kind}</>}
+        <span className="chrome flex h-[26px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-f12 font-semibold">
+          {c.cat === 'race' && c.date ? <><Trophy size={12} /> {raceIn(c.date)}</> : kind}
         </span>
-        <span className="glass-ph block h-[26px] max-w-[150px] truncate rounded-full px-2.5 text-f12 font-semibold leading-[26px]">{c.price}</span>
+        <span className="chrome block h-[26px] max-w-[150px] truncate rounded-full px-2.5 text-f12 font-semibold leading-[26px]">{c.price}</span>
       </div>
       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
-        <div className="min-w-0 text-white">
-          <p className="line-clamp-2 text-f16 font-semibold leading-[1.15]" translate="no">{c.name}</p>
-          <p className="mt-0.5 truncate text-f12 text-white/80">{where || 'In deiner Nähe'}</p>
-          {c.schedule && <p className="truncate text-f12 text-white/65">{wannText(c.schedule)}</p>}
+        <div className="min-w-0 pr-[78px]">
+          <p className="line-clamp-2 serif text-f24 leading-[1.1]" translate="no">{c.name}</p>
+          <p className="mt-0.5 truncate text-f12 text-graphit">{where || 'In deiner Nähe'}</p>
+          {c.schedule && <p className="truncate text-f12 text-grau">{wannText(c.schedule)}</p>}
         </div>
         {m ? (
-          <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold ${m.status === 'pending' ? 'glass-ph' : 'bg-white text-obsidian'}`}>
+          <span className={`flex h-[30px] shrink-0 items-center gap-1 rounded-full px-3 text-f12 font-semibold ${m.status === 'pending' ? 'chrome' : 'bg-obsidian text-white'}`}>
             {m.status === 'pending' ? <><Hourglass size={13} /> Angefragt</> : <><Check size={14} className="bold" /> Dabei</>}
           </span>
         ) : (c.priv || c.mode === 'request') ? (
-          <span className="glass-ph flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full" aria-label="Beitritt auf Anfrage"><Lock size={13} /></span>
+          <span className="chrome flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full" aria-label="Beitritt auf Anfrage"><Lock size={13} /></span>
         ) : null}
       </div>
     </button>
@@ -196,7 +184,7 @@ export function ClubHub() {
         </div>
         <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Club</Press>
       </div>
-      <div className="noscroll mb-3 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Welche Clubs?">{ARTEN.map((a) => <Chip key={a.id} small active={art === a.id} onClick={() => setArt(a.id)}>{a.label}</Chip>)}</div>
+      <div className="mb-3 px-4"><Reihe role="group" aria-label="Welche Clubs?">{ARTEN.map((a) => <Chip key={a.id} small active={art === a.id} onClick={() => setArt(a.id)}>{a.label}</Chip>)}</Reihe></div>
       <div className="flex flex-col gap-3 px-4">
         {list.map((c, i) => (i === 0
           ? <GlassTiltCard key={c.id} className="rounded-[28px]" touch="pan-y"><ClubCard breit c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} /></GlassTiltCard>
@@ -285,7 +273,7 @@ export function ClubSheet() {
   const state = (icon, text, tone) => <div className={`${big} ${tone}`} role="status">{icon}{text}</div>;
   let primary;
   if (owner) primary = <Press onClick={() => shareClub(c, notify)} disabled={!c.code} className={`ink ${big}`}><Share size={17} /> {c.priv ? 'Einladungslink teilen' : 'Club teilen'}</Press>;
-  else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-dunst text-gruen');
+  else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-dunst text-obsidian');
   else if (isPending) primary = state(<Hourglass size={17} />, 'Anfrage gesendet · wartet auf Freigabe', 'soft !text-f16');
   else if (ext) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Ticket size={17} /> Teilnehmen & Anmelden</>}</Press>;
   else if (ask) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><UserPlus size={17} /> Beitritt anfragen</>}</Press>;
@@ -312,12 +300,10 @@ export function ClubSheet() {
         </div>
       )}>
       <div className="px-4 pb-4">
-        <div className="relative h-[168px] overflow-hidden rounded-[26px] bg-linie">
-          <Photo id={clubImg(c)} className="absolute inset-0" eager />
-          <span className="glass-ph absolute left-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold">
-            {c.cat === 'race' && c.date ? <><Trophy size={13} /> {raceIn(c.date)}</> : <><S.icon size={13} /> {S.label}</>}
-          </span>
-          {(c.priv || c.mode === 'request') && <span className="glass-ph absolute right-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold"><Lock size={12} /> {c.priv ? 'Privat' : 'Auf Anfrage'}</span>}
+        <div className="relative h-[168px] overflow-hidden rounded-[26px] bg-dunst shadow-[inset_0_0_0_.7px_rgba(17,17,19,.1)]">
+          <SportKopf sport={c.sport} wort />
+          {c.cat === 'race' && c.date && <span className="chrome absolute left-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold"><Trophy size={13} /> {raceIn(c.date)}</span>}
+          {(c.priv || c.mode === 'request') && <span className="chrome absolute right-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold"><Lock size={12} /> {c.priv ? 'Privat' : 'Auf Anfrage'}</span>}
         </div>
         <AnimatePresence initial={false}>
           {ext && (banner || isIn) && (

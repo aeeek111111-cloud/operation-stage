@@ -1,28 +1,29 @@
 /* Einheiten anderer Menschen: ansehen, zusagen, selbst anlegen. */
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Plus, Check, X, MapPin, CalendarDays, CalendarPlus, Coffee, Leaf, Map as MapIcon, Ticket, Trash2, Navigation, Minus, CircleCheck, Copy } from 'lucide-react';
+import { Plus, Check, X, MapPin, CalendarPlus, Coffee, Leaf, Ticket, Trash2, Navigation, Minus, CircleCheck, Copy } from 'lucide-react';
 import {
   APP_NAME, EASE, spring, SPORTS, SPORT_KEYS, WD, clamp, de, pad2, paceStr, hm, timeStr, dayDiff, fullWhen, shortWhen, longWhen, 
   countdown, toRad, haversine, fmtDist, useNow, copyText, appleMapsUrl, tagNr } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { SANDBOXED, Geo } from '../core/geo.js';
-import { P, PEERS, byId, checkCode } from '../core/backend.js';
-import { useApp, Press, Photo, Avatar, Switch, Chip, LiveDot, IconBtn, Field, Slider, Sheet, Wordmark } from '../ui/kit.jsx';
+import { byId, checkCode } from '../core/backend.js';
+import { useApp, Press, Avatar, Switch, Chip, LiveDot, IconBtn, Field, Slider, Sheet, Wordmark } from '../ui/kit.jsx';
+import { SportKachel, SportKopf } from '../ui/SportKopf.jsx';
 import { QR } from '../profil/Einstellungen.jsx';
 import { DrinkToggle, Scenes } from '../ui/Szenen.jsx';
 
 
 /* Keine erfundenen Gesichter mehr: Hosts & Teilnehmer stammen aus Supabase. */
-const FACES = {};
 function bearingName(a, b) {
   const y = Math.sin(toRad(b.lng - a.lng)) * Math.cos(toRad(b.lat));
   const x = Math.cos(toRad(a.lat)) * Math.sin(toRad(b.lat)) - Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(toRad(b.lng - a.lng));
   const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
   return ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'][Math.round(deg / 45) % 8];
 }
-const faceSrc = (id) => (P[id] ? P[id] : null);
-const withNames = (ids = []) => ids.map((id) => FACES[id] || (byId(id) || {}).name).filter(Boolean);
+/** Gesicht und Name zu einer Person, soweit bekannt */
+const wer = (id) => { const p = byId(id); return { src: p ? p.photos[0] : null, name: p ? p.name : '' }; };
+const withNames = (ids = []) => ids.map((id) => wer(id).name).filter(Boolean);
 export const liveLabel = (s) => {
   const d = new Date(s.start); const names = withNames(s.with);
   return `${WD[d.getDay()]} ${timeStr(d)} · ${s.short || s.title}${s.kind === 'chat' && names[0] ? ` mit ${names[0]}` : ''}`;
@@ -97,50 +98,26 @@ export function EventPassSheet({ s, onClose }) {
   );
 }
 
-function SessionRow({ s, past }) {
+export function SessionRow({ s, past }) {
   const { openPass } = useApp();
   const S = SPORTS[s.sport] || SPORTS.run;
   const names = withNames(s.with);
   return (
-    <div className={`card rounded-[24px] p-4 ${past ? 'opacity-60' : ''}`}>
+    <div className={past ? 'opacity-60' : ''}>
       <div className="flex items-start gap-3">
-        <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-dunst"><S.icon size={19} /></span>
+        <S.icon size={19} strokeWidth={1.7} className="mt-[2px] shrink-0 text-grau" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-f16 font-semibold tracking-[-0.01em]" translate="no">{s.title}</p>
+          <p className="truncate text-f16" translate="no">{s.title}</p>
           <p className="mt-0.5 text-f12 text-grau">{longWhen(s.start)} · {countdown(s.start - Date.now())}</p>
           <p className="mt-0.5 truncate text-f12 text-grau">{s.place}</p>
         </div>
-        <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={26} ring />)}</div>
+        <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} {...wer(id)} size={26} ring />)}</div>
       </div>
       {names.length > 0 && <p className="mt-2 text-f12 text-grau">Mit {names.slice(0, 3).join(', ')}{names.length > 3 ? ` +${names.length - 3}` : ''}</p>}
       {!past && <div className="mt-3"><EventActions s={s} onPass={() => openPass(s)} /></div>}
     </div>
   );
 }
-export function PlannedSheet({ open, onClose }) {
-  const { sessions, setTab } = useApp();
-  const now = Date.now();
-  const up = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > now);
-  const past = sessions.filter((s) => s.start + (s.dur || 60) * 60000 <= now).slice(-5).reverse();
-  return (
-    <Sheet open={open} onClose={onClose} title="Geplant" subtitle={up.length ? `${up.length} ${up.length === 1 ? 'Session' : 'Sessions'} bestätigt` : 'Deine nächsten Sessions'}>
-      <div className="flex flex-col gap-3 px-4 pt-1">
-        {up.map((s) => <SessionRow key={s.id} s={s} />)}
-        {!up.length && (
-          <div className="card flex flex-col items-center rounded-[28px] px-6 py-9 text-center">
-            <CalendarDays size={30} className="text-nebel" />
-            <p className="serif mt-3 text-f24 leading-[1.05]">Noch nichts geplant.</p>
-            <p className="mt-2 text-f14 leading-snug text-grau">Sag bei einem Run in deiner Nähe zu oder schlag im Chat eine Session vor.</p>
-            <Press onClick={() => { onClose(); setTab('haus'); }} className="ink mt-5 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><MapIcon size={16} /> Runs entdecken</Press>
-          </div>
-        )}
-        {past.length > 0 && <p className="mt-3 px-1 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Vergangen</p>}
-        {past.map((s) => <SessionRow key={s.id} s={s} past />)}
-      </div>
-    </Sheet>
-  );
-}
-
 /** Live Activity: kompakte Pille für die nächste bestätigte Session, klappt per Tap auf */
 export function LiveActivity({ s }) {
   const [open, setOpen] = useState(false);
@@ -164,7 +141,7 @@ export function LiveActivity({ s }) {
                 <p className="text-f12 font-medium text-white/55">{running ? 'Gerade aktiv' : 'Beginnt'}</p>
                 <p className="tnum text-f24 font-semibold leading-none tracking-[-0.03em]">{running ? 'Jetzt' : countdown(s.start - now)}</p>
               </div>
-              <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} src={faceSrc(id)} name={FACES[id]} size={30} className="ring-2 ring-obsidian" />)}</div>
+              <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} {...wer(id)} size={30} className="ring-2 ring-obsidian" />)}</div>
             </div>
             <p className="mt-3 text-f14 font-semibold" translate="no">{s.title}</p>
             <p className="mt-0.5 text-f12 text-white/60">{longWhen(s.start)}{s.pace ? ` · ${s.pace}` : ''}</p>
@@ -187,7 +164,7 @@ export function PeopleStack({ ids, size = 28, max = 4 }) {
   const extra = Math.max(0, ids.length - max);
   return (
     <span className="flex items-center">
-      <span className="flex -space-x-2">{ids.slice(0, max).map((id) => { const p = PEERS.get(id); return <Avatar key={id} src={p ? p.photos[0] : faceSrc(id)} name={p ? p.name : FACES[id] || ''} size={size} ring />; })}</span>
+      <span className="flex -space-x-2">{ids.slice(0, max).map((id) => <Avatar key={id} {...wer(id)} size={size} ring />)}</span>
       {extra > 0 && <span className="tnum ml-1.5 text-f12 font-semibold text-grau">+{extra}</span>}
     </span>
   );
@@ -212,7 +189,7 @@ export function EventSheet({ ev, onClose }) {
   const session = sessions.find((s) => s.ref === e.id);
   const place = street ? `Treffpunkt: ${street}` : placeOf(e, origin.pos || home);
   const asSession = session || { id: `pre-${e.id}`, title: e.title, sport: e.sport, start: e.start, dur: e.dur, lat: e.lat, lng: e.lng, place, pace: e.pace, with: e.people.slice(0, 3), code: checkCode(e.id) };
-  const host = mine ? { name: profile.name, src: profile.photos[0] } : e.hostName ? { name: e.hostName, src: e.hostPhoto } : { name: FACES[e.host], src: faceSrc(e.host) };
+  const host = mine ? { name: profile.name, src: profile.photos[0] } : e.hostName ? { name: e.hostName, src: e.hostPhoto } : wer(e.host);
   return (
     <Sheet open={!!ev} onClose={onClose} label={e.title} header={
       <div className="flex items-center justify-between px-4 pb-1 pt-0.5">
@@ -221,12 +198,11 @@ export function EventSheet({ ev, onClose }) {
       </div>
     }>
       <div className="px-4">
-        <div className="relative h-[180px] overflow-hidden rounded-[26px] bg-linie">
-          <Photo id={e.img} className="absolute inset-0" />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg,rgba(17,17,19,0) 40%,rgba(17,17,19,.65))' }} />
-          <div className="absolute bottom-3 left-4 right-4 text-white">
-            <p className="text-f12 font-medium text-white/80">{fullWhen(e.start)}</p>
-            <p className="serif text-f24 leading-[1.02]">{e.title}</p>
+        <div className="relative h-[180px] overflow-hidden rounded-[26px] bg-dunst shadow-[inset_0_0_0_.7px_rgba(17,17,19,.1)]">
+          <SportKopf sport={e.sport} />
+          <div className="absolute bottom-3 left-4 right-4">
+            <p className="text-f12 font-medium text-graphit">{fullWhen(e.start)}</p>
+            <p className="serif text-f24 leading-[1.05]" translate="no">{e.title}</p>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -251,7 +227,7 @@ export function EventSheet({ ev, onClose }) {
         <div className="mt-4">
           {joined ? (
             <div className="flex gap-2">
-              <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-dunst text-f16 font-semibold text-gruen"><CircleCheck size={18} /> {mine ? 'Du bist Host' : 'Du bist dabei'}</span>
+              <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-dunst text-f16 font-semibold text-obsidian"><CircleCheck size={18} /> {mine ? 'Du bist Host' : 'Du bist dabei'}</span>
               {!mine && <Press onClick={() => leaveEvent(e.id)} className="card flex h-[52px] items-center rounded-full px-5 text-f14 font-semibold text-rot">Absagen</Press>}
             </div>
           ) : (
@@ -269,7 +245,7 @@ export function EventSheet({ ev, onClose }) {
                   <button key={fid} type="button" disabled={sent} onClick={() => { inviteToSession(fid, { ...asSession, place }); setInvited((x) => [...x, fid]); }}
                     className="tap flex w-[60px] shrink-0 flex-col items-center gap-1" aria-label={sent ? `${p.name} eingeladen` : `${p.name} zur Session einladen`}>
                     <span className="relative"><Avatar src={p.photos[0]} name={p.name} size={46} />
-                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-gruen text-white' : 'bg-obsidian text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
+                      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-obsidian text-white' : 'bg-obsidian text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
                     </span>
                     <span className="w-full truncate text-center text-f12 font-medium">{sent ? 'Eingeladen' : p.name}</span>
                   </button>
@@ -356,7 +332,7 @@ export function EventListRow({ ev, onOpen }) {
   return (
     <div data-torque="" className="card relative flex items-center gap-3 rounded-[24px] p-3">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-[18px] bg-linie"><Photo id={ev.img} className="absolute inset-0" /></span>
+        <SportKachel sport={ev.sport} size={64} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-f12 font-semibold text-grau"><S.icon size={12} /> {shortWhen(ev.start)}</span>
           <span className="block truncate text-f16 font-semibold tracking-[-0.01em]" translate="no">{ev.title}</span>
@@ -364,7 +340,7 @@ export function EventListRow({ ev, onOpen }) {
         </span>
       </button>
       <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} aria-label={ev.joined ? 'Zugesagt' : `Bei ${ev.title} dabei sein`}
-        className={`flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold ${ev.joined ? 'bg-dunst text-gruen' : 'ink'}`}>
+        className={`flex h-[36px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold ${ev.joined ? 'bg-dunst text-obsidian' : 'ink'}`}>
         {ev.joined ? <Check size={14} className="bold" /> : 'Dabei'}
       </Press>
     </div>

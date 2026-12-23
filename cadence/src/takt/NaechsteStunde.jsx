@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { CalendarPlus, Loader2 } from 'lucide-react';
 import { SPORTS, pad2, startOfDay, tagNr, mitTag } from '../core/basis.jsx';
 import { Chip, Field, Press, Segmented, Sheet, Slider, useApp } from '../ui/kit.jsx';
+import { Reihe } from '../ui/Reihe.jsx';
 import { teileHaelfte } from '../haelfte/Haelften.jsx';
 import { KREISE } from '../haelfte/haelfte.ts';
 import { vorschlag } from './einheiten.ts';
@@ -18,9 +19,9 @@ export function WannWahl({ value, onChange, tage = 7 }) {
   const setze = (tag, m) => { const x = new Date(tag); x.setHours(0, m, 0, 0); onChange(x.getTime()); };
   return (
     <div>
-      <div className="noscroll -mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Tag">
+      <Reihe rand={20} role="group" aria-label="Tag">
         {Array.from({ length: tage }, (_, i) => { const x = new Date(tag0); x.setDate(x.getDate() + i); const t = +startOfDay(x.getTime()); return <Chip key={i} active={+startOfDay(value) === t} onClick={() => setze(t, min)}>{tagText(t)}</Chip>; })}
-      </div>
+      </Reihe>
       <div className="mt-5 flex items-baseline justify-between"><span className="text-f14 text-grau">Uhrzeit</span><span className="tnum serif text-f34 leading-none">{uhr(min)}</span></div>
       <Slider value={min} min={5 * 60} max={23 * 60} step={15} label="Uhrzeit" valueText={uhr(min)} onChange={(m) => setze(startOfDay(value), m)} />
     </div>

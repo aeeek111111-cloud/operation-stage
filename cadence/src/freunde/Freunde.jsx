@@ -13,7 +13,7 @@ function PersonRow({ p, children, onOpen, zeile = null, live = false }) {
   return (
     <div className="flex items-center gap-3 px-4 py-2.5">
       <button type="button" onClick={onOpen} disabled={!onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="relative shrink-0"><Avatar src={p.photos[0]} name={p.name} size={50} />{live && <span aria-hidden className="absolute bottom-0 right-0 h-[13px] w-[13px] rounded-full bg-gruen ring-2 ring-white" />}</span>
+        <span className="relative shrink-0"><Avatar src={p.photos[0]} name={p.name} size={50} />{live && <span aria-hidden className="absolute bottom-0 right-0 h-[13px] w-[13px] rounded-full bg-obsidian ring-2 ring-white" />}</span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 truncate serif text-f18 leading-tight">{p.name}</span>
           <span className="tnum block truncate text-f14 text-grau">{zeile || `${p.username ? `@${p.username}` : ''}${p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}`}</span>

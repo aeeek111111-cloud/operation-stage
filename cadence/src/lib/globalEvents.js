@@ -4,9 +4,11 @@ import { loc, sprache, t, wahl } from './i18n.js';
 
 const s = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : ''); const z = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const griff = (v) => (/^[A-Za-z0-9._]{1,30}$/.test(s(v, 40)) ? v : '');
+/** Ein Instagram- oder TikTok-Profil zeigen wir nur, wenn es als echt bestätigt ist (social_verified) oder ein Mitglied es selbst eingetragen hat. Geratene Namen führen ins Leere. */
+const bestaetigt = (r) => r.social === true || r.sicher !== true;
 export const eventAus = (r) => ({
   id: s(r.id, 60), spot: r.art === 'spot', title: s(r.title, 90), sport: s(r.sport, 24) || 'run', start: r.start ? Date.parse(r.start) : null, ende: r.ende ? Date.parse(r.ende) : null, ganz: r.ganz !== false, tbc: r.tbc === true, tz: s(r.tz, 60) || 'Europe/Berlin',
-  stadt: s(r.stadt, 80), land: /^[A-Z]{2}$/.test(r.land) ? r.land : '', adresse: s(r.adresse, 160), ca: r.ca === true, lat: z(r.lat), lng: z(r.lng), ig: griff(r.ig), tt: griff(r.tt), url: /^https:\/\//.test(s(r.url, 300)) ? s(r.url, 300) : '', text: s(r.text, 400),
+  stadt: s(r.stadt, 80), land: /^[A-Z]{2}$/.test(r.land) ? r.land : '', adresse: s(r.adresse, 160), ca: r.ca === true, lat: z(r.lat), lng: z(r.lng), ig: bestaetigt(r) ? griff(r.ig) : '', tt: bestaetigt(r) ? griff(r.tt) : '', url: /^https:\/\//.test(s(r.url, 300)) ? s(r.url, 300) : '', text: s(r.text, 400),
   sicher: r.sicher === true, meins: r.meins === true, n: z(r.n), dabei: r.dabei === true, runde: s(r.runde, 60) || null, suchen: z(r.suchen),
 });
 
@@ -18,13 +20,14 @@ export const landNahe = (alle, hier) => { let b = null; for (const e of alle) { 
 export function landName(cc) { try { return new Intl.DisplayNames([loc()], { type: 'region', style: cc === 'HK' || loc() !== 'fr-FR' ? 'short' : 'long' }).of(cc) || cc; } catch { return cc; } }
 /** „Paris · Frankreich“, bei Stadtstaaten nur einmal */
 export const ort = (e, trenner = ' · ') => { const stadt = t(e.stadt); const land = e.land ? landName(e.land) : ''; return land && land !== stadt ? `${stadt}${trenner}${land}` : stadt; };
+/** Die Filter unter „Events“. Jeder zeigt genau seine Sportart: HYROX nur, wo HYROX drinsteckt, Trail nur echte Trail-Läufe. */
+export const EVENT_FILTER = [['all', 'Alle'], ['run', 'Laufen'], ['trail', 'Trail'], ['hyrox', 'HYROX'], ['tri', 'Triathlon']];
+export const passt = (e, f) => (f === 'all' ? true : f === 'hyrox' ? /hyrox/i.test(e.title) : f === 'run' ? e.sport === 'run' && !/hyrox|trail/i.test(e.title) : e.sport === f);
 /** bereich: nah · land · welt. Termine nach Datum, Treffpunkte nach Entfernung. */
 export function ordne(alle, { bereich, hier, land, sport = 'all' }) {
-  const mit = alle.map((e) => ({ ...e, weg: weg(hier, e) })).filter((e) => (sport === 'all' || e.sport === sport) && (bereich === 'welt' || (bereich === 'land' ? e.land === land : e.weg <= NAH)));
+  const mit = alle.map((e) => ({ ...e, weg: weg(hier, e) })).filter((e) => passt(e, sport) && (bereich === 'welt' || (bereich === 'land' ? e.land === land : e.weg <= NAH)));
   return { termine: mit.filter((e) => !e.spot).sort((a, b) => a.start - b.start || a.weg - b.weg), orte: mit.filter((e) => e.spot).sort((a, b) => a.weg - b.weg) };
 }
-const REIHE = ['run', 'hybrid', 'trail', 'tri', 'bike', 'strength'];
-export const sportarten = (alle) => [...new Set(alle.map((e) => e.sport))].sort((a, b) => (REIHE.indexOf(a) + 1 || 99) - (REIHE.indexOf(b) + 1 || 99));
 
 /* ── Datum, immer in der Ortszeit des Events ──────────────────────────── */
 const fmt = (tz, o) => { try { return new Intl.DateTimeFormat(loc(), { timeZone: tz, ...o }); } catch { return new Intl.DateTimeFormat(loc(), o); } };

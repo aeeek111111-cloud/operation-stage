@@ -1,0 +1,112 @@
+/* Die eine Coach-Seite für jedes Workout: live, alt, von Hand, GPX oder Health. Note, Urteil, Rechnung, Stärken, Kritik, Fokus.
+   Eine zweite Auswertung gibt es nicht. Fehlt alten Einträgen etwas, rechnet src/lib/workoutCoach.js es aus ihren echten Daten neu. */
+import { useEffect, useMemo, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { ChevronRight, Share } from 'lucide-react';
+import { EASE, WD, de, hm, num0, paceStr, sportWort, tagNr, timeStr } from '../core/basis.jsx';
+import { fx } from '../core/fx.js';
+import { loc, sprache, t, wahl } from '../lib/i18n.js';
+import { KG_STANDARD } from '../lib/kalorien.js';
+import { bereiteBild, karteAct, karteWoche, teileNote } from '../lib/shareCard.js';
+import { coachFuer, coachWoche } from '../lib/workoutCoach.js';
+import { actCal, curveStore, e1rm, kgStr, prBoard, schritte } from '../training/analyse.js';
+import { Press, Sheet, useApp } from '../ui/kit.jsx';
+import { Verlauf } from './coach/Verlauf.jsx';
+
+const mitTempo = (s) => s !== 'bike' && s !== 'row';
+const punkte = (p) => (Math.abs(p) < 0.05 ? '0' : `${p > 0 ? '+' : '−'}${de(Math.abs(p))}`);
+/** „Mi · Kraft“ */
+export const einheitName = (x) => `${WD[new Date(x.start).getDay()].replace('.', '')} · ${t(sportWort(x.sport))}`;
+const quelle = (a) => (a.source === 'manual' ? 'Von Hand' : a.source === 'gpx' ? 'GPX' : a.source === 'health' ? 'Apple Health' : a.km > 0 ? 'Live-GPS' : 'Live');
+
+function Teil({ titel, children, ...rest }) { return <section className="mt-9" {...rest}><h3 className="serif pb-2.5 text-f24 leading-[1.15]">{titel}</h3>{children}</section>; }
+const Liste = ({ l, zeichen }) => <ul>{l.map((x, i) => <li key={i} className="flex gap-3 border-t hair py-3 text-f16 leading-snug"><span aria-hidden className="serif tnum w-4 shrink-0 text-f18 leading-[1.2]">{zeichen || i + 1}</span><span className="min-w-0 flex-1" translate="no">{x}</span></li>)}</ul>;
+
+/** Was gemessen wurde, je nach Sportart */
+function Zahlen({ act, kg }) {
+  const x = act.tele || {}; const aktiv = x.aktiv > 0 ? x.aktiv : act.min * 60; const km = num0(act.km); const s = schritte(act); const pace = km >= 0.2 ? aktiv / km : 0; const n = loc();
+  const z = [
+    km > 0 && ['Distanz', `${de(km, 2)} km`], ['Aktive Zeit', aktiv < 60 ? `${Math.round(aktiv)} s` : hm(aktiv / 60)], pace > 0 && mitTempo(act.sport) && pace < 1800 && ['Pace', `${paceStr(pace)} /km`], km >= 0.2 && !mitTempo(act.sport) && ['Tempo', `${de((km / aktiv) * 3600)} km/h`],
+    ['Kalorien', `~${actCal(act, { weight_kg: kg }).toLocaleString(n)} kcal`], x.saetze > 0 && ['Sätze', String(x.saetze)], num0(x.hoehe) > 0 && ['Höhenmeter', `${x.hoehe} m`], x.pause >= 60 && ['Pause', hm(x.pause / 60)], num0(act.hr) > 0 && ['Ø-Puls', `${act.hr} bpm`], num0(act.maxKmh) > 0 && !mitTempo(act.sport) && ['Top-Speed', `${de(act.maxKmh)} km/h`], s > 0 && ['Schritte', s.toLocaleString(n)],
+  ].filter(Boolean);
+  return <dl className="grid grid-cols-2 gap-x-6">{z.map(([k, v]) => <div key={k} className="min-w-0 border-t hair py-3"><dt className="text-f12 text-grau">{k}</dt><dd className="tnum mt-0.5 truncate text-f18">{v}</dd></div>)}</dl>;
+}
+function Kilometer({ sp, tempo }) {
+  if (!sp || sp.length < 2) return null; const f = Math.min(...sp);
+  return <Teil titel="Kilometer"><ol className="grid grid-cols-3 gap-x-6">{sp.slice(0, 60).map((s, i) => <li key={i} className={`tnum flex items-baseline justify-between border-t hair py-2 text-f14 ${s === f ? 'font-semibold' : ''}`}><span className="text-grau">{i + 1}</span><span>{tempo ? paceStr(s) : de(3600 / s)}</span></li>)}</ol>{!tempo && <p className="mt-1 text-right text-f12 text-grau">km/h</p>}</Teil>;
+}
+
+/** Der Inhalt. Steht im Coach-Blatt und direkt nach dem Workout. c = Ergebnis aus workoutCoach.js */
+export function CoachBefund({ c, act = null, kopf, hinweis = null, laedt = false, onEinheit = null }) {
+  const { uid, data, profile } = useApp(); const kg = num0((profile.body || {}).weight_kg); const acts = data.activities || []; const kurve = useMemo(() => (act ? curveStore.get(uid, act.id) : null), [uid, act && act.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vorher = act && act.prLabel ? prBoard(acts.filter((x) => x && x.id !== act.id && x.start < act.start && String(x.prLabel || '').toLowerCase() === String(act.prLabel).toLowerCase()))[0] : null; const x = (act && act.tele) || {}; const fremd = act && act.fremd;
+  return (
+    <div className="px-6" data-coach-note={c.score}>
+      <p className="text-center text-f14 text-grau">{kopf}</p>
+      <motion.p initial={{ opacity: 0, y: 10, scale: 0.94 }} animate={{ opacity: laedt ? 0.2 : 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 170, damping: 22 }} className="serif tnum mt-4 whitespace-nowrap text-center text-f72 leading-none" aria-label={`Note ${de(c.score)} von 10`}>{de(c.score)}<span className="text-f28 text-nebel"> / 10</span></motion.p>
+      <p className="serif mt-2.5 text-center text-f24 leading-[1.15]" aria-live="polite">{laedt ? 'Coach rechnet …' : <span translate="no">{c.wort}</span>}</p>
+      {!laedt && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, ease: EASE }}>
+          <p className="mx-auto mt-3 max-w-[330px] text-center text-f16 leading-[1.4] text-graphit [text-wrap:balance]" translate="no" data-diagnose="">{c.summary}</p>
+          {hinweis}
+          {fremd && <p className="mx-auto mt-6 max-w-[310px] text-center text-f14 leading-snug text-grau">{`Mehr als Sportart, Dauer und Note siehst du von ${fremd} nicht.`}</p>}
+          {(c.breakdown.length > 0 || c.einheiten) && (
+            <Teil titel="Warum diese Note" data-warum="">
+              <ul>
+                {c.breakdown.map((r) => (
+                  <li key={r.id} className="border-t hair py-3" translate="no">
+                    <p className="flex items-baseline gap-2.5 text-f16"><span className="shrink-0 font-semibold">{r.name}</span><span className="tnum min-w-0 flex-1 truncate text-grau">{r.wert}</span><span className="serif tnum shrink-0 text-f18">{punkte(r.pkt)}</span></p>
+                    <p className="mt-0.5 pr-12 text-f14 leading-snug text-grau">{r.text}</p>
+                  </li>
+                ))}
+                {c.einheiten && c.einheiten.map((u) => (
+                  <li key={u.id} className="border-t hair"><button type="button" onClick={() => onEinheit && onEinheit(u.act)} className="tap flex min-h-[56px] w-full items-center gap-2.5 text-left text-f16" aria-label={`${u.name}, Note ${de(u.c.score)}. Analyse öffnen`}><span className="shrink-0 font-semibold" translate="no">{u.name}</span><span className="tnum min-w-0 flex-1 truncate text-grau">{hm(u.min)}</span><span className="serif tnum shrink-0 text-f18">{de(u.c.score)}</span><ChevronRight size={16} className="shrink-0 text-nebel" /></button></li>
+                ))}
+              </ul>
+              <p className="tnum flex items-baseline justify-between border-t hair pt-3 text-f16 font-semibold"><span>{c.einheiten ? 'Schnitt' : 'Note'}</span><span className="serif text-f18 font-normal">{de(c.score)}</span></p>
+            </Teil>
+          )}
+          {c.pros.length > 0 && <Teil titel={c.score < 3 ? 'Der einzige Fakt' : 'Was stark war'} data-pro=""><Liste l={c.pros} zeichen={c.score < 3 ? '·' : '+'} /></Teil>}
+          {c.cons.length > 0 && <Teil titel="Klare Kritikpunkte" data-kritik=""><Liste l={c.cons} zeichen="–" /></Teil>}
+          {c.next_focus.length > 0 && <Teil titel="Fokus fürs nächste Mal" data-fokus=""><Liste l={c.next_focus} /></Teil>}
+          {act && !fremd && (
+            <>
+              <Teil titel="Deine Zahlen"><Zahlen act={act} kg={kg} />
+                {act.prLabel && num0(act.prWeight) > 0 && <p className="border-t hair py-3 text-f16"><span className="font-semibold" translate="no">{act.prLabel}</span> <span className="tnum">{kgStr(act.prWeight)} × {Math.round(num0(act.prReps)) || 1}</span> <span className="tnum text-f14 text-grau">· e1RM {kgStr(e1rm(act.prWeight, act.prReps))}{vorher ? <span>{e1rm(act.prWeight, act.prReps) > vorher.v ? ' · neue Bestleistung' : ` · bisher ${kgStr(vorher.v)}`}</span> : null}</span></p>}
+              </Teil>
+              <Kilometer sp={x.splits} tempo={mitTempo(act.sport)} />
+              {kurve && <Teil titel={mitTempo(act.sport) ? 'Pace-Verlauf' : 'Tempo-Verlauf'}><Verlauf curve={kurve} bike={!mitTempo(act.sport)} /></Teil>}
+              {!(num0(act.hr) > 0) && <p className="mt-4 text-f12 leading-snug text-grau">{wahl('Kalorien ohne Pulsuhr berechnet', 'Calories estimated without HR monitor', 'Calories estimées sans capteur cardiaque')}{x.kg0 || !kg ? wahl(`, mit ${KG_STANDARD} kg. Dein Gewicht im Profil macht es genauer.`, `, using ${KG_STANDARD} kg. Add your weight in your profile for a better estimate.`, `, avec ${KG_STANDARD} kg. Ajoute ton poids dans ton profil pour plus de précision.`) : '.'}</p>}
+              {c.von === 'ki' && <p className="mt-1 text-f12 leading-snug text-grau">Die Sätze schreibt eine KI. Grenzen und Rechnung kommen aus festen Regeln.</p>}
+            </>
+          )}
+        </motion.div>
+      )}
+    </div>
+  );
+}
+/** Sportart, Tag, Uhrzeit und Herkunft in einer Zeile */
+export const kopfZeile = (a) => `${t(sportWort(a.sport))} · ${WD[new Date(a.start).getDay()].replace('.', '')}, ${tagNr(a.start)}${a.fremd ? '' : ` · ${timeStr(a.start)} · ${t(quelle(a))}`}`;
+/** Teilen und Fertig, überall gleich */
+export function CoachFuss({ karte, onFertig, gesperrt = false }) {
+  const { notify } = useApp(); useEffect(() => { if (karte && !gesperrt) bereiteBild(karte).catch(() => {}); }, [karte && karte.key, gesperrt]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="flex gap-2 px-5 pt-2">
+      {karte && <Press disabled={gesperrt} onClick={() => teileNote(karte, notify)} className="soft klar flex h-[54px] min-w-0 flex-[1.45] items-center justify-center gap-2 rounded-full px-3 text-f16 font-semibold max-[374px]:text-f14"><Share size={17} className="shrink-0" /> <span className="truncate">Story-Card teilen</span></Press>}
+      <Press onClick={onFertig} className="ink rauch flex h-[54px] flex-1 items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press>
+    </div>
+  );
+}
+
+/** act = ein Workout, { woche: wochenBild } = der Wochenschnitt, act.fremd = Name eines Pact-Mitglieds */
+export function CoachBreakdownSheet({ act, onClose }) {
+  const { data, openWorkout } = useApp(); const letzte = useRef(act); if (act) letzte.current = act; const a = act || letzte.current; const l = sprache(); const acts = data.activities || [];
+  const c = useMemo(() => { if (!a) return null; if (a.woche) return coachWoche(a.woche, acts, l, einheitName); const x = coachFuer(a, acts, l); return a.fremd ? { ...x, summary: `${hm(a.min)} ${t(sportWort(a.sport))}.`, breakdown: [], pros: [], cons: [], next_focus: [] } : x; }, [a, l, acts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const karte = useMemo(() => (!c || a.fremd ? null : a.woche ? karteWoche(a.woche, c) : karteAct(a, c)), [c]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!a || !c) return <Sheet open={false} onClose={onClose} />;
+  return (
+    <Sheet open={!!act} onClose={onClose} label="Coach-Analyse" title={<span className="text-f18">Coach</span>} footer={<CoachFuss karte={karte} onFertig={onClose} />}>
+      <div className="pb-8 pt-2"><CoachBefund key={a.woche ? 'w' : a.id} c={c} act={a.woche ? null : a} kopf={a.woche ? 'Deine Woche' : a.fremd ? <><span translate="no">{a.fremd}</span> · {kopfZeile(a)}</> : kopfZeile(a)} onEinheit={(u) => { fx.tick(); openWorkout(u); }} /></div>
+    </Sheet>
+  );
+}

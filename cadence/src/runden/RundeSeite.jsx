@@ -28,7 +28,7 @@ export function RundeSeite({ code, angemeldet, onZu, onKonto, onFertig }) {
             {r.dabei ? (
               <>
                 {r.fragen && <Press disabled={busy} onClick={() => tu('fest')} className="ink mb-2 flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Ja, ich komme'}</Press>}
-                {r.fest && <p className="mb-3 flex items-center justify-center gap-1.5 text-f14 text-gruen"><Check size={16} /> Bestätigt</p>}
+                {r.fest && <p className="mb-3 flex items-center justify-center gap-1.5 text-f14 text-obsidian"><Check size={16} /> Bestätigt</p>}
                 <Press onClick={() => inKalender(r)} className="soft flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><CalendarPlus size={18} /> In den Kalender</Press>
                 {!r.fest && !r.fragen && <p className="mt-3 text-center text-f12 text-grau">Öffne diesen Link am Tag vorher nochmal und bestätige kurz.</p>}
                 {!angemeldet && <Press onClick={onKonto} className="soft mt-2 h-[52px] w-full rounded-full text-f16 font-semibold">Konto anlegen</Press>}

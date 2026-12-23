@@ -2,25 +2,25 @@
 import { loc, sprache } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, Info, Loader2, Minus, Pause, Play, Plus, QrCode, Share, Square } from 'lucide-react';
+import { Check, ChevronDown, Info, Loader2, Minus, Pause, Play, Plus, QrCode, Square } from 'lucide-react';
 import { Analytics, EV, bucket } from '../../analytics.js';
-import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf } from '../core/basis.jsx';
+import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf, sportWort } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
 import { Slider } from '../ui/Regler.jsx';
 import { STRECKE, aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, tempo, weiter } from '../lib/trackingEngine.js';
 import { kalorien } from '../lib/kalorien.js';
 import { kiAn } from '../lib/kiCoach.js';
-import { bewerte, pruefeKI, telemetrie } from '../lib/workoutCoach.js';
-import { bereiteBild, teileNote } from '../lib/shareCard.js';
-import { Kennzahlen, Note } from '../training/Analyse.jsx';
+import { bewerte, coachFuer, hefte, pruefeKI, telemetrie } from '../lib/workoutCoach.js';
+import { karteAct } from '../lib/shareCard.js';
+import { CoachBefund, CoachFuss, kopfZeile } from '../components/CoachBreakdownSheet.jsx';
 import { FxBoundary, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
 import { taktSignal } from '../takt/Metronom.tsx';
 import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
-import { NO_STRIDE, curveFromTrack, curveStore, strideM, withAnalysis } from '../training/analyse.js';
+import { NO_STRIDE, curveFromTrack, curveStore, strideM, mitWerten } from '../training/analyse.js';
 import { STUFEN } from './stunden.ts';
 
-const ALLE = [...SPORT_KEYS, 'walk'].map((id) => ({ id, label: sportOf(id).short, icon: sportOf(id).icon }));
+const ALLE = [...SPORT_KEYS, 'walk'].map((id) => ({ id, label: sportWort(id), icon: sportOf(id).icon }));
 const GPS_TXT = { idle: 'Läuft', search: 'GPS wird gesucht …', ok: 'GPS aktiv', weak: 'GPS-Signal schwach', denied: 'Standort nicht freigegeben', off: 'Ohne GPS, die Zeit läuft' };
 /** Bildschirm-Sperre verhindern, solange das Training läuft (sauber freigeben, auch bei schnellen Wechseln). */
 const wakeLock = {
@@ -44,7 +44,7 @@ export function Anstrengung({ value, onChange }) {
   return (
     <div onPointerUp={() => { if (da.current == null) onChange(5); }}>
       <p className="flex items-baseline justify-between"><span className="serif tnum text-f34 leading-none">{value || '–'}</span><span className="text-f14 text-grau">{value ? RPE[value - 1] : 'Schieb den Regler'}</span></p>
-      <div className="-mx-3 mt-3"><Slider value={value || 5} min={1} max={10} onChange={(v) => { da.current = v; onChange(v); }} label="Anstrengung" valueText={value ? `${value} von 10` : 'keine Angabe'} /></div>
+      <div className="-mx-3 mt-3"><Slider value={value || 5} leer={!value} min={1} max={10} onChange={(v) => { da.current = v; onChange(v); }} label="Anstrengung" valueText={value ? `${value} von 10` : 'keine Angabe'} /></div>
     </div>
   );
 }
@@ -52,7 +52,7 @@ const RPE = ['sehr leicht', 'leicht', 'locker', 'spürbar', 'fordernd', 'anstren
 const ZAEHLER = { strength: 'Satz', hybrid: 'Station', climb: 'Route', martial: 'Runde', tennis: 'Satz', yoga: null, swim: 'Bahn' };
 
 export function LiveSessionSheet({ open, onClose }) {
-  const { uid, profile, data: appData, training: tr, addActivities, openWorkout, notify, stunden, openTapIn, coachKI } = useApp();
+  const { uid, profile, data: appData, addActivities, notify, stunden, openTapIn, coachKI } = useApp();
   const meine = useMemo(() => { const m = (profile.sports || []).filter((x) => ALLE.some((a) => a.id === x)); return m.length ? m : ['run', 'strength']; }, [profile.sports]);
   const [sport, setSport] = useState(meine[0]); const [mehr, setMehr] = useState(false);
   const [phase, setPhase] = useState('pick'); // pick · recover · live · fertig
@@ -135,12 +135,12 @@ export function LiveSessionSheet({ open, onClose }) {
     setBusy(true);
     const strecke = !!STRECKE[s.sport];
     const kg = num0((profile.body || {}).weight_kg); const kcal = kalorien({ sport: s.sport, km, sek: secs, auf: mw.hoehe || 0, rpe: effort, kg });
-    const act = withAnalysis({
+    const act = mitWerten({
       id: newId('g_'), sport: s.sport, start: s.t0, km, min: clamp(Math.round(secs / 60), 1, 2880), kcal: null, cal: kcal.kcal, source: 'gps', ...(effort ? { rpe: effort } : {}),
       steps: strecke ? liveSteps(s) : 0, maxKmh: strecke ? Math.round(s.top * 36) / 10 : 0, hr: null, tele: { ...mw, rpe: effort, ...(kcal.standard ? { kg0: 1 } : {}) },
-    }, profile, tr);
+    }, profile);
     const t = telemetrie(act, (appData && appData.activities) || []); const regel = bewerte(t, sprache());
-    const mitNote = (n) => ({ ...act, score: n.score, wort: n.wort, coach: n.saetze.join(' '), von: n.von, tele: { ...act.tele, ...(n.c ? { c: n.c } : {}) } }); const fertig = mitNote(regel);
+    const fertig = hefte(act, regel, sprache());
     const curve = strecke ? curveFromTrack(s.trk) : null; if (curve) curveStore.set(uid, act.id, curve);
     let h = null;
     try { h = await stunden.ende({ effort, min: Math.floor(secs / 60) }); await addActivities([fertig], { silent: true }); } finally { setBusy(false); }
@@ -150,12 +150,12 @@ export function LiveSessionSheet({ open, onClose }) {
     const fragKi = kiAn();
     setErgebnis({ ...h, act: fertig, gps: strecke && km >= 0.5, laedt: fragKi }); reset('fertig');
     if (!fragKi) return;
-    const ki = pruefeKI(await coachKI({ ...t, regel: { score: regel.score, rahmen: regel.rahmen } }).catch(() => null), regel, sprache()); const ende = ki ? mitNote(ki) : fertig;
+    const ki = pruefeKI(await coachKI({ ...t, regel: { score: regel.score, rahmen: regel.rahmen } }).catch(() => null), regel, sprache()); const ende = ki ? hefte(act, ki, sprache()) : fertig;
     if (ki) addActivities([ende], { silent: true });
     setErgebnis((e) => (e && e.act.id === act.id ? { ...e, act: ende, laedt: false } : e));
   };
-  useEffect(() => { if (phase === 'fertig' && ergebnis && !ergebnis.laedt) bereiteBild(ergebnis.act).catch(() => {}); }, [phase, ergebnis]);
-  const zu = (dann) => { const e = ergebnis; onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); if (e && e.zaehlt) taktSignal('stunde'); else if (e) notify('Im persönlichen Log gespeichert', Check); if (dann && e) openWorkout(e.act); }, 340); };
+  const befund = ergebnis ? coachFuer(ergebnis.act, (appData && appData.activities) || [], sprache()) : null; const karte = useMemo(() => (befund ? karteAct(ergebnis.act, befund) : null), [befund]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zu = () => { const e = ergebnis; onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); if (e && e.zaehlt) taktSignal('stunde'); }, 340); };
 
   const s = S.current; const now = Date.now(); const lauft = s ? s.sport : sport; const strecke = !!STRECKE[lauft]; const paused = !!s && !s.runFrom;
   const secs = s ? aktivMs(s, now) / 1000 : 0; const km = s ? s.dist / 1000 : 0; const ruhe = s ? pauseMs(s, now) / 1000 : 0; const zaehler = ZAEHLER[lauft];
@@ -168,11 +168,16 @@ export function LiveSessionSheet({ open, onClose }) {
     split > 0 && { k: `Kilometer ${s.splits.length}`, v: bike ? de(3600 / split) : paceStr(split), u: bike ? 'km/h' : '/km' },
     s.hoch.n >= 30 && s.hoch.auf >= 4 && { k: 'Höhenmeter', v: String(Math.round(s.hoch.auf)), u: 'm' },
   ].filter(Boolean) : [];
-  const titel = { live: sportOf(lauft).label, recover: 'Dein Workout ist noch da', fertig: ergebnis ? sportOf(ergebnis.act.sport).label : '', pick: 'Workout starten' }[phase];
+  const titel = { live: sportOf(lauft).label, recover: 'Dein Workout ist noch da', fertig: <span className="text-f18">Coach</span>, pick: 'Workout starten' }[phase];
   const unter = { live: s && s.auto ? 'Du stehst, die Zeit pausiert' : paused ? 'Pausiert' : offen && offen.wartet ? 'Wartet auf Netz' : GPS_TXT[gps], recover: 'Die App wurde mittendrin geschlossen', fertig: null, pick: null }[phase];
-  const zeigen = mehr ? ALLE : ALLE.filter((x) => meine.includes(x.id)).sort((a, b) => meine.indexOf(a.id) - meine.indexOf(b.id));
+  const lieb = meine.map((id) => ALLE.find((x) => x.id === id)).filter(Boolean); const rest = ALLE.filter((x) => !meine.includes(x.id));
+  const wahlPille = (x) => (
+    <Press key={x.id} scale={0.95} role="radio" aria-checked={sport === x.id} onClick={() => { if (sport !== x.id) { fx.tick(); setSport(x.id); } }}
+      className={`flex h-[50px] items-center gap-2 rounded-full pl-4 pr-5 text-f16 font-semibold ${sport === x.id ? 'ink rauch' : 'soft'}`}><x.icon size={18} /> <span>{x.label}</span></Press>
+  );
   return (
-    <Sheet open={open} onClose={() => (phase === 'live' ? beende() : phase === 'fertig' ? zu() : onClose())} title={titel} subtitle={unter} right={phase === 'live' ? null : undefined}>
+    <Sheet open={open} onClose={() => (phase === 'live' ? beende() : phase === 'fertig' ? zu() : onClose())} title={titel} subtitle={unter} right={phase === 'live' ? null : undefined}
+      footer={phase === 'fertig' && ergebnis ? <CoachFuss karte={karte} gesperrt={ergebnis.laedt} onFertig={() => zu()} /> : undefined}>
       {phase === 'recover' && saved && (
         <div className="px-5 pt-2" data-recover="1">
           <div className="card rim rounded-[24px] p-4">
@@ -187,13 +192,11 @@ export function LiveSessionSheet({ open, onClose }) {
       )}
       {phase === 'pick' && (
         <div className="px-5 pt-2">
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Sportart">
-            {zeigen.map((x) => (
-              <Press key={x.id} scale={0.95} role="radio" aria-checked={sport === x.id} onClick={() => { if (sport !== x.id) { fx.tick(); setSport(x.id); } }}
-                className={`flex h-[84px] flex-col items-center justify-center gap-1.5 rounded-[20px] text-f14 font-semibold ${sport === x.id ? 'ink' : 'card rim text-graphit'}`}><x.icon size={21} />{x.label}</Press>
-            ))}
+          <div role="radiogroup" aria-label="Sportart">
+            <div className="flex flex-wrap gap-2.5" data-lieblinge="">{lieb.map(wahlPille)}{!mehr && !lieb.some((x) => x.id === sport) && wahlPille(ALLE.find((x) => x.id === sport))}</div>
+            {mehr && <div className="mt-6 border-t hair pt-6"><div className="flex flex-wrap gap-2.5">{rest.map(wahlPille)}</div></div>}
           </div>
-          {!mehr && <button type="button" onClick={() => setMehr(true)} className="tap mt-2 flex h-[44px] w-full items-center justify-center gap-1 text-f14 font-medium text-grau">Andere Sportart <ChevronDown size={15} /></button>}
+          <button type="button" onClick={() => setMehr((x) => !x)} aria-expanded={mehr} className="tap mt-3 flex h-[44px] items-center gap-1 px-1 text-f14 font-medium text-grau">{mehr ? 'Weniger zeigen' : 'Andere Sportart'} <ChevronDown size={15} className={`transition-transform duration-300 ${mehr ? 'rotate-180' : ''}`} /></button>
           <p className="mt-3 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : 'Nur die Uhr'} · zählt voll ab 20 Minuten</p>
           {stunden.fehlt && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Datenbank-Update fehlt: Deine Zeit wird nur in deinem Log gespeichert.</p>}
           <Press onClick={() => start()} className="ink rauch mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
@@ -239,7 +242,7 @@ export function LiveSessionSheet({ open, onClose }) {
               <motion.div key="stop" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.28, ease: EASE }} className="card rim mt-6 rounded-[26px] p-4">
                 <p className="text-f16 font-semibold">Wie hart war es?</p>
                 <div className="mt-3"><Anstrengung value={effort} onChange={setEffort} /></div>
-                <Press onClick={finish} disabled={busy} className="ink mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> Speichern</>}</Press>
+                <Press onClick={finish} disabled={busy} className="ink rauch mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> Speichern</>}</Press>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Press onClick={dochWeiter} className="soft flex h-[44px] items-center justify-center rounded-full text-f14 font-semibold">Weiter trainieren</Press>
                   <Press onClick={verwirf} className="flex h-[44px] items-center justify-center rounded-full text-f14 font-semibold text-rot">Verwerfen</Press>
@@ -250,15 +253,13 @@ export function LiveSessionSheet({ open, onClose }) {
         </div>
       )}
       {phase === 'fertig' && ergebnis && (
-        <div className="flex min-h-full flex-col px-5 pt-[7vh] text-center" data-analyse="1">
-          <Note act={ergebnis.act} laedt={ergebnis.laedt} />
-          <Kennzahlen act={ergebnis.act} />
-          <p className="flex items-center justify-center gap-1.5 border-t hair pt-3 text-f12 text-grau" role="status"><Check size={14} className="shrink-0 text-gruen" /> {ergebnis.zaehlt ? `Zählt voll, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Im persönlichen Log gespeichert. ${ergebnis.grund || 'Ab 20 Minuten zählt es voll.'}`}</p>
-          {ergebnis.zaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><QrCode size={18} /> Zusammen trainiert? Tap-In</Press>}
-          <div className="mt-auto pt-6">
-            <div className="flex gap-2"><Press disabled={ergebnis.laedt} onClick={() => teileNote(ergebnis.act, notify)} className="soft flex h-[56px] flex-1 items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={17} /> Teilen</Press><Press onClick={() => zu()} className="ink rauch flex h-[56px] flex-[1.4] items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press></div>
-            {ergebnis.act.km >= 0.05 && <button type="button" onClick={() => zu(true)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Auswertung ansehen</button>}
-          </div>
+        <div className="pb-8 pt-2" data-analyse="1">
+          <CoachBefund c={befund} act={ergebnis.act} kopf={kopfZeile(ergebnis.act)} laedt={ergebnis.laedt} hinweis={(
+            <div className="mt-6 flex flex-col items-center">
+              <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{ergebnis.zaehlt ? `Zählt voll, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Im persönlichen Log gespeichert. ${ergebnis.grund || (ergebnis.act.min < 20 ? 'Ab 20 Minuten zählt es voll.' : 'Der Start kam nicht beim Server an, darum zählt es nicht voll.')}`}</span></p>
+              {ergebnis.zaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-4 flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-f14 font-semibold"><QrCode size={17} /> Zusammen trainiert? Tap-In</Press>}
+            </div>
+          )} />
         </div>
       )}
     </Sheet>

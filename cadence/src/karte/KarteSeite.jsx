@@ -6,6 +6,7 @@ import { EASE, haversine, norm, spring } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { Geo, SANDBOXED } from '../core/geo.js';
 import { Chip, IconBtn, Press, useApp } from '../ui/kit.jsx';
+import { Reihe } from '../ui/Reihe.jsx';
 import { ordne, tagMonatKurz, wann } from '../lib/globalEvents.js';
 import { EinheitAnlegen, useNahe } from './Nahe.jsx';
 import { LeafletMap, MAP_FILTERS, PreviewCard, matchFilter } from './Karte.jsx';
@@ -57,7 +58,7 @@ export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
       </AnimatePresence>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[20] px-3" style={{ paddingTop: 'calc(var(--top) + 4px)' }}>
         <div className="flex items-center gap-2">
-          <form onSubmit={runSearch} className="chrome searchbox pointer-events-auto flex h-[46px] flex-1 items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
+          <form onSubmit={runSearch} className="chrome searchbox pointer-events-auto flex h-[46px] min-w-0 flex-1 items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
             <Search size={17} className="shrink-0 text-grau" />
             <input value={q} onChange={(e) => { setQ(e.target.value); setResults(null); }} onFocus={() => setSuche(true)} placeholder="Stadt oder Ort suchen" aria-label="Stadt oder Ort suchen" enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" />
             {suche && <button type="button" onClick={() => { setSuche(false); setResults(null); }} className="tap shrink-0 px-2 text-f14 font-medium text-grau">Abbrechen</button>}
@@ -76,7 +77,7 @@ export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
             </motion.div>
           )}
         </AnimatePresence>
-        {!suche && <div className="noscroll pointer-events-auto -mx-3 mt-2 flex gap-2 overflow-x-auto px-3 pb-2">{MAP_FILTERS.map((f) => <Chip key={f.id} small active={filter === f.id} onClick={() => { setFilter(f.id); setSel(null); }} glas="chrome">{f.label}</Chip>)}</div>}
+        {!suche && <div className="pointer-events-auto mt-2"><Reihe rand={12} className="pb-2" role="group" aria-label="Was die Karte zeigt">{MAP_FILTERS.map((f) => <Chip key={f.id} small active={filter === f.id} onClick={() => { setFilter(f.id); setSel(null); }} glas="chrome">{f.label}</Chip>)}</Reihe></div>}
       </div>
       <div className="pointer-events-none absolute inset-x-0 z-[20]" style={{ bottom: 'calc(var(--bot) + 80px)' }}>
         <div className="mb-2.5 flex items-end justify-between px-3">

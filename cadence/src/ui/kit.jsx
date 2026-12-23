@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, animate, motionValue } from 'framer-motion';
 import { BRAND } from '../../brand.js';
 import { X } from 'lucide-react';
-import { APP_NAME, spring, clamp, initials, useKeyboardInset } from '../core/basis.jsx';
+import { APP_NAME, clamp, initials, useKeyboardInset } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
 import { GLAS_CSS } from './glas.ts';
@@ -12,6 +12,7 @@ import { GlasA } from './GlasA.jsx';
 import { istGlas, starteDruck } from './druck.ts';
 import { useLinse } from './linse.ts';
 import { bereite, fass, flach, motivVon } from './tropfen.ts';
+import { GLAS_OBJEKTE_CSS } from '../components/LiquidGlassDefs.jsx';
 export { Switch } from './Schalter.jsx';
 
 export { Slider } from './Regler.jsx';
@@ -32,17 +33,17 @@ export const ph = (id, tier = 'p') => {
    ──────────────────────────────────────────────────────────────────────────── */
 /* Wortmarke aus dem Original-Logo (Vektor, pro Buchstabe). Das „A“ ist in Körper und Nadel zerlegt,
    damit die Metronom-Nadel um ihren Drehpunkt schwingen kann (Drehpunkt = Mitte der Achse). */
-export const WM_H = 440, WM_X = BRAND.WORDMARK.x0, WM_W = BRAND.WORDMARK.w;
-export const WM = BRAND.WORDMARK.letters;
+const WM_H = 440, WM_X = BRAND.WORDMARK.x0, WM_W = BRAND.WORDMARK.w;
+const WM = BRAND.WORDMARK.letters;
 export const A_BODY = "M624.5 398.8L581.1 412.7 580.5 413.8 580.7 424.6 581.7 425.2 729.1 425.2 729.9 424.9 730.3 424.2 730.3 413.8 729.7 412.8 691.5 398.0 545.3 9.5 544.2 8.8 520.1 8.8 519.3 9.6 385.3 397.5 346.8 413.1 346.3 414.1 346.3 424.3 347.5 425.2 453.8 425.2 454.8 424.7 455.0 414.0 454.4 413.0 411.0 398.2 452.6 275.0 578.7 275.0ZM568.9 248.5L461.5 248.5 512.8 96.6Z";
 export const A_NEEDLE = "M520.8 257.9L643.0 104.5L644.9 106.0L531.2 265.7ZM509.0 261.8A17 17 0 1 1 543.0 261.8A17 17 0 1 1 509.0 261.8Z";
-export const A_PIVOT = [526.0, 261.8];
+const A_PIVOT = [526.0, 261.8];
 export const A_BOX = { x: 342, y: 6, w: 392, h: 424 }; // Begrenzungsrahmen des „A“ in Wortmarken-Koordinaten
 const WM_MASK = `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WM_X} 0 ${WM_W} ${WM_H}">${WM.map((l) => (l.d ? `<path d="${l.d}"/>` : '')).join('')}<path d="${A_BODY}"/><path d="${A_NEEDLE}"/></svg>`)}")`;
 
 export const C = {
   bg: '#FBFBFC', bg2: '#F3F3F6', ink: '#111113', ink2: '#3A3A3F', mute: '#66666C', faint: '#96969C',
-  hair: 'rgba(17,17,19,.08)', green: '#1F8A4C', blue: '#3A3A3F',
+  hair: 'rgba(17,17,19,.08)', green: '#111113', blue: '#3A3A3F',
 };
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -75,6 +76,11 @@ const CSS = `
 .card{background:#fff;border:.5px solid rgba(17,17,19,.07);box-shadow:0 1px 2px rgba(17,17,19,.03),0 14px 34px -20px rgba(17,17,19,.16)}
 .card .card:not(.rounded-full){background:none;border-color:transparent;box-shadow:none}
 :where(.rim){position:relative}
+.auslauf{position:absolute;top:0;bottom:0;width:40px;pointer-events:none;transition:opacity .2s}
+.auslauf.rechts{right:0;background:linear-gradient(90deg,rgba(251,251,252,0),rgba(251,251,252,.97) 84%)}
+.auslauf.links{left:0;background:linear-gradient(270deg,rgba(251,251,252,0),rgba(251,251,252,.97) 84%)}
+.blattkopf{background:linear-gradient(180deg,#FFFFFF,#FBFBFC);box-shadow:inset 0 2.5px .5px #fff}
+.flach{background:transparent}
 .sheet{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 160px);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14),inset 0 2.5px .5px #fff,0 -18px 60px -18px rgba(0,0,0,.3)}
 .hair{border-color:rgba(17,17,19,.08)}
 .photo{filter:saturate(.86) contrast(1.02)}
@@ -178,7 +184,7 @@ const CSS = `
 .wm-shine::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.85) 50%,rgba(255,255,255,0) 65%);transform:translateX(-100%);animation:cadShimmer 1.6s cubic-bezier(.45,0,.2,1) .1s forwards}
 .field{width:100%;height:52px;border-radius:16px;padding:0 16px;font-size:16px;background:rgba(118,118,128,.09);border:1px solid transparent;transition:background-color .2s,box-shadow .2s,border-color .2s;outline:none}
 .field:focus{background:#fff;border-color:rgba(17,17,19,.3);box-shadow:0 0 0 4px rgba(17,17,19,.05)}
-.field.err{border-color:rgba(215,0,21,.55);box-shadow:0 0 0 4px rgba(215,0,21,.08)}
+.field.err{border-color:rgba(163,33,43,.5);box-shadow:0 0 0 4px rgba(163,33,43,.07)}
 textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad input::placeholder,.cad textarea::placeholder{color:#66666C}
 .cad select{-webkit-appearance:none;appearance:none}
@@ -205,7 +211,7 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 @media (prefers-reduced-motion:reduce){.ping,.halo,.skel::after,.wm-shine::after,.dot1,.dot2,.dot3{animation:none}}
 .dp-ring .r{stroke-dasharray:1;stroke-dashoffset:1}
 .dp.holding .dp-ring .r{stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
-.dp-wave{position:absolute;inset:0;border-radius:9999px;border:1.5px solid rgba(31,138,76,.45);opacity:0;pointer-events:none}
+.dp-wave{position:absolute;inset:0;border-radius:9999px;border:1.5px solid rgba(17,17,19,.32);opacity:0;pointer-events:none}
 .dp.holding .dp-wave{animation:dpwave 1s ease-out infinite}
 .dp.holding .dp-wave.w2{animation-delay:.33s}
 .dp.holding .dp-wave.w3{animation-delay:.66s}
@@ -223,7 +229,7 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 /** Globale Styles. Die Schriften bettet build.mjs ein, nichts wird von fremden Servern geladen. */
 export function GlobalStyles() {
   useEffect(() => { const t = setTimeout(bereite, 2500); const aus = starteDruck(); return () => { clearTimeout(t); aus(); }; }, []);
-  return <style>{CSS + GLAS_CSS + MOMENTE_CSS}</style>;
+  return <style>{CSS + GLAS_CSS + MOMENTE_CSS + GLAS_OBJEKTE_CSS}</style>;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -284,7 +290,7 @@ export function Avatar({ src: bild, name = '', size = 36, className = '', ring =
 /* Segmented Control wie in iOS 26: flache Bahn, weiße Auswahl. Unter dem Finger wird die Auswahl zum Tropfen aus klarem Glas. */
 export function Segmented({ options, value, onChange, small = false, className = '', label, ...rest }) {
   const i = Math.max(0, options.findIndex((o) => o.value === value));
-  const n = Math.max(1, options.length);
+  const n = Math.max(1, options.length); const offen = !options.some((o) => o.value === value); // noch nichts gewählt: keine Pille, sonst sieht die erste Antwort wie gewählt aus
   const box = useRef(null); const pill = useRef(null); const drag = useRef(null); const raf = useRef(0); const quiet = useRef(0);
   useEffect(() => () => { cancelAnimationFrame(raf.current); drag.current?.griff?.weg(); }, []);
   // Magnetisch: Pille folgt dem Finger (Ref-Style, 0 Re-Renders) und rastet mit Feder am nächsten Segment ein
@@ -306,7 +312,7 @@ export function Segmented({ options, value, onChange, small = false, className =
     <div ref={box} className={`relative flex seg rounded-full p-[2px] ${className}`} role="radiogroup" aria-label={label} data-noswipe="" style={{ touchAction: 'pan-y' }} {...rest}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={frei}>
       <span ref={pill} aria-hidden className="seg-pill absolute bottom-[2px] left-[2px] top-[2px] rounded-full tropfen"
-        style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(var(--seg-x, ${i * 100}%))` }} />
+        style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(var(--seg-x, ${i * 100}%))`, opacity: offen ? 0 : 1 }} />
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === value} aria-label={o.name} lang={o.lang}
           onClick={() => { if (Date.now() - quiet.current < 350) return; if (o.value !== value) { Haptics.tap(); onChange(o.value); } }}
@@ -393,7 +399,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
   const id = useId();
   const closeRef = useRef(onClose); closeRef.current = onClose;
   const openedAt = useRef(0);
-  const panelRef = useRef(null);
+  const panelRef = useRef(null); const kante = useRef(null);
   const controls = useDragControls();
   const dragOut = useRef(0);
   useEffect(() => {
@@ -460,7 +466,9 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
               const ziel = info.offset.y + info.velocity.y * 0.18; if (info.velocity.y > -120 && ziel > Math.min(240, (panelRef.current ? panelRef.current.offsetHeight : 600) * 0.36)) { dragOut.current = Math.max(1, info.velocity.y); closeRef.current(); }
             }}>
             <span aria-hidden className="absolute inset-x-0 top-full h-[160px] bg-papier" />
-            <div className="shrink-0 touch-none" onPointerDown={startDrag}>
+            {/* Der Kopf ist immer deckend. Sobald darunter etwas weggescrollt ist, zeigt eine Haarlinie die Kante. */}
+            <div className="blattkopf relative z-[2] shrink-0 touch-none rounded-t-[34px]" onPointerDown={startDrag}>
+              <span ref={kante} aria-hidden data-kante="" className="pointer-events-none absolute inset-x-0 bottom-0 border-t hair transition-opacity duration-200" style={{ opacity: 0 }} />
               <div className="flex justify-center pb-1 pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(17,17,19,.16)]" /></div>
               {header || ((title || left) && (
                 <div className="flex min-h-[48px] items-center gap-2 px-4 pb-2 pt-1">
@@ -473,7 +481,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
                 </div>
               ))}
             </div>
-            <div ref={bodyRef} data-sheet-body="" className={`noscroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClass}`} style={footer ? undefined : { paddingBottom: 'calc(var(--bot) + 18px)' }}>{children}</div>
+            <div ref={bodyRef} data-sheet-body="" onScroll={(e) => { if (kante.current && e.target === e.currentTarget) kante.current.style.opacity = e.currentTarget.scrollTop > 2 ? 1 : 0; }} className={`noscroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClass}`} style={footer ? undefined : { paddingBottom: 'calc(var(--bot) + 18px)' }}>{children}</div>
             {footer && <div className="shrink-0" style={{ paddingBottom: kb ? 8 : 'calc(var(--bot) + 8px)' }}>{footer}</div>}
             <motion.div aria-hidden className="pointer-events-none absolute inset-0 bg-black" initial={false} animate={{ opacity: covered ? 0.1 : 0 }} transition={SHEET_IN} />
           </motion.div>
@@ -487,7 +495,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
 /* ────────────────────────────────────────────────────────────────────────────
    13 · MARKE: Metronom-A (Nadel schwingt um ihre Achse), Wortmarke, Icons
    ──────────────────────────────────────────────────────────────────────────── */
-export const A_BODY_PATHS = A_BODY;
+const A_BODY_PATHS = A_BODY;
 /** Nadel-Schwingung per rAF: Keyframes mit kurzem Halt an den Umkehrpunkten (Uhrwerk-Charakter) */
 function swingNeedle(el, { frames = [0, 14, 14, -14, -14, 0], times = [0, 0.21, 0.31, 0.62, 0.72, 1], duration = 1700, onDone } = {}) {
   if (!el) return () => {};

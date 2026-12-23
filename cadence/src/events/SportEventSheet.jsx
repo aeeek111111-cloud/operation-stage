@@ -19,7 +19,7 @@ export function SportEventSheet({ e: roh, ev, onClose }) {
   return (
     <Sheet open={!!roh} onClose={onClose} label={e.title} title={<span translate="no">{e.title}</span>} subtitle={wann(e, true)}>
       <div className="px-5 pb-6">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-f14 text-grau"><span className="flex items-center gap-1.5"><S.icon size={15} /> {/hyrox/i.test(e.title) ? 'HYROX' : S.label}</span>{e.sicher ? <span className="flex items-center gap-1.5"><BadgeCheck size={15} className="text-gruen" /> Geprüfter Termin</span> : <span>Von einem Mitglied eingetragen</span>}{e.n > 0 && <span className="flex items-center gap-1.5"><Users size={15} /> <span className="tnum">{e.n} dabei</span></span>}</p>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-f14 text-grau"><span className="flex items-center gap-1.5"><S.icon size={15} /> {/hyrox/i.test(e.title) ? 'HYROX' : S.label}</span>{e.sicher ? <span className="flex items-center gap-1.5"><BadgeCheck size={15} className="text-obsidian" /> Geprüfter Termin</span> : <span>Von einem Mitglied eingetragen</span>}{e.n > 0 && <span className="flex items-center gap-1.5"><Users size={15} /> <span className="tnum">{e.n} dabei</span></span>}</p>
         {e.text && <p className="mt-3 text-f16 leading-snug text-graphit" translate="no">{e.text}</p>}
         <div className="mt-5">
           <Zeile icon={MapPin} href={apple ? k.apple : k.google} sub={`${e.ca ? 'Genauer Startpunkt beim Veranstalter' : ort(e, ', ')}${d < 1500 ? ` · ${fmtDist(d)}` : ''}`}>{e.adresse || t(e.stadt)}</Zeile>

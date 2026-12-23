@@ -81,7 +81,7 @@ function ProposalCard({ m, partner, onAccept }) {
       </div>
       <div className={`border-t px-3 py-2.5 ${mine ? 'border-white/10' : 'hair'}`}>
         {ok ? (
-          <span className={`flex h-[36px] items-center justify-center gap-1.5 rounded-full text-f14 font-semibold ${mine ? 'bg-white/10 text-dunst' : 'bg-dunst text-gruen'}`}><CircleCheck size={15} /> Bestätigt</span>
+          <span className={`flex h-[36px] items-center justify-center gap-1.5 rounded-full text-f14 font-semibold ${mine ? 'bg-white/10 text-dunst' : 'bg-dunst text-obsidian'}`}><CircleCheck size={15} /> Bestätigt</span>
         ) : mine ? (
           <span className="flex h-[36px] items-center justify-center gap-1.5 text-f14 font-medium text-white/60"><Hourglass size={14} /> Wartet auf {partner.name}</span>
         ) : (

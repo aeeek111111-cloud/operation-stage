@@ -9,10 +9,10 @@ const CSS = `.sp-pane{position:absolute;inset:0;transform-origin:50% 50%;backfac
 .sp-off{visibility:hidden;pointer-events:none}
 [data-torque].tq-on::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:var(--tq-o,0);background:radial-gradient(circle at var(--tq-x,50%) var(--tq-y,50%),rgba(255,255,255,.62),rgba(255,255,255,0) 44%),radial-gradient(130% 130% at var(--tq-x,50%) var(--tq-y,50%),rgba(17,17,19,0) 42%,rgba(17,17,19,.08) 100%)}
 .sp-shock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;perspective:700px;pointer-events:none}
-.sp-shock i{position:absolute;width:130px;height:130px;border-radius:50%;border:2px solid #1F8A4C;box-shadow:0 0 22px rgba(31,138,76,.5);opacity:0;transform:rotateX(64deg) scale(.2);animation:spShock .95s cubic-bezier(.16,.84,.3,1) forwards}
+.sp-shock i{position:absolute;width:130px;height:130px;border-radius:50%;border:2px solid #111113;box-shadow:0 0 22px rgba(17,17,19,.28);opacity:0;transform:rotateX(64deg) scale(.2);animation:spShock .95s cubic-bezier(.16,.84,.3,1) forwards}
 .sp-shock i:nth-of-type(2){border-color:#C9CACF;box-shadow:0 0 22px rgba(201,202,207,.55);animation-delay:.09s}
 .sp-shock i:nth-of-type(3){border-width:1.4px;animation-delay:.18s;transform:rotateX(64deg) rotateY(18deg) scale(.2)}
-.sp-shock b{position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(201,202,207,.42),rgba(31,138,76,.16) 46%,rgba(31,138,76,0) 70%);opacity:0;animation:spFlash .75s ease-out forwards}
+.sp-shock b{position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(201,202,207,.42),rgba(17,17,19,.1) 46%,rgba(17,17,19,0) 70%);opacity:0;animation:spFlash .75s ease-out forwards}
 @keyframes spShock{0%{opacity:.95;transform:rotateX(64deg) scale(.2)}100%{opacity:0;transform:rotateX(64deg) scale(3.6)}}
 @keyframes spFlash{0%{opacity:0;transform:scale(.4)}25%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
 @media (prefers-reduced-motion:reduce){.sp-shock{display:none}}`;

@@ -1,9 +1,8 @@
-/* Zu zweit: eigene Tickets und offene Hälften von Freund:innen, direkt unter dem Startknopf */
+/* Zu zweit: das Ticket einer Verabredung. Aufgelistet wird es unter „Geplant“ (src/karte/Geplant.jsx). */
 import { t } from '../lib/i18n.js';
 import { useState } from 'react';
 import { CalendarPlus, Copy, MessageCircle, Share } from 'lucide-react';
-import { APP_NAME, copyText, firstName } from '../core/basis.jsx';
-import { byId } from '../core/backend.js';
+import { APP_NAME, copyText } from '../core/basis.jsx';
 import { Haptics, SoundEngine } from '../core/fx.js';
 import { Press, Sheet, useApp } from '../ui/kit.jsx';
 import { Glas } from './Glas.jsx';
@@ -18,7 +17,7 @@ export async function teileHaelfte(h, notify) {
   notify((await copyText(`${text} ${url}`)) ? 'Link kopiert' : 'Link konnte nicht kopiert werden', Copy);
 }
 
-function TicketSheet({ h, onClose }) {
+export function TicketSheet({ h, onClose }) {
   const { haelften, notify, openChat } = useApp(); const [weg, setWeg] = useState(false); if (!h) return <Sheet open={false} onClose={onClose} />;
   const zu = h.status === 'taken'; const partner = h.meine ? h.mitId : h.vonId; const name = h.meine ? h.mit : h.von;
   const raus = async () => { if (!weg && zu) { setWeg(true); return; } await haelften.absagen(h.code); setWeg(false); onClose(); };
@@ -39,27 +38,5 @@ function TicketSheet({ h, onClose }) {
         )}
       </div>
     </Sheet>
-  );
-}
-
-export function Haelften() {
-  const { haelften } = useApp(); const [auf, setAuf] = useState(null); const list = haelften.liste.filter((h) => h.status !== 'off'); const offen = auf && haelften.liste.find((x) => x.id === auf);
-  return (
-    <>
-      {list.length > 0 && (
-        <section className="mt-8" aria-label="Zu zweit">
-          <h2 className="px-5 serif text-f24">Zu zweit</h2>
-          <div className="noscroll flex snap-x gap-3 overflow-x-auto px-5 pb-8 pt-4" data-noswipe="">
-            {list.map((h) => (
-              <button key={h.id} type="button" onClick={() => setAuf(h.id)} className="tap w-[280px] shrink-0 snap-center text-left" aria-label={`${zeitText(h.start)}, ${sportText(h)}, ${h.status === 'taken' ? 'vergeben' : 'offen'}`}>
-                <Glas klein zu={h.status === 'taken'} {...seiten(h)} /><span className="mt-4 block text-f16 font-semibold">{zeitText(h.start)}</span>
-                <span className="block truncate text-f14 text-grau">{h.meine ? (h.status === 'taken' ? `mit ${h.mit || 'deinem Gast'}` : 'Noch offen, Link verschicken') : h.dabei ? `mit ${h.von}` : `${firstName((byId(h.vonId) || {}).name) || h.von} sucht dich`}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <TicketSheet h={offen || null} onClose={() => setAuf(null)} />
-    </>
   );
 }

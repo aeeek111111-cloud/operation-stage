@@ -2,13 +2,14 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { Check, ChevronRight, Footprints, Dumbbell, Bike, Mountain, Coffee, Leaf, MapPin } from 'lucide-react';
+import { Check, ChevronRight, Footprints, Coffee, Leaf, MapPin } from 'lucide-react';
 import { esc, EASE, spring, SPORTS, shortWhen, hashStr, mulberry32, fmtDist, sportOf } from '../core/basis.jsx';
 import { CARTO_KEY } from '../../brand.js';
 import { SANDBOXED } from '../core/geo.js';
 import { t } from '../lib/i18n.js';
 import { byId, CLUB_CATS } from '../core/backend.js';
-import { C, useApp, Press, Photo } from '../ui/kit.jsx';
+import { C, useApp, Press } from '../ui/kit.jsx';
+import { SportKachel } from '../ui/SportKopf.jsx';
 import { PeopleStack } from './Einheiten.jsx';
 
 
@@ -39,10 +40,9 @@ function loadLeaflet() {
   return leafletPromise;
 }
 export const MAP_FILTERS = [
-  { id: 'all', label: 'Alle' }, { id: 'ev', label: 'Events' }, { id: 'run', label: 'Laufen', icon: Footprints }, { id: 'hyrox', label: 'HYROX / Kraft', icon: Dumbbell },
-  { id: 'bike', label: 'Rad', icon: Bike }, { id: 'trail', label: 'Trail', icon: Mountain },
+  { id: 'all', label: 'Alle' }, { id: 'ev', label: 'Events' }, { id: 'run', label: 'Laufen' }, { id: 'hyrox', label: 'HYROX' }, { id: 'strength', label: 'Kraft' }, { id: 'trail', label: 'Trail' }, { id: 'bike', label: 'Rad' },
 ];
-export const matchFilter = (ev, f) => f === 'all' || (f === 'hyrox' ? ev.sport === 'hybrid' || ev.sport === 'strength' : ev.sport === f);
+export const matchFilter = (ev, f) => f === 'all' || (f === 'hyrox' ? ev.sport === 'hybrid' : ev.sport === f);
 
 /* Stilisierte Ersatzkarte (Canvas-GridLayer), falls keine Kartenkacheln geladen werden können.
    Deterministisch in Weltkoordinaten (Zoom 16) – Straßenraster, Hauptstraßen, Parks und Flüsse. */
@@ -135,7 +135,7 @@ function MarkerPin({ item, selected }) {
   if (item.kind === 'spot') {
     return (
       <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2" title="Läufer-Spot">
-        <div className="flex h-[26px] items-center gap-1 rounded-full border border-white bg-[rgba(243,243,246,.92)] px-2 text-f12 font-semibold text-gruen shadow-[0_6px_14px_-6px_rgba(17,17,19,.35)]">
+        <div className="flex h-[26px] items-center gap-1 rounded-full border border-white bg-[rgba(243,243,246,.92)] px-2 text-f12 font-semibold text-obsidian shadow-[0_6px_14px_-6px_rgba(17,17,19,.35)]">
           <Footprints size={11} /> {item.count}
         </div>
       </div>
@@ -149,7 +149,7 @@ function MarkerPin({ item, selected }) {
         <span className={`pin flex h-[34px] items-center gap-1.5 rounded-full pl-[5px] pr-2.5 text-f12 font-semibold ${selected ? 'pin-sel' : ''}`}>
           <span className={`flex h-[24px] w-[24px] items-center justify-center rounded-full ${selected ? 'bg-white/[0.14]' : item.mine ? 'bg-obsidian text-white' : 'bg-dunst'}`}><S.icon size={13} /></span>
           <span className="tnum">{item.going}</span>
-          {item.joined && <Check size={12} className={`bold ${selected ? 'text-dunst' : 'text-gruen'}`} />}
+          {item.joined && <Check size={12} className={`bold ${selected ? 'text-dunst' : 'text-obsidian'}`} />}
         </span>
         <svg width="12" height="7" viewBox="0 0 12 7" className="-mt-px" aria-hidden="true"><path d="M0 0h12L7.2 5.8a1.6 1.6 0 0 1-2.4 0Z" fill={selected ? C.ink : '#F3F3F6'} /></svg>
       </motion.div>
@@ -323,7 +323,7 @@ export function PreviewCard({ ev, onClose, onOpen }) {
     <motion.div className="chrome gross pointer-events-auto mx-3 rounded-[28px] p-3.5" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }} transition={{ duration: 0.4, ease: EASE }}
       drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(e, i) => { if (i.offset.y > 60) onClose(); }}>
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 text-left">
-        <span className="relative h-[58px] w-[58px] shrink-0 overflow-hidden rounded-[16px] bg-linie"><Photo id={ev.img} className="absolute inset-0" /></span>
+        <SportKachel sport={ev.sport} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 text-f12 font-semibold text-grau"><S.icon size={12} /> {S.label}{ev.mine && ' · Deine Session'}</span>
           <span className="block truncate text-f16 font-semibold tracking-[-0.015em]" translate="no">{ev.title}</span>
@@ -338,7 +338,7 @@ export function PreviewCard({ ev, onClose, onOpen }) {
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-f12 text-grau">{ev.going}/{ev.max}</span></span>
-        <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-f14 font-semibold ${ev.joined ? 'bg-dunst text-gruen' : 'ink'}`}>
+        <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} className={`flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-f14 font-semibold ${ev.joined ? 'bg-dunst text-obsidian' : 'ink'}`}>
           {ev.joined ? <><Check size={15} className="bold" /> Dabei</> : 'Dabei'}
         </Press>
       </div>

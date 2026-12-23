@@ -6,34 +6,6 @@ import {
   haversine, appUrl, norm, num0,
 } from './basis.jsx';
 
-
-/* ────────────────────────────────────────────────────────────────────────────
-   1 · FOTOS (Unsplash, ruhige cineastische Sport-Ästhetik)
-   ──────────────────────────────────────────────────────────────────────────── */
-export const P = {
-  // Porträts
-  sarah: '1544005313-94ddf0286df2', lena: '1548690312-e3b507d8c110', mia: '1534528741775-53994a69daeb',
-  clara: '1438761681033-6461ffad8d80', nora: '1494790108377-be9c29b29330', emma: '1580489944761-15a19d654956',
-  jule: '1517841905240-472988babdf9', noah: '1559166631-ef208440c75a', lukas: '1539571696357-5a69c17a67c6',
-  ben: '1599566150163-29194dcaad36', tom: '1507003211169-0a1dd7228f2d', amir: '1500648767791-00dcc994a43e',
-  leon: '1506794778202-cad84cf45f1d', sofia: '1524504388940-b1c1722653e1', kai: '1552058544-f2b08422138a',
-  lea: '1529626455594-4ff0802cfb7e',
-  // Szenen für Profile
-  trailHill: '1530143311094-34d807799e8f', valley: '1470071459604-3b5ec3a7fe05', overhead: '1541534741688-6078c6bfb5c5',
-  barbellBack: '1574680096145-d05b474e2155', court: '1595435934249-5df7ed86e1c0', clay: '1554068865-24cecd4e34b8',
-  coastRide: '1541625602330-2277a4c46182', openWater: '1438029071396-1e831a7fa6d8', boxJumps: '1536922246289-88c42f957773',
-  barbellLegs: '1517838277536-f5f99be501cd', streetRun: '1571008887538-b36bb32f4571', sunsetRun: '1594882645126-14020914d58d',
-  cable: '1571731956672-f2b94d7dd0cb', grip: '1549060279-7e168fcee0c2', deadlift: '1517836357463-d25dfeac3438',
-  ropes: '1434596922112-19c563067271', trackAerial: '1502904550040-7534597429ae', gravel: '1486218119243-13883505764c',
-  forestRide: '1534787238916-9ba6764efd4f', spin: '1520877880798-5ee004e3f11e', hikers: '1501554728187-ce583db33af7',
-  mist: '1448375240586-882707db888b', row: '1583454110551-21f2fa2afe61', pullups: '1526506118085-60ce8714f8c5',
-  // Communities & Events
-  runSunrise: '1513593771513-7b58b6c4af38', forest: '1441974231531-c6227db76b6e', hybrid: '1534438327276-14e5300c3a48',
-  peloton: '1517649763962-0c623066013b', nightRun: '1552674605-db6ffd4facb5', tennis: '1622279457486-62dcc4a431d6',
-  marathon: '1452626038306-9aae5e071dd3', dumbbells: '1576678927484-cc907957088c', track: '1461896836934-ffe607ba8211',
-  stairs: '1476480862126-209bfaa8edc8', duskRun: '1502224562085-639556652f33', pool: '1519315901367-f34ff9154487',
-};
-
 export const PROMPTS = [
   { q: 'Mein perfekter Sonntag beginnt mit …' },
   { q: 'Mein nächstes großes Ziel …' },
@@ -60,65 +32,65 @@ export const byId = (id) => (id && PEERS.get(id)) || POOL.find((p) => p.id === i
 export const CLUB_CATS = { run_club: 'Run Club', race: 'Race', gym: 'Gym & Kurs', community: 'Verein' };
 const CLUB_MODES = ['open', 'request', 'external'];
 export const CLUB_SEED = [
-  ["oace-club-koeln", "OACE Club Köln", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Iron&Soul", "Köln", 50.9205, 6.929, "oace.club", ""],
-  ["oace-club-duesseldorf", "OACE Club Düsseldorf", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Café DAILYDOSE", "Düsseldorf", 51.221, 6.779, "oace.club", ""],
-  ["oace-club-berlin", "OACE Club Berlin", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Mindspace", "Berlin", 52.5268, 13.4013, "oace.club", ""],
-  ["oace-club-hamburg", "OACE Club Hamburg", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Maora Matcha", "Hamburg", 53.556, 9.968, "oace.club", ""],
-  ["oace-club-muenchen", "OACE Club München", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Daily Matcha", "München", 48.1372, 11.5755, "oace.club", ""],
-  ["oace-club-frankfurt", "OACE Club Frankfurt", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Braky Café", "Frankfurt am Main", 50.115, 8.688, "oace.club", ""],
-  ["oace-club-muenster", "OACE Club Münster", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "LunaVia Manufaktur", "Münster", 51.9625, 7.625, "oace.club", ""],
-  ["runclub42", "RUNCLUB42", "run_club", "run", "Do · 18:00", null, "Alle Level", "Kostenlos", "open", "Ottenbrucher Bahnhof", "Wuppertal", 51.2611, 7.1253, "runclub42", ""],
-  ["wuppertal-running-club", "Wuppertal Running Club", "run_club", "run", "Mi · 18:30", null, "Alle Level", "Kostenlos", "open", "Mirker Bahnhof", "Wuppertal", 51.2673, 7.1517, "wtalrunning", ""],
-  ["pace-chasers-wuppertal", "Pace Chasers Wuppertal", "run_club", "run", "So · 10:00", null, "5–6 km + Kaffee", "Kostenlos", "open", "Xafé Elberfeld", "Wuppertal", 51.2565, 7.145, "pacechaserswuppertal", ""],
-  ["first-miles-running-club", "First Miles Running Club", "run_club", "run", "Mo · 18:00", null, "Alle Level", "Kostenlos", "open", "Bahnhof Varresbeck", "Wuppertal", 51.256, 7.102, "firstmilescrew", ""],
-  ["bunert-lauftreff", "Bunert Lauftreff", "run_club", "run", "Sa · 09:00", null, "5:00–6:00 /km", "Kostenlos", "open", "Friedrich-Ebert-Straße", "Wuppertal", 51.2555, 7.1365, "bunertwuppertal", ""],
-  ["tal-tiger-runclub", "Tal Tiger Runclub", "run_club", "run", "So · 11:00", null, "Alle Level", "Kostenlos", "open", "Mirker Bahnhof", "Wuppertal", 51.2673, 7.1517, "taltiger.wpt", ""],
-  ["social-run-cologne", "Social Run Cologne", "run_club", "run", "So · 09:30", null, "Alle Level", "Kostenlos", "open", "Sporthochschule", "Köln", 50.9367, 6.8755, "socialruncgn", ""],
-  ["sunday-running-club", "Sunday Running Club", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "Another Cotton Lab", "Düsseldorf", 51.22, 6.7745, "", ""],
-  ["paus-run-club", "PAUS Run Club", "run_club", "run", "Sa · 10:00", null, "Locker", "Kostenlos", "open", "Zeit für Brot", "Düsseldorf", 51.2265, 6.78, "", ""],
-  ["bridge-runners-duesseldorf", "Bridge Runners Düsseldorf", "run_club", "run", "So · 10:00", null, "Long Run", "Kostenlos", "open", "Theodor-Heuss-Brücke", "Düsseldorf", 51.24, 6.7675, "", ""],
-  ["hy-pe-collective", "hy:pe collective", "run_club", "run", "Wöchentlich", null, "Social Run", "Kostenlos", "open", "Kaiserstraße 28", "Düsseldorf", 51.231, 6.782, "", ""],
-  ["then-n-there-by-afew", "THEN 'N' THERE by AFEW", "run_club", "run", "Wöchentlich", null, "Community Run", "Kostenlos", "open", "Jacobistraße 2", "Düsseldorf", 51.229, 6.786, "", ""],
-  ["kraft-runners-berlin", "KRAFT Runners Berlin", "run_club", "run", "Di · 19:00", null, "Alle Level", "Kostenlos", "open", "Berlin-Mitte", "Berlin", 52.525, 13.395, "kraftrunners", ""],
-  ["midnight-runners-berlin", "Midnight Runners Berlin", "run_club", "run", "Mi · 19:00", null, "10 km · 5 Stops", "Kostenlos", "open", "Berlin-Mitte", "Berlin", 52.5205, 13.409, "", ""],
-  ["adidas-runners-hamburg", "Adidas Runners Hamburg", "run_club", "run", "Di & Do · 19:00", null, "Pace-Gruppen", "Kostenlos", "open", "Alster", "Hamburg", 53.565, 10.003, "runnershamburg", ""],
-  ["social-run-club-hamburg", "Social Run Club Hamburg", "run_club", "run", "Sa · 15:00", null, "5 km · Good Vibes", "Kostenlos", "open", "Ballindamm", "Hamburg", 53.5525, 9.9955, "socialrun.club", ""],
-  ["salty-sports-club-muenchen", "Salty Sports Club München", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "München", 48.144, 11.585, "saltysportsclub", ""],
-  ["salty-sports-club-hamburg", "Salty Sports Club Hamburg", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "Hamburg", 53.559, 9.985, "saltysportsclub", ""],
-  ["bad-habits-run-club", "Bad Habits Run Club", "run_club", "run", "Do · 19:00", null, "Alle Level", "Kostenlos", "open", "Asphaltgold Store", "Frankfurt am Main", 50.114, 8.679, "badhabitsrunclub", ""],
-  ["social-sports-club-dresden", "Social Sports Club Dresden", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "Dresden", 51.0504, 13.7373, "socialsportsclub.de", ""],
-  ["hyrox-frankfurt-2026", "HYROX Frankfurt", "race", "hybrid", "10.–13.12.2026", "2026-12-10T09:00:00Z", "8 km + 8 Workouts", "ab ca. 75–119 €", "external", "Messe Frankfurt", "Frankfurt am Main", 50.1117, 8.647, "", "https://hyrox.com"],
-  ["hyrox-koeln-fibo-2027", "HYROX Köln (FIBO)", "race", "hybrid", "08.–11.04.2027", "2027-04-08T09:00:00Z", "8 km + 8 Workouts", "ab ca. 84–129 €", "external", "Koelnmesse Halle 10.1", "Köln", 50.9466, 6.984, "", "https://hyrox.com"],
-  ["athx-berlin-2027", "ATHX Berlin", "race", "hybrid", "14.–15.08.2027", "2027-08-14T09:00:00Z", "Hybrid-Wettkampf", "ca. 90–130 €", "external", "Arena Berlin", "Berlin", 52.4966, 13.4535, "", "https://athxgames.com"],
-  ["ironman-70-3-kraichgau-2027", "IRONMAN 70.3 Kraichgau", "race", "swim", "23.05.2027", "2027-05-23T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Hardtsee Ubstadt-Weiher", "Kraichgau", 49.17, 8.613, "", "https://www.ironman.com/races/im703-kraichgau"],
-  ["ironman-hamburg-2027", "IRONMAN Hamburg", "race", "swim", "06.06.2027", "2027-06-06T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 680 €", "external", "Jungfernstieg", "Hamburg", 53.553, 9.9925, "", "https://www.ironman.com"],
-  ["ironman-european-championship-frankfurt-2027", "IRONMAN European Championship Frankfurt", "race", "swim", "27.06.2027", "2027-06-27T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 700 €", "external", "Langener Waldsee / Römerberg", "Frankfurt am Main", 50.1106, 8.682, "", "https://www.ironman.com"],
-  ["datev-challenge-roth-2027", "DATEV Challenge Roth", "race", "swim", "04.07.2027", "2027-07-04T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 690 €", "external", "Main-Donau-Kanal", "Roth", 49.2456, 11.091, "", "https://www.challenge-roth.com"],
-  ["ironman-70-3-leipzig-2027", "IRONMAN 70.3 Leipzig", "race", "swim", "08.08.2027", "2027-08-08T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "", "Leipzig", 51.3397, 12.3731, "", "https://www.ironman.com"],
-  ["ironman-70-3-duisburg-2027", "IRONMAN 70.3 Duisburg", "race", "swim", "29.08.2027", "2027-08-29T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Sportpark Wedau", "Duisburg", 51.404, 6.779, "", "https://www.ironman.com"],
-  ["koeln-triathlon-2027", "Köln Triathlon", "race", "swim", "05.09.2027", "2027-09-05T08:00:00Z", "Mitteldistanz / Olympisch", "ca. 95–260 €", "external", "Fühlinger See", "Köln", 51.022, 6.933, "", "https://www.carglass-koeln-triathlon.de"],
-  ["ironman-70-3-erkner-2027", "IRONMAN 70.3 Erkner", "race", "swim", "12.09.2027", "2027-09-12T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Dämeritzsee", "Erkner", 52.425, 13.735, "", "https://www.ironman.com"],
-  ["berliner-halbmarathon-2027", "Berliner Halbmarathon", "race", "run", "04.04.2027", "2027-04-04T09:00:00Z", "21,1 km", "ab ca. 75 €", "external", "Straße des 17. Juni", "Berlin", 52.5145, 13.36, "", "https://www.generali-berliner-halbmarathon.de"],
-  ["hannover-marathon-2027", "Hannover Marathon", "race", "run", "11.04.2027", "2027-04-11T09:00:00Z", "10 km · HM · Marathon", "ca. 35–105 €", "external", "Neues Rathaus", "Hannover", 52.3667, 9.7383, "", "https://www.marathon-hannover.de"],
-  ["uniper-duesseldorf-marathon-2027", "Uniper Düsseldorf Marathon", "race", "run", "18.04.2027", "2027-04-18T08:00:00Z", "HM · Marathon · Staffel", "ca. 65–125 €", "external", "Rheinpromenade", "Düsseldorf", 51.2265, 6.771, "", "https://www.duesseldorf-marathon.de"],
-  ["haspa-marathon-hamburg-2027", "Haspa Marathon Hamburg", "race", "run", "25.04.2027", "2027-04-25T08:30:00Z", "HM · Marathon", "ca. 75–135 €", "external", "Karolinenstraße", "Hamburg", 53.562, 9.975, "", "https://www.haspa-marathon-hamburg.de"],
-  ["15-schwebebahn-lauf-wuppertal-2027", "15. Schwebebahn-Lauf Wuppertal", "race", "run", "13.06.2027", "2027-06-13T09:15:00Z", "5 km · 10 km · 21,1 km", "ca. 20–45 €", "external", "Opernhaus / B7", "Wuppertal", 51.27, 7.195, "", "https://schwebebahn-lauf.de"],
-  ["bmw-berlin-marathon-2027", "BMW BERLIN-MARATHON", "race", "run", "26.09.2027", "2027-09-26T09:15:00Z", "42,195 km", "ca. 200 € (Losverfahren)", "external", "Straße des 17. Juni", "Berlin", 52.5145, 13.36, "", "https://www.bmw-berlin-marathon.com"],
-  ["generali-koeln-marathon-2027", "Generali Köln Marathon", "race", "run", "03.10.2027", "2027-10-03T09:00:00Z", "HM · Marathon", "ca. 75–140 €", "external", "Ottoplatz / Dom", "Köln", 50.9405, 6.9745, "", "https://generali-koeln-marathon.de"],
-  ["bremen-marathon-2027", "Bremen Marathon", "race", "run", "03.10.2027", "2027-10-03T09:30:00Z", "10 km · HM · Marathon", "ca. 30–95 €", "external", "Marktplatz", "Bremen", 53.0758, 8.8072, "", "https://www.swb-marathon.de"],
-  ["mainova-frankfurt-marathon-2027", "Mainova Frankfurt Marathon", "race", "run", "31.10.2027", "2027-10-31T10:00:00Z", "42,195 km", "ca. 100–145 €", "external", "Festhalle", "Frankfurt am Main", 50.1122, 8.6497, "", "https://www.frankfurt-marathon.com"],
-  ["25-roentgenlauf-remscheid-2027", "25. Röntgenlauf Remscheid", "race", "trail", "31.10.2027", "2027-10-31T08:30:00Z", "5 km · 10 km · HM · M · 63,3 km Ultra", "ca. 14–50 €", "external", "Sportzentrum Hackenberg, Lennep", "Remscheid", 51.189, 7.258, "", "https://www.roentgenlauf.de"],
-  ["fitx-classx-remscheid", "FitX ClassX Remscheid", "gym", "strength", "Täglich", null, "37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x", "Im FitX-Abo enthalten", "external", "FitX Studio Remscheid", "Remscheid", 51.179, 7.193, "", "https://www.fitx.de/fitnesskurse"],
-  ["fitx-classx-wuppertal-langerfeld", "FitX ClassX Wuppertal-Langerfeld", "gym", "strength", "Täglich", null, "37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x", "Im FitX-Abo enthalten", "external", "FitX Wuppertal-Langerfeld", "Wuppertal", 51.279, 7.241, "", "https://www.fitx.de/fitnesskurse"],
-  ["fitx-classx-koeln-duesseldorf", "FitX ClassX Köln & Düsseldorf", "gym", "strength", "Täglich", null, "Live-Kurse mit Coaches · body x · hix · functional x · fatburn x · yogilatix", "Im FitX-Abo enthalten", "external", "FitX Studios NRW", "Köln", 50.9375, 6.9603, "", "https://www.fitx.de/fitnesskurse"],
-  ["crossfit-wuppertal-hyrox-gym", "CrossFit Wuppertal · HYROX Gym", "gym", "hybrid", "Wöchentlich", null, "Offizielles HYROX Training", "Mitgliedschaft / Drop-in", "external", "Solinger Str. 38b", "Wuppertal", 51.244, 7.13, "", "https://crossfitwuppertal.de/hyrox-wuppertal/"],
-  ["skill-cologne-hyrox-gym", "SKILL Cologne · HYROX Gym", "gym", "hybrid", "Wöchentlich", null, "Offizielles HYROX Gym", "Mitgliedschaft / Drop-in", "external", "Herzogstr. 16", "Köln", 50.9395, 6.95, "", "https://www.skill-cologne.de"],
-  ["iron-soul-koeln", "Iron&Soul Köln", "gym", "hybrid", "Täglich", null, "Functional, Kraft & HYROX", "Mitgliedschaft / Tageskarte", "external", "Weyerstraßerweg 10A", "Köln", 50.9205, 6.929, "", ""],
-  ["rheingym-koeln-hyrox-area", "RheinGym Köln · HYROX Area", "gym", "hybrid", "Täglich", null, "330 m² Turf & HYROX Equipment", "Mitgliedschaft / Tageskarte", "external", "Kölner Str. 60", "Köln", 50.93, 6.98, "", ""],
-  ["die-krafthalle-koeln-hyrox-partner", "Die Krafthalle Köln · HYROX Partner", "gym", "hybrid", "Wöchentlich", null, "30 m Sprintbahn & Athletik", "Mitgliedschaft / Drop-in", "external", "Köln-Porz", "Köln", 50.883, 7.056, "", ""],
-  ["beat81-koeln", "BEAT81 Köln", "gym", "hybrid", "Täglich", null, "HIIT & Endurance Workouts", "Abo / Urban Sports Club", "external", "Hans-Sachs-Str. 18", "Köln", 50.948, 6.92, "", "https://www.beat81.com"],
-].map(([slug, name, cat, sport, schedule, date, pace, price, mode, place, city, lat, lng, ig, web]) => ({
-  id: `seed-${slug}`, slug, name, cat, sport, desc: '', schedule, date: date ? Date.parse(date) : null, pace, price, mode, place, city, lat, lng, ig, web,
+  ["oace-club-koeln", "OACE Club Köln", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Iron&Soul", "Köln", 50.9205, 6.929, ""],
+  ["oace-club-duesseldorf", "OACE Club Düsseldorf", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Café DAILYDOSE", "Düsseldorf", 51.221, 6.779, ""],
+  ["oace-club-berlin", "OACE Club Berlin", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Mindspace", "Berlin", 52.5268, 13.4013, ""],
+  ["oace-club-hamburg", "OACE Club Hamburg", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Maora Matcha", "Hamburg", 53.556, 9.968, ""],
+  ["oace-club-muenchen", "OACE Club München", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Daily Matcha", "München", 48.1372, 11.5755, ""],
+  ["oace-club-frankfurt", "OACE Club Frankfurt", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "Braky Café", "Frankfurt am Main", 50.115, 8.688, ""],
+  ["oace-club-muenster", "OACE Club Münster", "run_club", "run", "Do · 18:30", null, "6 km · ~6:30 /km", "Kostenlos", "open", "LunaVia Manufaktur", "Münster", 51.9625, 7.625, ""],
+  ["runclub42", "RUNCLUB42", "run_club", "run", "Do · 18:00", null, "Alle Level", "Kostenlos", "open", "Ottenbrucher Bahnhof", "Wuppertal", 51.2611, 7.1253, ""],
+  ["wuppertal-running-club", "Wuppertal Running Club", "run_club", "run", "Mi · 18:30", null, "Alle Level", "Kostenlos", "open", "Mirker Bahnhof", "Wuppertal", 51.2673, 7.1517, ""],
+  ["pace-chasers-wuppertal", "Pace Chasers Wuppertal", "run_club", "run", "So · 10:00", null, "5–6 km + Kaffee", "Kostenlos", "open", "Xafé Elberfeld", "Wuppertal", 51.2565, 7.145, ""],
+  ["first-miles-running-club", "First Miles Running Club", "run_club", "run", "Mo · 18:00", null, "Alle Level", "Kostenlos", "open", "Bahnhof Varresbeck", "Wuppertal", 51.256, 7.102, ""],
+  ["bunert-lauftreff", "Bunert Lauftreff", "run_club", "run", "Sa · 09:00", null, "5:00–6:00 /km", "Kostenlos", "open", "Friedrich-Ebert-Straße", "Wuppertal", 51.2555, 7.1365, ""],
+  ["tal-tiger-runclub", "Tal Tiger Runclub", "run_club", "run", "So · 11:00", null, "Alle Level", "Kostenlos", "open", "Mirker Bahnhof", "Wuppertal", 51.2673, 7.1517, ""],
+  ["social-run-cologne", "Social Run Cologne", "run_club", "run", "So · 09:30", null, "Alle Level", "Kostenlos", "open", "Sporthochschule", "Köln", 50.9367, 6.8755, ""],
+  ["sunday-running-club", "Sunday Running Club", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "Another Cotton Lab", "Düsseldorf", 51.22, 6.7745, ""],
+  ["paus-run-club", "PAUS Run Club", "run_club", "run", "Sa · 10:00", null, "Locker", "Kostenlos", "open", "Zeit für Brot", "Düsseldorf", 51.2265, 6.78, ""],
+  ["bridge-runners-duesseldorf", "Bridge Runners Düsseldorf", "run_club", "run", "So · 10:00", null, "Long Run", "Kostenlos", "open", "Theodor-Heuss-Brücke", "Düsseldorf", 51.24, 6.7675, ""],
+  ["hy-pe-collective", "hy:pe collective", "run_club", "run", "Wöchentlich", null, "Social Run", "Kostenlos", "open", "Kaiserstraße 28", "Düsseldorf", 51.231, 6.782, ""],
+  ["then-n-there-by-afew", "THEN 'N' THERE by AFEW", "run_club", "run", "Wöchentlich", null, "Community Run", "Kostenlos", "open", "Jacobistraße 2", "Düsseldorf", 51.229, 6.786, ""],
+  ["kraft-runners-berlin", "KRAFT Runners Berlin", "run_club", "run", "Di · 19:00", null, "Alle Level", "Kostenlos", "open", "Berlin-Mitte", "Berlin", 52.525, 13.395, ""],
+  ["midnight-runners-berlin", "Midnight Runners Berlin", "run_club", "run", "Mi · 19:00", null, "10 km · 5 Stops", "Kostenlos", "open", "Berlin-Mitte", "Berlin", 52.5205, 13.409, ""],
+  ["adidas-runners-hamburg", "Adidas Runners Hamburg", "run_club", "run", "Di & Do · 19:00", null, "Pace-Gruppen", "Kostenlos", "open", "Alster", "Hamburg", 53.565, 10.003, ""],
+  ["social-run-club-hamburg", "Social Run Club Hamburg", "run_club", "run", "Sa · 15:00", null, "5 km · Good Vibes", "Kostenlos", "open", "Ballindamm", "Hamburg", 53.5525, 9.9955, ""],
+  ["salty-sports-club-muenchen", "Salty Sports Club München", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "München", 48.144, 11.585, ""],
+  ["salty-sports-club-hamburg", "Salty Sports Club Hamburg", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "Hamburg", 53.559, 9.985, ""],
+  ["bad-habits-run-club", "Bad Habits Run Club", "run_club", "run", "Do · 19:00", null, "Alle Level", "Kostenlos", "open", "Asphaltgold Store", "Frankfurt am Main", 50.114, 8.679, ""],
+  ["social-sports-club-dresden", "Social Sports Club Dresden", "run_club", "run", "So · 10:00", null, "Social Run", "Kostenlos", "open", "", "Dresden", 51.0504, 13.7373, ""],
+  ["hyrox-frankfurt-2026", "HYROX Frankfurt", "race", "hybrid", "10.–13.12.2026", "2026-12-10T09:00:00Z", "8 km + 8 Workouts", "ab ca. 75–119 €", "external", "Messe Frankfurt", "Frankfurt am Main", 50.1117, 8.647, "https://hyrox.com"],
+  ["hyrox-koeln-fibo-2027", "HYROX Köln (FIBO)", "race", "hybrid", "08.–11.04.2027", "2027-04-08T09:00:00Z", "8 km + 8 Workouts", "ab ca. 84–129 €", "external", "Koelnmesse Halle 10.1", "Köln", 50.9466, 6.984, "https://hyrox.com"],
+  ["athx-berlin-2027", "ATHX Berlin", "race", "hybrid", "14.–15.08.2027", "2027-08-14T09:00:00Z", "Hybrid-Wettkampf", "ca. 90–130 €", "external", "Arena Berlin", "Berlin", 52.4966, 13.4535, "https://athxgames.com"],
+  ["ironman-70-3-kraichgau-2027", "IRONMAN 70.3 Kraichgau", "race", "swim", "23.05.2027", "2027-05-23T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Hardtsee Ubstadt-Weiher", "Kraichgau", 49.17, 8.613, "https://www.ironman.com/races/im703-kraichgau"],
+  ["ironman-hamburg-2027", "IRONMAN Hamburg", "race", "swim", "06.06.2027", "2027-06-06T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 680 €", "external", "Jungfernstieg", "Hamburg", 53.553, 9.9925, "https://www.ironman.com"],
+  ["ironman-european-championship-frankfurt-2027", "IRONMAN European Championship Frankfurt", "race", "swim", "27.06.2027", "2027-06-27T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 700 €", "external", "Langener Waldsee / Römerberg", "Frankfurt am Main", 50.1106, 8.682, "https://www.ironman.com"],
+  ["datev-challenge-roth-2027", "DATEV Challenge Roth", "race", "swim", "04.07.2027", "2027-07-04T06:30:00Z", "3,8 · 180 · 42,2 km", "ab ca. 690 €", "external", "Main-Donau-Kanal", "Roth", 49.2456, 11.091, "https://www.challenge-roth.com"],
+  ["ironman-70-3-leipzig-2027", "IRONMAN 70.3 Leipzig", "race", "swim", "08.08.2027", "2027-08-08T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "", "Leipzig", 51.3397, 12.3731, "https://www.ironman.com"],
+  ["ironman-70-3-duisburg-2027", "IRONMAN 70.3 Duisburg", "race", "swim", "29.08.2027", "2027-08-29T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Sportpark Wedau", "Duisburg", 51.404, 6.779, "https://www.ironman.com"],
+  ["koeln-triathlon-2027", "Köln Triathlon", "race", "swim", "05.09.2027", "2027-09-05T08:00:00Z", "Mitteldistanz / Olympisch", "ca. 95–260 €", "external", "Fühlinger See", "Köln", 51.022, 6.933, "https://www.carglass-koeln-triathlon.de"],
+  ["ironman-70-3-erkner-2027", "IRONMAN 70.3 Erkner", "race", "swim", "12.09.2027", "2027-09-12T07:00:00Z", "1,9 · 90 · 21,1 km", "ab ca. 360 €", "external", "Dämeritzsee", "Erkner", 52.425, 13.735, "https://www.ironman.com"],
+  ["berliner-halbmarathon-2027", "Berliner Halbmarathon", "race", "run", "04.04.2027", "2027-04-04T09:00:00Z", "21,1 km", "ab ca. 75 €", "external", "Straße des 17. Juni", "Berlin", 52.5145, 13.36, "https://www.generali-berliner-halbmarathon.de"],
+  ["hannover-marathon-2027", "Hannover Marathon", "race", "run", "11.04.2027", "2027-04-11T09:00:00Z", "10 km · HM · Marathon", "ca. 35–105 €", "external", "Neues Rathaus", "Hannover", 52.3667, 9.7383, "https://www.marathon-hannover.de"],
+  ["uniper-duesseldorf-marathon-2027", "Uniper Düsseldorf Marathon", "race", "run", "18.04.2027", "2027-04-18T08:00:00Z", "HM · Marathon · Staffel", "ca. 65–125 €", "external", "Rheinpromenade", "Düsseldorf", 51.2265, 6.771, "https://www.duesseldorf-marathon.de"],
+  ["haspa-marathon-hamburg-2027", "Haspa Marathon Hamburg", "race", "run", "25.04.2027", "2027-04-25T08:30:00Z", "HM · Marathon", "ca. 75–135 €", "external", "Karolinenstraße", "Hamburg", 53.562, 9.975, "https://www.haspa-marathon-hamburg.de"],
+  ["15-schwebebahn-lauf-wuppertal-2027", "15. Schwebebahn-Lauf Wuppertal", "race", "run", "13.06.2027", "2027-06-13T09:15:00Z", "5 km · 10 km · 21,1 km", "ca. 20–45 €", "external", "Opernhaus / B7", "Wuppertal", 51.27, 7.195, "https://schwebebahn-lauf.de"],
+  ["bmw-berlin-marathon-2027", "BMW BERLIN-MARATHON", "race", "run", "26.09.2027", "2027-09-26T09:15:00Z", "42,195 km", "ca. 200 € (Losverfahren)", "external", "Straße des 17. Juni", "Berlin", 52.5145, 13.36, "https://www.bmw-berlin-marathon.com"],
+  ["generali-koeln-marathon-2027", "Generali Köln Marathon", "race", "run", "03.10.2027", "2027-10-03T09:00:00Z", "HM · Marathon", "ca. 75–140 €", "external", "Ottoplatz / Dom", "Köln", 50.9405, 6.9745, "https://generali-koeln-marathon.de"],
+  ["bremen-marathon-2027", "Bremen Marathon", "race", "run", "03.10.2027", "2027-10-03T09:30:00Z", "10 km · HM · Marathon", "ca. 30–95 €", "external", "Marktplatz", "Bremen", 53.0758, 8.8072, "https://www.swb-marathon.de"],
+  ["mainova-frankfurt-marathon-2027", "Mainova Frankfurt Marathon", "race", "run", "31.10.2027", "2027-10-31T10:00:00Z", "42,195 km", "ca. 100–145 €", "external", "Festhalle", "Frankfurt am Main", 50.1122, 8.6497, "https://www.frankfurt-marathon.com"],
+  ["25-roentgenlauf-remscheid-2027", "25. Röntgenlauf Remscheid", "race", "trail", "31.10.2027", "2027-10-31T08:30:00Z", "5 km · 10 km · HM · M · 63,3 km Ultra", "ca. 14–50 €", "external", "Sportzentrum Hackenberg, Lennep", "Remscheid", 51.189, 7.258, "https://www.roentgenlauf.de"],
+  ["fitx-classx-remscheid", "FitX ClassX Remscheid", "gym", "strength", "Täglich", null, "37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x", "Im FitX-Abo enthalten", "external", "FitX Studio Remscheid", "Remscheid", 51.179, 7.193, "https://www.fitx.de/fitnesskurse"],
+  ["fitx-classx-wuppertal-langerfeld", "FitX ClassX Wuppertal-Langerfeld", "gym", "strength", "Täglich", null, "37 Live-Kurse/Woche · body x · hix · functional x · fatburn x · yogilatix · tour de x", "Im FitX-Abo enthalten", "external", "FitX Wuppertal-Langerfeld", "Wuppertal", 51.279, 7.241, "https://www.fitx.de/fitnesskurse"],
+  ["fitx-classx-koeln-duesseldorf", "FitX ClassX Köln & Düsseldorf", "gym", "strength", "Täglich", null, "Live-Kurse mit Coaches · body x · hix · functional x · fatburn x · yogilatix", "Im FitX-Abo enthalten", "external", "FitX Studios NRW", "Köln", 50.9375, 6.9603, "https://www.fitx.de/fitnesskurse"],
+  ["crossfit-wuppertal-hyrox-gym", "CrossFit Wuppertal · HYROX Gym", "gym", "hybrid", "Wöchentlich", null, "Offizielles HYROX Training", "Mitgliedschaft / Drop-in", "external", "Solinger Str. 38b", "Wuppertal", 51.244, 7.13, "https://crossfitwuppertal.de/hyrox-wuppertal/"],
+  ["skill-cologne-hyrox-gym", "SKILL Cologne · HYROX Gym", "gym", "hybrid", "Wöchentlich", null, "Offizielles HYROX Gym", "Mitgliedschaft / Drop-in", "external", "Herzogstr. 16", "Köln", 50.9395, 6.95, "https://www.skill-cologne.de"],
+  ["iron-soul-koeln", "Iron&Soul Köln", "gym", "hybrid", "Täglich", null, "Functional, Kraft & HYROX", "Mitgliedschaft / Tageskarte", "external", "Weyerstraßerweg 10A", "Köln", 50.9205, 6.929, ""],
+  ["rheingym-koeln-hyrox-area", "RheinGym Köln · HYROX Area", "gym", "hybrid", "Täglich", null, "330 m² Turf & HYROX Equipment", "Mitgliedschaft / Tageskarte", "external", "Kölner Str. 60", "Köln", 50.93, 6.98, ""],
+  ["die-krafthalle-koeln-hyrox-partner", "Die Krafthalle Köln · HYROX Partner", "gym", "hybrid", "Wöchentlich", null, "30 m Sprintbahn & Athletik", "Mitgliedschaft / Drop-in", "external", "Köln-Porz", "Köln", 50.883, 7.056, ""],
+  ["beat81-koeln", "BEAT81 Köln", "gym", "hybrid", "Täglich", null, "HIIT & Endurance Workouts", "Abo / Urban Sports Club", "external", "Hans-Sachs-Str. 18", "Köln", 50.948, 6.92, "https://www.beat81.com"],
+].map(([slug, name, cat, sport, schedule, date, pace, price, mode, place, city, lat, lng, web]) => ({
+  id: `seed-${slug}`, slug, name, cat, sport, desc: '', schedule, date: date ? Date.parse(date) : null, pace, price, mode, place, city, lat, lng, ig: '', web,
   priv: false, code: slug, source: 'curated', creator: null,
 }));
 export const clubStr = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
@@ -131,13 +103,12 @@ function clubFromRow(r) {
     id: r.id, slug: clubStr(r.slug, 80), name: clubStr(r.name, 80), cat: CLUB_CATS[r.category] ? r.category : 'community', sport: SPORTS[r.sport] ? r.sport : 'run',
     desc: clubStr(r.description, 600), schedule: clubStr(r.schedule, 120), date: Number.isFinite(date) ? date : null, pace: clubStr(r.pace_info, 120),
     price: clubStr(r.price_info, 60) || 'Kostenlos', mode: CLUB_MODES.includes(r.join_mode) ? r.join_mode : 'open', place: clubStr(r.meeting_point, 120), city: clubStr(r.city, 80),
-    lat: num(r.lat), lng: num(r.lng), ig: /^[A-Za-z0-9._]{1,30}$/.test(r.instagram || '') ? r.instagram : '', web: safeUrl(r.website) ? r.website : '',
+    lat: num(r.lat), lng: num(r.lng), ig: (r.social_verified === true || r.source === 'user') && /^[A-Za-z0-9._]{1,30}$/.test(r.instagram || '') ? r.instagram : '', // sonst führt der Link ins Leere
+    web: safeUrl(r.website) ? r.website : '',
     priv: r.is_private === true, code: /^[a-z0-9-]{6,80}$/.test(r.invite_code || '') ? r.invite_code : '', source: ['curated', 'user', 'auto'].includes(r.source) ? r.source : 'user',
     creator: typeof r.creator_id === 'string' ? r.creator_id : null, perk: clubStr(r.pass_perk, 80),
   };
 }
-
-export const SPORT_IMG = { run: P.runSunrise, hybrid: P.hybrid, strength: P.dumbbells, bike: P.peloton, tennis: P.tennis, swim: P.pool, trail: P.forest, hike: P.hikers, row: P.row, climb: P.grip, yoga: P.mist, martial: P.ropes, football: P.track, basketball: P.court, volleyball: P.court };
 
 /* Passwort-Hash: PBKDF2 (WebCrypto) mit Salt; ohne sicheren Kontext ein iteriertes SHA-256 (kompakte Implementierung). */
 const sha256 = (() => {
@@ -420,6 +391,8 @@ export function msgFromRow(r, me) {
   return { ...base, type: 'text', text: String(r.body || ''), context: typeof p.context === 'string' ? p.context.slice(0, 140) : null };
 }
 const chatSessionFor = (uid, chatId, m) => ({ ...m.session, id: `s_${chatId}_${m.id}`, kind: 'chat', ref: `${chatId}:${m.id}`, with: [chatId], code: checkCode(`${uid}:${chatId}:${m.id}`), createdAt: m.ts });
+/** Fertigtexte aus Funktionen, die es nicht mehr gibt (Revier-Duell, alter Duell-Link). Sie liegen noch in der Datenbank, gehören aber in keinen Chat und keine Vorschau. */
+const veraltet = (m) => !!m && m.type === 'text' && /^(Revier-Duell, .{0,80}: Wer holt diese Woche mehr Zonen|Pact-Challenge: [\s\S]*[?&]duel=)/.test(m.text || '');
 /** Wendet eine Nachricht auf data an (Duplikate per id, Zusagen setzen den Vorschlag auf „bestätigt“ und tragen die Session ein). */
 export function applyMessage(d, uid, chatId, m) {
   const list = d.chats[chatId] || [];
@@ -429,7 +402,7 @@ export function applyMessage(d, uid, chatId, m) {
     const s = chatSessionFor(uid, chatId, prop);
     return { ...d, chats: { ...d.chats, [chatId]: list.map((x) => (x.id === m.ref ? { ...x, status: 'accepted' } : x)) }, sessions: [...(d.sessions || []).filter((x) => x.ref !== s.ref), s] };
   }
-  if (list.some((x) => x.id === m.id)) return d;
+  if (veraltet(m) || list.some((x) => x.id === m.id)) return d;
   return { ...d, chats: { ...d.chats, [chatId]: [...list, m].sort((a, b) => a.ts - b.ts) } };
 }
 const evFromRow = (r, me) => {
@@ -438,7 +411,7 @@ const evFromRow = (r, me) => {
     id: r.id, cloud: true, host: r.host_id, hostName: (r.host && r.host.name) || '', hostPhoto: r.host && Array.isArray(r.host.photos) && safeUrl(r.host.photos[0]) ? r.host.photos[0] : null,
     sport: SPORTS[r.sport] ? r.sport : 'run', title: r.title, lat: r.lat, lng: r.lng, start: Date.parse(r.start_at), dur: r.dur_min || 60, pace: r.pace || '', level: r.level || 'Alle Level',
     dist: r.dist || '', max: r.max_people || 12, going: 1 + others.filter((p) => p !== me).length, coffee: !!r.coffee, drink: /matcha/i.test(String(r.description || '')) ? 'matcha' : 'coffee', participants: r.participants || [],
-    people: [r.host_id, ...others].slice(0, 6), img: SPORT_IMG[r.sport] || SPORT_IMG.run, desc: r.description || '', place: r.place || '', createdAt: Date.parse(r.created_at) || Date.now(),
+    people: [r.host_id, ...others].slice(0, 6), desc: r.description || '', place: r.place || '', createdAt: Date.parse(r.created_at) || Date.now(),
   };
 };
 
@@ -890,7 +863,7 @@ class CloudBackend extends DataService {
   }
 }
 export const ds = CLOUD ? new CloudBackend(new LocalStore('cadence.v2.')) : new DataService(new LocalStore('cadence.v2.'));
-export const goalStr = (g) => (g.type === 'km' ? `${g.value} km pro Woche` : `${g.value} ${g.value === 1 ? 'Session' : 'Sessions'} pro Woche`);
+const goalStr = (g) => (g.type === 'km' ? `${g.value} km pro Woche` : `${g.value} ${g.value === 1 ? 'Session' : 'Sessions'} pro Woche`);
 
 /* ────────────────────────────────────────────────────────────────────────────
    18 · APPLE-ÖKOSYSTEM: Kalender (.ics), Karten, Event-Pass (Wallet-Stil), Live Activity

@@ -9,13 +9,14 @@ import { Analytics, EV } from '../../analytics.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
   ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
-  Sparkles,
+  Sparkles, Languages,
 } from 'lucide-react';
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
 import { PROMPTS, USERNAME_RE, ds } from '../core/backend.js';
 import { ph, C, useApp, Press, Photo, Avatar, Switch, Segmented, Chip, LiveDot, Field, Skeleton, Sheet, Wordmark } from '../ui/kit.jsx';
+import { SprachWahl } from '../ui/SprachWahl.jsx';
 import { calcPhysiology, BODY_FOCI } from '../training/analyse.js';
 import { LEGAL } from './recht.js';
 
@@ -63,7 +64,7 @@ export function ModePicker({ value, onChange }) {
               <AnimatePresence>
                 {on && (
                   <motion.span key="c" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring}
-                    className="absolute right-3.5 top-3.5 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-gruen text-white"><Check size={13} className="bold" /></motion.span>
+                    className="absolute right-3.5 top-3.5 flex h-[24px] w-[24px] items-center justify-center rounded-full bg-obsidian text-white"><Check size={13} className="bold" /></motion.span>
                 )}
               </AnimatePresence>
             </Press>
@@ -218,8 +219,8 @@ export function UsernameField({ value, onChange, uid, onStatus, error, shake, cu
     <div>
       <Field label="Benutzername" value={value} left="@" placeholder="dein.name" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username"
         onChange={(e) => onChange(cleanUsername(e.target.value))} error={error} shake={shake}
-        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-nebel" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-gruen" /> : st === 'taken' ? <X size={18} className="text-rot" /> : null}</span>} />
-      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-f12 font-medium ${st === 'free' ? 'text-gruen' : st === 'taken' ? 'text-rot' : 'text-grau'}`}>{hint}</p>}
+        right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-nebel" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-obsidian" /> : st === 'taken' ? <X size={18} className="text-rot" /> : null}</span>} />
+      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-f12 font-medium ${st === 'free' ? 'text-obsidian' : st === 'taken' ? 'text-rot' : 'text-grau'}`}>{hint}</p>}
     </div>
   );
 }
@@ -387,7 +388,7 @@ export function AccountsSheet({ open, onClose }) {
               <button type="button" onClick={() => pick(a)} className="tap flex w-full items-center gap-3 px-4 py-3 text-left">
                 <Avatar src={a.photo} name={a.name || a.email || '?'} size={42} />
                 <span className="min-w-0 flex-1"><span className="block truncate text-f16 font-semibold">{a.name || 'Ohne Namen'}</span><span className="flex items-center gap-1 truncate text-f12 text-grau">{a.provider === 'apple' ? <><AppleLogo size={11} /> Apple-ID</> : a.email}</span></span>
-                {a.id === uid ? <span className="flex items-center gap-1 text-f12 font-semibold text-gruen"><Check size={14} className="bold" /> Aktiv</span> : <ChevronRight size={17} className="text-nebel" />}
+                {a.id === uid ? <span className="flex items-center gap-1 text-f12 font-semibold text-obsidian"><Check size={14} className="bold" /> Aktiv</span> : <ChevronRight size={17} className="text-nebel" />}
               </button>
               {pwFor === a.id && (
                 <form className="flex items-start gap-2 px-4 pb-3" onSubmit={(e) => { e.preventDefault(); pick(a); }}>
@@ -405,7 +406,7 @@ export function AccountsSheet({ open, onClose }) {
 }
 
 /** Eine Angabe für alles: Frauen-Runden, Rivale, Date und Kalorien. Danach 90 Tage fest, damit Frauen-Räume geschützt bleiben. */
-export function Geschlecht({ className = '' }) {
+function Geschlecht({ className = '' }) {
   const { stunden, setProfile } = useApp(); const g = stunden.prefs.gender; const zu = stunden.prefs.gender_fest; const [neu, setNeu] = useState(null); const NAME = { w: 'Frau', m: 'Mann', d: 'Divers' };
   const setze = async () => { const x = neu; const r = await stunden.setPrefs({ gender: x }); if (r) { setProfile((p) => ({ body: { ...(p.body || {}), sex: { w: 'female', m: 'male', d: 'diverse' }[x] } })); setNeu(null); } };
   return (
@@ -461,6 +462,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
         {frau && <SettingRow icon={ShieldCheck} title="Nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
       </Group>
       <Group title="Einstellungen">
+        <SettingRow icon={Languages} title="Sprache" right={<SprachWahl breit={126} />} />
         <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
         <SettingRow icon={Volume2} title="Subtile App-Sounds" sub="Vier leise Signature-Sounds" right={<Switch on={profile.sounds !== false} label="Subtile App-Sounds" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
         {ds.cloud && <KiCoachRow />}
@@ -474,7 +476,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
         <SettingRow icon={ShieldCheck} title="Datenschutz" sub={`Welche Daten ${APP_NAME} nutzt – und wofür`} onClick={() => setLegal('privacy')} />
       </Group>
       <div className="mt-6 px-4">
-        <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(215,0,21,.16)] bg-dunst text-f16 font-semibold text-rot"><Trash2 size={17} /> Account & alle Daten löschen</Press>
+        <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(163,33,43,.18)] bg-dunst text-f16 font-semibold text-rot"><Trash2 size={17} /> Account & alle Daten löschen</Press>
       </div>
       <p className="mt-4 px-6 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Profil, Fotos, Chats und Sessions werden verschlüsselt übertragen und geräteübergreifend synchronisiert. Dein genauer Standort verlässt dein Gerät nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />

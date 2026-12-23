@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/* Wächter für die Design-Regeln: 7 Schriftgrößen, 11 Farben, Glas nur aus src/ui/glas.ts, keine Schrift von fremden Servern. */
+/* Wächter für die Design-Regeln: 9 Schriftgrößen, 10 Farben (streng monochrom, dazu ein leises Rot nur für Löschen und Fehler), Glas nur aus src/ui/glas.ts, keine Schrift von fremden Servern. */
 const root = path.join(import.meta.dirname, '..');
 const tokens = JSON.parse(fs.readFileSync(path.join(root, 'src/design/tokens.json'), 'utf8')) as { farben: Record<string, string>; groessen: Record<string, number> };
 /** 3D-Materialien sind keine Oberflächen-Farben. */
@@ -17,9 +17,9 @@ const files = (function walk(dir: string): string[] {
 })('src').concat('App.jsx').filter((f) => !MATERIAL.includes(f));
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('genau 11 Farben und 7 Größen', () => {
-  assert.equal(Object.keys(tokens.farben).length, 11);
-  assert.equal(Object.keys(tokens.groessen).length, 7);
+test('genau 10 Farben und 9 Größen', () => {
+  assert.equal(Object.keys(tokens.farben).length, 10);
+  assert.equal(Object.keys(tokens.groessen).length, 9);
 });
 test('nur Farben aus den Tokens', () => {
   const ok = new Set(Object.values(tokens.farben).map((c) => c.toUpperCase()));

@@ -63,4 +63,3 @@ Worte von Menschen tragen `translate="no"` und werden nie angefasst. Text außer
 - Kartenstil © [CARTO](https://carto.com/attributions). Kostenlos nur für nicht-kommerzielle Nutzung, vor dem Verkauf also Lizenz oder anderen Anbieter wählen.
 - Schriften: [Newsreader](https://github.com/productiontype/Newsreader) und [Inter](https://github.com/rsms/inter), beide SIL Open Font License 1.1 (Texte in `src/design`).
 - Event-Termine: Seiten der Veranstalter, Stand 22.12.2026 (Quelle steht bei jedem Event).
-- Fotos der Clubs und Einheiten: [Unsplash](https://unsplash.com) (Unsplash License).

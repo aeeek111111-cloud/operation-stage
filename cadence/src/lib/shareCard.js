@@ -1,21 +1,24 @@
 /* Die Coach-Note als Bild für die Story: 1080 × 1920, große Serif-Note auf klarem Glas. */
 import { Check, Info } from 'lucide-react';
 import { BRAND } from '../../brand.js';
-import { APP_NAME, de, num0, sportOf } from '../core/basis.jsx';
+import { APP_NAME, de, hm, num0, sportWort } from '../core/basis.jsx';
 import { A_BODY, A_BOX, A_NEEDLE } from '../ui/kit.jsx';
-import { feedback } from './coachTexte.js';
 import { loc, sprache, t } from './i18n.js';
 
 const W = 1080; const H = 1920; const SERIF = 'Newsreader, Georgia, serif'; const SANS = '-apple-system, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif';
 const TINTE = '#111113'; const GRAU = '#66666C'; const NEBEL = '#96969C';
 const uhr = (s) => { const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : `${m}:${String(Math.round(s % 60)).padStart(2, '0')}`; };
-/** Was auf der Karte steht */
-export function kartenDaten(act) {
-  const f = feedback(act, sprache()); const x = act.tele || {};
+/** Was auf der Karte steht. c = Ergebnis des Coachs */
+export function karteAct(act, c) {
+  const x = act.tele || {}; const cal = num0(act.cal) || num0(act.kcal);
   return {
-    note: de(act.score), wort: f.wort || '', satz: f.coach || '', sport: t(sportOf(act.sport).label), tag: new Date(act.start).toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' }),
-    zahlen: [[t('Aktive Zeit'), uhr(x.aktiv || act.min * 60)], act.km >= 0.2 && [t('Strecke'), `${de(act.km, 2)} km`], num0(act.cal) > 0 && [t('Kalorien'), `~${num0(act.cal).toLocaleString(loc())}`]].filter(Boolean),
+    key: `${act.id}|${c.score}|${c.summary}|${sprache()}`, note: de(c.score), wort: c.wort, satz: c.summary, sport: t(sportWort(act.sport)), tag: new Date(act.start).toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' }),
+    zahlen: [[t('Aktive Zeit'), uhr(x.aktiv || act.min * 60)], act.km >= 0.2 && [t('Strecke'), `${de(act.km, 2)} km`], x.saetze > 0 && !(act.km >= 0.2) && [t('Sätze'), String(x.saetze)], cal > 0 && [t('Kalorien'), `~${cal.toLocaleString(loc())}`]].filter(Boolean),
   };
+}
+export function karteWoche(b, c) {
+  const tag = (d) => new Date(d).toLocaleDateString(loc(), { day: 'numeric', month: 'long' });
+  return { key: `w${b.von}|${c.score}|${b.n}|${sprache()}`, note: de(c.score), wort: c.wort, satz: c.summary, sport: t('Meine Woche'), tag: `${tag(b.von)} – ${tag(b.bis - 1)}`, zahlen: [[t('Aktive Zeit'), hm(b.min)], [t('Workouts'), String(b.n)], b.kcal > 0 && [t('Kalorien'), `~${b.kcal.toLocaleString(loc())}`]].filter(Boolean) };
 }
 /** Zeilen umbrechen, höchstens max. Passt nicht alles, endet sie mit dem letzten ganzen Satz oder mit … */
 export function umbruch(mass, text, breite, max) {
@@ -53,16 +56,16 @@ export function zeichne(cv, d) {
 }
 let merk = { key: '', bild: null };
 /** Schon beim Anzeigen der Note rechnen: iOS öffnet das Teilen-Menü nur direkt nach dem Tippen. */
-export function bereiteBild(act) {
-  const key = `${act.id}|${act.score}|${act.coach}|${sprache()}`; if (merk.key === key) return merk.bild;
+export function bereiteBild(karte) {
+  const { key } = karte; if (merk.key === key) return merk.bild;
   const bild = (async () => {
     try { await Promise.all([document.fonts.load('400 330px Newsreader', '8,4 / 10'), document.fonts.load('600 50px Inter', '12')]); } catch { /* dann Georgia */ }
-    const cv = document.createElement('canvas'); zeichne(cv, kartenDaten(act)); return new Promise((ok, no) => { cv.toBlob((b) => (b ? ok(b) : no(new Error('blob'))), 'image/png'); });
+    const cv = document.createElement('canvas'); zeichne(cv, karte); return new Promise((ok, no) => { cv.toBlob((b) => (b ? ok(b) : no(new Error('blob'))), 'image/png'); });
   })(); bild.catch(() => { if (merk.key === key) merk = { key: '', bild: null }; }); merk = { key, bild }; return bild;
 }
-export async function teileNote(act, notify) {
+export async function teileNote(karte, notify) {
   try {
-    const blob = await bereiteBild(act); const name = `${BRAND.SLUG}-note.png`; let file = null; try { file = new File([blob], name, { type: 'image/png' }); } catch { file = null; }
+    const blob = await bereiteBild(karte); const name = `${BRAND.SLUG}-note.png`; let file = null; try { file = new File([blob], name, { type: 'image/png' }); } catch { file = null; }
     if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); notify('Bild gespeichert', Check);
   } catch { notify('Das Bild konnte nicht erstellt werden', Info); }

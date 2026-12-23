@@ -2,12 +2,11 @@
 import { useEffect, useMemo } from 'react';
 import { MapPin } from 'lucide-react';
 import { CLOUD, firstName, haversine, newId, uuid } from '../core/basis.jsx';
-import { SPORT_IMG } from '../core/backend.js';
 import { fx } from '../core/fx.js';
 import { useApp } from '../ui/kit.jsx';
 import { CreateEventSheet, placeOf } from './Einheiten.jsx';
 
-export const NAH_KM = 15;
+const NAH_KM = 15;
 /** Alle kommenden Einheiten mit Entfernung. „hier“ ist dein Standort, sonst dein Wohnort. */
 export function useNahe(offen = true) {
   const { data, events, origin, home, uid, refreshEvents } = useApp(); const hier = origin.pos || home;
@@ -26,7 +25,7 @@ export function EinheitAnlegen({ at, onClose, onFertig }) {
     const p = at; onClose(); const trank = f.drink === 'matcha' ? 'Matcha' : 'Kaffee';
     const ev = {
       id: CLOUD ? uuid() : newId('e_'), host: uid, hostName: profile.name, hostPhoto: profile.photos[0] || null, sport: f.sport, title: f.title, lat: p.lat, lng: p.lng, start: f.start, dur: f.sport === 'bike' ? 120 : 60, pace: f.paceLabel, level: 'Alle Level', dist: f.dist, max: f.max, going: 1,
-      coffee: f.coffee, drink: f.drink === 'matcha' ? 'matcha' : 'coffee', people: [], img: SPORT_IMG[f.sport] || SPORT_IMG.run, desc: `${f.title}, angelegt von ${firstName(profile.name)}. ${f.coffee ? `Danach gemeinsam ${trank}.` : ''}`.trim(), place: f.place ? `Treffpunkt: ${f.place}` : '', createdAt: Date.now(),
+      coffee: f.coffee, drink: f.drink === 'matcha' ? 'matcha' : 'coffee', people: [], desc: `${f.title}, angelegt von ${firstName(profile.name)}. ${f.coffee ? `Danach gemeinsam ${trank}.` : ''}`.trim(), place: f.place ? `Treffpunkt: ${f.place}` : '', createdAt: Date.now(),
     };
     if (!(await saveUserEvent(ev))) return; setData((d) => ({ ...d, hosted: (d.hosted || 0) + 1 })); joinEvent({ ...ev, place: ev.place || placeOf(ev, origin.pos || home) }, { silent: true }); fx.sync(); notify('Dein Treffen ist auf der Karte', MapPin); if (onFertig) onFertig(ev);
   };

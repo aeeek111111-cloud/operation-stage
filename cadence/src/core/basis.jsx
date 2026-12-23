@@ -151,6 +151,8 @@ export const fmtDist = (km) => (km < 1 ? `${Math.max(50, Math.round((km * 1000) 
 const WALK_SPORT = { label: 'Gehen', short: 'Gehen', icon: PersonStanding };
 const MEHR_SPORT = { walk: WALK_SPORT, tri: { label: 'Triathlon', short: 'Triathlon', icon: Medal } }; // nicht wählbar im Profil, aber bei Events
 export const sportOf = (k) => SPORTS[k] || MEHR_SPORT[k] || SPORTS.hybrid;
+/** Kurzer Name für Schilder: „Mi · Kraft“, „Di · HYROX“ */
+export const sportWort = (k) => (k === 'hybrid' ? 'HYROX' : k === 'other' ? 'Workout' : k === 'walk' ? 'Gehen' : sportOf(k).short);
 export const clockStr = (sec) => { const s = Math.max(0, Math.floor(sec)); const h = Math.floor(s / 3600); return h ? `${h}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}` : `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`; };
 
 export function useWidth(ref) {

@@ -4,7 +4,8 @@ import { Haptics } from '../core/fx.js';
 import { Spring1D, clamp, reducedMotion, runLoop } from '../physics/spatialPhysics.js';
 import { LUFT, fass, kapsel } from './tropfen.ts';
 
-export function Slider({ value, min, max, step = 1, onChange, label, valueText }) {
+/** leer = noch nichts gewählt: Die Bahn bleibt grau, damit die Startstellung nicht wie ein Wert aussieht */
+export function Slider({ value, min, max, step = 1, onChange, label, valueText, leer = false }) {
   const box = useRef(null); const fuell = useRef(null); const linse = useRef(null); const api = useRef(null); const akt = useRef({}); akt.current = { value, min, max, step, onChange };
   const teil = (v) => (v - min) / Math.max(1e-6, max - min);
   useEffect(() => {
@@ -34,7 +35,7 @@ export function Slider({ value, min, max, step = 1, onChange, label, valueText }
       <div ref={box} className="regler" role="slider" tabIndex={0} aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valueText} data-nodrag="" onKeyDown={taste}
         onPointerDown={(e) => { if (e.button > 0) return; zieht.current = e.pointerId; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ältere Browser */ } api.current.druck(1); zu(e); }}
         onPointerMove={(e) => { if (zieht.current === e.pointerId) zu(e); }} onPointerUp={los} onPointerCancel={los}>
-        <span className="bahn"><i ref={fuell} /></span><span ref={linse} className="linse" />
+        <span className="bahn"><i ref={fuell} style={{ opacity: leer ? 0 : 1 }} /></span><span ref={linse} className="linse" />
       </div>
     </div>
   );

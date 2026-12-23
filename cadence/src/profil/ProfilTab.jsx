@@ -1,6 +1,6 @@
 /* Dein Profil: belegte Stunden, dein Satz, vier Wochen als Taktband, jede Einheit einzeln. Kein Rang, keine Punkte. */
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, ClipboardPen, MapPin, QrCode, Settings, Share, ShieldCheck, TrendingUp } from 'lucide-react';
+import { ChevronRight, ClipboardPen, MapPin, QrCode, Settings, Share, ShieldCheck, TrendingUp, X } from 'lucide-react';
 import { buergText, ruf } from '../runden/runden.ts';
 import { MON } from '../core/basis.jsx';
 import { Avatar, IconBtn, Press, Segmented, Sheet, useApp } from '../ui/kit.jsx';
@@ -11,7 +11,8 @@ import { SatzFuss, StundenZeile } from '../stunde/Satz.jsx';
 import { tage } from '../stunde/stunden.ts';
 import { einheitenAus } from '../takt/einheiten.ts';
 import { stundenText } from '../takt/taktMath.ts';
-import { GymPRCard } from '../training/WorkoutSheet.jsx';
+import { noteVon } from '../lib/workoutCoach.js';
+import { GymPRCard } from '../training/GymPRs.jsx';
 import { AccountsSheet, AddPass, MyProfileView, shareProfile } from './Einstellungen.jsx';
 import { PerformanceChart } from './Zahlen.jsx';
 
@@ -37,7 +38,8 @@ function Taktband({ einheiten }) {
 function Einheiten() {
   const { data, training: tr, openWorkout, openLive, openWatch, stunden } = useApp(); const [alle, setAlle] = useState(false); const [zahlen, setZahlen] = useState(false);
   const einheiten = useMemo(() => einheitenAus(data), [data]); const list = useMemo(() => einheitenAus(data, 1).filter((x) => x.quelle !== 'vorab'), [data]);
-  const training = (x) => (data.activities || []).find((a) => String(a.id) === x.id || (x.quelle === 'belegt' && a.sport === x.sport && Math.abs(a.start - x.start) < 20 * 60000));
+  // Jedes Workout hat eine Note und öffnet dieselbe Coach-Seite, auch wenn es auf einem anderen Gerät lief und hier keine Messwerte liegen
+  const acts = data.activities || []; const zeilen = useMemo(() => list.map((x) => { const a = acts.find((y) => String(y.id) === x.id || (x.quelle === 'belegt' && y.sport === x.sport && Math.abs(y.start - x.start) < 20 * 60000)) || { id: `h_${x.id}`, sport: x.sport, start: x.start, min: Math.max(1, Math.round(x.min)), km: 0, source: 'gps' }; return { x, a, note: noteVon(a, acts) }; }), [list, acts]); // eslint-disable-line react-hooks/exhaustive-deps
   const roh = new Map((data.stunden || []).map((h) => [h.id, h])); const seit = stunden.summe && stunden.summe.since ? new Date(stunden.summe.since) : null;
   return (
     <div className="px-5">
@@ -49,8 +51,8 @@ function Einheiten() {
       <h2 className="mt-8 serif text-f24">Workouts</h2>
       {list.length ? (
         <div className="mt-1">
-          {list.slice(0, alle ? 200 : 6).map((x) => { const a = training(x); const h = roh.get(x.id) || { sport: x.sport, start: x.start, min: Math.round(x.min) }; const zeile = <StundenZeile h={h} note={a && a.score} stufe={x.quelle === 'belegt' ? undefined : x.min < 20 ? 'unter 20 Min., nur Log' : 'nur Log'} />;
-            return a ? <button key={x.id} type="button" onClick={() => openWorkout(a)} className="tap block w-full border-t hair text-left first:border-t-0">{zeile}</button> : <div key={x.id} className="border-t hair first:border-t-0">{zeile}</div>; })}
+          {zeilen.slice(0, alle ? 200 : 6).map(({ x, a, note }) => { const h = roh.get(x.id) || { sport: x.sport, start: x.start, min: Math.round(x.min) }; const zeile = <StundenZeile h={h} note={note} stufe={x.quelle === 'belegt' ? undefined : x.min < 20 ? 'unter 20 Min., nur Log' : 'nur Log'} />;
+            return <button key={x.id} type="button" onClick={() => openWorkout(a)} className="tap block w-full border-t hair text-left first:border-t-0">{zeile}</button>; })}
           {!alle && list.length > 6 && <button type="button" onClick={() => setAlle(true)} className="tap h-[48px] w-full text-f14 font-medium text-grau">Alle {list.length} ansehen</button>}
         </div>
       ) : (
@@ -81,9 +83,8 @@ export function ProfilSheet({ ansicht, onClose }) {
   const w = (stunden.summe && stunden.summe.word) || {}; const satz = stunden.satz && stunden.satz.getragen;
   const ich = sheet === 'vorschau' ? { id: 'ich', name: profile.name, age: Number(profile.age) || 0, city: profile.city, photos: (profile.photos || []).filter(Boolean), sports: profile.sports || [], prompts: [...(dates.ich && dates.ich.satz ? [{ q: DATE_FRAGE, a: dates.ich.satz }] : []), ...(profile.prompts || []).filter((x) => x.a)], minutes: stunden.summe ? stunden.summe.minutes : 0, ...takt, kept: w.kept || 0, von: w.of || 0, offen: true, buergen: stunden.summe ? stunden.summe.buergen || 0 : 0, satz: satz ? satz.body : '', nah: null } : null;
   return (
-    <Sheet open={!!ansicht} onClose={onClose} title="Dein Profil">
-      <div className="flex flex-col items-center px-5 pt-1 text-center">
-        <SprachWahl className="mb-4 mt-2" />
+    <Sheet open={!!ansicht} onClose={onClose} title="Dein Profil" right={<><SprachWahl breit={126} /><IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn></>}>
+      <div className="flex flex-col items-center px-5 pt-4 text-center">
         <Avatar src={profile.photos[0]} name={profile.name} size={96} ring />
         <h1 className="serif mt-3 text-f34 leading-[1.1]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
         {profile.username && (

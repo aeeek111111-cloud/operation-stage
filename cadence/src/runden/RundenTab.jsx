@@ -6,7 +6,6 @@ import { sportOf, useNow } from '../core/basis.jsx';
 import { SoundEngine, Haptics } from '../core/fx.js';
 import { Kopf } from '../ui/Kopf.jsx';
 import { Chip, IconBtn, Press, Segmented, useApp } from '../ui/kit.jsx';
-import { Haelften } from '../haelfte/Haelften.jsx';
 import { ClubHub } from '../karte/Clubs.jsx';
 import { EventListRow } from '../karte/Einheiten.jsx';
 import { KarteSeite } from '../karte/KarteSeite.jsx';
@@ -37,7 +36,7 @@ export function MeineRunde({ r, onClick }) {
   return (
     <button type="button" onClick={onClick} className="tap card flex w-full items-center gap-4 rounded-[28px] p-5 text-left" aria-label={`${wannRunde(r)}: ${r.title}`}>
       <span className="min-w-0 flex-1"><span className="serif tnum block truncate text-f24 leading-tight">{wahl ? 'Wen willst du wiedersehen?' : <>{tagText(r.start)} <span className="text-grau">{uhrVon(r)}</span></>}</span><span className="mt-0.5 block truncate text-f14 text-grau">{r.fragen ? <span className="font-medium text-obsidian">Kommst du? Bitte bestätigen</span> : wahl ? `${r.title}, ${tagText(r.start)}` : !r.dabei ? 'Platz verfallen, nicht bestätigt' : `${r.title} · ${standText(r)}`}</span></span>
-      {r.fragen ? <span className="h-[10px] w-[10px] rounded-full bg-rot" /> : <ChevronRight size={18} className="shrink-0 text-nebel" />}
+      {r.fragen ? <span className="h-[10px] w-[10px] rounded-full bg-obsidian" /> : <ChevronRight size={18} className="shrink-0 text-nebel" />}
     </button>
   );
 }
@@ -62,7 +61,6 @@ export function RundenTab({ active }) {
                 : runden.ortFehlt ? <button type="button" onClick={() => openProfil('ich')} className="tap card flex items-center gap-4 rounded-[28px] p-5 text-left"><MapPin size={20} /><span className="flex-1 text-f16 font-medium">Trag deine Stadt ein, dann siehst du deine Runden</span><ChevronRight size={18} className="text-nebel" /></button>
                   : <AnimatePresence initial={false}>{runden.offen.map((r) => <OffeneRunde key={r.id} r={r} />)}</AnimatePresence>}
           </section>
-          <Haelften />
           {nah.length > 0 && <section className="mt-9 px-4"><h2 className="serif px-1 pb-3 text-f24">Offene Treffen</h2><div className="flex flex-col gap-2.5">{nah.slice(0, 5).map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}</div></section>}
         </>}
         {teil === 'events' && <EventsTeil ev={ev} onOpen={(e) => setOffen(e.id)} onBereich={(b) => { wo.current = b; }} onImport={() => setImp(true)} />}

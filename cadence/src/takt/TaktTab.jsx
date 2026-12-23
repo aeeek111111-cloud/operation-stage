@@ -1,21 +1,17 @@
-/* Ansicht 1 · Heute: dein Stand, dein Pact, zwei Knöpfe. */
-import { loc, wahl } from '../lib/i18n.js';
-import { useMemo, useState } from 'react';
-import { CalendarDays, Play, QrCode } from 'lucide-react';
-import { de, firstName, sportOf, useNow } from '../core/basis.jsx';
+/* Ansicht 1 · Heute: das Datum, eine Skulptur aus Glas, zwei Knöpfe. Alles andere liegt eine Berührung tiefer. */
+import { useContext, useMemo, useState } from 'react';
+import { CalendarDays, Play, ScanText } from 'lucide-react';
+import { firstName, sportOf, useNow } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
-import { Kopf } from '../ui/Kopf.jsx';
-import { Avatar, IconBtn, Press, Sheet, useApp } from '../ui/kit.jsx';
-import { WortWahl } from '../ui/WortWahl.jsx';
-import { PactHero } from '../components/PactHero.jsx';
-import { sportText } from '../haelfte/haelfte.ts';
-import { ZweiterKarte } from '../zweiter/Zweiter.jsx';
+import { HomeStage, useWoche, wochenText } from '../components/HomeStage.jsx';
+import { StageDetailSheets } from '../components/StageDetailSheets.jsx';
+import { geplantes } from '../lib/geplant.js';
+import { loc, wahl } from '../lib/i18n.js';
 import { MeineRunde, wichtig } from '../runden/RundenTab.jsx';
-import { NaechsteStunde, wannText } from './NaechsteStunde.jsx';
-import { einheitenAus, wortVon } from './einheiten.ts';
-import { taktAus, taktSatz, wocheText } from './taktMath.ts';
+import { ProfilKnopf } from '../ui/Kopf.jsx';
+import { Avatar, Press, SheetCtx, useApp } from '../ui/kit.jsx';
 
-/** „Dienstag, 22. Dez.“ */
+/** „Mittwoch, 23. Dez.“ */
 const heuteText = (d = new Date()) => { const x = d.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'short' }); return x.charAt(0).toUpperCase() + x.slice(1); };
 
 /** Freund:innen, deren Stunde gerade wirklich läuft */
@@ -23,59 +19,41 @@ function Gerade() {
   const { stunden } = useApp(); const list = stunden.live.map((x) => ({ ...x, p: byId(x.uid) })).filter((x) => x.p); if (!list.length) return null;
   const n = list.slice(0, 2).map((x) => firstName(x.p.name)); const mehr = list.length - n.length;
   return (
-    <div className="mx-5 mt-3 flex w-fit max-w-[90%] items-center gap-2 text-f14 text-graphit">
-      <span className="flex -space-x-2">{list.slice(0, 3).map((x) => <Avatar key={x.uid} src={x.p.photos && x.p.photos[0]} name={x.p.name} size={26} ring />)}</span>
+    <div className="mx-6 mt-2 flex w-fit max-w-[90%] items-center gap-2 text-f14 text-graphit">
+      <span className="flex -space-x-2">{list.slice(0, 3).map((x) => <Avatar key={x.uid} src={x.p.photos && x.p.photos[0]} name={x.p.name} size={24} ring />)}</span>
       <span className="truncate">{n.join(' und ')}{mehr > 0 ? ` und ${mehr} weitere` : ''} {list.length === 1 ? `trainiert gerade: ${sportOf(list[0].sport).short}` : 'trainieren gerade'}</span>
     </div>
   );
 }
 
-/** „4 Std. · Ø 7,8 / 10“ aus den letzten 7 Tagen */
-function Status({ takt, wort, inMin, onZiel }) {
-  const { data, stunden } = useApp(); const seit = Date.now() - 7 * 86400000;
-  const noten = (data.activities || []).filter((a) => a.score > 0 && a.start >= seit).map((a) => a.score); const schnitt = noten.length ? noten.reduce((x, y) => x + y, 0) / noten.length : 0; const je = takt.gesamt > 0 || noten.length > 0;
-  return (
-    <button type="button" onClick={onZiel} className="tap mt-3 block w-full px-5 text-left" aria-label={`${taktSatz({ ...takt, wort, inMin, laeuft: !!stunden.offen })}. Ziel ändern`}>
-      <span className="serif tnum block text-f34 leading-[1.1]" data-status="">{!je ? 'Bereit für Einheit 1' : takt.stunden7 <= 0 && !schnitt ? 'Bereit für heute' : <>{wocheText(takt.stunden7)}{schnitt > 0 && <><span className="text-nebel"> · </span><span className="whitespace-nowrap">Ø {de(schnitt)}<span className="text-f18 text-nebel"> / 10</span></span></>}</>}</span>
-      <span className="mt-1 block text-f14 text-grau" aria-live="polite">{taktSatz({ ...takt, wort, inMin, laeuft: !!stunden.offen })}</span>
-    </button>
-  );
-}
-
-export function TaktTab({ termin = null, children = null }) {
-  const { profile, data, setProfile, sessions, openPlanned, openLive, stunden, haelften, runden, openRunde, openTapIn } = useApp(); const now = useNow(15000); const [sheet, setSheet] = useState(null);
-  const einheiten = useMemo(() => einheitenAus(data), [data.activities, data.vorab, data.stunden]); // eslint-disable-line react-hooks/exhaustive-deps
-  const takt = useMemo(() => ({ ...taktAus(einheiten, now), gesamt: einheiten.length }), [einheiten, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const wort = wortVon(profile); const geplant = sessions.filter((s) => s.start + (s.dur || 60) * 60000 > now).length;
-  // Was du selbst eingetragen hast, steht genau so hier. Erst ohne eigenen Eintrag kommt die nächste Runde oder Verabredung.
-  const spaeter = (x) => x && x.start > now - 45 * 60000; const zweit = data.versprechen && data.versprechen.zwei ? haelften.liste.find((h) => h.id === data.versprechen.zwei) : null;
-  const eigen = !spaeter(data.versprechen) || (zweit && zweit.status === 'off') ? null : zweit && zweit.status === 'taken' ? { ...data.versprechen, text: `mit ${zweit.mit || 'deinem Gast'}` } : data.versprechen;
-  const sonst = eigen ? null : [...runden.meine.filter((r) => r.dabei && r.stand !== 'aus' && r.stand !== 'vorbei').map((r) => ({ start: r.start, ganz: r.ganz, text: r.title, auf: () => openRunde(r.id) })), ...haelften.liste.filter((h) => (h.meine || h.dabei) && h.status !== 'off').map((h) => ({ start: h.start, text: h.status === 'taken' ? `mit ${h.meine ? h.mit : h.von}` : sportText(h) }))].filter(spaeter).sort((a, b) => a.start - b.start)[0] || null;
-  const v = eigen || sonst; const inMin = v ? (v.start - now) / 60000 : null;
+export function TaktTab({ termin = null }) {
+  const { data, sessions, haelften, runden, stunden, tab, openPlanned, openLive, openTapIn, openRunde, openWorkout } = useApp(); const now = useNow(60000); const { stack } = useContext(SheetCtx);
+  const bild = useWoche(0); const [ansicht, setAnsicht] = useState(''); const [blatt, setBlatt] = useState(null); const welle = ansicht === 'woche'; const tag = heuteText();
+  const geplant = useMemo(() => geplantes({ data, sessions, haelften: haelften.liste, runden: runden.meine }, now).length, [data, sessions, haelften.liste, runden.meine, now]);
   const fragen = wichtig(runden.meine, now).filter((r) => r.fragen || r.stand === 'vorbei').slice(0, 1); // nur was eine Antwort von dir braucht
   return (
-    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 124px)' }}>
-      <Kopf klein={heuteText()}>
-        <IconBtn label={geplant ? `Geplant: ${geplant}` : 'Geplant'} onClick={openPlanned} className="relative"><CalendarDays size={19} />{geplant > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-bold text-white">{geplant}</span>}</IconBtn>
-      </Kopf>
-      {termin}
-      <Status takt={takt} wort={wort} inMin={inMin} onZiel={() => setSheet('wort')} />
-      <Gerade />
-      <PactHero />
-      <div className="mt-5 flex gap-2 px-4">
-        <Press onClick={openLive} className="ink rauch flex h-[58px] flex-1 items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={17} className="fill-current" /> {stunden.offen ? 'Zum Workout' : 'Workout starten'}</Press>
-        <Press onClick={openTapIn} aria-label="Tap-In" className="soft flex h-[58px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-f16 font-semibold"><QrCode size={18} /> <span className={wahl('', '', 'max-[389px]:hidden')}>Tap-In</span></Press>
-      </div>
-      <button type="button" onClick={() => (sonst && sonst.auf ? sonst.auf() : setSheet('stunde'))} data-naechstes="" className="tap mt-1 flex min-h-[44px] w-full items-center justify-center px-6 text-f14 font-medium text-grau">{v ? <span className="tnum truncate font-semibold text-obsidian">{v.ganz ? wannText(v.start).split(',').slice(0, -1).join(',') : wannText(v.start)}{v.text ? ` · ${v.text}` : v.sport ? ` · ${sportOf(v.sport).short}` : ''}</span> : 'Nächstes Workout planen'}</button>
-      {fragen.length > 0 && <div className="mt-2 px-4">{fragen.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}
-      <ZweiterKarte />
-      {children}
-      <NaechsteStunde open={sheet === 'stunde'} onClose={() => setSheet(null)} einheiten={einheiten} />
-      <Sheet open={sheet === 'wort'} onClose={() => setSheet(null)} title="Dein Ziel" subtitle="Workouts pro Woche" size="auto">
-        <div className="px-5 pb-4 pt-2">
-          <WortWahl value={wort} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} />
+    <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain">
+      <div className="flex min-h-full flex-col" style={{ paddingTop: 'calc(var(--top) + 6px)', paddingBottom: 'calc(var(--bot) + 96px)' }}>
+        <header className="flex min-h-[56px] items-start gap-0.5 pl-6 pr-6">
+          <div className="min-w-0 flex-1">
+            {/* Über der Welle steht schon die Woche. Dann tritt die kleine Zeile zurück und das Datum rückt in die Mitte. */}
+            <h1 className={`serif truncate pt-0.5 font-medium leading-[1.16] transition-transform duration-500 ${tag.length > 19 ? 'text-f24' : 'text-f28 max-[374px]:text-f24'}`} style={{ transform: welle ? 'translate3d(0,8px,0)' : 'none', transitionTimingFunction: 'var(--feder)' }}>{tag}</h1>
+            <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f16 leading-[1.35] text-graphit transition-opacity duration-300" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild)}</button>
+          </div>
+          <button type="button" onClick={openPlanned} aria-label={geplant ? `Geplant: ${geplant}` : 'Geplant'} className="tap relative grid h-[50px] w-[44px] shrink-0 place-items-center text-graphit"><CalendarDays size={21} strokeWidth={1.6} />{geplant > 0 && <span data-geplant={geplant} className="tnum absolute right-[3px] top-[6px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-semibold leading-none text-white">{geplant}</span>}</button>
+          <ProfilKnopf />
+        </header>
+        {termin}
+        <Gerade />
+        <HomeStage bild={bild} aktiv={tab === 'takt' && stack.length === 0} onAnsicht={setAnsicht} onNote={() => openWorkout({ woche: bild })}
+          onPact={(p, fertig) => setBlatt({ art: fertig ? 'ergebnis' : 'pact', p })} onNeu={(was) => setBlatt({ art: 'neu', was })} onRivale={() => setBlatt({ art: 'rivale' })} onWoche={(t, teil) => setBlatt({ art: 'woche', teil: teil || 'tag', tag: t })} />
+        <div className="mx-[38px] mt-4 flex gap-[14px] max-[374px]:mx-5 max-[374px]:gap-2">
+          <Press onClick={openLive} className="ink rauch flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{stunden.offen ? 'Zum Workout' : 'Workout starten'}</span></Press>
+          <Press onClick={openTapIn} aria-label="Tap-In" className="soft klar flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-f16 font-medium"><ScanText size={18} strokeWidth={1.7} /> <span className={wahl('', '', 'max-[389px]:hidden')}>Tap-In</span></Press>
         </div>
-      </Sheet>
+        {fragen.length > 0 && <div className="mt-5 px-4">{fragen.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}
+      </div>
+      <StageDetailSheets blatt={blatt} onBlatt={setBlatt} />
     </div>
   );
 }

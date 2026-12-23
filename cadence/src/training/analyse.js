@@ -1,10 +1,8 @@
 /* Auswertung einzelner Trainings: Tempo, Anstrengung, Kalorien, Spur. Reine Rechnung, keine Oberfläche. */
 
-import { loc } from '../lib/i18n.js';
 import { Timer, Route, Medal } from 'lucide-react';
-import { clamp, de, pad2, paceStr, hm, sportOf, num0 } from '../core/basis.jsx';
+import { clamp, de, pad2, num0 } from '../core/basis.jsx';
 import { kalorien } from '../lib/kalorien.js';
-
 
 /* Trainingswerte ausschließlich aus echten Aktivitäten (Apple Health, .GPX-Import, manuell eingetragen) – keine erfundenen Werte. */
 const RUN_SPORTS = new Set(['run', 'trail']);
@@ -20,59 +18,15 @@ export const strideM = (sport, v) => {
   const cad = clamp(212 - 1000 / v / 9.5, 150, 188);
   return clamp((v * 60) / cad, 0.6, 1.9);
 };
-const estSteps = (a) => {
+/** Schritte: gemessen oder aus der Strecke geschätzt */
+export const schritte = (a) => {
   if (+a.steps > 0) return Math.round(+a.steps);
   if (!FOOT.has(a.sport) || !(a.km > 0)) return 0;
   const st = strideM(a.sport, a.min > 0 ? (a.km * 1000) / (a.min * 60) : 0);
   return st > 0 ? Math.round((a.km * 1000) / st) : 0;
 };
-const EFFORT_ZONES = [
-  { max: 2.9, name: 'Sehr locker · Regeneration', tone: '#1F8A4C' }, { max: 4.9, name: 'Locker · Grundlage', tone: '#1F8A4C' },
-  { max: 7.4, name: 'Tempo · Aerobe Schwelle', tone: '#3A3A3F' }, { max: 10, name: 'Hoch · Leistungsreiz', tone: '#D70015' },
-];
-const effortZone = (e) => EFFORT_ZONES.find((z) => e <= z.max) || EFFORT_ZONES[3];
-/** Coach-Engine: Anstrengung 1–10 aus Herzfrequenz (falls vorhanden) oder Pace relativ zum eigenen Schnitt + Dauer; dazu 2 ehrliche Sätze. */
-export function analyzeWorkout(a, profile, tr) {
-  const sp = a.sport; const km = Math.max(0, +a.km || 0); const min = a.tele && a.tele.aktiv > 0 ? a.tele.aktiv / 60 : Math.max(0, +a.min || 0);
-  const pace = km >= 0.2 && min > 0 ? (min * 60) / km : null;
-  const kmh = km > 0 && min > 0 ? (km / min) * 60 : 0;
-  const steps = estSteps(a); const maxKmh = +a.maxKmh || 0;
-  const hr = +a.hr >= 40 && +a.hr <= 230 ? Math.round(+a.hr) : null;
-  const age = parseInt(profile && profile.age, 10) || 30; const hrMax = Math.round(208 - 0.7 * age);
-  const base = (tr && tr.hasPace ? tr.avgPace : profile && profile.pace) || 330;
-  const runLike = sp === 'run' || sp === 'trail';
-  let e;
-  if (hr) e = 2 + ((hr / hrMax) - 0.55) * 20;
-  else if (runLike && pace) e = 5 + ((base / pace) - 1) * 18 + (sp === 'trail' ? 0.8 : 0);
-  else if (sp === 'walk') e = 2 + clamp(kmh - 4.5, 0, 3) * 0.8;
-  else if (sp === 'bike' && kmh > 0) e = 3.5 + (kmh - 20) * 0.18;
-  else e = { hybrid: 6, strength: 5, swim: 5.5, tennis: 5.5, hike: 4.5, row: 6, climb: 6, yoga: 3, martial: 7, football: 6.5, basketball: 6.5, volleyball: 5 }[sp] || 5;
-  e += clamp((min - 45) / 30, -1.2, 2.2) * 0.8;
-  const effort = Number.isFinite(+a.rpe) && +a.rpe >= 1 ? clamp(Math.round(+a.rpe * 10) / 10, 1, 10) : clamp(Math.round(e * 10) / 10, 1, 10);
-  const zone = effortZone(effort);
-  const tail = `${maxKmh > 0 ? `, Top-Speed ${de(maxKmh)} km/h` : ''}${steps > 0 && sp !== 'walk' ? `, ${steps.toLocaleString(loc())} Schritte` : ''}`;
-  const hrTxt = hr ? ` Ø-Puls ${hr} bpm (${Math.round((hr / hrMax) * 100)} % deines geschätzten Maximalpulses).` : '';
-  let s1;
-  if (runLike && pace) {
-    const d = Math.round(base - pace);
-    s1 = Math.abs(d) < 8 ? `Mit ${paceStr(pace)} /km liefst du ziemlich genau deinen Schnitt von ${paceStr(base)} /km${tail}.`
-      : d > 0 ? `Mit ${paceStr(pace)} /km warst du ${d} s/km schneller als dein Schnitt (${paceStr(base)} /km)${tail}.`
-        : `Mit ${paceStr(pace)} /km bliebst du ${-d} s/km ruhiger als dein Schnitt (${paceStr(base)} /km)${tail}.`;
-  } else if (sp === 'walk' && km > 0) s1 = `${de(km)} km Gehen mit Ø ${de(kmh)} km/h${steps ? ` und ${steps.toLocaleString(loc())} Schritten` : ''}.`;
-  else if (sp === 'bike' && km > 0) s1 = `Ø ${de(kmh)} km/h über ${de(km)} km${maxKmh > 0 ? `, in der Spitze ${de(maxKmh)} km/h` : ''}.`;
-  else s1 = `${hm(min)} ${sportOf(sp).label}${km > 0 ? ` über ${de(km)} km` : ''}${steps > 0 ? ` mit ${steps.toLocaleString(loc())} Schritten` : ''}.${a.prLabel && num0(a.prWeight) > 0 ? ` Top-Satz: ${a.prLabel} ${kgStr(a.prWeight)} × ${Math.round(num0(a.prReps)) || 1}.` : ''}`;
-  const s2 = effort >= 8 ? 'Starker Reiz: Gönn dir 48 Stunden locker oder Pause, bevor das nächste harte Workout kommt.'
-    : effort >= 6.5 ? 'Morgen bewusst locker bleiben – 30 bis 40 Minuten in Zone 2 festigen die Form, ohne Ermüdung aufzustapeln.'
-      : effort >= 4.5 ? 'Solide Basis: Das nächste Workout darf ein kurzer Tempoblock sein, zum Beispiel 4 × 4 Minuten zügig.'
-        : sp === 'walk' ? 'Gehen zählt: Für mehr Reiz baue beim nächsten Mal drei bis vier zügige Minuten-Blöcke ein.'
-          : 'Ideal zur Erholung – morgen ist Raum für eine Qualitätseinheit oder einen längeren Lauf.';
-  const note = (a.note && typeof a.note === 'string' ? a.note : `${s1}${hrTxt} ${s2}`).slice(0, 600);
-  return { effort, zone, note, pace, kmh, steps, maxKmh, hr, km, min };
-}
-export const withAnalysis = (a, profile, tr) => {
-  const r = analyzeWorkout(a, profile, tr);
-  return { ...a, steps: r.steps, rpe: r.effort, note: r.note, cal: actCal(a, profile && profile.body), rec: recoveryHours(r.effort) };
-};
+/** Schritte und Kalorien ergänzen. Bewerten darf nur der Coach (src/lib/workoutCoach.js), geschätzte Anstrengung gibt es nicht mehr. */
+export const mitWerten = (a, profile) => { const rpe = num0(a.tele && a.tele.rpe); const x = { ...a, steps: schritte(a), ...(rpe ? { rpe } : {}) }; return { ...x, cal: actCal(x, profile && profile.body) }; };
 export function trainingFrom(profile, acts, hk) {
   const goal = profile.goal || { type: 'km', value: 42 };
   const sessionsGoal = goal.type === 'sessions' ? goal.value : clamp(Math.round(goal.value / 8), 2, 7);
@@ -191,7 +145,6 @@ export const calcPhysiology = (p = {}) => {
   return { ready: Boolean(w && h), w, h, age, sex, rhr, hrMax, zones, bmr, tdee, bmi };
 };
 export const calcActivityCalories = (a, body) => (a ? kalorien({ sport: a.sport || 'run', km: num0(a.km), sek: num0(a.min) * 60, rpe: num0(a.rpe) || null, kg: num0(body && body.weight_kg) }).kcal : 0);
-export const recoveryHours = (effort) => Math.round(Math.min(72, Math.max(8, (num0(effort) || 5) * 4.8)));
 export const actCal = (a, body) => (num0(a && a.kcal) > 0 ? Math.round(num0(a.kcal)) : num0(a && a.cal) > 0 ? Math.round(num0(a.cal)) : calcActivityCalories(a, body));
 
 export const BODY_FOCI = [['endurance', 'Ausdauer'], ['strength', 'Kraft'], ['hybrid', 'Hybrid'], ['definition', 'Definition']];

@@ -17,6 +17,11 @@ const SCHATTEN = '0 calc(8px + 4px*var(--hub,0)) calc(22px + 8px*var(--hub,0)) r
 /** Getöntes Glas (schwarz): flache Farbe, Licht nur an der oberen und unteren Kante */
 const TON_KANTE = 'inset 0 1px .4px rgba(255,255,255,.4),inset 0 -1px .4px rgba(255,255,255,.34),inset 0 7px 7px -6px rgba(255,255,255,.2),inset 0 -7px 7px -6px rgba(255,255,255,.17),inset 0 0 0 .5px rgba(255,255,255,.1),0 0 0 .5px rgba(0,0,0,.16)';
 
+/** Dickes Glas der Hauptknöpfe, gemessen am Vorbild der Startseite: ein Lichtbogen oben links, sein Gegenlicht unten rechts, heller Rand, weicher Schlagschatten. */
+const DICK_DUNKEL = 'inset 0 0 0 .8px rgba(255,255,255,.3),inset 0 0 0 1.8px rgba(0,0,0,.28),inset 7px 7px 7px -6.5px rgba(255,255,255,.82),inset -7px -7px 7px -6.5px rgba(255,255,255,.66),inset 0 5px 6px -3px rgba(255,255,255,.17),0 0 0 .5px rgba(0,0,0,.4)';
+const DICK_KLAR = 'inset 0 0 0 1.3px #fff,inset 0 0 1.2px 2px rgba(20,22,32,.1),inset 7px 7px 7px -5.5px #fff,inset -7px -7px 7px -5.5px #fff,inset -7px 7px 9px -7px rgba(20,22,32,.22),inset 7px -7px 9px -7px rgba(20,22,32,.14),0 0 0 .5px rgba(20,22,32,.075)';
+const FALL = (a: number) => `0 calc(7px + 4px*var(--hub,0)) calc(15px + 8px*var(--hub,0)) -3px rgba(20,22,32,${a}),0 2px 4px -1px rgba(20,22,32,${(a * 0.45).toFixed(3)})`;
+
 const KNOPF = 'button.ink.rounded-full:not([aria-pressed]):not([aria-checked]):not(.rauch):not(:disabled)';
 export const GLAS_CSS = `
 .cad{--feder:cubic-bezier(.34,1.42,.64,1)}
@@ -26,6 +31,9 @@ export const GLAS_CSS = `
 .ink:disabled{color:#66666C;background:rgba(118,118,128,.14);box-shadow:none}
 /* Klares Glas: Knöpfe, Chips, Leisten, Kartennadeln */
 .soft,.pin:not(.pin-sel),.cad-cluster:not(.ink),.card.rounded-full,${KNOPF}{border:0;color:#111113;box-shadow:${KANTE},${SCHATTEN}}
+/* Rauchglas und Klarglas in der dicken Fassung */
+.ink.rauch:not(:disabled){background:linear-gradient(180deg,rgb(92,92,94),rgb(82,82,84) 11%,rgb(66,66,68) 25%,rgb(51,51,53) 43%,rgb(44,44,46) 62%,rgb(54,54,56) 80%,rgb(72,72,74));box-shadow:${DICK_DUNKEL},${FALL(0.4)}}
+.soft.klar{background:linear-gradient(180deg,rgba(20,22,32,.03),rgba(20,22,32,.042));box-shadow:${DICK_KLAR},${FALL(0.2)}}
 .soft[aria-pressed]{box-shadow:${KANTE},0 3px 8px rgba(0,0,0,.035)}
 .soft,.card.rounded-full,${KNOPF}{background:${KOERPER},rgba(255,255,255,.56)}
 .pin:not(.pin-sel),.cad-cluster:not(.ink){background:${KOERPER},rgba(255,255,255,.9)}

@@ -4,7 +4,7 @@ import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-m
 import { Dumbbell, Footprints, MapPin, Swords, Watch, Zap } from 'lucide-react';
 import { de } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
-import { Roehre } from './PactHero.jsx';
+import { PactBogen } from './stage/PactBogen.jsx';
 import { Press, Switch } from '../ui/kit.jsx';
 import { SprachWahl } from '../ui/SprachWahl.jsx';
 
@@ -19,12 +19,9 @@ const Was = () => (
     <span className="ink mb-1 flex h-[38px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><MapPin size={16} /> HYROX</span>
   </div>
 );
-const Anders = () => (
-  <div className="glaskarte w-full max-w-[300px] rounded-[26px] px-5 py-4" aria-hidden="true">
-    <p className="serif text-f24 leading-none">Abendessen</p>
-    {[['Du', 3, true], ['Eric', 2], ['Ceylin', 1]].map(([n, k, ich]) => <div key={n} className="mt-3 flex items-center gap-3 text-f14"><span className="w-[52px] truncate font-medium">{n}</span><span className="flex-1"><Roehre n={k} ziel={4} ich={ich} /></span><span className="tnum text-grau">{k}/4</span></div>)}
-  </div>
-);
+const BEISPIEL = { id: 'tour', einsatz: 'Matcha', ziel: 4, leute: [{ id: 'e', name: 'Eric', n: 3 }, { id: 'd', name: 'Du', ich: true, n: 2 }, { id: 'c', name: 'Ceylin', n: 1 }] };
+/** Dieselbe Skulptur wie auf „Heute“, nur kleiner */
+const Anders = ({ aktiv }) => <div className="pointer-events-none w-full max-w-[330px]" aria-hidden="true"><p className="serif text-center text-f28 font-medium leading-none">Matcha</p><PactBogen p={BEISPIEL} laeuft k={0.74} W={330} aktiv={aktiv} onAuf={() => {}} /></div>;
 function Dating() {
   const [an, setAn] = useState(false);
   return <div className="card rim flex w-full max-w-[300px] items-center justify-between rounded-[24px] px-5 py-4"><span><span className="serif block text-f24 leading-none">Date</span><span className="mt-1 block text-f12 text-grau">{an ? 'an, wenn du willst' : 'aus'}</span></span><Switch on={an} onChange={(v) => { Haptics.tap(); setAn(v); }} label="Date ausprobieren" /></div>;
@@ -40,7 +37,7 @@ function Karte({ k, i, x, w, aktiv }) {
   const p = useTransform(x, (v) => (w ? i - v / w : 0)); const bildX = useTransform(p, [-1, 0, 1], [-40, 0, 40]); const op = useTransform(p, [-0.8, 0, 0.8], [0, 1, 0]); const Bild = k.bild;
   return (
     <section className="flex h-full w-full min-w-full shrink-0 snap-center snap-always flex-col justify-end overflow-hidden px-6" aria-hidden={!aktiv} inert={aktiv ? undefined : ''}>
-      <motion.div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ x: bildX, opacity: op }}><Bild /></motion.div>
+      <motion.div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ x: bildX, opacity: op }}><Bild aktiv={aktiv} /></motion.div>
       <motion.div className="w-full" style={{ opacity: op }}><h2 className="serif min-h-[84px] text-f34 leading-[1.04] [overflow-wrap:break-word]">{k.titel}</h2><p className="mt-3 min-h-[92px] text-f16 leading-snug text-graphit">{k.text}</p></motion.div>
     </section>
   );
@@ -60,7 +57,7 @@ export function MiniTutorial({ onZu }) {
       </div>
       <div className="shrink-0 px-6 pt-5">
         <div className="flex justify-center gap-2 pb-5" role="group" aria-label={`Karte ${i + 1} von ${n}`}>{KARTEN.map((_, j) => <button key={j} type="button" aria-label={`Karte ${j + 1}`} onClick={() => geh(j)} className="tap grid h-[20px] place-items-center"><motion.span className="block h-[6px] rounded-full" initial={false} animate={{ width: j === i ? 22 : 6, backgroundColor: j === i ? 'rgba(17,17,19,1)' : 'rgba(17,17,19,.2)' }} transition={FEDER} /></button>)}</div>
-        <Press onClick={() => (i === n - 1 ? onZu() : geh(i + 1))} className="ink flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">{i === n - 1 ? 'Los geht’s' : 'Weiter'}</Press>
+        <Press onClick={() => (i === n - 1 ? onZu() : geh(i + 1))} className="ink rauch flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">{i === n - 1 ? 'Los geht’s' : 'Weiter'}</Press>
       </div>
     </motion.div>
   );

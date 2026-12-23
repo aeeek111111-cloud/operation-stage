@@ -2,14 +2,14 @@
 import { WDL, tagKurz } from '../core/basis.jsx';
 import { wahl } from '../lib/i18n.js';
 
-export interface Seite { units: number; minutes: number; word: number; prozent: number; min7: number; units7: number; sealed: boolean }
+export interface Seite { units: number; minutes: number; word: number; prozent: number; min7: number; units7: number; sealed: boolean; note: number | null; tage: number | null }
 interface Runde { id: string; seit: number; bis: number; frage: string; antwort: string; ich: Seite; andere: Seite; laeuft: boolean; name: string }
 interface Ergebnis { id: string; frage: string; gehalten: boolean; offen: boolean; ich: Seite; antwort: string; andereAntwort: string; name: string; gefragt: boolean; peer: string | null }
 interface ZweiterStand { an: boolean; grund: string; neu: boolean; jetzt: Runde | null; letzte: Ergebnis | null }
 
 type Roh = Record<string, unknown> | null | undefined;
 const z = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0); const s = (v: unknown, n = 240) => (typeof v === 'string' ? v.slice(0, n) : '');
-const seite = (r: Roh): Seite => ({ units: z(r?.units), minutes: z(r?.minutes), word: Math.max(1, z(r?.word)), prozent: Math.min(130, Math.max(0, z(r?.prozent))), min7: z(r?.min7), units7: z(r?.units7), sealed: r?.sealed === true });
+const seite = (r: Roh): Seite => ({ units: z(r?.units), minutes: z(r?.minutes), word: Math.max(1, z(r?.word)), prozent: Math.min(130, Math.max(0, z(r?.prozent))), min7: z(r?.min7), units7: z(r?.units7), sealed: r?.sealed === true, note: r?.note == null ? null : z(r.note), tage: r?.tage == null ? null : z(r.tage) });
 
 export function standAus(r: Roh): ZweiterStand {
   const j = r?.jetzt as Roh; const l = r?.letzte as Roh;
@@ -19,8 +19,10 @@ export function standAus(r: Roh): ZweiterStand {
     letzte: l ? { id: s(l.id), frage: s(l.frage), gehalten: l.gehalten === true, offen: l.offen === true, ich: seite(l.ich as Roh), antwort: s(l.antwort), andereAntwort: s(l.andere_antwort), name: s(l.name, 24), gefragt: l.gefragt === true, peer: s(l.peer, 40) || null } : null,
   };
 }
-/** „Tag 4 von 7 · Reveal am Sonntag“ */
-export const tagVon = (seit: number, bis: number, jetzt = Date.now()) => `Tag ${Math.min(7, Math.max(1, Math.floor((jetzt - seit) / 86400000) + 1))} von 7 · Reveal ${bis - jetzt < 20 * 3600000 && new Date(bis).getDate() === new Date(jetzt).getDate() ? 'heute' : `am ${WDL[new Date(bis).getDay()]}`}`;
+const tagNr = (seit: number, jetzt: number) => Math.min(7, Math.max(1, Math.floor((jetzt - seit) / 86400000) + 1));
+const reveal = (bis: number, jetzt: number) => `Reveal ${bis - jetzt < 20 * 3600000 && new Date(bis).getDate() === new Date(jetzt).getDate() ? 'heute' : `am ${WDL[new Date(bis).getDay()]}`}`;
+/** Über der Waage: „Tag 4 von 7“, darunter „Rivale · Reveal am Sonntag“ */
+export const rivaleKopf = (seit: number, bis: number, jetzt = Date.now()) => ({ titel: `Tag ${tagNr(seit, jetzt)} von 7`, unter: `Rivale · ${reveal(bis, jetzt)}` });
 export const oeffnetAm = (bis: number) => { const d = new Date(bis); return `${WDL[d.getDay()]}, ${tagKurz(d)}`; };
 /** Ein Satz zum Stand. Lobt nicht und schimpft nicht. */
 export function standSatz(r: Runde): string {
