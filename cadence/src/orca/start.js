@@ -1,6 +1,7 @@
 /* Abgang des Start-Bildschirms (start.mjs). Die App ruft startBereit(), sobald sie zum ersten Mal steht: Der Schriftzug geht, der Orca gleitet auf seinen Platz
    und „Heute“ blendet darunter ein. Der ganze Ablauf wird auf einmal an den Grafikchip übergeben, damit ihn nichts mehr aufhält, was die App gerade rechnet. */
 import klein from './orca-klein.webp';
+import mini from './orca-mini.webp';
 import { ZEIT } from './zeiten.js';
 
 /** Kritisch gedämpfte Feder wie in iOS: startet weich, wird nie hektisch, kommt ohne Nachwackeln an. antwort in ms, 0 bis 1 über die Dauer d */
@@ -35,7 +36,7 @@ function abgang(e) {
     // Zur Seite einen Hauch schneller als nach oben: So kommt er am Rand hoch und streift weder „Heute · Bereit“ noch das Datum
     lauf($('.sx'), (p) => ({ transform: `translate3d(${(x * p).toFixed(2)}px,0,0)` }), federweg(240, flug)); lauf($('.sy'), (p) => ({ transform: `translate3d(0,${(y * p).toFixed(2)}px,0)` }), hoch); lauf($('.ss'), (p) => ({ transform: `scale(${(1 + (k - 1) * p).toFixed(5)})` }), hoch);
     // Unterwegs übernimmt dasselbe kleine Bild, das auch in der Kopfzeile steht. Darum sieht man die Übergabe nicht.
-    const i = new Image(); i.alt = ''; i.style.opacity = '0'; i.src = klein; $('.ss').appendChild(i); lauf(i, (p) => ({ opacity: p }), 'linear', 0.3, 0.7); lauf($('.se > img'), (p) => ({ opacity: 1 - p }), 'linear', 0.7, 0.74);
+    const i = new Image(); i.alt = ''; i.style.opacity = '0'; i.src = z.b <= 32 ? mini : klein; $('.ss').appendChild(i); lauf(i, (p) => ({ opacity: p }), 'linear', 0.3, 0.7); lauf($('.se > img'), (p) => ({ opacity: 1 - p }), 'linear', 0.7, 0.74);
   } else { lauf($('.ss'), (p) => ({ opacity: 1 - p, transform: `scale(${ruhig ? 1 : 1 + 0.04 * p})` }), 'ease-out', 0, 0.75); }
   // „Heute“ erscheint erst, wenn der Orca an den Texten vorbei ist
   lauf($('.sg'), (p) => ({ opacity: 1 - p }), 'cubic-bezier(.45,0,.55,1)', ruhig ? 0 : 0.48, 1);

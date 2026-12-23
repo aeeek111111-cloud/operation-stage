@@ -32,9 +32,9 @@ export const START_CSS = `
 @keyframes st-gegen{0%{transform:rotate(-24deg) translate3d(63.8%,0,0)}100%{transform:rotate(-24deg) translate3d(-124.7%,0,0)}}
 @keyframes st-wort{0%{opacity:0;transform:translate3d(-50%,5px,0)}100%{opacity:1;transform:translate3d(-50%,0,0)}}
 @keyframes st-satz{0%{opacity:0}100%{opacity:.85}}
-.orca-leise{opacity:.45}
+.orca-leise{opacity:.28}
 .orca-gelandet .orca-leise{animation:orca-leise .9s cubic-bezier(.4,0,.2,1) .25s backwards}
-@keyframes orca-leise{0%{opacity:1}100%{opacity:.45}}
+@keyframes orca-leise{0%{opacity:1}100%{opacity:.28}}
 .orca-fliegt [data-orca-ziel]{opacity:0!important}
 @media (prefers-reduced-motion:reduce){#start .se,#start .sw svg{animation:st-da .3s ease-out both}#start .sw svg{transform:translate3d(-50%,0,0)}#start .sl{display:none}}
 `;
