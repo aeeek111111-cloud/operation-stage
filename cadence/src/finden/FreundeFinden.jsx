@@ -36,10 +36,12 @@ const Perlen = ({ klein = false }) => <div aria-hidden className="relative mx-au
 
 const WEIT = 104;
 /** Eine Karte. Die vorderste folgt dem Finger, die Knöpfe unten werfen sie genauso. */
-function Karte({ m, vorn, tiefe, wurf, onWisch, onAuf }) {
+function Karte({ m, vorn, tiefe, wurf, voll, onWisch, onAuf }) {
   const still = useReducedMotion(); const x = useMotionValue(0); const rotate = useTransform(x, [-220, 220], [-9, 9]); const ja = useTransform(x, [24, WEIT], [0, 1]); const nein = useTransform(x, [-WEIT, -24], [1, 0]); const fertig = useRef(false); const gezogen = useRef(false);
   const wirf = (gut, v = 0) => {
-    if (fertig.current) return; fertig.current = true; Haptics.tap(gut ? 'medium' : 'light');
+    if (fertig.current) return;
+    if (gut && voll) { voll(); animate(x, 0, { type: 'spring', stiffness: 320, damping: 30 }); return; }   // Likes für heute sind weg: Karte federt zurück
+    fertig.current = true; Haptics.tap(gut ? 'medium' : 'light');
     if (still) { onWisch(gut); return; }
     animate(x, gut ? 560 : -560, { type: 'spring', stiffness: 190, damping: 28, velocity: v, restDelta: 40, restSpeed: 400 }).then(() => onWisch(gut));
   };
@@ -67,9 +69,10 @@ function Karte({ m, vorn, tiefe, wurf, onWisch, onAuf }) {
 }
 
 export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
-  const { finden, data, profile, openFriends, openChat } = useApp(); const [auf, setAuf] = useState(null); const [treffer, setTreffer] = useState(null); const [sheet, setSheet] = useState(false); const [raus, setRaus] = useState(false); const wurf = useRef(null); const letzt = useRef(null); if (treffer) letzt.current = treffer; const T = treffer || letzt.current;
+  const { finden, data, profile, openFriends, openChat, notify } = useApp(); const [auf, setAuf] = useState(null); const [treffer, setTreffer] = useState(null); const [sheet, setSheet] = useState(false); const [raus, setRaus] = useState(false); const wurf = useRef(null); const letzt = useRef(null); if (treffer) letzt.current = treffer; const T = treffer || letzt.current;
   const weg = data.blocked || {}; const fr = data.friends || {}; const leute = finden.leute.filter((m) => !weg[m.id] && !fr[m.id]); const top = leute[0];
   const wisch = async (m, ja) => { const beide = await finden.wisch(m, ja); if (beide) { fx.match(); setTreffer(m); } };
+  const rest = finden.likes ? finden.likes.rest : null; const voll = rest === 0 ? () => { Haptics.tap('light'); notify('Für heute genug. Morgen geht es weiter.'); } : null;
   const wirf = (ja) => { if (wurf.current) wurf.current(ja); };
   const ausProfil = (ja) => { setAuf(null); setTimeout(() => wirf(ja), 360); };
   return (
@@ -86,13 +89,14 @@ export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
       ) : top ? (
         <>
           <div className="relative mx-5 mt-3 min-h-[250px] flex-1" data-noswipe="">
-            {leute.slice(0, 3).map((m, i) => <Karte key={m.id} m={m} vorn={i === 0} tiefe={i} wurf={wurf} onWisch={(ja) => wisch(m, ja)} onAuf={setAuf} />)}
+            {leute.slice(0, 3).map((m, i) => <Karte key={m.id} m={m} vorn={i === 0} tiefe={i} wurf={wurf} voll={voll} onWisch={(ja) => wisch(m, ja)} onAuf={setAuf} />)}
           </div>
           <div className="mx-5 mt-[34px] flex items-center gap-2.5">
             <Press onClick={finden.zurueck} disabled={!finden.letzter} aria-label="Letzte Karte zurückholen" className={`soft grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full transition-opacity ${finden.letzter ? '' : 'opacity-40 max-[359px]:hidden'}`}><RotateCcw size={18} /></Press>
             <Press onClick={() => wirf(false)} aria-label="Weiter" className="soft klar grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full"><X size={22} /></Press>
-            <Press onClick={() => wirf(true)} className="ink rauch h-[54px] min-w-0 flex-1 truncate rounded-full px-3 text-f16 font-semibold max-[359px]:text-f14">Zusammen trainieren</Press>
+            <Press onClick={() => wirf(true)} aria-disabled={rest === 0} className={`ink rauch h-[54px] min-w-0 flex-1 truncate rounded-full px-3 text-f16 font-semibold transition-opacity max-[359px]:text-f14 ${rest === 0 ? 'opacity-40' : ''}`}>Zusammen trainieren</Press>
           </div>
+          {rest != null && <p className="tnum mt-2.5 text-center text-f12 text-grau" data-likes={rest}>{rest === 0 ? 'Morgen gibt es neue Likes.' : rest === 1 ? 'Noch 1 Like heute' : `Noch ${rest} Likes heute`}</p>}
         </>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center px-8 pb-6 text-center">

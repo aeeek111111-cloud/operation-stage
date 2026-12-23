@@ -5,7 +5,9 @@ import { ds } from '../core/backend.js';
 import { menschAus } from '../date/dates.ts';
 
 const KEY = 'cadence.v2.finden'; const merk = { lies: () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } }, setz: (an) => { try { if (an) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch { /* privat */ } } };
-const LEER = { bereit: false, drin: false, gender: '', seeks: [], leute: [] };
+const LEER = { bereit: false, drin: false, gender: '', seeks: [], leute: [], likes: null };
+/** Likes für heute. Wie viele es sind, entscheidet der Server nach den neuen Leuten in deiner Nähe. null = kein Limit bekannt */
+const likesAus = (l) => (l && Number.isFinite(l.rest) ? { max: l.max, rest: Math.max(0, l.rest) } : null);
 export function findenFehler(e) {
   const c = String((e && e.code) || ''); const m = String((e && e.message) || '');
   if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.'; if (/adults/.test(m)) return 'Trag zuerst dein Alter im Profil ein. Freunde finden geht ab 18.';
@@ -19,7 +21,7 @@ export function useFinden({ uid, active, offen, stadt, notify, onFreund }) {
     try {
       const r = await ds.rpc('friend_deck', { p_km: 60 }); if (wer.current !== id || !r) return;
       // Was du gerade weggewischt hast, darf eine alte Antwort nicht zurückbringen
-      setSt({ bereit: true, drin: r.drin === true, gender: r.gender || '', seeks: Array.isArray(r.seeks) ? r.seeks : [], leute: (Array.isArray(r.leute) ? r.leute : []).map(menschAus).filter((m) => m.id && !weg.current.has(m.id)) }); setDa(true); merk.setz(true);
+      setSt({ bereit: true, drin: r.drin === true, gender: r.gender || '', seeks: Array.isArray(r.seeks) ? r.seeks : [], likes: likesAus(r.likes), leute: (Array.isArray(r.leute) ? r.leute : []).map(menschAus).filter((m) => m.id && !weg.current.has(m.id)) }); setDa(true); merk.setz(true);
     } catch (e) { if (e && e.code === 'update') { setDa(false); merk.setz(false); } /* sonst offline: Stand bleibt */ }
   }, []);
   useEffect(() => { weg.current = new Set(); setLetzter(null); if (active && uid) lade(); else setSt(LEER); }, [active, uid, stadt, lade]);
@@ -28,13 +30,14 @@ export function useFinden({ uid, active, offen, stadt, notify, onFreund }) {
   const raus = useCallback(async () => { try { await ds.rpc('friend_leave'); weg.current = new Set(); setLetzter(null); await lade(); return true; } catch (e) { notify(findenFehler(e)); return false; } }, [lade, notify]);
   /** Karte sofort weg, Server danach. Geht es schief, kommt sie zurück. */
   const wisch = useCallback(async (m, ja) => {
-    const id = wer.current; weg.current.add(m.id); setSt((s) => ({ ...s, leute: s.leute.filter((x) => x.id !== m.id) })); setLetzter(m);
+    const id = wer.current; weg.current.add(m.id); setSt((s) => ({ ...s, likes: ja && s.likes ? { ...s.likes, rest: Math.max(0, s.likes.rest - 1) } : s.likes, leute: s.leute.filter((x) => x.id !== m.id) })); setLetzter(m);
     try {
       const r = await ds.rpc('friend_swipe', { p_to: m.id, p_yes: ja }); if (wer.current !== id) return false;
+      if (r && r.likes) setSt((s) => ({ ...s, likes: likesAus(r.likes) }));
       if (r && r.beide) { setLetzter(null); await onFreund(m.id); return true; }
-    } catch (e) { if (wer.current !== id) return false; weg.current.delete(m.id); setLetzter(null); setSt((s) => ({ ...s, leute: [m, ...s.leute.filter((x) => x.id !== m.id)] })); notify(findenFehler(e)); }
+    } catch (e) { if (wer.current !== id) return false; weg.current.delete(m.id); setLetzter(null); setSt((s) => ({ ...s, leute: [m, ...s.leute.filter((x) => x.id !== m.id)] })); notify(findenFehler(e)); lade(); }
     return false;
-  }, [notify, onFreund]);
-  const zurueck = useCallback(async () => { const m = letzter; if (!m) return; setLetzter(null); try { await ds.rpc('friend_undo', { p_to: m.id }); weg.current.delete(m.id); setSt((s) => ({ ...s, leute: [m, ...s.leute.filter((x) => x.id !== m.id)] })); } catch (e) { notify(findenFehler(e)); } }, [letzter, notify]);
+  }, [lade, notify, onFreund]);
+  const zurueck = useCallback(async () => { const m = letzter; if (!m) return; setLetzter(null); try { await ds.rpc('friend_undo', { p_to: m.id }); weg.current.delete(m.id); setSt((s) => ({ ...s, leute: [m, ...s.leute.filter((x) => x.id !== m.id)] })); lade(); } catch (e) { notify(findenFehler(e)); } }, [lade, letzter, notify]);
   return { ...st, da, letzter, lade, rein, raus, wisch, zurueck };
 }

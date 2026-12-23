@@ -55,10 +55,10 @@ function DateAnsicht({ oben }) {
       <Kopf titel="Date">{dates.drin && <IconBtn label="Date einstellen" onClick={() => setSheet(true)}><SlidersHorizontal size={18} /></IconBtn>}</Kopf>
       {oben}
       {!dates.bereit ? <div className="flex h-[50vh] items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : !dates.drin ? (
-        <div className="px-6 pt-4">
-          <Schloss stufe={dates.stufe ? 1 : 0} className="w-[min(58%,230px)]" />
-          <h2 className="serif mt-9 text-center text-f34 leading-[1.02]">{dates.stufe ? 'Date ist offen.' : dates.vorschau ? `${dates.vorschau} Menschen sind schon da.` : 'Ein Workout öffnet Date.'}</h2>
-          <p className="mx-auto mt-3 max-w-[310px] text-center text-f16 leading-snug text-grau">{dates.stufe ? 'Zwei Angaben, dann siehst du alle.' : 'Hier ist nur, wer wirklich trainiert.'}</p>
+        <div className={`px-6 ${dates.stufe ? 'pt-12' : 'pt-[clamp(8px,calc(30vh-160px),120px)]'}`}>
+          <Schloss stufe={dates.stufe ? 1 : 0} className="w-[104px]" />
+          <h2 className={`serif text-center text-f28 leading-[1.05] ${dates.stufe ? 'mt-7' : 'mt-[clamp(24px,calc(22vh-110px),84px)]'}`}>{dates.stufe ? 'Date ist offen.' : dates.vorschau ? `${dates.vorschau} Menschen sind schon da.` : 'Ein Workout öffnet Date.'}</h2>
+          <p className="mx-auto mt-3.5 max-w-[310px] text-center text-f16 leading-snug text-grau">{dates.stufe ? 'Zwei Angaben, dann siehst du alle.' : 'Hier ist nur, wer wirklich trainiert.'}</p>
           {dates.stufe ? <div className="card rim mt-7 rounded-[28px] p-5"><Angaben /></div> : <Press onClick={openLive} className="ink rauch mt-7 h-[56px] w-full rounded-full text-f16 font-semibold">Workout starten</Press>}
         </div>
       ) : (

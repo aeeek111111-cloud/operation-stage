@@ -1789,5 +1789,8 @@
 ["Es zählt jedes Workout, das live getrackt ist und mindestens 20 Minuten dauert.","Every live-tracked workout of at least 20 minutes counts.","Chaque séance suivie en direct d’au moins 20 minutes compte."],
 ["nur die Uhr lief","only the timer ran","seul le chrono tournait"],
 ["Trail · 8 km","Trail · 8 km","Trail · 8 km"],
-["Bin dabei","I’m in","J’en suis"]
+["Bin dabei","I’m in","J’en suis"],
+["Noch {0} Likes heute","{0} likes left today","Encore {0} likes aujourd’hui"],
+["Noch 1 Like heute","1 like left today","Encore 1 like aujourd’hui"],
+["Morgen gibt es neue Likes.","New likes tomorrow.","De nouveaux likes demain."]
 ]

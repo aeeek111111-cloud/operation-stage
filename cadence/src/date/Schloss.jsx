@@ -1,19 +1,25 @@
-/* Das Schloss vor Date: ein kantiges Vorhängeschloss aus dunklem Stahl, als echtes 3D-Modell gerendert (zwei Lagen: Bügel und Körper).
-   Öffnet sich Date, springt der Bügel hoch. Bewegt wird nur transform. */
+/* Das Schloss vor Date: von Hand gezeichnet, schwarze Tinte auf Weiß. Zwei Lagen, damit der Bügel aufspringen kann.
+   Öffnet sich Date, rutscht er hoch: links steckt er noch, rechts ist er frei. Bewegt wird nur transform. */
+import { useId } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import buegel from '../design/glas/schloss-buegel.webp';
-import koerper from '../design/glas/schloss-koerper.webp';
+import { buegel, buegelFlaeche, koerper, koerperFlaeche, lippe } from './schloss-linien.js';
 
-const HUB = 140;   // so weit springt der Bügel auf, das kurze Ende ist dann frei
+const HUB = 150;
 export function Schloss({ stufe = 0, className = '' }) {
-  const still = useReducedMotion(); const id = `schloss-schatten-${stufe}`;
+  const still = useReducedMotion(); const id = useId();
   return (
-    <div aria-hidden className={`mx-auto ${className}`} data-schloss={stufe}>
-      <svg viewBox="120 -86 660 990" className="block w-full overflow-visible">
-        <defs><radialGradient id={id}><stop offset="0" stopColor="rgba(17,17,19,.42)" /><stop offset=".55" stopColor="rgba(17,17,19,.16)" /><stop offset="1" stopColor="rgba(17,17,19,0)" /></radialGradient></defs>
-        <ellipse cx="456" cy="846" rx="330" ry="34" fill={`url(#${id})`} />
-        <motion.image href={buegel} x="241" y="63" width="418" height="700" initial={false} animate={{ y: stufe ? -HUB : 0 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 15 }} />
-        <image href={koerper} x="146" y="376" width="608" height="457" />
+    <div aria-hidden className={`mx-auto text-obsidian ${className}`} data-schloss={stufe}>
+      <svg viewBox="100 76 1180 1724" className="block w-full overflow-visible" fill="currentColor" fillRule="evenodd">
+        <defs><clipPath id={id}><path d="M-200 -400H1700V1900H480V858Q366 900 262 858V1900H-200Z" /></clipPath><clipPath id={`${id}b`}><path d="M200 822H500V1020H200Z" /></clipPath></defs>
+        <path d={koerperFlaeche} fill="#fff" /><path d={koerper} />
+        <path d="M900 666Q1000 652 1104 662V682Q1000 676 900 690Z" /><ellipse cx="1003" cy="738" rx="74" ry="20" />
+        <g clipPath={`url(#${id})`}>
+          <motion.g initial={false} animate={{ y: stufe ? -HUB : 0 }} transition={still ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 15 }}>
+            <path d={buegelFlaeche} fill="#fff" /><path d={buegel} />
+            <g clipPath={`url(#${id}b)`}><path d="M269 822H465V1020H269Z" fill="#fff" /><path d={buegel} transform="translate(0 176)" /></g>
+          </motion.g>
+        </g>
+        <path d={lippe} />
       </svg>
     </div>
   );
