@@ -285,6 +285,10 @@ class DataService {
     return POOL.filter((p) => p.username.startsWith(t.replace(/ /g, '')) || norm(p.name).includes(t)).slice(0, 12);
   }
   async block() { return true; }
+  async unblock() { return true; }
+  async listBlocks() { return []; }
+  async deleteActivity() { return true; }
+  async changePassword() { return true; }
   async report(uid, peer, reason, details = '') { this.s.set('reports', [...this.s.get('reports', []), { uid, peer, reason, details, at: Date.now() }]); return true; }
   async deleteAccount(uid) {
     const acc = this._accounts(); delete acc[uid]; this.s.set('accounts', acc);
@@ -371,6 +375,7 @@ function peerFromRow(r, me) {
     likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']], month: monthFromRow(r),
   };
 }
+const UUID = /^[0-9a-f-]{36}$/;
 /** Session-Vorschlag aus einer fremden Nachricht: nur erwartete Felder, typgeprüft. */
 function cleanSession(s) {
   if (!s || typeof s !== 'object') return null;
@@ -380,12 +385,13 @@ function cleanSession(s) {
   return {
     id: str(s.id, 64) || newId('p_'), sport: SPORTS[s.sport] ? s.sport : 'run', title: str(s.title, 80) || 'Session', short: str(s.short, 40), start,
     dur: clamp(num(s.dur, 60), 10, 720), km: s.km == null ? undefined : clamp(num(s.km, 0), 0, 500),
-    lat: clamp(num(s.lat, 0), -90, 90), lng: clamp(num(s.lng, 0), -180, 180), place: str(s.place, 80), pace: str(s.pace, 32),
+    lat: clamp(num(s.lat, 0), -90, 90), lng: clamp(num(s.lng, 0), -180, 180), place: str(s.place, 80), pace: str(s.pace, 32), ev: UUID.test(s.ev || '') ? s.ev : undefined,
   };
 }
 export function msgFromRow(r, me) {
   const p = r.payload && typeof r.payload === 'object' ? r.payload : {};
-  const base = { id: r.id, from: r.sender_id === me ? 'me' : r.sender_id, ts: Date.parse(r.created_at) || Date.now() };
+  const base = { id: r.id, from: r.sender_id === me ? 'me' : r.sender_id, ts: Date.parse(r.created_at) || Date.now(), ...(UUID.test(p.statt || '') ? { statt: p.statt } : {}) };
+  if (p.antwort && ['nein', 'weg'].includes(p.antwort.art) && UUID.test(p.antwort.ref || '')) return { ...base, type: 'antwort', art: p.antwort.art, ref: p.antwort.ref, text: String(r.body || '') };
   if (r.kind === 'proposal') { const s = cleanSession(p.session); return s ? { ...base, type: 'proposal', session: s, status: 'pending' } : { ...base, type: 'text', text: 'Session-Vorschlag', context: null }; }
   if (r.kind === 'accept') return { ...base, type: 'accept', ref: typeof p.ref === 'string' ? p.ref.slice(0, 64) : '' };
   const e = p.einladung; if (e && ['pact', 'rivale', 'club', 'event', 'termin'].includes(e.art) && /^[A-Za-z0-9-]{1,80}$/.test(e.code || '')) return { ...base, type: 'einladung', text: String(r.body || ''), einladung: { art: e.art, code: e.code, titel: String(e.titel || '').slice(0, 80) } };
@@ -396,15 +402,22 @@ const chatSessionFor = (uid, chatId, m) => ({ ...m.session, id: `s_${chatId}_${m
 const veraltet = (m) => !!m && m.type === 'text' && /^(Revier-Duell, .{0,80}: Wer holt diese Woche mehr Zonen|Pact-Challenge: [\s\S]*[?&]duel=)/.test(m.text || '');
 /** Wendet eine Nachricht auf data an (Duplikate per id, Zusagen setzen den Vorschlag auf „bestätigt“ und tragen die Session ein). */
 export function applyMessage(d, uid, chatId, m) {
-  const list = d.chats[chatId] || [];
+  let list = d.chats[chatId] || []; const setze = (id, status) => list.map((x) => (x.id === id ? { ...x, status } : x));
   if (m.type === 'accept') {
     const prop = list.find((x) => x.id === m.ref);
-    if (!prop || prop.status === 'accepted') return d;
+    if (!prop || prop.status !== 'pending' || prop.from === m.from) return d; // zusagen kann nur, wer gefragt wurde, und nur solange die Frage offen ist
+    if (prop.session.ev) return { ...d, chats: { ...d.chats, [chatId]: setze(m.ref, 'accepted') } }; // steht schon als Event im Kalender
     const s = chatSessionFor(uid, chatId, prop);
     return { ...d, chats: { ...d.chats, [chatId]: list.map((x) => (x.id === m.ref ? { ...x, status: 'accepted' } : x)) }, sessions: [...(d.sessions || []).filter((x) => x.ref !== s.ref), s] };
   }
   if (veraltet(m) || list.some((x) => x.id === m.id)) return d;
-  return { ...d, chats: { ...d.chats, [chatId]: [...list, m].sort((a, b) => a.ts - b.ts) } };
+  let sessions = d.sessions || [];
+  if (m.type === 'antwort') { // „Kann nicht“ sagt der Gefragte, zurückziehen der Fragende, absagen nach der Zusage beide
+    const prop = list.find((x) => x.id === m.ref && x.type === 'proposal'); const zu = prop && prop.status === 'accepted';
+    if (!prop || !(zu ? m.art === 'weg' : prop.status === 'pending' && (m.art === 'nein') === (prop.from !== m.from))) return d;
+    list = setze(m.ref, zu ? 'abgesagt' : m.art); if (zu) sessions = sessions.filter((x) => x.ref !== `${chatId}:${m.ref}`); m = { ...m, zu };
+  } else if (m.statt) { const alt = list.find((x) => x.id === m.statt); if (alt && alt.from !== m.from && (alt.type === 'einladung' ? !alt.status : alt.status === 'pending')) list = setze(m.statt, 'statt'); }
+  return { ...d, sessions, chats: { ...d.chats, [chatId]: [...list, m].sort((a, b) => a.ts - b.ts) } };
 }
 const evFromRow = (r, me) => {
   const others = (r.participants || []).filter((p) => p !== r.host_id);
@@ -562,9 +575,9 @@ class CloudBackend extends DataService {
   async sendMessage(uid, chatId, msg) {
     const sb = await this.client();
     const kind = msg.type === 'proposal' || msg.type === 'accept' ? msg.type : 'text';
-    const payload = msg.type === 'proposal' ? { session: msg.session } : msg.type === 'accept' ? { ref: msg.ref } : msg.type === 'einladung' ? { einladung: msg.einladung } : msg.context ? { context: msg.context } : null;
+    const kern = msg.type === 'proposal' ? { session: msg.session } : msg.type === 'accept' ? { ref: msg.ref } : msg.type === 'antwort' ? { antwort: { ref: msg.ref, art: msg.art } } : msg.type === 'einladung' ? { einladung: msg.einladung } : msg.context ? { context: msg.context } : null; const payload = msg.statt ? { ...kern, statt: msg.statt } : kern;
     const { error } = await sb.from('messages').insert({ id: msg.id, sender_id: uid, receiver_id: chatId, kind, body: (msg.text || '').slice(0, 4000), payload });
-    if (error) throw this._err(error);
+    if (error && error.code !== '23505') throw this._err(error); // schon da: der erste Versuch kam doch an
     return msg;
   }
   async fetchPeers(ids, me) {
@@ -644,6 +657,24 @@ class CloudBackend extends DataService {
     const { error } = await sb.from('blocks').upsert({ blocker_id: uid, blocked_id: peer }, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true });
     if (error) throw this._err(error);
     await sb.from('friendships').delete().or(`and(requester_id.eq.${uid},addressee_id.eq.${peer}),and(requester_id.eq.${peer},addressee_id.eq.${uid})`);
+  }
+  async unblock(uid, peer) {
+    const sb = await this.client(); const { error } = await sb.from('blocks').delete().eq('blocker_id', uid).eq('blocked_id', peer); if (error) throw this._err(error);
+  }
+  /** Wen ich blockiert habe. Ohne Datenbank-Update nur die Kennungen */
+  async listBlocks(uid) {
+    try { return (await this.rpc('my_blocks')) || []; } catch (e) { if (e.code !== 'update') throw e; }
+    const sb = await this.client(); const { data, error } = await sb.from('blocks').select('blocked_id').eq('blocker_id', uid); if (error) throw this._err(error); return (data || []).map((x) => ({ id: x.blocked_id }));
+  }
+  async deleteActivity(uid, id) {
+    const sb = await this.client(); const { error } = await sb.from('activities').delete().eq('user_id', uid).eq('ext_id', String(id).slice(0, 120)); if (error) throw this._err(error);
+  }
+  /** Erst das alte Passwort prüfen, dann das neue setzen */
+  async changePassword(alt, neu) {
+    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
+    const { data } = await sb.auth.getUser(); const mail = data && data.user && data.user.email; if (!mail) throw new AuthError('server');
+    const a = await sb.auth.signInWithPassword({ email: mail, password: alt }); if (a.error) throw this._err(a.error);
+    const b = await sb.auth.updateUser({ password: neu }); if (b.error) throw this._err(b.error);
   }
   async report(uid, peer, reason, details = '') {
     const sb = await this.client();

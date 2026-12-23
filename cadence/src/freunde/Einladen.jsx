@@ -41,8 +41,8 @@ export function EinladungKarte({ m, onGegen }) {
     <div className="card rim w-[250px] rounded-[24px] p-4 text-left" data-einladung={m.einladung.art}>
       <p className="flex items-center gap-1.5 text-f12 text-grau"><A.icon size={14} /> {A.kopf}</p>
       <p className="serif mt-1.5 text-f24 leading-[1.08] [overflow-wrap:anywhere]">{m.einladung.titel}</p>
-      <Press onClick={() => oeffneEinladung(m.einladung)} className={`${mir ? 'ink rauch' : 'soft'} mt-4 h-[44px] w-full rounded-full text-f14 font-semibold`}>{mir ? A.knopf : 'Ansehen'}</Press>
-      {mir && onGegen && ['pact', 'rivale'].includes(m.einladung.art) && <Press onClick={onGegen} className="soft mt-1.5 h-[44px] w-full rounded-full text-f14 font-medium">Gegenangebot</Press>}
+      {m.status === 'statt' ? <p className="mt-4 text-f14 text-grau">Gegenangebot gemacht</p> : <><Press onClick={() => oeffneEinladung(m.einladung)} className={`${mir ? 'ink rauch' : 'soft'} mt-4 h-[44px] w-full rounded-full text-f14 font-semibold`}>{mir ? A.knopf : 'Ansehen'}</Press>
+      {mir && onGegen && ['pact', 'rivale'].includes(m.einladung.art) && <Press onClick={onGegen} className="soft mt-1.5 h-[44px] w-full rounded-full text-f14 font-medium">Gegenangebot</Press>}</>}
     </div>
   );
 }

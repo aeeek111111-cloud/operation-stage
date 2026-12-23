@@ -67,11 +67,11 @@ import { useNachnote } from './src/training/useNachnote.js';
 import { setzeMensch } from './src/lib/workoutCoach.js';
 import { LiveSessionSheet } from './src/stunde/LiveSheet.jsx';
 import { CoachBreakdownSheet } from './src/components/CoachBreakdownSheet.jsx';
-import { cleanUsername, AppleLogo, ModePicker, CityField, SportWahl, PromptEditor, UsernameField, LegalSheet } from './src/profil/Einstellungen.jsx';
+import { alterAus, Geburtstag, cleanUsername, AppleLogo, ModePicker, CityField, SportWahl, PromptEditor, UsernameField, LegalSheet } from './src/profil/Einstellungen.jsx';
 import { FriendsSheet, UserActionsSheet } from './src/freunde/Freunde.jsx';
 import { nextWeekday, ChatGlyph, lastMsg, chatIds, isUnread, ChatSheet } from './src/nachrichten/Chat.jsx';
 import { Scenes } from './src/ui/Szenen.jsx';
-import { liveLabel, EventPassSheet, LiveActivity, placeOf, EventSheet } from './src/karte/Einheiten.jsx';
+import { liveLabel, LiveActivity, placeOf, EventSheet } from './src/karte/Einheiten.jsx';
 import { PlannedSheet } from './src/karte/Geplant.jsx';
 
 import { useClubHub, ClubSheet, CreateClubSheet } from './src/karte/Clubs.jsx';
@@ -88,6 +88,7 @@ const WATCHES = [
   { id: 'polar', name: 'Polar', sub: 'Polar Flow' },
 ];
 const watchName = (id) => (WATCHES.find((w) => w.id === id) || {}).name || '';
+const UUID = /^[0-9a-f-]{36}$/;
 const msgId = () => (CLOUD ? uuid() : newId('m_'));
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -617,7 +618,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
               <div className="flex flex-col gap-4">
                 <Field label="Vorname" value={profile.name} onChange={(e) => set({ name: e.target.value.slice(0, 24) })} error={err.name} shake={err.name ? shake : 0} autoComplete="given-name" placeholder="Dein Vorname" />
                 <UsernameField value={profile.username || ''} uid={uid} onChange={(v) => set({ username: v })} onStatus={setUState} error={err.username} shake={err.username ? shake : 0} />
-                <Field label="Alter" type="number" inputMode="numeric" min={18} max={99} value={profile.age} onChange={(e) => set({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} error={err.age} shake={err.age ? shake : 0} placeholder="z. B. 29" />
+                <Geburtstag value={profile.born || ''} onChange={(born) => set({ born, age: alterAus(born) })} error={err.age} shake={err.age ? shake : 0} />
                 <CityField city={profile.city} error={err.city} shake={err.city ? shake : 0} notify={notify} onPick={(v) => set(v)} />
               </div>
             )}
@@ -890,7 +891,7 @@ function CadenceApp() {
   const [uid, setUid] = useState(boot.uid);
   const [profile, setProfileState] = useState(boot.profile);
   const [data, setDataState] = useState(boot.data);
-  const [events, setEvents] = useState(boot.events);
+  const [events, setEvents] = useState(boot.events); const eventsRef = useRef(events); eventsRef.current = events; const neuLaden = useRef(() => {}); const ladeStunden = useRef(() => {});
   const [tab, setTabState] = useState('takt');
   const [visited, setVisited] = useState(() => new Set(['takt']));
   const [profilAuf, setProfilAuf] = useState(null); // Profil hinter dem Bild oben rechts
@@ -900,7 +901,6 @@ function CadenceApp() {
   const [chat, setChat] = useState({ open: false, id: null });
   const [liveOpen, setLiveOpen] = useState(false);
   const [workout, setWorkout] = useState(null);
-  const [ticket, setTicket] = useState(null);
   const [eventSheet, setEventSheet] = useState(null);
   const [planned, setPlanned] = useState(false);
   const [watchSheet, setWatchSheet] = useState(false);
@@ -1028,7 +1028,7 @@ function CadenceApp() {
     // Profil & Daten bleiben bis zur nächsten Anmeldung im Speicher, damit der ausblendende App-Screen
     // sauber weiterrendert; ohne uid wird nichts mehr gespeichert.
     uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
+    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth');
   }, [flush]);
   /** Account & alle Daten löschen (Cloud: Storage-Dateien + RPC delete_own_account) – danach abgemeldet. */
@@ -1037,7 +1037,7 @@ function CadenceApp() {
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
     try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen. Bitte versuch es erneut', Trash2); return false; }
     clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
+    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
     return true;
   }, [notify]);
@@ -1077,7 +1077,7 @@ function CadenceApp() {
   const hub = useClubHub({ uid, at: origin.pos || home, active: phase === 'app', notify });
   const saveToCalendar = useCallback(async (s) => {
     const ics = buildICS({ id: s.id, title: `${s.title} · ${APP_NAME}`, start: s.start, dur: s.dur || 60, place: s.place || '', lat: s.lat, lng: s.lng,
-      desc: `${s.pace ? `Pace: ${s.pace}\n` : ''}Check-in-Code: ${s.code || checkCode(s.id)}\n${APP_NAME} – ${BRAND.TAGLINE}` });
+      desc: `${s.pace ? `Pace: ${s.pace}\n` : ''}${APP_NAME} – ${BRAND.TAGLINE}` });
     const name = `${BRAND.SLUG}-${new Date(s.start).toISOString().slice(0, 10)}.ics`;
     try { downloadFile(name, ics, 'text/calendar;charset=utf-8'); notify('Kalenderdatei gesichert', CalendarPlus); }
     catch { notify((await copyText(ics)) ? 'Kalendereintrag kopiert' : 'Kalender nicht verfügbar', CalendarPlus); }
@@ -1091,17 +1091,15 @@ function CadenceApp() {
     setData((d) => ((d.joined || {})[ev.id] ? d : { ...d, joined: { ...d.joined, [ev.id]: Date.now() }, sessions: [...(d.sessions || []).filter((x) => x.ref !== ev.id), s] }));
     if (CLOUD && ev.cloud && !opts.local) {
       ds.joinSession(ev.id, true).catch((e) => {
-        if (/full/.test(String(e && e.message))) { setData((d) => { const j = { ...(d.joined || {}) }; delete j[ev.id]; return { ...d, joined: j, sessions: (d.sessions || []).filter((x) => x.ref !== ev.id) }; }); notify('Diese Session ist leider schon voll', Info); }
-        else notify('Keine Verbindung. Zusage wird nicht synchronisiert', Info);
+        setData((d) => { const j = { ...(d.joined || {}) }; delete j[ev.id]; return { ...d, joined: j, sessions: (d.sessions || []).filter((x) => x.ref !== ev.id) }; });
+        notify(/full/.test(String(e && e.message)) ? 'Diese Session ist leider schon voll' : 'Keine Verbindung. Bitte versuch es erneut', Info);
       });
     }
     if (!opts.silent) { fx.sync(); notify(`Du bist dabei · ${ev.title}`, CalendarCheck); }
-    if (opts.openPass) setTimeout(() => setTicket(s), 260);
   }, [home, notify, setData]);
   const leaveEvent = useCallback((evId) => {
     setData((d) => { const j = { ...(d.joined || {}) }; delete j[evId]; return { ...d, joined: j, sessions: (d.sessions || []).filter((s) => s.ref !== evId) }; });
-    if (CLOUD && /^[0-9a-f-]{36}$/.test(evId)) ds.joinSession(evId, false).catch(() => {});
-    notify('Abgesagt', X);
+    if (CLOUD && /^[0-9a-f-]{36}$/.test(evId)) ds.joinSession(evId, false).then(() => notify('Abgesagt', X)).catch(() => { notify('Nicht abgesagt. Keine Verbindung', Info); neuLaden.current(); }); else notify('Abgesagt', X);
   }, [notify, setData]);
   /** Cloud: echte Sessions aller Nutzer:innen laden (inkl. Teilnehmer-Avataren); eigene Zusagen landen im Kalender. */
   const refreshEvents = useCallback(async () => {
@@ -1109,11 +1107,19 @@ function CadenceApp() {
     try {
       const list = await ds.listEvents(); setEvents(list);
       const me = uidRef.current;
+      // Hat der Host abgesagt oder dich ausgetragen, verschwindet der Termin auch bei dir
+      const da = new Set(list.filter((e) => e.host === me || e.participants.includes(me)).map((e) => e.id)); const fort = (dataRef.current.sessions || []).filter((s) => s.kind === 'event' && UUID.test(s.ref) && s.start > Date.now() && Date.now() - ((dataRef.current.joined || {})[s.ref] || 0) > 15000 && !da.has(s.ref) && list.length < 300);
+      if (fort.length) { const w = new Set(fort.map((s) => s.ref)); setData((d) => ({ ...d, joined: Object.fromEntries(Object.entries(d.joined || {}).filter(([k]) => !w.has(k))), sessions: (d.sessions || []).filter((s) => !w.has(s.ref)) })); notify(roh(`${t('Fällt aus:')} ${fort[0].title}`), Info); }
       list.filter((e) => e.participants.includes(me) && !(dataRef.current.joined || {})[e.id]).forEach((e) => joinEvent(e, { silent: true, local: true }));
       const missing = [...new Set(list.flatMap((e) => e.people))].filter((x) => !PEERS.has(x)).slice(0, 60);
       if (missing.length) { await ds.fetchPeers(missing, profileRef.current); setPeersVer((v) => v + 1); }
     } catch { /* offline: Cache bleibt */ }
   }, [joinEvent]);
+  neuLaden.current = refreshEvents;
+  useEffect(() => { // auch auf „Heute“ stimmt der nächste Termin: hat der Host abgesagt, verschwindet er
+    if (!CLOUD || !uid || phase !== 'app') return undefined; const h = setTimeout(refreshEvents, 1500); const f = () => { if (document.visibilityState === 'visible') refreshEvents(); };
+    document.addEventListener('visibilitychange', f); return () => { clearTimeout(h); document.removeEventListener('visibilitychange', f); };
+  }, [uid, phase, refreshEvents]);
   const saveUserEvent = useCallback(async (ev) => {
     try { setEvents(await ds.saveEvent(ev)); return true; } catch (e) { onStoreError(e); return false; }
   }, [onStoreError]);
@@ -1127,10 +1133,15 @@ function CadenceApp() {
   const commitMessage = useCallback(async (chatId, msg) => {
     const id = uidRef.current; if (!id) return;
     if (CLOUD) { // optimistisch anzeigen, dann in Supabase speichern (Realtime liefert sie dem Gegenüber)
+      const vor = msg.ref ? { status: msg.type === 'accept' ? 'pending' : ((dataRef.current.chats[chatId] || []).find((x) => x.id === msg.ref) || {}).status, s: msg.type === 'accept' ? null : (dataRef.current.sessions || []).find((x) => x.ref === `${chatId}:${msg.ref}`) } : null;
       if (msg.type !== 'accept') setData((d) => ({ ...applyMessage(d, id, chatId, { ...msg, pending: true }), reads: { ...d.reads, [chatId]: msg.ts } }));
       const mark = (patch) => setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).map((x) => (x.id === msg.id ? { ...x, ...patch } : x)) } }));
       try { await ds.sendMessage(id, chatId, msg); if (uidRef.current === id) mark({ pending: false }); }
-      catch { if (uidRef.current === id) { mark({ pending: false, failed: true }); notify('Nachricht nicht gesendet. Keine Verbindung', Send); } }
+      catch {
+        if (uidRef.current !== id) return; if (!vor) { mark({ pending: false, failed: true }); notify('Nachricht nicht gesendet. Keine Verbindung', Send); return; }
+        setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).filter((x) => x.id !== msg.id).map((x) => (x.id === msg.ref ? { ...x, status: vor.status } : x)) }, sessions: [...(d.sessions || []).filter((x) => x.ref !== `${chatId}:${msg.ref}`), ...(vor.s ? [vor.s] : [])] }));
+        notify('Keine Verbindung. Bitte versuch es erneut', Info);
+      }
       return;
     }
     flush();
@@ -1140,6 +1151,21 @@ function CadenceApp() {
       setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: stored.chats[chatId] }, reads: msg.from === 'me' ? { ...d.reads, [chatId]: msg.ts } : d.reads }));
     } catch (e) { onStoreError(e); }
   }, [flush, onStoreError, setData, notify]);
+  /** Was ohne Netz liegen blieb, geht mit derselben Kennung noch einmal raus. Doppelt ankommen kann es so nicht. */
+  const nochmal = useCallback(async (chatId, mid) => {
+    const id = uidRef.current; const m = (dataRef.current.chats[chatId] || []).find((x) => x.id === mid); if (!id || !m || !m.failed) return;
+    const mark = (patch) => setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).map((x) => (x.id === mid ? { ...x, ...patch } : x)) } }));
+    mark({ failed: false, pending: true }); try { await ds.sendMessage(id, chatId, m); mark({ pending: false }); } catch { mark({ failed: true, pending: false }); }
+  }, [setData]);
+  useEffect(() => {
+    if (!CLOUD || !uid) return undefined; const alle = () => { if (dataRef.current) Object.entries(dataRef.current.chats || {}).forEach(([c, l]) => (l || []).filter((m) => m.failed).forEach((m) => nochmal(c, m.id))); };
+    window.addEventListener('online', alle); return () => window.removeEventListener('online', alle);
+  }, [uid, nochmal]);
+  /** „Kann nicht“, „Zurückziehen“ und „Absagen“ zu einem Vorschlag im Chat */
+  const antworte = useCallback((chatId, mid, art) => {
+    const p = (dataRef.current.chats[chatId] || []).find((x) => x.id === mid); if (!p) return; const zu = p.status === 'accepted'; fx.tick(); if (zu && p.session.ev && p.from !== 'me') leaveEvent(p.session.ev);
+    commitMessage(chatId, { id: msgId(), from: 'me', type: 'antwort', art, ref: mid, text: art === 'nein' ? 'Kann leider nicht.' : zu ? 'Hat abgesagt.' : 'Hat den Vorschlag zurückgezogen.', ts: Date.now() });
+  }, [commitMessage, leaveEvent]);
   const reply = useCallback((chatId, text, delay = 1500) => {
     later(() => setTyping((t) => ({ ...t, [chatId]: true })), 500);
     later(() => { setTyping((t) => ({ ...t, [chatId]: false })); commitMessage(chatId, { id: msgId(), from: chatId, type: 'text', text, ts: Date.now() }); }, delay + 500);
@@ -1156,36 +1182,38 @@ function CadenceApp() {
     setData((d) => ({
       ...d,
       chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).map((m) => (m.id === mid ? { ...m, status: 'accepted' } : m)) },
-      sessions: [...(d.sessions || []).filter((x) => x.ref !== s.ref), s],
+      sessions: [...(d.sessions || []).filter((x) => x.ref !== s.ref), ...(s.ev ? [] : [s])],
     }));
+    if (s.ev) { const ev = eventsRef.current.find((e) => e.id === s.ev); if (ev) joinEvent(ev, { silent: true }); else if (CLOUD) ds.joinSession(s.ev, true).then(() => neuLaden.current()).catch(() => notify('Dieses Event gibt es nicht mehr oder es ist voll', Info)); }
     fx.sync(); notify(`Bestätigt: ${liveLabel(s)}`, CalendarCheck);
     return p;
-  }, [notify, setData]);
+  }, [notify, setData, joinEvent]);
   const acceptProposal = useCallback((chatId, mid) => {
-    const m = (dataRef.current.chats[chatId] || []).find((x) => x.id === mid); if (!m || m.status === 'accepted') return;
+    const m = (dataRef.current.chats[chatId] || []).find((x) => x.id === mid); if (!m || m.status !== 'pending') return;
+    if (m.session.start < Date.now()) { notify('Dieser Termin ist schon vorbei', Info); return; }
     confirm(chatId, mid, m.session);
     if (CLOUD) { commitMessage(chatId, { id: msgId(), from: 'me', type: 'accept', ref: mid, ts: Date.now() }); return; }
     reply(chatId, `Top, ist eingetragen. Bis ${WDL[new Date(m.session.start).getDay()]}!`, 1300);
   }, [confirm, reply, commitMessage]);
-  const sendProposal = useCallback((chatId, s) => {
-    const msg = { id: msgId(), from: 'me', type: 'proposal', session: s, status: 'pending', ts: Date.now() };
+  const sendProposal = useCallback((chatId, s, statt) => {
+    const msg = { id: msgId(), from: 'me', type: 'proposal', session: s, status: 'pending', ts: Date.now(), ...(statt ? { statt } : {}) };
     commitMessage(chatId, msg);
     if (CLOUD) return; // echte Zusage kommt per Realtime
     later(() => setTyping((t) => ({ ...t, [chatId]: true })), 700);
     later(() => { setTyping((t) => ({ ...t, [chatId]: false })); confirm(chatId, msg.id, s); }, 2300);
     later(() => commitMessage(chatId, { id: msgId(), from: chatId, type: 'text', text: `Bin dabei! ${WDL[new Date(s.start).getDay()]} um ${timeStr(s.start)} passt perfekt.`, ts: Date.now() }), 2600);
   }, [commitMessage, later, confirm]);
-  const proposeSession = useCallback((chatId, idea) => sendProposal(chatId, chatSession(profileRef.current, chatId, idea)), [sendProposal]);
+  const proposeSession = useCallback((chatId, idea, statt) => sendProposal(chatId, chatSession(profileRef.current, chatId, idea), statt), [sendProposal]);
   /** Freund:in mit 1 Tap zu einer Session einladen (als Session-Vorschlag im Chat). */
   const inviteToSession = useCallback((fid, s) => {
-    sendProposal(fid, { id: newId('p_'), sport: s.sport, title: s.title, short: /km/.test(s.dist || '') ? s.dist : s.title, start: s.start, dur: s.dur || 60, lat: s.lat, lng: s.lng, place: s.place || '', pace: s.pace || '' });
+    sendProposal(fid, { id: newId('p_'), sport: s.sport, title: s.title, short: /km/.test(s.dist || '') ? s.dist : s.title, start: s.start, dur: s.dur || 60, lat: s.lat, lng: s.lng, place: s.place || '', pace: s.pace || '', ...(s.ev ? { ev: s.ev } : {}) });
     const p = byId(fid); fx.tick(); notify(`Einladung an ${p ? p.name : 'deine Freund:in'} gesendet`, Send);
   }, [sendProposal, notify]);
 
 
   /* ── Einladen: Karte im Chat, ein Tipp öffnet sie ── */
   const [einladen, setEinladen] = useState(null); const [eventZiel, setEventZiel] = useState(null);
-  const sendeEinladung = useCallback((pid, e) => commitMessage(pid, { id: msgId(), from: 'me', type: 'einladung', einladung: { art: e.art, code: e.code, titel: e.titel }, text: [e.text, e.url].filter(Boolean).join(' '), ts: Date.now() }), [commitMessage]);
+  const sendeEinladung = useCallback((pid, e, statt) => commitMessage(pid, { id: msgId(), from: 'me', type: 'einladung', einladung: { art: e.art, code: e.code, titel: e.titel }, text: [e.text, e.url].filter(Boolean).join(' '), ts: Date.now(), ...(statt ? { statt } : {}) }), [commitMessage]);
 
   /* ── Freunde, Melden, Blockieren ─────────────────────────────────────── */
   const respondFriend = useCallback(async (pid, accept) => {
@@ -1229,6 +1257,10 @@ function CadenceApp() {
     notify(`${p.name} ist blockiert`, Ban);
     return true;
   }, [notify, setData]);
+  const unblockUser = useCallback(async (p) => {
+    try { await ds.unblock(uidRef.current, p.id); } catch { notify('Keine Verbindung. Bitte versuch es erneut', Info); return false; }
+    setData((d) => { const b = { ...(d.blocked || {}) }; delete b[p.id]; return { ...d, blocked: b }; }); socialLoad.current(false); notify(p.name ? `${p.name} ist nicht mehr blockiert` : 'Nicht mehr blockiert', Check); return true;
+  }, [notify, setData]);
 
   /* ── Cloud-Sync: Sitzung, Social-Daten, Realtime ─────────────────────── */
   const socialLoad = useRef(() => {});
@@ -1249,7 +1281,7 @@ function CadenceApp() {
       setData((d) => {
         const chats = { ...s.chats };
         Object.entries(d.chats || {}).forEach(([cid, list]) => {
-          const extra = (list || []).filter((m) => m.pending && !(chats[cid] || []).some((r) => r.id === m.id));
+          const extra = (list || []).filter((m) => (m.pending || m.failed) && !(chats[cid] || []).some((r) => r.id === m.id)).map((m) => (m.pending && Date.now() - m.ts > 30000 ? { ...m, pending: false, failed: true } : m));
           if (extra.length) chats[cid] = [...(chats[cid] || []), ...extra].sort((a, b) => a.ts - b.ts);
         });
         return { ...d, matches: s.matches, friends: s.friends, blocked: s.blocked, chats, sessions: [...(d.sessions || []).filter((x) => x.kind !== 'chat'), ...s.chatSessions] };
@@ -1267,7 +1299,8 @@ function CadenceApp() {
     if (row.sender_id === me) return;
     const show = () => {
       const p = byId(peer); if (!p) return;
-      if (m.type === 'accept') { fx.sync(); notify(`${p.name} hat zugesagt · im Kalender`, CalendarCheck); return; }
+      if (m.type === 'accept') { fx.sync(); notify(`${p.name} hat zugesagt`, CalendarCheck); return; }
+      if (m.type === 'antwort') { const x = ((dataRef.current.chats || {})[peer] || []).find((y) => y.id === m.id); notify(m.art === 'nein' ? `${p.name} kann nicht` : x && x.zu ? `${p.name} hat abgesagt` : `${p.name} hat den Vorschlag zurückgezogen`, Info); return; }
       if (!(chatRef.current.open && chatRef.current.id === peer)) notify(roh(`${p.name}: ${m.type === 'proposal' ? t('Session-Vorschlag') : m.text}`), m.type === 'proposal' ? CalendarPlus : Send);
     };
     if (byId(peer)) show(); else ds.fetchPeers([peer], profileRef.current).then(() => { setPeersVer((v) => v + 1); show(); }).catch(() => {});
@@ -1345,12 +1378,19 @@ function CadenceApp() {
     sp.delete('club'); history.replaceState(null, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`);
     hub.openCode(code).then((ok) => { if (!ok) notify('Einladung nicht gefunden', Info); });
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Geburtstag: einmal festgelegt, danach rechnet der Server das Alter jedes Jahr selbst weiter
+  const born = (profile && profile.born) || null;
+  useEffect(() => {
+    if (!CLOUD || !uid || phase !== 'app') return undefined; let aus = false;
+    ds.rpc('my_born', { p_born: born }).then((b) => { if (!aus && b && uidRef.current === uid) { const age = alterAus(b); if (b !== born || String(profileRef.current.age) !== age) setProfile({ born: b, age }); } }).catch(() => {});
+    return () => { aus = true; };
+  }, [uid, phase, born, setProfile]);
   /* ── Aktivitäten: Apple Health (iOS-App) · .GPX & manuell (Web) → lokal + Supabase ── */
   const [hk, setHk] = useState(null);
   const addActivities = useCallback(async (list, opts = {}) => {
     const id = uidRef.current; if (!id || !dataRef.current || !list || !list.length) return 0;
     const have = new Map((dataRef.current.activities || []).map((x) => [x.id, x]));
-    const fresh = list.filter((x) => { const o = have.get(x.id); return !o || o.km !== x.km || o.min !== x.min || (x.hr && o.hr !== x.hr) || (x.score && (o.score !== x.score || o.coach !== x.coach)); }).map((x) => ({ ...x, synced: false }));
+    const aus = dataRef.current.geloescht || {}; const fresh = list.filter((x) => { if (aus[x.id]) return false; const o = have.get(x.id); return !o || o.km !== x.km || o.min !== x.min || (x.hr && o.hr !== x.hr) || (x.score && (o.score !== x.score || o.coach !== x.coach)); }).map((x) => ({ ...x, synced: false }));
     if (!fresh.length) return 0;
     const cut = Date.now() - 120 * 86400000;
     setData((d) => {
@@ -1371,18 +1411,28 @@ function CadenceApp() {
     }
     return fresh.length;
   }, [notify, onStoreError, setData]);
+  /** Falsch getrackt? Weg damit, überall. Die Kennung bleibt gemerkt, sonst brächte Apple Health das Workout wieder. */
+  const removeActivity = useCallback(async (a) => {
+    const id = uidRef.current; if (!id || !a) return false;
+    if (CLOUD) { try { await ds.deleteActivity(id, a.id); } catch { notify('Keine Verbindung. Bitte versuch es erneut', Info); return false; } }
+    const nah = (x) => x.start && Math.abs(x.start - a.start) < 15 * 60000;
+    setData((d) => ({ ...d, geloescht: { ...(d.geloescht || {}), [a.id]: Date.now() }, activities: (d.activities || []).filter((x) => x.id !== a.id), stunden: (d.stunden || []).filter((h) => !nah(h) || (d.activities || []).some((x) => x.id !== a.id && Math.abs(x.start - h.start) < 15 * 60000)), vorab: (d.vorab || []).filter((v) => !nah(v)) }));
+    ladeStunden.current(); notify('Workout gelöscht', Trash2); return true;
+  }, [notify, setData]);
   // Cloud: offene Aktivitäten hochladen, eigene Aktivitäten (auch von anderen Geräten) holen
   const syncActs = useCallback(async () => {
     const id = uidRef.current; if (!CLOUD || !id || !dataRef.current) return;
     const pending = (dataRef.current.activities || []).filter((x) => x.synced === false);
     try {
       if (pending.length) await ds.saveActivities(id, pending);
+      const vorher = new Set((dataRef.current.activities || []).filter((x) => x.synced === true).map((x) => x.id));
       const remote = await ds.listActivities(id);
       if (uidRef.current !== id || !remote) return;
       const done = new Set(pending.map((x) => x.id));
       setData((d) => {
         const m = new Map((d.activities || []).map((x) => [x.id, done.has(x.id) ? { ...x, synced: true } : x]));
-        remote.forEach((x) => { const o = m.get(x.id); if (!o || o.synced !== false) m.set(x.id, o ? { ...o, ...x } : x); });
+        const da = new Set(remote.map((x) => x.id)); if (remote.length < 800) vorher.forEach((k) => { const o = m.get(k); if (o && !da.has(k) && o.start > Date.now() - 94 * 86400000) m.delete(k); }); // auf einem anderen Gerät gelöscht
+        const aus = d.geloescht || {}; remote.forEach((x) => { if (aus[x.id]) return; const o = m.get(x.id); if (!o || o.synced !== false) m.set(x.id, o ? { ...o, ...x } : x); });
         return { ...d, activities: [...m.values()].sort((a, b) => b.start - a.start).slice(0, 500) };
       });
     } catch { /* offline oder Tabelle „activities“ fehlt noch: lokal bleibt alles erhalten */ }
@@ -1434,7 +1484,7 @@ function CadenceApp() {
   const friendIds = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'accepted' && !(data.blocked || {})[id] && byId(id)) : []), [data, peersVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const friendReqs = useMemo(() => (data ? Object.keys(data.friends || {}).filter((id) => data.friends[id].status === 'pending' && data.friends[id].dir === 'in' && !(data.blocked || {})[id]).length : 0), [data]);
   // Belegte Stunden: Anfang und Ende stempelt der Server
-  const stunden = useStunden({ uid, active: phase === 'app', setData, notify, dateAlt: !!profile && profile.mode === 'dating' });
+  const stunden = useStunden({ uid, active: phase === 'app', setData, notify, dateAlt: !!profile && profile.mode === 'dating' }); ladeStunden.current = stunden.lade;
   const haelften = useHaelften({ uid, active: phase === 'app', notify });
   // Der Server entscheidet, ob Date an ist. Ohne Netz oder ohne Datenbank-Update gilt, was auf diesem Handy steht.
   const dateAn = stunden.prefs.date_on != null ? stunden.prefs.date_on : !!profile && profile.mode === 'dating';
@@ -1483,8 +1533,8 @@ function CadenceApp() {
   };
   const ctx = useStabil({
     lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin,
-    tab, setTab, openChat, markRead, openPass: setTicket, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet(true),
-    joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal,
+    tab, setTab, openChat, markRead, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet(true),
+    joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, antworte, nochmal, unblockUser, removeActivity,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, pacts, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
@@ -1569,7 +1619,6 @@ function CadenceApp() {
                 <PlannedSheet open={planned} onClose={() => setPlanned(false)} />
                 <TapInSheet open={tapIn} onClose={() => setTapIn(false)} />
                 <RundeEbene id={runde} onClose={() => setRunde(null)} />
-                <EventPassSheet s={ticket} onClose={() => setTicket(null)} />
                 <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch">
                   <div className="px-5 pt-2">
                     <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify('Apple Health aktiv', Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Apple Health getrennt', Watch); }} />

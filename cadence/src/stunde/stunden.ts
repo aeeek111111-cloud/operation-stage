@@ -13,7 +13,7 @@ interface BelegteStunde {
 interface Zeile { id: string; sport?: string; started_at: string; ended_at?: string | null; minutes?: number; effort?: number | null; level?: string; verification_level?: string; partner_id?: string | null; now?: string }
 
 export const STUFEN: Record<Stufe, string> = {
-  claimed: 'nur für dich', timer_only: 'mit Uhr bestätigt', gps_verified: 'mit GPS bestätigt', health_sync: 'mit Watch bestätigt', partner_verified: 'gemeinsam bestätigt',
+  claimed: 'nur für dich', timer_only: 'live gestoppt', gps_verified: 'mit GPS', health_sync: 'von der Uhr', partner_verified: 'gemeinsam',
 };
 export const stundeAus = (r: Zeile): BelegteStunde => ({
   id: String(r.id), sport: String(r.sport || 'other'), start: Date.parse(r.started_at), ende: r.ended_at ? Date.parse(r.ended_at) : null, min: Number(r.minutes) || 0,

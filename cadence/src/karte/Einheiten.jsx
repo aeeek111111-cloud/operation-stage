@@ -1,14 +1,14 @@
 /* Einheiten anderer Menschen: ansehen, zusagen, selbst anlegen. */
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Plus, Check, X, MapPin, CalendarPlus, Coffee, Leaf, Ticket, Trash2, Navigation, Minus, CircleCheck, Copy } from 'lucide-react';
+import { Plus, Check, X, MapPin, CalendarPlus, Coffee, Leaf, Trash2, Navigation, Minus, CircleCheck } from 'lucide-react';
 import {
-  APP_NAME, EASE, spring, SPORTS, SPORT_KEYS, WD, clamp, de, pad2, paceStr, hm, timeStr, dayDiff, fullWhen, shortWhen, longWhen, 
-  countdown, toRad, haversine, fmtDist, useNow, copyText, appleMapsUrl, tagNr } from '../core/basis.jsx';
+  EASE, spring, SPORTS, SPORT_KEYS, WD, clamp, de, pad2, paceStr, timeStr, dayDiff, fullWhen, shortWhen, longWhen, 
+  countdown, toRad, haversine, fmtDist, useNow, appleMapsUrl, tagNr } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { SANDBOXED, Geo } from '../core/geo.js';
-import { byId, checkCode } from '../core/backend.js';
-import { useApp, Press, Avatar, Switch, Chip, LiveDot, IconBtn, Field, Slider, Sheet, Wordmark } from '../ui/kit.jsx';
+import { byId } from '../core/backend.js';
+import { useApp, Press, Avatar, Switch, Chip, LiveDot, IconBtn, Field, Slider, Sheet } from '../ui/kit.jsx';
 import { SportKachel, SportKopf } from '../ui/SportKopf.jsx';
 import { QR } from '../profil/Einstellungen.jsx';
 import { DrinkToggle, Scenes } from '../ui/Szenen.jsx';
@@ -29,77 +29,23 @@ export const liveLabel = (s) => {
   return `${WD[d.getDay()]} ${timeStr(d)} · ${s.short || s.title}${s.kind === 'chat' && names[0] ? ` mit ${names[0]}` : ''}`;
 };
 
-/** Die drei Aktionen jeder Session: Kalender · Karten · Event-Pass */
-function EventActions({ s, dark = false, onPass }) {
-  const { saveToCalendar, openPass } = useApp();
-  const tile = `tap flex h-[74px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-center text-f12 font-semibold leading-tight ${dark ? 'bg-white/[0.1] text-white' : 'card text-obsidian'}`;
+/** Was du mit einem Termin tun kannst: Kalender, Karte (nur mit Ort) und absagen */
+function EventActions({ s, dark = false }) {
+  const { saveToCalendar, antworte, leaveEvent, data, uid, events } = useApp(); const [sicher, setSicher] = useState(false); useEffect(() => { if (!sicher) return undefined; const h = setTimeout(() => setSicher(false), 4000); return () => clearTimeout(h); }, [sicher]);
+  const tile = `tap flex h-[66px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 text-center text-f12 font-semibold leading-tight ${dark ? 'bg-white/[0.1] text-white' : 'card text-obsidian'}`;
+  const chat = s.kind === 'chat'; const karte = chat ? s.place && `https://maps.apple.com/?q=${encodeURIComponent(s.place)}` : appleMapsUrl(s.lat, s.lng, s.place || s.title);
+  const ev = !chat && (events || []).find((e) => e.id === s.ref); const kann = s.start > Date.now() && (chat ? true : !!(data.joined || {})[s.ref] && !(ev && ev.host === uid));
+  const ab = () => { if (!sicher) { setSicher(true); return; } if (chat) { const i = s.ref.indexOf(':'); antworte(s.ref.slice(0, i), s.ref.slice(i + 1), 'weg'); } else leaveEvent(s.ref); };
   return (
-    <div className="grid grid-cols-3 gap-2">
-      <button type="button" className={tile} onClick={() => saveToCalendar(s)}><CalendarPlus size={19} />In Kalender sichern</button>
-      <a className={tile} href={s.kind === 'chat' ? `https://maps.apple.com/${s.place ? `?q=${encodeURIComponent(s.place)}` : ''}` : appleMapsUrl(s.lat, s.lng, s.place || s.title)} target="_blank" rel="noopener noreferrer"><MapPin size={19} />In Karten öffnen</a>
-      <button type="button" className={tile} onClick={() => (onPass ? onPass() : openPass(s))}><Ticket size={19} />Event-Pass</button>
+    <div className="flex gap-2 [&>*]:flex-1">
+      <button type="button" className={tile} onClick={() => saveToCalendar(s)}><CalendarPlus size={19} />Kalender</button>
+      {karte && <a className={tile} href={karte} target="_blank" rel="noopener noreferrer"><MapPin size={19} />Karte</a>}
+      {kann && <button type="button" className={tile} onClick={ab}><X size={19} />{sicher ? 'Wirklich?' : 'Absagen'}</button>}
     </div>
-  );
-}
-
-function PassField({ k, v }) {
-  return (
-    <div className="min-w-0">
-      <span className="block text-f12 font-semibold uppercase tracking-[0.08em] text-grau">{k}</span>
-      <span className="mt-0.5 block truncate text-f14 font-semibold">{v}</span>
-    </div>
-  );
-}
-export function EventPassSheet({ s, onClose }) {
-  const { profile, saveToCalendar, notify } = useApp();
-  const last = useRef(s); if (s) last.current = s; const p = s || last.current;
-  return (
-    <Sheet open={!!s} onClose={onClose} title="Event-Pass" subtitle="Beim Treffpunkt vorzeigen">
-      {p && (
-        <div className="px-5 pt-1">
-          <GlassTiltCard className="rounded-[26px]">
-          <motion.div initial={{ y: 24, rotateX: 8, opacity: 0 }} animate={{ y: 0, rotateX: 0, opacity: 1 }} transition={{ duration: 0.6, ease: EASE, delay: 0.1 }} style={{ transformPerspective: 900 }}
-            className="overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(17,17,19,.08),0_24px_50px_-20px_rgba(17,17,19,.35)]">
-            <div className="relative overflow-hidden bg-obsidian px-5 pb-5 pt-4 text-white">
-              <div aria-hidden className="absolute -right-10 -top-16 h-[180px] w-[180px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(228,228,233,.28), rgba(228,228,233,0) 70%)' }} />
-              <div className="relative flex items-center justify-between">
-                <Wordmark height={13} color="#fff" />
-                <span className="text-f12 font-semibold uppercase tracking-[0.14em] text-white/60">Event-Pass</span>
-              </div>
-              <p className="serif relative mt-5 text-f24 leading-[1.02]">{p.title}</p>
-              <p className="relative mt-1.5 text-f14 text-white/70">{fullWhen(p.start)}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 px-5 pb-4 pt-4">
-              <PassField k="Teilnehmer" v={profile.name || 'Du'} />
-              <PassField k="Pace-Gruppe" v={p.pace || '—'} />
-              <div className="col-span-2"><PassField k="Treffpunkt" v={p.place || (p.kind === 'chat' ? 'Macht ihr im Chat aus' : 'Siehe Karte')} /></div>
-              <PassField k="Start" v={timeStr(p.start)} />
-              <PassField k="Dauer" v={hm(p.dur || 60)} />
-            </div>
-            <div className="relative h-[22px]" aria-hidden="true">
-              <span className="absolute -left-[11px] top-0 h-[22px] w-[22px] rounded-full bg-papier" />
-              <span className="absolute -right-[11px] top-0 h-[22px] w-[22px] rounded-full bg-papier" />
-              <span className="absolute inset-x-5 top-1/2 border-t-[1.5px] border-dashed border-[rgba(17,17,19,.14)]" />
-            </div>
-            <div className="flex flex-col items-center px-5 pb-6 pt-2">
-              <QR text={`${APP_NAME}:CHECKIN:${p.code}:${p.id}`} />
-              <span className="tnum mt-3 font-mono text-f16 font-semibold tracking-[0.22em]">{p.code}</span>
-              <span className="mt-1 text-f12 text-grau">Check-in-Code</span>
-            </div>
-          </motion.div>
-          </GlassTiltCard>
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <Press onClick={async () => notify((await copyText(p.code)) ? 'Check-in-Code kopiert' : 'Kopieren nicht möglich', Copy)} className="card flex h-[50px] items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Copy size={16} /> Code kopieren</Press>
-            <Press onClick={() => saveToCalendar(p)} className="ink flex h-[50px] items-center justify-center gap-2 rounded-full text-f14 font-semibold"><CalendarPlus size={16} /> In Kalender</Press>
-          </div>
-        </div>
-      )}
-    </Sheet>
   );
 }
 
 export function SessionRow({ s, past }) {
-  const { openPass } = useApp();
   const S = SPORTS[s.sport] || SPORTS.run;
   const names = withNames(s.with);
   return (
@@ -114,7 +60,7 @@ export function SessionRow({ s, past }) {
         <div className="flex -space-x-2">{(s.with || []).slice(0, 3).map((id) => <Avatar key={id} {...wer(id)} size={26} ring />)}</div>
       </div>
       {names.length > 0 && <p className="mt-2 text-f12 text-grau">Mit {names.slice(0, 3).join(', ')}{names.length > 3 ? ` +${names.length - 3}` : ''}</p>}
-      {!past && <div className="mt-3"><EventActions s={s} onPass={() => openPass(s)} /></div>}
+      {!past && <div className="mt-3"><EventActions s={s} /></div>}
     </div>
   );
 }
@@ -175,9 +121,9 @@ export function EventSheet({ ev, onClose }) {
   const { joinEvent, leaveEvent, deleteUserEvent, origin, home, sessions, profile, data, uid, friendIds, inviteToSession } = useApp();
   const last = useRef(ev); if (ev) last.current = ev; const e = ev || last.current;
   const [street, setStreet] = useState(null);
-  const [invited, setInvited] = useState([]);
+  const [invited, setInvited] = useState([]); const [loesch, setLoesch] = useState(false);
   useEffect(() => {
-    let off = false; setStreet(null); setInvited([]);
+    let off = false; setStreet(null); setInvited([]); setLoesch(false);
     if (ev && !ev.place && !SANDBOXED) Geo.street(ev.lat, ev.lng).then((s) => { if (!off && s) setStreet(s); });
     return () => { off = true; };
   }, [ev]);
@@ -188,7 +134,7 @@ export function EventSheet({ ev, onClose }) {
   const going = (e.going || 1) - (e.joined && !mine ? 1 : 0) + (joined && !mine ? 1 : 0);
   const session = sessions.find((s) => s.ref === e.id);
   const place = street ? `Treffpunkt: ${street}` : placeOf(e, origin.pos || home);
-  const asSession = session || { id: `pre-${e.id}`, title: e.title, sport: e.sport, start: e.start, dur: e.dur, lat: e.lat, lng: e.lng, place, pace: e.pace, with: e.people.slice(0, 3), code: checkCode(e.id) };
+  const asSession = session || { id: `pre-${e.id}`, title: e.title, sport: e.sport, start: e.start, dur: e.dur, lat: e.lat, lng: e.lng, place, pace: e.pace, with: e.people.slice(0, 3) };
   const host = mine ? { name: profile.name, src: profile.photos[0] } : e.hostName ? { name: e.hostName, src: e.hostPhoto } : wer(e.host);
   return (
     <Sheet open={!!ev} onClose={onClose} label={e.title} header={
@@ -207,7 +153,7 @@ export function EventSheet({ ev, onClose }) {
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[[/km/.test(e.dist || '') ? 'Distanz' : 'Dauer', e.dist || `${e.dur || 60} min`],
-            e.sport === 'run' || e.sport === 'trail' ? ['Pace-Gruppe', e.pace] : e.sport === 'bike' ? ['Tempo', e.pace] : ['Freie Plätze', String(Math.max(0, (e.max || 0) - going))],
+            e.sport === 'run' || e.sport === 'trail' ? ['Pace', e.pace || 'Offen'] : e.sport === 'bike' ? ['Tempo', e.pace || 'Offen'] : ['Freie Plätze', String(Math.max(0, (e.max || 0) - going))],
             ['Level', e.level]].map(([k, v]) => (
             <div key={k} className="card rounded-[18px] px-2 py-2.5"><span className="block text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{k}</span><span className="mt-0.5 block truncate text-f14 font-semibold">{v}</span></div>
           ))}
@@ -234,7 +180,7 @@ export function EventSheet({ ev, onClose }) {
             <Press data-ticket="Dabei" onClick={() => joinEvent({ ...e, place })} className="ink flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Check size={18} className="bold" /> Dabei sein</Press>
           )}
         </div>
-        <div className="mt-3"><EventActions s={asSession} onPass={joined ? undefined : () => joinEvent({ ...e, place }, { openPass: true })} /></div>
+        <div className="mt-3"><EventActions s={{ ...asSession, ref: '' }} /></div>
         {friendIds.length > 0 && e.start > Date.now() && (
           <div className="mt-5">
             <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Freund:innen einladen</p>
@@ -242,7 +188,7 @@ export function EventSheet({ ev, onClose }) {
               {friendIds.map((fid) => {
                 const p = byId(fid); if (!p) return null; const sent = invited.includes(fid);
                 return (
-                  <button key={fid} type="button" disabled={sent} onClick={() => { inviteToSession(fid, { ...asSession, place }); setInvited((x) => [...x, fid]); }}
+                  <button key={fid} type="button" disabled={sent} onClick={() => { inviteToSession(fid, { ...asSession, place, ev: e.cloud ? e.id : undefined }); setInvited((x) => [...x, fid]); }}
                     className="tap flex w-[60px] shrink-0 flex-col items-center gap-1" aria-label={sent ? `${p.name} eingeladen` : `${p.name} zur Session einladen`}>
                     <span className="relative"><Avatar src={p.photos[0]} name={p.name} size={46} />
                       <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-obsidian text-white' : 'bg-obsidian text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
@@ -254,7 +200,7 @@ export function EventSheet({ ev, onClose }) {
             </div>
           </div>
         )}
-        {mine && <button type="button" onClick={() => { deleteUserEvent(e.id); onClose(); }} className="tap mx-auto mt-4 flex items-center gap-1.5 px-4 py-2 text-f14 font-medium text-rot"><Trash2 size={15} /> Session löschen</button>}
+        {mine && <button type="button" onClick={() => { if (!loesch) { setLoesch(true); return; } deleteUserEvent(e.id); onClose(); }} className="tap mx-auto mt-4 flex items-center gap-1.5 px-4 py-2 text-f14 font-medium text-rot"><Trash2 size={15} /> {loesch ? 'Wirklich löschen? Alle sind dann raus' : 'Session löschen'}</button>}
       </div>
     </Sheet>
   );

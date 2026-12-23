@@ -1,6 +1,6 @@
 /* Die eine Coach-Seite für jedes Workout: live, alt, von Hand, GPX oder Health. Note, Urteil, Rechnung, Stärken, Kritik, Fokus.
    Eine zweite Auswertung gibt es nicht. Fehlt alten Einträgen etwas, rechnet src/lib/workoutCoach.js es aus ihren echten Daten neu. */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronRight, Share } from 'lucide-react';
 import { EASE, WD, de, hm, num0, paceStr, sportWort, tagNr, timeStr } from '../core/basis.jsx';
@@ -100,13 +100,14 @@ export function CoachFuss({ karte, onFertig, gesperrt = false }) {
 
 /** act = ein Workout, { woche: wochenBild } = der Wochenschnitt, act.fremd = Name eines Pact-Mitglieds */
 export function CoachBreakdownSheet({ act, onClose }) {
-  const { data, openWorkout } = useApp(); const letzte = useRef(act); if (act) letzte.current = act; const a = act || letzte.current; const l = sprache(); const acts = data.activities || [];
+  const { data, openWorkout, removeActivity } = useApp(); const [weg, setWeg] = useState(0); useEffect(() => { setWeg(0); }, [act]); const letzte = useRef(act); if (act) letzte.current = act; const a = act || letzte.current; const l = sprache(); const acts = data.activities || [];
   const c = useMemo(() => { if (!a) return null; if (a.woche) return coachWoche(a.woche, acts, l, einheitName); const x = coachFuer(a, acts, l); return a.fremd ? { ...x, summary: `${hm(a.min)} ${t(sportWort(a.sport))}.`, breakdown: [], pros: [], cons: [], next_focus: [] } : x; }, [a, l, acts]); // eslint-disable-line react-hooks/exhaustive-deps
   const karte = useMemo(() => (!c || a.fremd ? null : a.woche ? karteWoche(a.woche, c) : karteAct(a, c)), [c]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!a || !c) return <Sheet open={false} onClose={onClose} />;
   return (
     <Sheet open={!!act} onClose={onClose} label="Coach-Analyse" title={<span className="text-f18">Coach</span>} footer={<CoachFuss karte={karte} onFertig={onClose} />}>
-      <div className="pb-8 pt-2"><CoachBefund key={a.woche ? 'w' : a.id} c={c} act={a.woche ? null : a} kopf={a.woche ? 'Deine Woche' : a.fremd ? <><span translate="no">{a.fremd}</span> · {kopfZeile(a)}</> : kopfZeile(a)} onEinheit={(u) => { fx.tick(); openWorkout(u); }} /></div>
+      <div className="pb-8 pt-2"><CoachBefund key={a.woche ? 'w' : a.id} c={c} act={a.woche ? null : a} kopf={a.woche ? 'Deine Woche' : a.fremd ? <><span translate="no">{a.fremd}</span> · {kopfZeile(a)}</> : kopfZeile(a)} onEinheit={(u) => { fx.tick(); openWorkout(u); }} />
+        {!a.woche && !a.fremd && acts.some((x) => x.id === a.id) && <div className="mx-6 mt-10 border-t hair pt-3 text-center"><button type="button" disabled={weg === 2} onClick={async () => { if (weg !== 1) { setWeg(1); return; } setWeg(2); if (await removeActivity(a)) onClose(); else setWeg(0); }} className="tap min-h-[44px] px-4 text-f14 font-medium text-rot">{weg ? 'Wirklich löschen? Nochmal tippen' : 'Workout löschen'}</button><p className="mx-auto max-w-[280px] text-f12 leading-snug text-grau">Es zählt dann auch nicht mehr für Pact und Rivale.</p></div>}</div>
     </Sheet>
   );
 }

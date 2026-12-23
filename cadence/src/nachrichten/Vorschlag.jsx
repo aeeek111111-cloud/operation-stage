@@ -28,7 +28,7 @@ export function Eisbrecher({ id, onWahl }) {
     </section>
   );
 }
-/** auf = Art, mit der das Blatt öffnet. gegen: Es ist ein Gegenangebot */
+/** auf = Art, mit der das Blatt öffnet. gegen: die Kennung des Vorschlags, den dieses Gegenangebot ersetzt */
 export function VorschlagSheet({ id, auf, gegen = false, onClose }) {
   const { profile, data, pacts, notify, proposeSession, sendeEinladung } = useApp(); const p = id ? byId(id) : null; const [art, setArt] = useState('training'); const [sport, setSport] = useState('run'); const [wann, setWann] = useState(0); const [ort, setOrt] = useState(''); const [einsatz, setEinsatz] = useState('Kaffee'); const [ziel, setZiel] = useState(3); const [busy, setBusy] = useState(false);
   const meine = (profile.sports || []).filter((s) => SPORTS[s]); const beide = p ? meine.filter((s) => (p.sports || []).includes(s)) : []; const l = [...new Set([...beide, ...meine])].slice(0, 6); if (!l.length) l.push('strength', 'run');
@@ -37,8 +37,8 @@ export function VorschlagSheet({ id, auf, gegen = false, onClose }) {
   const mein = pacts.da || pacts.bald; const frei = mein && mein.leute.length < 6 && !mein.leute.some((x) => x.id === id); const frueh = wann < Date.now() + 10 * 60000;
   const los = async () => {
     setBusy(true); let ok = true;
-    if (art === 'training') proposeSession(id, { sport, title: `${SPORTS[sport].short} · 1 Std.`, start: wann, dur: 60, place: ort.trim() });
-    else if (art === 'pact') { const x = frei ? mein : await pacts.neu(einsatz, ziel, besserNaechste() || !!pacts.da); if (x) sendeEinladung(id, pactEinladung(x)); else ok = false; } else { const x = await rivaleEinladung(profile, notify); if (x) sendeEinladung(id, x); else ok = false; }
+    if (art === 'training') proposeSession(id, { sport, title: `${SPORTS[sport].short} · 1 Std.`, start: wann, dur: 60, place: ort.trim() }, gegen || undefined);
+    else if (art === 'pact') { const x = frei ? mein : await pacts.neu(einsatz, ziel, besserNaechste() || !!pacts.da); if (x) sendeEinladung(id, pactEinladung(x), gegen || undefined); else ok = false; } else { const x = await rivaleEinladung(profile, notify); if (x) sendeEinladung(id, x, gegen || undefined); else ok = false; }
     setBusy(false); if (ok) { fx.sync(); onClose(); }
   };
   return (

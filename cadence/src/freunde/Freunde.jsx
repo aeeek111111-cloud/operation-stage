@@ -156,7 +156,7 @@ export function UserActionsSheet({ target, onClose }) {
               {k && k.n > 0 && <SettingRow icon={ShieldCheck} title={k.buerge ? `Du bürgst für ${p.name}` : `Für ${p.name} bürgen`} sub={k.buerge ? 'Tippen zum stillen Widerrufen' : praesenz(k)} onClick={() => kreis.buerge(p.id, !k.buerge)} />}
               {verbunden(data, p.id) && <SettingRow icon={UserMinus} title="Freundschaft auflösen" sub="Ohne zu blockieren oder zu melden" onClick={() => setView('trennen')} />}
               <SettingRow icon={Flag} title="Nutzer melden" sub="Fake-Profil, Spam oder unangemessenes Verhalten" onClick={() => setView('report')} />
-              <SettingRow icon={Ban} title="Nutzer blockieren" sub="Verschwindet überall: Suche, Runden, Date und Chat" danger onClick={() => setView('block')} />
+              <SettingRow icon={Ban} title="Nutzer blockieren" sub="Verschwindet überall: Suche, Events, Date und Chat" danger onClick={() => setView('block')} />
             </div>
             <Press onClick={onClose} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
           </>
@@ -186,7 +186,7 @@ export function UserActionsSheet({ target, onClose }) {
         )}
         {view === 'block' && (
           <>
-            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Suche, Runden, Date und Chats. Die Person wird nicht benachrichtigt.</p>
+            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Suche, Events, Date und Chats. Die Person wird nicht benachrichtigt. Freigeben kannst du sie später in den Einstellungen.</p>
             <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Blockieren</>}</Press>
             <Press onClick={() => setView('menu')} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
           </>

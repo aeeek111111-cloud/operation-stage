@@ -10,7 +10,7 @@ import { BRAND } from '../../brand.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
   ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
-  Sparkles, Languages, UserRound, Dumbbell, Flag,
+  Sparkles, Languages, UserRound, Dumbbell, Flag, Ban,
 } from 'lucide-react';
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
@@ -40,6 +40,49 @@ async function compressImage(file, max = 600, quality = 0.8, byWidth = false) {
     const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, w, h);
     return c.toDataURL('image/jpeg', quality);
   } finally { URL.revokeObjectURL(url); }
+}
+/** Alter in vollen Jahren aus „2001-03-12“, sonst leer */
+export const alterAus = (b) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(b || ''); if (!m) return ''; const d = new Date(); const a = d.getFullYear() - m[1] - (d.getMonth() + 1 < +m[2] || (d.getMonth() + 1 === +m[2] && d.getDate() < +m[3]) ? 1 : 0); return a >= 0 && a < 120 ? String(a) : ''; };
+const tagText = (b) => { const [y, m, d] = b.split('-'); return `${d}.${m}.${y}`; };
+export function Geburtstag({ value, onChange, error, shake }) {
+  const a = alterAus(value); const max = new Date(); max.setFullYear(max.getFullYear() - 18); const iso = `${max.getFullYear()}-${String(max.getMonth() + 1).padStart(2, '0')}-${String(max.getDate()).padStart(2, '0')}`;
+  return <Field label="Geburtstag" type="date" min="1928-01-01" max={iso} value={value} onChange={(e) => onChange(e.target.value)} error={error} shake={shake} autoComplete="bday" hint={a && Number(a) >= 18 ? `Du bist ${a}. Andere sehen nur dein Alter.` : 'Andere sehen nur dein Alter. Nur einmal wählbar.'} />;
+}
+/** In den Einstellungen: einmal eintragen, danach steht er fest und das Alter zählt von selbst weiter */
+function GeburtstagFest() {
+  const { profile, setProfile } = useApp(); const [b, setB] = useState(''); const [ja, setJa] = useState(false); const a = Number(alterAus(b));
+  if (profile.born) return <div><span className="mb-1.5 block px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geburtstag</span><div className="field flex items-center justify-between"><span className="tnum">{tagText(profile.born)}</span><Lock size={15} className="text-grau" /></div><p className="mt-1.5 px-1 text-f12 text-grau">{`Einmal festgelegt. Falsch? Schreib @${BRAND.MACHER_IG} auf Instagram`}</p></div>;
+  return <div><Geburtstag value={b} onChange={(v) => { setB(v); setJa(false); }} error={b && !(a >= 18 && a <= 99) ? `${APP_NAME} ist ab 18 Jahren.` : ''} />
+    {a >= 18 && a <= 99 && <Press onClick={() => { if (!ja) { setJa(true); return; } fx.sync(); setProfile({ born: b, age: String(a) }); }} className="ink rauch mt-2.5 h-[48px] w-full rounded-full text-f16 font-semibold">{ja ? 'Ja, für immer so' : `${tagText(b)} festlegen`}</Press>}</div>;
+}
+/** Wen du blockiert hast, und der Weg zurück */
+function BlockierteSheet({ open, onClose }) {
+  const { uid, unblockUser } = useApp(); const [l, setL] = useState(null); const [busy, setBusy] = useState('');
+  useEffect(() => { if (!open) return undefined; let aus = false; setL(null); ds.listBlocks(uid).then((x) => { if (!aus) setL(x); }).catch(() => { if (!aus) setL(false); }); return () => { aus = true; }; }, [open, uid]);
+  return (
+    <Sheet open={open} onClose={onClose} size="auto" title="Blockiert"><div className="px-5 pb-6 pt-1" data-blockiert="">
+      {l === null && <div className="flex h-[120px] items-center justify-center"><Loader2 size={22} className="spin text-grau" /></div>}
+      {l === false && <p className="py-10 text-center text-f16 text-grau">Keine Verbindung.</p>}
+      {l && !l.length && <p className="py-10 text-center text-f16 text-grau">Du hast niemanden blockiert.</p>}
+      {l && <ul>{l.map((p) => <li key={p.id} className="flex min-h-[66px] items-center gap-3 border-t hair first:border-t-0"><Avatar src={/^https:/.test(p.foto || '') ? p.foto : null} name={p.name || '?'} size={42} /><span className="min-w-0 flex-1"><span className="block truncate text-f16 font-medium" translate={p.name ? 'no' : undefined}>{p.name || 'Unbekannt'}</span>{p.username && <span className="block truncate text-f12 text-grau" translate="no">@{p.username}</span>}</span>
+        <Press disabled={!!busy} onClick={async () => { setBusy(p.id); if (await unblockUser(p)) setL((x) => x.filter((y) => y.id !== p.id)); setBusy(''); }} className="soft h-[40px] shrink-0 rounded-full px-4 text-f14 font-semibold">{busy === p.id ? <Loader2 size={16} className="spin" /> : 'Freigeben'}</Press></li>)}</ul>}
+      {l && l.length > 0 && <p className="mt-3 text-f12 leading-snug text-grau">Freunde seid ihr danach nicht automatisch wieder. Schick eine neue Anfrage.</p>}
+    </div></Sheet>
+  );
+}
+function PasswortSheet({ open, onClose }) {
+  const { notify } = useApp(); const [alt, setAlt] = useState(''); const [neu, setNeu] = useState(''); const [err, setErr] = useState({}); const [n, setN] = useState(0); const [busy, setBusy] = useState(false); useEffect(() => { if (open) { setAlt(''); setNeu(''); setErr({}); } }, [open]);
+  const los = async (e) => {
+    e.preventDefault(); if (busy) return; const f = (x) => { setErr(x); setN((k) => k + 1); }; if (!alt) { f({ alt: 'Bitte gib dein Passwort ein.' }); return; } if (neu.length < 8 || !/\d/.test(neu)) { f({ neu: 'Mindestens 8 Zeichen und eine Zahl.' }); return; }
+    setBusy(true); try { await ds.changePassword(alt, neu); notify('Passwort geändert', CircleCheck); onClose(); } catch (x) { f(x && x.code === 'credentials' ? { alt: 'Passwort stimmt nicht.' } : { neu: x && x.code === 'network' ? 'Keine Verbindung.' : 'Das hat gerade nicht geklappt.' }); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet open={open} onClose={onClose} size="auto" title="Passwort ändern"><form onSubmit={los} className="flex flex-col gap-4 px-5 pb-4 pt-2">
+      <Field label="Jetziges Passwort" type="password" autoComplete="current-password" value={alt} onChange={(e) => { setAlt(e.target.value); setErr({}); }} error={err.alt} shake={err.alt ? n : 0} />
+      <Field label="Neues Passwort" type="password" autoComplete="new-password" value={neu} onChange={(e) => { setNeu(e.target.value); setErr({}); }} error={err.neu} shake={err.neu ? n : 0} hint="Mindestens 8 Zeichen und eine Zahl." />
+      <Press type="submit" disabled={busy} className="ink rauch flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Speichern'}</Press>
+    </form></Sheet>
+  );
 }
 export const cleanUsername = (s) => String(s || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._]/g, '').slice(0, 20);
 export const AppleLogo = ({ size = 18, color = 'currentColor' }) => (
@@ -441,7 +484,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
       <Group title="Du">
-        <SettingRow icon={UserRound} title="Profil bearbeiten" sub="Fotos, Name, Stadt, Sportarten, Fragen" onClick={() => setEditing('profil')} />
+        <SettingRow icon={UserRound} title="Profil bearbeiten" sub="Fotos, Name, Geburtstag, Stadt, Sport" onClick={() => setEditing('profil')} />
         <SettingRow icon={Dumbbell} title="Körper und Fokus" sub="Größe, Gewicht, Kalorien, Puls. Bleibt privat" onClick={() => setEditing('koerper')} />
         <SettingRow icon={Flag} title="Wochenziel" sub={`${wortVon(profile)} Workouts pro Woche`} onClick={() => setEditing('ziel')} />
         <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Uhr verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Mit der iPhone-App · hier eintragen oder .GPX'} onClick={openWatch}
@@ -452,6 +495,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
         <SettingRow icon={Swords} title="Geheimer Gegner" sub="Jede Woche ein anderer Mensch" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Geheimer Gegner" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
         {frau && <SettingRow icon={ShieldCheck} title="Gegner nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Gegner nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
         <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
+        {ds.cloud && <SettingRow icon={Ban} title="Blockiert" sub="Ansehen und freigeben" onClick={() => setEditing('blockiert')} />}
       </Group>
       <Group title="App">
         <SettingRow icon={Languages} title="Sprache" right={<SprachWahl breit={126} />} />
@@ -461,6 +505,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
         <SettingRow icon={Sparkles} title="Kurze Einführung" sub="Was Orcaloo besonders macht" onClick={openTutorial} />
       </Group>
       <Group title="Konto">
+        {ds.cloud && <SettingRow icon={Lock} title="Passwort ändern" onClick={() => setEditing('passwort')} />}
         <SettingRow icon={ArrowLeftRight} title="Account wechseln" onClick={onAccounts} />
         <SettingRow icon={FileText} title="AGB" onClick={() => setLegal('agb')} />
         <SettingRow icon={ShieldCheck} title="Datenschutz" onClick={() => setLegal('privacy')} />
@@ -476,7 +521,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
             <div className="flex flex-col gap-3 p-4">
               <Field label="Vorname" value={profile.name} onChange={(e) => setProfile({ name: e.target.value.slice(0, 24) })} />
               <UsernameField value={uname} current={profile.username || ''} uid={uid} onChange={setUname} onStatus={setUst} />
-              <Field label="Alter" type="number" inputMode="numeric" value={profile.age} onChange={(e) => setProfile({ age: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
+              <GeburtstagFest />
               <CityField city={profile.city} notify={notify} onPick={(v) => setProfile(v)} />
               <Geschlecht />
             </div>
@@ -487,6 +532,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
       </Sheet>
       <Sheet open={editing === 'koerper'} onClose={() => setEditing(null)} title="Körper und Fokus"><div className="px-5 pb-8 pt-2"><BodyDataForm p={profile} set={setProfile} /></div></Sheet>
       <Sheet open={editing === 'ziel'} onClose={() => setEditing(null)} size="auto" title="Wochenziel" subtitle="Workouts pro Woche"><div className="px-5 pb-4 pt-2"><WortWahl ab={2} value={wortVon(profile)} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} /><p className="mt-4 text-f14 leading-snug text-grau">Schaffst du es und dein Rivale auch, könnt ihr euch enthüllen. Ein neues Ziel gilt ab dem nächsten Rivalen.</p></div></Sheet>
+      <BlockierteSheet open={editing === 'blockiert'} onClose={() => setEditing(null)} /><PasswortSheet open={editing === 'passwort'} onClose={() => setEditing(null)} />
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
       <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Stunden, Chats, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
         <div className="flex flex-col gap-2.5 px-4">

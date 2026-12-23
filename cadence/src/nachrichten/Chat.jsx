@@ -3,8 +3,8 @@ import { roh, t } from '../lib/i18n.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-import { Plus, Check, ChevronLeft, MapPin, Ticket, Hourglass, CircleCheck, ArrowUp, Ellipsis } from 'lucide-react';
-import { EASE, spring, SPORTS, SPORT_KEYS, WD, WDL, timeStr, dayDiff, firstName, tagMonat } from '../core/basis.jsx';
+import { Plus, Check, ChevronLeft, MapPin, Hourglass, CircleCheck, ArrowUp, Ellipsis, RotateCcw } from 'lucide-react';
+import { EASE, SPORTS, WD, WDL, timeStr, dayDiff, tagMonat, useNow } from '../core/basis.jsx';
 
 import { byId } from '../core/backend.js';
 import { EinladungKarte } from '../freunde/Einladen.jsx';
@@ -25,8 +25,10 @@ export const ChatGlyph = ({ size = 24, className = '' }) => (
 );
 
 export const lastMsg = (msgs) => (msgs && msgs.length ? msgs[msgs.length - 1] : null);
+const antwortText = (m, name) => { const ich = m.from === 'me'; return m.art === 'nein' ? (ich ? 'Du kannst nicht' : `${name} kann nicht`) : m.zu ? (ich ? 'Du hast abgesagt' : `${name} hat abgesagt`) : ich ? 'Du hast den Vorschlag zurückgezogen' : `${name} hat den Vorschlag zurückgezogen`; };
 export const msgPreview = (m, name) => {
   if (!m) return 'Schreib den ersten Satz.';
+  if (m.type === 'antwort') return antwortText(m, name);
   if (m.type === 'proposal') return `${m.from === 'me' ? 'Du' : name}: Session · ${WD[new Date(m.session.start).getDay()]} ${timeStr(m.session.start)}`;
   if (m.type === 'einladung') return `${m.from === 'me' ? 'Du' : name}: Einladung`;
   if (m.type === 'system') return m.text;
@@ -45,12 +47,14 @@ export const chatIds = (data) => {
 export const chatSince = (data, id) => ((data.matches || {})[id] || (data.friends || {})[id] || {}).at || 0;
 export const isUnread = (data, id) => { const m = lastMsg(data.chats[id]); return !!m && m.from !== 'me' && m.type !== 'system' && m.ts > ((data.reads || {})[id] || 0); };
 
+const ENDE = { nein: 'Klappt nicht', weg: 'Zurückgezogen', abgesagt: 'Abgesagt', statt: 'Gegenangebot gemacht' };
 function ProposalCard({ m, partner, onAccept, onGegen }) {
+  const { antworte, saveToCalendar } = useApp(); const jetzt = useNow(30000); const [sicher, setSicher] = useState(false); useEffect(() => { if (!sicher) return undefined; const h = setTimeout(() => setSicher(false), 4000); return () => clearTimeout(h); }, [sicher]);
   const s = m.session; const S = SPORTS[s.sport] || SPORTS.run;
   const mine = m.from === 'me'; const ok = m.status === 'accepted';
-  const d = new Date(s.start);
+  const d = new Date(s.start); const vorbei = s.start < jetzt; const aus = ENDE[m.status] || (!ok && vorbei ? 'Zeit vorbei' : ''); const leise = `tap h-[36px] w-full rounded-full text-f14 font-medium ${mine ? 'text-white/60' : 'text-grau'}`;
   return (
-    <div className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-obsidian text-white' : 'card'}`}>
+    <div data-vorschlag-stand={m.status} className={`w-[248px] overflow-hidden rounded-[22px] ${mine ? 'bg-obsidian text-white' : 'card'}`}>
       <div className="px-4 pb-3 pt-3.5">
         <span className={`flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.08em] ${mine ? 'text-white/55' : 'text-grau'}`}><S.icon size={12} /> Zusammen trainieren</span>
         <p className="serif mt-1 text-f24 leading-[1.02]">{WDL[d.getDay()]} · {timeStr(d)}</p>
@@ -58,12 +62,14 @@ function ProposalCard({ m, partner, onAccept, onGegen }) {
         <p className={`mt-0.5 flex items-center gap-1 truncate text-f12 ${mine ? 'text-white/55' : 'text-grau'}`}><MapPin size={11} /> {s.place || 'Ort macht ihr aus'}</p>
       </div>
       <div className={`border-t px-3 py-2.5 ${mine ? 'border-white/10' : 'hair'}`}>
-        {ok ? (
+        {aus ? <span className={`flex h-[36px] items-center justify-center text-f14 font-medium ${mine ? 'text-white/60' : 'text-grau'}`}>{aus}</span> : ok ? (<>
           <span className={`flex h-[36px] items-center justify-center gap-1.5 rounded-full text-f14 font-semibold ${mine ? 'bg-white/10 text-dunst' : 'bg-dunst text-obsidian'}`}><CircleCheck size={15} /> Bestätigt</span>
-        ) : mine ? (
+          {!vorbei && <div className="mt-1 grid grid-cols-2 gap-1"><button type="button" onClick={() => saveToCalendar({ ...s, id: m.id })} className={leise}>Kalender</button><button type="button" onClick={() => (sicher ? antworte(partner.id, m.id, 'weg') : setSicher(true))} className={leise}>{sicher ? 'Wirklich?' : 'Absagen'}</button></div>}
+        </>) : mine ? (<>
           <span className="flex h-[36px] items-center justify-center gap-1.5 text-f14 font-medium text-white/60"><Hourglass size={14} /> Wartet auf {partner.name}</span>
-        ) : (
-          <div className="flex flex-col gap-1.5"><Press onClick={onAccept} className="ink rauch flex h-[40px] w-full items-center justify-center gap-1.5 rounded-full text-f14 font-semibold"><Check size={15} className="bold" /> Zusagen</Press><Press onClick={onGegen} className="soft h-[40px] w-full rounded-full text-f14 font-medium">Gegenangebot</Press></div>
+          <button type="button" onClick={() => antworte(partner.id, m.id, 'weg')} className={leise}>Zurückziehen</button>
+        </>) : (
+          <div className="flex flex-col gap-1.5"><Press onClick={onAccept} className="ink rauch flex h-[40px] w-full items-center justify-center gap-1.5 rounded-full text-f14 font-semibold"><Check size={15} className="bold" /> Zusagen</Press><Press onClick={onGegen} className="soft h-[40px] w-full rounded-full text-f14 font-medium">Gegenangebot</Press><button type="button" onClick={() => antworte(partner.id, m.id, 'nein')} className={leise}>Kann nicht</button></div>
         )}
       </div>
     </div>
@@ -72,11 +78,11 @@ function ProposalCard({ m, partner, onAccept, onGegen }) {
 
 /* ── 5D-Brücken: echte App-Daten → Glas-Komponenten ── */
 function ChatView({ id, bodyRef, onVorschlag }) {
-  const { data, acceptProposal, typing, openPass, sessions, openPerson } = useApp();
+  const { data, acceptProposal, typing, openPerson, nochmal } = useApp();
   const p = byId(id);
   const msgs = data.chats[id] || [];
   const isTyping = !!typing[id]; const seit = useRef(Date.now()); // nur neue Nachrichten fliegen ein, der alte Verlauf steht sofort
-  useEffect(() => { const el = bodyRef.current; if (el) requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; }); }, [msgs.length, isTyping, bodyRef]);
+  useEffect(() => { const el = bodyRef.current; if (el) requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; }); }, [msgs.length, isTyping, bodyRef, msgs.filter((m) => m.failed).length]);
   useEffect(() => {
     const el = bodyRef.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
     let h = el.clientHeight;
@@ -101,19 +107,17 @@ function ChatView({ id, bodyRef, onVorschlag }) {
         const sep = dk !== lastDay; lastDay = dk;
         const mine = m.from === 'me';
         const next = msgs[i + 1]; const tail = !next || next.from !== m.from;
-        const session = m.type === 'proposal' && m.status === 'accepted' ? sessions.find((s) => s.ref === `${id}:${m.id}`) : null;
         return (
           <React.Fragment key={m.id}>
             {sep && <p className="my-3 text-center text-f12 font-medium text-grau">{dayDiff(m.ts) === 0 ? 'Heute' : dayDiff(m.ts) === -1 ? 'Gestern' : `${WDL[new Date(m.ts).getDay()]}, ${tagMonat(m.ts)}`} {timeStr(m.ts)}</p>}
             {m.type === 'system' ? (
               <p className="my-2 text-center text-f12 text-grau">{m.text}</p>
+            ) : m.type === 'antwort' ? (
+              <p className="my-2 text-center text-f12 text-grau" data-antwort="">{antwortText(m, p.name)}</p>
             ) : (
-              <motion.div className={`flex ${mine ? 'justify-end' : 'justify-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={m.ts > seit.current ? { opacity: 0, y: 8, scale: 0.98 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
-                {m.type === 'einladung' ? <EinladungKarte m={m} onGegen={() => onVorschlag('training', true)} /> : m.type === 'proposal' ? (
-                  <div className="flex flex-col items-end gap-1.5" style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                    <ProposalCard m={m} partner={p} onAccept={() => acceptProposal(id, m.id)} onGegen={() => onVorschlag('training', true)} />
-                    {session && <button type="button" onClick={() => openPass(session)} className="tap flex items-center gap-1 px-2 text-f12 font-semibold text-obsidian"><Ticket size={13} /> Event-Pass öffnen</button>}
-                  </div>
+              <motion.div className={`flex flex-col ${mine ? 'items-end' : 'items-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={m.ts > seit.current ? { opacity: 0, y: 8, scale: 0.98 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
+                {m.type === 'einladung' ? <EinladungKarte m={m} onGegen={() => onVorschlag('training', m.id)} /> : m.type === 'proposal' ? (
+                  <ProposalCard m={m} partner={p} onAccept={() => acceptProposal(id, m.id)} onGegen={() => onVorschlag('training', m.id)} />
                 ) : (
                   <span data-torque="" translate="no" className={`relative max-w-[78%] whitespace-pre-wrap break-words px-3.5 py-2 text-f16 leading-[1.3] ${mine ? 'bg-obsidian text-white' : 'bg-linie/80 text-obsidian'}`}
                     style={{ borderRadius: 20, borderBottomRightRadius: mine && tail ? 6 : 20, borderBottomLeftRadius: !mine && tail ? 6 : 20 }}>
@@ -121,6 +125,7 @@ function ChatView({ id, bodyRef, onVorschlag }) {
                     {m.text}
                   </span>
                 )}
+                {m.failed && <button type="button" onClick={() => nochmal(id, m.id)} className="tap flex min-h-[32px] items-center gap-1.5 px-1 text-f12 font-medium text-rot"><RotateCcw size={12} /> Nicht gesendet. Nochmal</button>}
               </motion.div>
             )}
           </React.Fragment>

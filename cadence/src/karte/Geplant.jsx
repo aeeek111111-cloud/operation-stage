@@ -46,7 +46,7 @@ export function PlannedSheet({ open, onClose }) {
             <div className="flex flex-col items-center py-12 text-center">
               <p className="serif text-f28 leading-[1.14]">Noch nichts geplant.</p><p className="mt-2 max-w-[280px] text-f16 leading-snug text-grau">Trag dein nächstes Workout ein oder sag bei einem Event zu.</p>
               <Press onClick={() => setPlan(true)} className="ink rauch mt-7 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Plus size={18} /> Workout planen</Press>
-              <Press onClick={() => dann(() => setTab('runden'))} className="soft klar mt-2 flex h-[52px] w-full items-center justify-center rounded-full text-f16 font-semibold">Runden ansehen</Press>
+              <Press onClick={() => dann(() => setTab('runden'))} className="soft klar mt-2 flex h-[52px] w-full items-center justify-center rounded-full text-f16 font-semibold">Events ansehen</Press>
             </div>
           )}
           {offen.length > 0 && <section className="mt-9"><h3 className="serif pb-2.5 text-f24 leading-[1.15]">Freunde suchen dich</h3><ul>{offen.map((x) => <Zeile key={x.id} sport={x.sport} titel={x.title || sportWort(x.sport)} eigen={!!x.title} unter={<>{wannText(x.start)} · <span translate="no">{firstName((byId(x.vonId) || {}).name) || x.von}</span></>} onClick={() => setTicket(x.id)} />)}</ul></section>}

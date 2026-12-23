@@ -176,6 +176,7 @@ const CSS = `
 .field{width:100%;height:52px;border-radius:16px;padding:0 16px;font-size:16px;background:rgba(118,118,128,.09);border:1px solid transparent;transition:background-color .2s,box-shadow .2s,border-color .2s;outline:none}
 .field:focus{background:#fff;border-color:rgba(17,17,19,.3);box-shadow:0 0 0 4px rgba(17,17,19,.05)}
 .field.err{border-color:rgba(163,33,43,.5);box-shadow:0 0 0 4px rgba(163,33,43,.07)}
+input[type=date].field{-webkit-appearance:none;appearance:none;display:block;min-width:0;text-align:left;line-height:50px}input.field::-webkit-date-and-time-value{text-align:left;line-height:50px}
 textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad input::placeholder,.cad textarea::placeholder{color:#66666C}
 .cad select{-webkit-appearance:none;appearance:none}
