@@ -158,7 +158,7 @@ function MarkerPin({ item, selected }) {
   );
 }
 
-const pinLabel = (it) => (it.kind === 'sport' ? `${it.title}, ${it.wann}` : it.kind === 'club' ? `${it.title}, ${t(`${CLUB_CATS[it.cat] || 'Club'} – Details öffnen`)}` : `${it.title}, ${t(`${shortWhen(it.start)}, ${it.going} dabei${it.joined ? ', du bist dabei' : ''}`)}`);
+const pinLabel = (it) => (it.kind === 'sport' ? `${it.title}, ${it.wann}` : it.kind === 'club' ? `${it.title}, ${t(`${CLUB_CATS[it.cat] || 'Club'}, Details öffnen`)}` : `${it.title}, ${t(`${shortWhen(it.start)}, ${it.going} dabei${it.joined ? ', du bist dabei' : ''}`)}`);
 export function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd, apiRef, onStatus }) {
   const box = useRef(null);
   const mapRef = useRef(null); const LRef = useRef(null);
@@ -193,7 +193,7 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
           map.flyToBounds(L.latLngBounds(group.map((g) => [g.it.lat, g.it.lng])), { maxZoom: Math.min(17, Math.max(15, z + 2)), duration: 0.7, paddingTopLeft: [30, 150], paddingBottomRight: [30, 210] });
         });
         m.addTo(map);
-        const el = m.getElement(); if (el) el.setAttribute('aria-label', t(nurEvents ? `${n} Events – zum Vergrößern tippen` : `${n} Sessions – zum Vergrößern tippen`));
+        const el = m.getElement(); if (el) el.setAttribute('aria-label', t(nurEvents ? `${n} Events, zum Vergrößern tippen` : `${n} Sessions, zum Vergrößern tippen`));
         clusters.current.push(m);
       }
     }

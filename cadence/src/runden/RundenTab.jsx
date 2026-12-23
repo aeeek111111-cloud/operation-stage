@@ -30,6 +30,19 @@ function OffeneRunde({ r }) {
     </motion.article>
   );
 }
+/** Termine, bei denen noch niemand sitzt, stehen gesammelt in einer Karte. */
+function FreieTermine({ l }) {
+  const { runden } = useApp(); const [busy, setBusy] = useState(null);
+  const nimm = async (id) => { setBusy(id); const ok = await runden.nimm(id); setBusy(null); if (ok) { SoundEngine.impact(); Haptics.impact(); } };
+  return (
+    <motion.article layout="position" className="card rounded-[28px] px-5 pb-2 pt-5" aria-label="Freie Termine">
+      <h3 className="serif text-f24 leading-tight">Such dir einen Termin aus.</h3><p className="mt-1 text-f14 text-grau">Andere aus deiner Stadt können dazukommen.</p>
+      <ul className="mt-3">{l.map((r) => { const S = sportOf(r.sport); return (
+        <li key={r.id} className="flex min-h-[68px] items-center gap-3 border-t hair"><S.icon size={20} className="shrink-0 text-graphit" /><span className="min-w-0 flex-1"><span className="tnum block text-f16 font-medium">{tagText(r.start)} {uhrText(r.start)}</span><span className="block truncate text-f14 text-grau">{r.title}</span></span>
+          <Press disabled={!!busy} onClick={() => nimm(r.id)} aria-label={`${tagText(r.start)}, ${uhrText(r.start)}: Platz sichern`} className="soft flex h-[40px] shrink-0 items-center rounded-full px-4 text-f14 font-semibold">{busy === r.id ? <Loader2 size={16} className="spin" /> : 'Bin dabei'}</Press></li>); })}</ul>
+    </motion.article>
+  );
+}
 /** Eine Zeile für eine Runde, in der du sitzt. Auch auf „Heute“. */
 export function MeineRunde({ r, onClick }) {
   const wahl = r.stand === 'vorbei';
@@ -59,7 +72,7 @@ export function RundenTab({ active }) {
             {!runden.bereit ? <div className="grid h-[40vh] place-items-center text-grau"><Loader2 size={22} className="spin" /></div>
               : runden.fehlt ? <div className="card rounded-[28px] p-6"><p className="serif text-f24 leading-tight">Gleich geht es los.</p><p className="mt-2 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p></div>
                 : runden.ortFehlt ? <button type="button" onClick={() => openProfil('ich')} className="tap card flex items-center gap-4 rounded-[28px] p-5 text-left"><MapPin size={20} /><span className="flex-1 text-f16 font-medium">Trag deine Stadt ein, dann siehst du deine Runden</span><ChevronRight size={18} className="text-nebel" /></button>
-                  : <AnimatePresence initial={false}>{runden.offen.map((r) => <OffeneRunde key={r.id} r={r} />)}</AnimatePresence>}
+                  : <><AnimatePresence initial={false}>{runden.offen.filter((r) => r.n > 0).map((r) => <OffeneRunde key={r.id} r={r} />)}</AnimatePresence>{runden.offen.some((r) => !(r.n > 0)) && <FreieTermine l={runden.offen.filter((r) => !(r.n > 0))} />}</>}
           </section>
           {nah.length > 0 && <section className="mt-9 px-4"><h2 className="serif px-1 pb-3 text-f24">Offene Treffen</h2><div className="flex flex-col gap-2.5">{nah.slice(0, 5).map((ev) => <EventListRow key={ev.id} ev={ev} onOpen={() => openEvent(ev)} />)}</div></section>}
         </>}

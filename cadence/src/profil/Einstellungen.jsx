@@ -96,7 +96,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
   };
   const last = photos.length <= 1;
   const drop = (i) => {
-    if (last) { notify('Mindestens 1 Profilfoto erforderlich – lade erst ein neues hoch', Camera); return; }
+    if (last) { notify('Mindestens 1 Profilfoto erforderlich. Lade erst ein neues hoch', Camera); return; }
     const src = photos[i]; onChange(photos.filter((_, j) => j !== i)); if (ds.cloud) ds.removePhoto(uid, src).catch(() => {});
   };
   const slot = (i, big) => {
@@ -108,7 +108,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
           <Photo id={src} className="absolute inset-0" eager />
           {i > 0 && <button type="button" onClick={() => onChange([src, ...photos.filter((_, j) => j !== i)])} className="glass-ph tap absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-f12 font-semibold">Als Hauptfoto</button>}
           {i === 0 && <span className="glass-ph absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-f12 font-semibold">Hauptfoto</span>}
-          <button type="button" aria-label={last ? 'Letztes Foto – mindestens 1 Profilfoto erforderlich' : 'Foto entfernen'} aria-disabled={last} onClick={() => drop(i)} className={`glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full ${last ? 'opacity-40' : ''}`}><X size={15} /></button>
+          <button type="button" aria-label={last ? 'Letztes Foto. Mindestens 1 Profilfoto erforderlich' : 'Foto entfernen'} aria-disabled={last} onClick={() => drop(i)} className={`glass-ph tap absolute right-2 top-2 flex h-[30px] w-[30px] items-center justify-center rounded-full ${last ? 'opacity-40' : ''}`}><X size={15} /></button>
         </div>
       );
     }
@@ -134,7 +134,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3 }) {
     <div>
       <div className="grid h-[236px] grid-cols-[1.45fr_1fr] grid-rows-2 gap-2.5">{[0, 1, 2].map((i) => slot(i, i === 0))}</div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <p className="mt-2 px-1 text-f12 text-grau">{photos.length === 1 ? 'Mindestens 1 Profilfoto erforderlich – zum Ersetzen erst ein neues hochladen. ' : !photos.length ? 'Mindestens 1 Foto ist Pflicht. ' : ''}Fotos werden auf deinem Gerät auf max. 900 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
+      <p className="mt-2 px-1 text-f12 text-grau">{photos.length === 1 ? 'Mindestens 1 Profilfoto erforderlich. Zum Ersetzen erst ein neues hochladen. ' : !photos.length ? 'Mindestens 1 Foto ist Pflicht. ' : ''}Fotos werden auf deinem Gerät auf max. 900 px verkleinert{ds.cloud ? ' und sicher hochgeladen' : ''}.</p>
     </div>
   );
 }
@@ -152,7 +152,7 @@ export function CityField({ city, onPick, error, shake, notify }) {
       if (!name) { const n = Geo.nearestCity(pos.lat, pos.lng); name = n && n.d < 35 ? n.name : 'Mein Standort'; }
       onPick({ city: name, coords: { lat: pos.lat, lng: pos.lng } });
       notify(`Standort übernommen: ${name}`, MapPin);
-    } catch { notify('Kein Standort – bitte Stadt eingeben', MapPin); }
+    } catch { notify('Kein Standort. Bitte Stadt eingeben', MapPin); }
     finally { setBusy(false); }
   };
   return (
@@ -310,7 +310,7 @@ function BodyDataForm({ p, set }) {
   const ph = calcPhysiology({ ...b, age: p && p.age });
   return (
     <div className="flex flex-col gap-3">
-      <p className="flex items-start gap-1.5 rounded-[16px] bg-dunst px-3 py-2.5 text-f12 leading-snug text-grau"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat – wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
+      <p className="flex items-start gap-1.5 rounded-[16px] bg-dunst px-3 py-2.5 text-f12 leading-snug text-grau"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat. Wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
       <div className="grid grid-cols-2 gap-2.5">
         <Field label="Größe (cm)" inputMode="numeric" value={b.height_cm || ''} placeholder="178" onChange={(e) => put({ height_cm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
         <Field label="Gewicht (kg)" inputMode="decimal" value={b.weight_kg || ''} placeholder="74" onChange={(e) => put({ weight_kg: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5) })} />
@@ -339,7 +339,7 @@ async function uploadProfilePhoto(file, uid) {
   Analytics.track(EV.PHOTO_UPLOADED, { kind: 'profile' });
   return url;
 }
-const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && x.code ? 'Upload fehlgeschlagen – bitte erneut versuchen' : 'Dieses Bild konnte nicht gelesen werden');
+const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && x.code ? 'Upload fehlgeschlagen. Bitte versuch es erneut' : 'Dieses Bild konnte nicht gelesen werden');
 
 /** Opt-in für anonyme Nutzungsstatistik (PostHog EU) – standardmäßig aus */
 function AnalyticsConsentRow() {
@@ -451,7 +451,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
         </div>
       </Group>
       <Group title="Uhr">
-        <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Health verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Live-Sync in der iOS-App · hier eintragen & .GPX'} onClick={openWatch}
+        <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Uhr verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Mit der iPhone-App · hier eintragen oder .GPX'} onClick={openWatch}
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-nebel" /></span> : undefined} />
       </Group>
       <Group title="Date">
@@ -473,7 +473,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
       </Group>
       <Group title="Rechtliches">
         <SettingRow icon={FileText} title="AGB" sub="Nutzungsbedingungen & Community-Regeln" onClick={() => setLegal('agb')} />
-        <SettingRow icon={ShieldCheck} title="Datenschutz" sub={`Welche Daten ${APP_NAME} nutzt – und wofür`} onClick={() => setLegal('privacy')} />
+        <SettingRow icon={ShieldCheck} title="Datenschutz" sub={`Welche Daten ${APP_NAME} nutzt und wofür`} onClick={() => setLegal('privacy')} />
       </Group>
       <div className="mt-6 px-4">
         <Press onClick={() => setEditing('delete')} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full border border-[rgba(163,33,43,.18)] bg-dunst text-f16 font-semibold text-rot"><Trash2 size={17} /> Account & alle Daten löschen</Press>

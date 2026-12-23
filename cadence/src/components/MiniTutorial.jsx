@@ -28,7 +28,7 @@ function Dating() {
 }
 const KARTEN = [
   { bild: Wer, titel: 'Für alle, die wirklich durchziehen.', text: 'Gym, Laufen, HYROX, Tennis und mehr. Mit oder ohne Sportuhr.' },
-  { bild: Was, titel: 'Misst genau. Bewertet ehrlich.', text: 'Tracking übers Handy, nach jeder Einheit eine strenge Note von 1 bis 10. Dazu echte Sport-Events weltweit auf deiner Karte.' },
+  { bild: Was, titel: 'Misst genau. Bewertet ehrlich.', text: 'Tracking übers Handy, nach jeder Einheit eine strenge Note von 0 bis 10. Dazu echte Sport-Events weltweit auf deiner Karte.' },
   { bild: Anders, titel: 'Kein Feed. Kein leeres Swipen.', text: 'Pacts mit Freunden, ein anonymer 7-Tage-Rivale, Runden zu viert. Und Tap-In für echte Treffen.' },
   { bild: Dating, titel: 'Sport zuerst. Dating nur, wenn du willst.', text: 'Date bleibt aus, bis du es einschaltest. Dann gibt es echte Workout-Dates statt endloser „Hey“-Chats.' },
 ];

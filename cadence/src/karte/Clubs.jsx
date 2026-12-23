@@ -100,7 +100,7 @@ export function useClubHub({ uid, at, active, notify }) {
   const byId = useCallback((id) => all.find((c) => c.id === id) || null, [all]);
   const run = async (fn) => {
     try { return await fn(); } catch (e) {
-      notify(e && e.code === 'network' ? 'Keine Verbindung – bitte gleich erneut versuchen' : 'Das hat gerade nicht geklappt', Info);
+      notify(e && e.code === 'network' ? 'Keine Verbindung. Versuch es gleich noch einmal' : 'Das hat gerade nicht geklappt', Info);
       throw e;
     }
   };
@@ -193,7 +193,7 @@ export function ClubHub() {
         {!list.length && (
           <div className="card flex h-[196px] w-full shrink-0 flex-col items-center justify-center gap-1.5 rounded-[28px] px-6 text-center">
             <p className="text-f16 font-semibold">Hier ist noch nichts</p>
-            <p className="text-f12 leading-snug text-grau">Gründe deinen eigenen Club – offen, auf Anfrage oder privat per Einladungslink.</p>
+            <p className="text-f12 leading-snug text-grau">Gründe deinen eigenen Club: offen, auf Anfrage oder privat per Einladungslink.</p>
             <Press onClick={() => hub.setCreating(true)} className="ink mt-2 flex h-[38px] items-center gap-1.5 rounded-full px-4 text-f14 font-semibold"><Plus size={15} /> Club gründen</Press>
           </div>
         )}
@@ -204,7 +204,7 @@ export function ClubHub() {
 
 async function shareClub(c, notify) {
   const url = `${appUrl()}?club=${encodeURIComponent(c.code)}`;
-  const text = t(`${c.name} auf ${APP_NAME} – komm mit!`);
+  const text = t(`${c.name} auf ${APP_NAME}, komm mit!`);
   if (navigator.share) {
     try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
@@ -320,7 +320,7 @@ export function ClubSheet() {
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <ClubFact icon={CalendarDays} label="Termin" value={wannText(c.schedule || '–')} sub={c.date ? raceIn(c.date) : ''} />
           <ClubFact icon={Route} label={c.cat === 'gym' ? 'Programm' : 'Distanz / Pace'} value={c.pace || 'Alle Level'} />
-          <ClubFact icon={Euro} label="Kosten" value={c.price} sub={ext ? 'Richtwert – finaler Preis beim Veranstalter' : ''} />
+          <ClubFact icon={Euro} label="Kosten" value={c.price} sub={ext ? 'Richtwert. Finaler Preis beim Veranstalter' : ''} />
           <ClubFact icon={MapPin} label="Treffpunkt" value={c.place || c.city || '–'} href={c.lat != null && c.lng != null ? appleMapsUrl(c.lat, c.lng, c.place || c.name) : ''} />
         </div>
         <div className="mt-5 flex items-center gap-3 px-1">
@@ -329,7 +329,7 @@ export function ClubSheet() {
               {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-papier" />; })}
             </div>
           )}
-          <p className="text-f14 leading-snug text-grau">{accepted.length ? `${int(accepted.length)} aus ${APP_NAME} ${ext ? 'sind dabei' : 'im Club'}` : `Noch niemand aus ${APP_NAME} dabei – sei die erste Person.`}</p>
+          <p className="text-f14 leading-snug text-grau">{accepted.length ? `${int(accepted.length)} aus ${APP_NAME} ${ext ? 'sind dabei' : 'im Club'}` : `Noch niemand aus ${APP_NAME} dabei. Sei die erste Person.`}</p>
         </div>
         {owner && (
           <div className="mt-6">
@@ -425,7 +425,7 @@ export function CreateClubSheet() {
         <Field as="textarea" rows={3} label="Beschreibung" value={f.desc} onChange={(ev) => set({ desc: ev.target.value.slice(0, 600) })} placeholder="Worum geht's, wer ist willkommen?" />
         <div className="card overflow-hidden rounded-[22px]">
           <ClubSwitch title="Beitritt nur auf Anfrage" sub="Du nimmst Anfragen an oder lehnst sie ab" on={f.request || f.priv} disabled={f.priv} onChange={(v) => set({ request: v })} />
-          <ClubSwitch title="Privat (nur per Einladungslink)" sub="Nicht in der Liste sichtbar – Beitritt per Link und Freigabe" on={f.priv} onChange={(v) => set({ priv: v })} />
+          <ClubSwitch title="Privat (nur per Einladungslink)" sub="Nicht in der Liste sichtbar. Beitritt per Link und Freigabe" on={f.priv} onChange={(v) => set({ priv: v })} />
           {canExt && <ClubSwitch title="Anmeldung über die Website" sub="„Teilnehmen & Anmelden“ führt zur offiziellen Anmeldung" on={f.external} onChange={(v) => set({ external: v })} />}
         </div>
         <div className="card rounded-[22px] p-4">

@@ -11,6 +11,28 @@ const S = {
   // Urteil, streng nach Note
   w1: ['Nichts gemacht', 'Nothing done', 'Rien fait'], w2: ['Alibi-Einheit', 'Token session', 'Séance alibi'], w4: ['Ausbaufähig', 'Room to improve', 'Perfectible'], w6: ['Solide', 'Solid', 'Solide'],
   w8: ['Stark', 'Strong', 'Costaud'], w9: ['Sehr stark', 'Very strong', 'Très fort'], w10: ['Ausnahmeleistung', 'Outstanding', 'Exceptionnel'],
+  // Niveau: Laufen und Rad
+  r_niveau: ['Niveau', 'Level', 'Niveau'], v_zehn: ['10 km in {0p}', '10K in {0p}', '10 km en {0p}'], v_kmh: ['{0} km/h', '{0} km/h', '{0} km/h'],
+  t_n0: ['Einstieg. Hier geht es am schnellsten nach oben.', 'Entry level. This is where you improve fastest.', 'Débutant. C’est là qu’on progresse le plus vite.'],
+  t_n1: ['Aufbau. Die Grundlage steht.', 'Building. The base is there.', 'En construction. La base est là.'],
+  t_n2: ['Solides Hobby-Niveau.', 'Solid amateur level.', 'Bon niveau amateur.'],
+  t_n3: ['Starkes Hobby-Niveau.', 'Strong amateur level.', 'Très bon niveau amateur.'],
+  t_n4: ['Sehr starkes Hobby-Niveau, davor sind nur wenige.', 'Top amateur level, few are ahead.', 'Excellent niveau amateur, peu font mieux.'],
+  t_n5: ['Triathleten-Niveau.', 'Triathlete level.', 'Niveau triathlète.'],
+  g_n0: ['Dein Tempo ist noch auf Einstiegs-Niveau.', 'Your pace is still at entry level.', 'Ton allure est encore au niveau débutant.'],
+  g_n1: ['Dein Tempo ist noch im Aufbau.', 'Your pace is still building.', 'Ton allure est encore en construction.'],
+  g_n2: ['Das ist solides Hobby-Tempo.', 'That’s a solid amateur pace.', 'C’est une bonne allure d’amateur.'],
+  g_n3: ['Damit lässt du die meisten Hobby-Sportler hinter dir.', 'That puts you ahead of most amateurs.', 'Tu devances la plupart des amateurs.'],
+  g_n4: ['So schnell sind nur sehr gute Hobby-Sportler.', 'Only very good amateurs are this fast.', 'Seuls les très bons amateurs vont aussi vite.'],
+  g_n5: ['Das ist Triathleten-Tempo.', 'That’s triathlete pace.', 'C’est une allure de triathlète.'],
+  p_niv: ['Hochgerechnet 10 km in {0p}.', 'Equivalent to 10K in {0p}.', 'Équivaut à 10 km en {0p}.'], p_nivr: ['{0} km/h im Schnitt.', '{0} km/h on average.', '{0} km/h de moyenne.'],
+  c_niv: ['Hochgerechnet 10 km in {0p}. Das Tempo hält die Note unten.', 'Equivalent to 10K in {0p}. Your pace holds the score down.', 'Équivaut à 10 km en {0p}. L’allure limite ta note.'],
+  c_nivr: ['{0} km/h im Schnitt. Das Tempo hält die Note unten.', '{0} km/h on average. Your speed holds the score down.', '{0} km/h de moyenne. La vitesse limite ta note.'],
+  f_niv: ['Nächste Stufe: 10 km in {0p}.', 'Next level: 10K in {0p}.', 'Prochain palier : 10 km en {0p}.'], f_nivr: ['Nächste Stufe: {0} km/h im Schnitt.', 'Next level: {0} km/h on average.', 'Prochain palier : {0} km/h de moyenne.'],
+  o_top: ['Mehr gibt es nur mit Anstrengung 8 oder höher.', 'More takes effort 8 or higher.', 'Pour plus, il faut un effort de 8 ou plus.'],
+  o_spind: ['Handy lag still. Mehr gibt es mit gezählten Sätzen oder Handy am Körper.', 'Phone lay still. More with counted sets or the phone on you.', 'Téléphone immobile. Plus avec des séries comptées ou le téléphone sur toi.'],
+  c_spind: ['Dein Handy lag still, darum ist bei 7 Schluss.', 'Your phone lay still, so it stops at 7.', 'Ton téléphone n’a pas bougé, donc ça s’arrête à 7.'],
+  t_b3: ['Handy lag still. Das kostet dich nichts.', 'Phone lay still. That costs you nothing.', 'Téléphone immobile. Ça ne te coûte rien.'],
   // Diagnose, erster Satz
   u_still: ['Der Timer lief, sonst nichts.', 'The timer ran. That was it.', 'Le chrono a tourné, rien d’autre.'],
   u_kurz: ['{0t} sind kein Training.', '{0t} is not a workout.', '{0t}, ce n’est pas un entraînement.'],
@@ -22,8 +44,8 @@ const S = {
   u6: ['Ordentlich, aber nichts Besonderes.', 'Decent, but nothing special.', 'Correct, mais rien de spécial.'],
   u7: ['Etwas besser als Durchschnitt.', 'Slightly better than average.', 'Un peu mieux que la moyenne.'],
   u8: ['Das war klar besser als Durchschnitt.', 'Clearly better than average.', 'Nettement mieux que la moyenne.'],
-  u9: ['Das war weit über deinem Alltag.', 'Way above your usual level.', 'Bien au-dessus de ton niveau habituel.'],
-  u10: ['Das war deine beste Leistung bisher.', 'Your best performance so far.', 'Ta meilleure performance à ce jour.'],
+  u9: ['Das war überragend.', 'That was excellent.', 'C’était remarquable.'],
+  u10: ['Besser geht es kaum.', 'It hardly gets better.', 'Difficile de faire mieux.'],
   // Diagnose, zweiter Satz
   g_kurz: ['Nur {0t} aktive Zeit.', 'Only {0t} of active time.', 'Seulement {0t} de temps actif.'],
   g_ohnerpe: ['Ohne deine Anstrengung bleibt offen, was wirklich drin war.', 'Without your effort rating, the rest is guesswork.', 'Sans ton effort noté, le reste n’est que supposition.'],
@@ -90,7 +112,7 @@ const S = {
   o_pause: ['Zu viel Pause für mehr.', 'Too much rest for more.', 'Trop de pauses pour plus.'], o_ein: ['Ein Einbruch deckelt die Note.', 'Fading caps the score.', 'Craquer plafonne la note.'], o_gps: ['Ohne Strecke gibt es nicht mehr.', 'No more without distance.', 'Pas plus sans distance.'],
   o_starr: ['Ohne Bewegung gibt es nicht mehr.', 'No more without movement.', 'Pas plus sans mouvement.'], o_fake: ['Die Daten passen nicht zusammen.', 'The data doesn’t add up.', 'Les données ne collent pas.'], o_hand: ['Nicht gemessen, darum gibt es nicht mehr.', 'Not measured, so no more than that.', 'Non mesuré, donc pas plus.'],
   o_b1: ['Mehr gibt es nur mit Beweis: Anstrengung 8, gehaltenes Tempo oder mehr als sonst.', 'More takes proof: effort 8, a held pace or more than usual.', 'Pour plus, il faut une preuve : effort 8, allure tenue ou plus que d’habitude.'],
-  o_b2: ['Mehr gibt es nur mit zwei Beweisen und voller Länge.', 'More takes two proofs and full length.', 'Pour plus, il faut deux preuves et la durée complète.'], o_b3: ['Mehr gibt es nur mit persönlichem Rekord.', 'More takes a personal best.', 'Pour plus, il faut un record personnel.'],
+  o_b2: ['Mehr gibt es nur mit zwei Beweisen und voller Länge.', 'More takes two proofs and full length.', 'Pour plus, il faut deux preuves et la durée complète.'], o_b3: ['Mehr gibt es nur, wenn alles passt: hart, dicht, lang und mehr als sonst.', 'More only when it all comes together: hard, dense, long and more than usual.', 'Pour plus, il faut tout réunir : dur, dense, long et plus que d’habitude.'],
   // Was stark war
   p_fakt: ['{0t} aufgezeichnet.', '{0t} recorded.', '{0t} enregistrées.'],
   p_kurzhart: ['Anstrengung {0} von 10. Kurz, aber ernst gemeint.', 'Effort {0} out of 10. Short, but you meant it.', 'Effort de {0} sur 10. Court, mais sérieux.'],
@@ -133,7 +155,7 @@ const S = {
   c_hart: ['Schon {0} harte Einheiten in 3 Tagen. Du trainierst in die Müdigkeit.', 'Already {0} hard sessions in 3 days. You’re training into fatigue.', 'Déjà {0} séances dures en 3 jours. Tu t’entraînes dans la fatigue.'],
   c_reiz: ['Für unter 20 Minuten fehlt jede Intensität, die das ausgleicht.', 'Nothing in the intensity makes up for the short duration.', 'Aucune intensité ne compense cette durée.'], c_nix: ['Kein Tempo, keine Sätze, keine Anstrengung: Es gibt nichts zu bewerten.', 'No pace, no sets, no effort: there is nothing to score.', 'Ni allure, ni séries, ni effort : il n’y a rien à noter.'],
   c_b1: ['Nichts daran war besser als sonst. Darum ist bei {0} Schluss.', 'Nothing about it beat your usual. That’s why it stops at {0}.', 'Rien n’était mieux que d’habitude. Donc ça s’arrête à {0}.'],
-  c_b2: ['Für mehr als {0} fehlt ein zweiter Beweis.', 'More than {0} needs a second proof.', 'Pour dépasser {0}, il manque une deuxième preuve.'], c_b3: ['Kein persönlicher Rekord, darum ist bei {0} Schluss.', 'No personal best, so it stops at {0}.', 'Pas de record personnel, donc ça s’arrête à {0}.'],
+  c_b2: ['Für mehr als {0} fehlt ein zweiter Beweis.', 'More than {0} needs a second proof.', 'Pour dépasser {0}, il manque une deuxième preuve.'], c_b3: ['Über {0} muss alles passen: hart, dicht, lang und mehr als sonst.', 'Above {0} it all has to fit: hard, dense, long and more than usual.', 'Au-delà de {0}, il faut tout réunir : dur, dense, long et plus que d’habitude.'],
   c_luft: ['Anstrengung {0} von 10. Da war noch Luft.', 'Effort {0} out of 10. There was room left.', 'Effort de {0} sur 10. Il restait de la marge.'],
   c_erst: ['Dein erstes gemessenes Workout dieser Art. Einmal beweist noch nichts.', 'Your first tracked workout of this kind. Once proves nothing yet.', 'Ta première séance mesurée de ce type. Une fois ne prouve rien.'],
   c_lange: ['Das erste dieser Art seit 14 Tagen. Zu selten für Fortschritt.', 'The first of its kind in 14 days. Too rare for progress.', 'La première de ce type en 14 jours. Trop rare pour progresser.'],
@@ -183,5 +205,5 @@ export function satz(c, lang = 'de') {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 /** Das Urteil hängt allein an der Note. Freundliche Zonen-Namen gibt es nicht. */
-export const stufe = (n) => (n < 2 ? 'w1' : n < 4 ? 'w2' : n < 6 ? 'w4' : n < 7.5 ? 'w6' : n < 8.5 ? 'w8' : n < 9.5 ? 'w9' : 'w10');
+export const stufe = (n) => (n < 1 ? 'w1' : n < 4 ? 'w2' : n < 6 ? 'w4' : n < 7.5 ? 'w6' : n < 8.5 ? 'w8' : n < 9.5 ? 'w9' : 'w10');
 export const urteil = (n, lang = 'de') => satz([stufe(n)], lang);

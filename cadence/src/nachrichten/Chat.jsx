@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import { Plus, Check, ChevronLeft, MapPin, Ticket, Hourglass, CircleCheck, ArrowUp, Ellipsis } from 'lucide-react';
-import { EASE, spring, SPORTS, WD, WDL, timeStr, dayDiff, firstName, tagMonat } from '../core/basis.jsx';
+import { EASE, spring, SPORTS, SPORT_KEYS, WD, WDL, timeStr, dayDiff, firstName, tagMonat } from '../core/basis.jsx';
 
 import { byId } from '../core/backend.js';
 import { useApp, Press, Avatar, IconBtn, Sheet } from '../ui/kit.jsx';
@@ -19,17 +19,11 @@ export const nextWeekday = (wd, h, m = 0) => {
 function sessionIdeas(me, p, taken = []) {
   const shared = p.sports.filter((s) => (me.sports || []).includes(s));
   const has = (s) => shared.includes(s) || (!shared.length && p.sports.includes(s));
-  const ideas = [];
-  if (has('run') || has('trail')) {
-    ideas.push({ sport: 'run', title: '6 km + Kaffee/Matcha', start: nextWeekday(6, 9).getTime(), dur: 75, km: 6 });
-    ideas.push({ sport: 'run', title: '8 km Feierabendlauf', start: (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 30, 0, 0); return d.getTime(); })(), dur: 60, km: 8 });
-  }
-  if (has('hybrid') || has('strength')) ideas.push({ sport: has('hybrid') ? 'hybrid' : 'strength', title: has('hybrid') ? 'Hybrid-Session · 45 min' : 'Gym · Push Day', start: nextWeekday(0, 10).getTime(), dur: 60 });
-  if (has('tennis')) ideas.push({ sport: 'tennis', title: 'Tennis-Einzel · 1 Std.', start: nextWeekday(6, 17).getTime(), dur: 60 });
-  if (has('bike')) ideas.push({ sport: 'bike', title: 'Kaffeerunde · 40 km', start: nextWeekday(0, 9).getTime(), dur: 120 });
-  if (has('swim')) ideas.push({ sport: 'swim', title: 'Freiwasser · 1,5 km', start: nextWeekday(6, 8).getTime(), dur: 60 });
-  if (has('run') || has('trail')) ideas.push({ sport: 'run', title: '10 km Sonntagslauf', start: nextWeekday(0, 9, 30).getTime(), dur: 70, km: 10 });
-  if (!ideas.length) ideas.push({ sport: 'run', title: '5 km Kennenlern-Lauf', start: nextWeekday(6, 10).getTime(), dur: 60, km: 5 });
+  const morgen = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 30, 0, 0); return d.getTime(); }; const zeiten = [morgen(), nextWeekday(6, 10).getTime(), nextWeekday(0, 10).getTime(), nextWeekday(6, 17).getTime()];
+  const EIGEN = { run: { title: '6 km + Kaffee/Matcha', dur: 75, km: 6 }, trail: { title: 'Trail · 8 km', dur: 75, km: 8 }, hybrid: { title: 'Hybrid-Session · 45 min', dur: 60 }, strength: { title: 'Gym · Push Day', dur: 60 }, tennis: { title: 'Tennis-Einzel · 1 Std.', dur: 60 }, bike: { title: 'Kaffeerunde · 40 km', dur: 120 }, swim: { title: 'Freiwasser · 1,5 km', dur: 60 } };
+  // Erst je Sportart ein Vorschlag, die gemeinsamen zuerst. So bekommt niemand drei Läufe, der boxt.
+  const arten = SPORT_KEYS.filter(has); const wunsch = arten.length ? arten : (me.sports || []).filter((x) => SPORTS[x]).slice(0, 1); const l = wunsch.length ? wunsch : ['strength'];
+  const ideas = zeiten.map((start, i) => { const sport = l[i % l.length]; const e = i < l.length ? EIGEN[sport] : null; return { sport, start, ...(e || { title: `${SPORTS[sport].short} · 1 Std.`, dur: 60 }) }; });
   const free = (s) => !taken.some((x) => Math.abs(x.start - s.start) < 2 * 3600000);
   return ideas.filter(free).slice(0, 3);
 }

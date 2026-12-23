@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { benote, bewerte, coachFuer, coachWoche, noteVon, pruefeKI, telemetrie } from '../src/lib/workoutCoach.js';
+import { benote, bewerte, coachFuer, coachWoche, niveau, noteVon, pruefeKI, setzeMensch, telemetrie } from '../src/lib/workoutCoach.js';
 import { stufe, urteil } from '../src/lib/coachTexte.js';
 import { kalorien, metFuer } from '../src/lib/kalorien.js';
 import { aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, weiter } from '../src/lib/trackingEngine.js';
@@ -12,7 +12,19 @@ const note = (sport: string, min: number, km: number, tele: Tele = {}, acts: unk
 const frueher = (sport: string, min: number, km: number) => [1, 3, 5, 7, 9, 11].map((v) => akt(sport, min, km, { rpe: 6 }, v));
 
 test('fast nichts gemacht: unter 2', () => {
-  for (const n of [note('strength', 0.5, 0), note('run', 4, 0.6, { rpe: 10 }), note('strength', 30, 0, { bew: 0 })]) assert.ok(n.score < 2 && n.score >= 1, String(n.score));
+  for (const n of [note('strength', 0.5, 0), note('run', 4, 0.6, { rpe: 10 }), note('strength', 30, 0, { bew: 0 })]) assert.ok(n.score < 2 && n.score >= 0, String(n.score));
+  assert.equal(note('strength', 45, 0, { bew: 0 }).score, 0); assert.equal(note('run', 0.5, 0, { rpe: 9 }).score, 0); // nichts gemacht ist eine glatte Null
+});
+test('Handy im Spind: hartes Boxen, Schwimmen und Kraft zählen, höchstens 7,0', () => {
+  for (const sport of ['boxing', 'martial', 'swim', 'tennis', 'strength']) { const n = note(sport, 60, 0, { rpe: 8, bew: 0 }); assert.ok(n.score >= 6 && n.score <= 7, `${sport} ${n.score}`); assert.ok(note(sport, 60, 0, { rpe: 8, bew: 0.4 }).score > 7); }
+});
+test('Niveau: 10 km in 32, 40, 50 und 70 Minuten, Rad, Alter und Geschlecht', () => {
+  const lauf = (min: number, rpe = 9) => note('run', min, 10, { rpe, splits: Array.from({ length: 10 }, () => min * 6) }).score;
+  assert.ok(lauf(32) >= 9.5); assert.ok(lauf(40) >= 8.7 && lauf(40) < 9.5, String(lauf(40))); assert.ok(lauf(50) >= 7.3 && lauf(50) < 8.3, String(lauf(50))); assert.ok(lauf(70, 7) < 6 && lauf(70, 7) > 4.5, String(lauf(70, 7)));
+  for (let m = 31; m < 90; m += 1) assert.ok(lauf(m) >= lauf(m + 1), `${m}: schneller darf nie weniger geben`);
+  assert.ok(note('bike', 160, 90, { rpe: 8 }).score >= 8.7); assert.ok(note('bike', 60, 20, { rpe: 5 }).score < 6);
+  const vor = lauf(45); setzeMensch('female', 30); assert.ok(lauf(45) > vor); setzeMensch('', 60); assert.ok(lauf(45) > vor); setzeMensch('', 0); assert.equal(lauf(45), vor);
+  assert.equal(niveau(telemetrie({ ...akt('run', 40, 10, { rpe: 9 }), source: 'manual' }, [])), null, 'von Hand gibt es kein Niveau'); assert.equal(niveau(telemetrie(akt('run', 8, 5), [])), null, 'Autofahrt');
 });
 test('Alibi: kurz, viel Pause oder kaum Anstrengung', () => {
   for (const n of [note('strength', 9, 0, { rpe: 6 }), note('tennis', 45, 0, { rpe: 8, pause: 2800 }), note('walk', 60, 5, { rpe: 2 })]) assert.ok(n.score >= 2 && n.score < 4, String(n.score));
@@ -26,34 +38,33 @@ test('Durchschnitt nie über 7,0', () => {
 test('30 Minuten mit vernünftiger Anstrengung sind solide', () => { const n = note('strength', 30, 0, { rpe: 6 }); assert.ok(n.score >= 6 && n.score <= 7, String(n.score)); });
 test('Einbruch wird benannt, Negative Split belohnt', () => {
   const e = note('run', 44, 8, { rpe: 8, splits: [300, 302, 305, 325, 345, 350, 355, 360] }); assert.ok(e.score < 6); assert.match(e.summary, /Kilometer 4/); assert.match(e.cons[0]!, /Ab Kilometer 4 eingebrochen, die zweite Hälfte war \d+ % langsamer/); assert.match(e.next_focus[0]!, /ersten Kilometer in \d:\d\d/);
-  const g = note('run', 50, 10, { rpe: 9, splits: [305, 304, 303, 302, 301, 300, 298, 297, 296, 290] }); assert.ok(g.score >= 8.5 && g.score < 9.5, String(g.score));
+  const g = note('run', 50, 10, { rpe: 9, splits: [305, 304, 303, 302, 301, 300, 298, 297, 296, 290] }); assert.ok(g.score >= 7.8 && g.score < 9, String(g.score));
 });
-test('über 9,4 nur mit Rekord', () => {
-  const sp = [282, 281, 280, 279, 277, 276, 275, 274, 272, 265];
-  assert.ok(note('run', 46, 10, { rpe: 10, splits: sp }).score <= 9.4); assert.ok(note('run', 46, 10, { rpe: 10, splits: sp }, frueher('run', 54, 10)).score >= 9.5);
+test('Ohne messbares Tempo gibt es über 9,4 nur, wenn alles passt', () => {
+  assert.ok(note('strength', 60, 0, { rpe: 10, saetze: 25 }).score <= 9.4); assert.ok(note('martial', 120, 0, { rpe: 10 }).score <= 9.4);
 });
 test('Autofahrt ist kein Lauf', () => { assert.ok(note('run', 10, 8, { rpe: 9, splits: [75, 75, 75, 75, 75, 75, 75, 75] }).score < 4); });
 test('jede Antwort: Diagnose, 4 bis 5 Zeilen Rechnung, 2 bis 3 Kritikpunkte, 1 bis 2 Vorgaben, kein undefined', () => {
   for (const lang of ['de', 'en', 'fr']) for (const sport of ['run', 'bike', 'strength', 'climb', 'martial', 'row', 'hike', 'fremd']) for (const min of [0.1, 7, 18, 28, 50, 200]) for (const rpe of [undefined, 1, 5, 10]) for (const km of [0, 0.25, 6]) {
     const n = bewerte(telemetrie(akt(sport, min, km, { rpe, pause: 100, saetze: 3, bew: 0.5 }), frueher(sport, 40, km)), lang); const alles = [n.summary, ...n.pros, ...n.cons, ...n.next_focus, ...n.breakdown.flatMap((x) => [x.name, x.wert, x.text])]; const wo = `${lang} ${sport} ${min} ${rpe} ${km}`;
-    assert.ok(n.score >= 1 && n.score <= 10, wo); assert.ok(!/undefined|NaN|null|\{\d/.test(alles.join(' ')) && alles.every((x) => x.length > 1), `${wo}: ${alles.join(' | ')}`);
-    assert.ok(n.breakdown.length >= 4 && n.breakdown.length <= 6, `${wo}: ${n.breakdown.length} Zeilen`); assert.ok(n.cons.length >= 1 && n.cons.length <= 3 && n.next_focus.length >= 1 && n.next_focus.length <= 2 && n.pros.length <= 3, wo);
+    assert.ok(n.score >= 0 && n.score <= 10, wo); assert.ok(!/undefined|NaN|null|\{\d/.test(alles.join(' ')) && alles.every((x) => x.length > 1), `${wo}: ${alles.join(' | ')}`);
+    assert.ok(n.breakdown.length >= 4 && n.breakdown.length <= 7, `${wo}: ${n.breakdown.length} Zeilen`); assert.ok(n.cons.length >= 1 && n.cons.length <= 3 && n.next_focus.length >= 1 && n.next_focus.length <= 2 && n.pros.length <= 3, wo);
     assert.ok(Math.abs(n.breakdown.reduce((x, y) => x + y.pkt, 0) - n.score) < 0.051, `${wo}: Rechnung geht nicht auf`); if (n.score < 3) assert.ok(n.pros.length <= 1, wo); if (n.score < 6) assert.ok(n.cons.length >= 2, `${wo}: ${n.score} nur ${n.cons.length} Kritik`);
   }
 });
 test('Das Urteil folgt nur der Note, freundliche Zonen-Namen gibt es nicht', () => {
-  const soll: [number, string][] = [[1, 'Nichts gemacht'], [1.9, 'Nichts gemacht'], [2, 'Alibi-Einheit'], [3.9, 'Alibi-Einheit'], [4, 'Ausbaufähig'], [5.9, 'Ausbaufähig'], [6, 'Solide'], [7.4, 'Solide'], [7.5, 'Stark'], [8.4, 'Stark'], [8.5, 'Sehr stark'], [9.4, 'Sehr stark'], [9.5, 'Ausnahmeleistung'], [10, 'Ausnahmeleistung']];
+  const soll: [number, string][] = [[0, 'Nichts gemacht'], [0.9, 'Nichts gemacht'], [1, 'Alibi-Einheit'], [2, 'Alibi-Einheit'], [3.9, 'Alibi-Einheit'], [4, 'Ausbaufähig'], [5.9, 'Ausbaufähig'], [6, 'Solide'], [7.4, 'Solide'], [7.5, 'Stark'], [8.4, 'Stark'], [8.5, 'Sehr stark'], [9.4, 'Sehr stark'], [9.5, 'Ausnahmeleistung'], [10, 'Ausnahmeleistung']];
   soll.forEach(([n, w]) => assert.equal(urteil(n), w)); for (const l of ['en', 'fr']) assert.equal(new Set(soll.map(([n]) => urteil(n, l))).size, 7); assert.equal(stufe(4), stufe(5.9));
 });
-test('6 Sekunden sind kein Workout: 1,0 und kein Lob', () => {
-  const n = note('run', 0.1, 0); assert.equal(n.score, 1); assert.equal(n.wort, 'Nichts gemacht'); assert.equal(n.pros.length, 0); assert.match(n.cons[0]!, /^6 Sekunden sind kein Workout/); assert.match(n.next_focus[0]!, /20 Minuten/);
+test('6 Sekunden sind kein Workout: 0,0 und kein Lob', () => {
+  const n = note('run', 0.1, 0); assert.equal(n.score, 0); assert.equal(n.wort, 'Nichts gemacht'); assert.equal(n.pros.length, 0); assert.match(n.cons[0]!, /^6 Sekunden sind kein Workout/); assert.match(n.next_focus[0]!, /20 Minuten/);
 });
 test('1 Minute mit 11 Schritten: früher 4,0 mit grünem Lob, jetzt unter 2 und immer dieselbe Analyse', () => {
   const alt = { ...akt('walk', 1, 0.01), steps: 11, score: 4, wort: 'Locker', coach: 'Ideal zur Erholung.', von: 'regel' }; const c = coachFuer(alt, [alt]); assert.ok(c.score < 2, String(c.score)); assert.equal(c.wort, 'Nichts gemacht'); assert.equal(noteVon(alt, [alt]), c.score); assert.ok(!/Erholung|locker/i.test([c.summary, ...c.pros].join(' ')));
 });
 test('Alte Einträge ohne die neuen Felder bekommen Note, Pro und Contra aus den echten Daten', () => {
   const alt = { id: 'x', sport: 'strength', start: T, min: 45, km: 0, source: 'manual' }; const c = coachFuer(alt, [alt]); assert.ok(c.score >= 1 && c.cons.length >= 2 && c.breakdown.length >= 4); assert.ok(c.cons.some((x) => /Von Hand|Keine Anstrengung/.test(x)));
-  const neu = benote(akt('strength', 45, 0, { rpe: 7 }), []); assert.equal((neu.tele as unknown as { c: { v: number } }).c.v, 2); const d = coachFuer(neu, [neu], 'en'); assert.equal(d.score, neu.score); assert.equal(d.wort, urteil(neu.score, 'en')); assert.equal(noteVon(neu, [neu]), neu.score);
+  const neu = benote(akt('strength', 45, 0, { rpe: 7 }), []); assert.equal((neu.tele as unknown as { c: { v: number } }).c.v, 3); const d = coachFuer(neu, [neu], 'en'); assert.equal(d.score, neu.score); assert.equal(d.wort, urteil(neu.score, 'en')); assert.equal(noteVon(neu, [neu]), neu.score);
 });
 test('KI: strenges JSON, gleiche Grenzen, unsere Rechnung', () => {
   const r = note('strength', 45, 0, { rpe: 6 }); const k = { verdict: 'x', summary: 'Solide, mehr nicht.', breakdown: [{ factor: 'dauer', points: 9, reason: 'x' }], pros: ['45 Minuten aktiv.'], cons: ['Anstrengung 6 reicht nicht.', 'Keine Sätze gezählt.'], next_focus: ['Anstrengung 8 für 30 Minuten.'] };

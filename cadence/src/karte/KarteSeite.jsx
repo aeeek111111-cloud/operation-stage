@@ -18,7 +18,7 @@ export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
   // Standort einmalig anfragen; sonst Wohnort (nach spätestens 4 s)
   const locate = useCallback(async (fly) => {
     try { const pos = await Geo.locate(4000); setOrigin({ pos: { lat: pos.lat, lng: pos.lng }, approx: false, asked: true }); if (api.current) api.current.flyTo(pos, 14); } catch {
-      setOrigin((o) => ({ ...o, approx: !o.pos || o.approx, asked: true })); if (fly && api.current) { api.current.flyTo(home, 13); notify(`Kein Standortzugriff – zeige ${home.city || 'Wohnort'}`, MapPin); }
+      setOrigin((o) => ({ ...o, approx: !o.pos || o.approx, asked: true })); if (fly && api.current) { api.current.flyTo(home, 13); notify(`Kein Standortzugriff. Zeige ${home.city || 'Wohnort'}`, MapPin); }
     }
   }, [home, notify, setOrigin]);
   useEffect(() => { if (!origin.asked && !ziel.bereich && !ziel.event) locate(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps

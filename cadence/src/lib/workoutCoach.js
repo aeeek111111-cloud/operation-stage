@@ -1,4 +1,4 @@
-/* Der Coach: Note von 1,0 bis 10,0, nur aus gemessenen Daten, mit offener Rechnung. Eine einzige Stelle für alle Workouts: live, alt, von Hand, GPX, Health.
+/* Der Coach: Note von 0,0 (nichts gemacht) bis 10,0 (Triathleten-Niveau), nur aus gemessenen Daten, mit offener Rechnung. Eine einzige Stelle für alle Workouts: live, alt, von Hand, GPX, Health.
    Läuft komplett auf dem Handy. Antwortet die KI, darf sie nur innerhalb derselben Grenzen benoten (pruefeKI). */
 import { satz, stufe, urteil } from './coachTexte.js';
 
@@ -8,6 +8,29 @@ const schnitt = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : nul
 const linie = (pkt, x) => { if (x <= pkt[0][0]) return pkt[0][1]; for (let i = 1; i < pkt.length; i += 1) if (x <= pkt[i][0]) { const [a, va] = pkt[i - 1]; const [b, vb] = pkt[i]; return va + ((x - a) / (b - a)) * (vb - va); } return pkt[pkt.length - 1][1]; };
 const LAUF = new Set(['run', 'trail']); const STRECKE = new Set(['run', 'trail', 'walk', 'hike', 'bike', 'row']);
 const SAETZE = new Set(['strength', 'hybrid', 'climb']);
+
+/* ── Niveau: Laufen und Rad messen sich an echten Zeiten, nicht nur an dir selbst ───────── */
+/** Geschlecht und Alter gleichen die Tabelle aus, damit dieselbe Leistung dieselbe Note gibt. Sie bleiben auf dem Handy. */
+let mensch = { sex: '', alter: 0 }; export const setzeMensch = (sex, alter) => { mensch = { sex: sex || '', alter: Number(alter) || 0 }; };
+const ausgleich = () => (mensch.sex === 'female' ? 0.9 : 1) * (1 - Math.min(0.3, Math.max(0, mensch.alter - 40) * 0.006));
+/** Minuten über 10 km → Niveau. 40 Minuten sind ein sehr guter Hobby-Läufer, 32 Triathleten-Klasse */
+const ZEHN = [[32, 10], [36, 9.5], [40, 9], [45, 8.1], [50, 7.2], [55, 6.3], [60, 5.4], [70, 4.1], [80, 3.2], [100, 2.2]];
+/** km/h im Schnitt, umgerechnet auf 40 km → Niveau */
+const RAD = [[14, 2.6], [18, 4], [22, 5.2], [25, 6.2], [28, 7.2], [31, 8.2], [34, 9], [38, 10]];
+const suchX = (pkt, ziel) => { const l = pkt[0][1] > pkt[pkt.length - 1][1] ? [...pkt].reverse() : pkt; return linie(l.map(([x, y]) => [y, x]), ziel); };
+/** { n: Niveau, wert: Zeit über 10 km in Sekunden oder km/h, art, naechste: was die nächste halbe Stufe verlangt } oder null, wenn nichts Belastbares gemessen ist */
+export function niveau(t) {
+  if (t.hand || !(t.aktiv > 0)) return null; const g = ausgleich(); const hoch = Math.max(0, t.hoehe || 0);
+  if (LAUF.has(t.sport) && t.km >= 3 && t.pace >= 170) {
+    const weg = (t.km + hoch * 0.006) * (t.sport === 'trail' ? 1.05 : 1); const roh = (t.aktiv / 60) * (10 / weg) ** 1.06; const n = linie(ZEHN, roh * g);
+    return { art: 'lauf', n, wert: Math.round(roh * 60), naechste: n < 9.9 ? Math.round((suchX(ZEHN, Math.min(10, Math.floor(n * 2 + 1.2) / 2)) / g) * 60) : null };
+  }
+  if (t.sport === 'bike' && t.km >= 10 && t.kmh <= 55) {
+    const roh = t.kmh * (t.km / 40) ** 0.06 + Math.min(8, (hoch / t.km) * 0.3); const n = linie(RAD, roh / (g < 0.95 ? g + 0.03 : g));
+    return { art: 'rad', n, wert: rund(t.kmh), naechste: n < 9.9 ? rund(t.kmh + Math.max(0.5, suchX(RAD, Math.min(10, Math.floor(n * 2 + 1.2) / 2)) * (g < 0.95 ? g + 0.03 : g) - roh)) : null };
+  }
+  return null;
+}
 
 /** Was die eigenen früheren Workouts hergeben. acts = alle, a = dieses hier */
 export function vergleiche(acts, a) {
@@ -47,15 +70,16 @@ export function bewerte(t, lang = 'de') {
   const min = t.aktiv / 60; const v = { letzte: [], n: 0, n14: 0, ...(t.vergleich || {}) }; const sp = leseSplits(t.splits); const mitWeg = t.km >= 0.3; const lauf = LAUF.has(t.sport) && mitWeg;
   const huegel = t.hoehe > 0 && t.km > 0 ? t.hoehe / t.km > 15 : false; const sek = SAETZE.has(t.sport); const hand = !!t.hand;
   let deckel = 10; let warum = null; const max = (n, c) => { if (n < deckel) { deckel = n; warum = c; } };
-  const P = { dauer: 0, rpe: 0, pause: 0, tempo: 0, vgl: 0 }; const beweise = []; const beweis = (x) => { if (!hand) beweise.push(x); };
+  const P = { dauer: 0, rpe: 0, pause: 0, tempo: 0, vgl: 0, niveau: 0 }; const nv = min >= 5 ? niveau(t) : null; const beweise = []; const beweis = (x) => { if (!hand) beweise.push(x); };
   const pro = []; const con = []; const diag = []; // [Gewicht, Kennung, (Fokus)]
   const Z = {}; const zeile = (k, wert, text) => { Z[k] = [wert, text]; };
 
-  // 1) Dauer und Anstrengung tragen die Note
-  P.dauer = 2.4 + linie([[5, 0], [10, 0.3], [15, 1], [20, 1.7], [30, 2.6], [45, 3], [60, 3.3], [90, 3.6], [120, 3.8]], min);
+  // 1) Dauer und Anstrengung tragen die Note. Ein schneller Wettkampf über 5 km ist kurz und trotzdem stark.
+  const schnell = nv && nv.n >= 7.5 && t.rpe >= 8;
+  P.dauer = 2.4 + linie([[5, 0], [10, 0.3], [15, 1], [20, 1.7], [30, 2.6], [45, 3], [60, 3.3], [90, 3.6], [120, 3.8], [180, 4.2], [300, 4.6]], min);
   let rpe = t.rpe; if (rpe && v.immerHart) rpe = Math.max(1, rpe - 1);
   P.rpe = rpe ? linie([[1, -1.2], [3, -0.3], [4, 0.5], [5, 1.1], [6, 1.3], [7, 1.6], [8, 2.1], [9, 2.4], [10, 2.5]], rpe) : 0.9;
-  if (min < 10) max(3.4, 'o_kurz'); else if (min < 20) max(t.rpe >= 9 ? 5.9 : 5.4, 'o_kurz'); else if (min < 30) max(t.rpe >= 9 ? 6.9 : 6.4, 'o_kurz');
+  if (min < 10) max(3.4, 'o_kurz'); else if (min < 20) max(schnell ? 7.4 : t.rpe >= 9 ? 5.9 : 5.4, 'o_kurz'); else if (min < 30) max(schnell ? 8.4 : t.rpe >= 9 ? 6.9 : 6.4, 'o_kurz');
   zeile('dauer', ['v_zeit', t.aktiv], [min < 5 ? 't_d0' : min < 20 ? 't_d1' : min < 30 ? 't_d2' : min < 45 ? 't_d3' : 't_d4']);
   if (min < 30) { con.push(min < 20 ? [t.aktiv < 90 ? 7 : 2.6, [t.aktiv < 90 ? 'c_sek' : 'c_kurz', t.aktiv], ['f_min', min < 10 ? 20 : min < 20 ? 30 : 40]] : [1, ['c_knapp', t.aktiv], ['f_min', 40]]); diag.push([min < 20 ? 2.2 : 0.9, ['g_kurz', t.aktiv], 1]); }
   else { pro.push(min >= 45 ? [0.75, ['p_dauer', t.aktiv]] : [0.45, ['p_dauer30', t.aktiv]]); if (min < 45) con.push([0.24, ['c_mittel', t.aktiv], ['f_min', 45]]); }
@@ -65,6 +89,15 @@ export function bewerte(t, lang = 'de') {
   else {
     if (v.rpe14 && t.rpe <= v.rpe14 - 1.5) con.push([1.4, ['c_unter', t.rpe, v.rpe14], ['f_hart', Math.round(v.rpe14)]]); else if (t.rpe <= 5) con.push([0.7, ['c_locker', t.rpe], ['f_hart', 7]]);
     if (min >= 30) { if (rpe >= 8) beweis('hart'); pro.push(t.rpe >= 8 ? [1.3, ['p_rpe8', t.rpe, t.aktiv]] : t.rpe >= 6 ? [0.55, ['p_rpe6', t.rpe]] : [0, null]); diag.push([rpe >= 8 ? 0.8 : 0.5, ['g_rpe', t.rpe, t.aktiv], 0]); }
+  }
+
+  // Laufen und Rad: Zwei Drittel der Note sind dein echtes Tempo, der Rest Dauer und Anstrengung
+  if (nv) {
+    P.dauer *= 0.35; P.rpe *= 0.35; P.niveau = 0.65 * nv.n; const st = nv.n >= 9.5 ? 5 : nv.n >= 8.7 ? 4 : nv.n >= 7.5 ? 3 : nv.n >= 6 ? 2 : nv.n >= 4.5 ? 1 : 0;
+    zeile('niveau', nv.art === 'lauf' ? ['v_zehn', nv.wert] : ['v_kmh', nv.wert], [`t_n${st}`]);
+    if (nv.n >= 7.5) pro.push([nv.n >= 8.7 ? 1.6 : 1, nv.art === 'lauf' ? ['p_niv', nv.wert] : ['p_nivr', nv.wert]]);
+    if (nv.naechste) con.push([nv.n < 6 ? 0.9 : 0.55, nv.art === 'lauf' ? ['c_niv', nv.wert] : ['c_nivr', nv.wert], nv.art === 'lauf' ? ['f_niv', nv.naechste] : ['f_nivr', nv.naechste]]);
+    diag.push([nv.n >= 7.5 ? 1.05 : 0.95, [`g_n${st}`, nv.wert], nv.n >= 6 ? 0 : 1]);
   }
 
   // 2) Pausen
@@ -83,7 +116,7 @@ export function bewerte(t, lang = 'de') {
     if (sp.streu > 0.1 && !huegel && Math.abs(d) < 0.06) { P.tempo -= 0.4; con.push([0.8, ['c_schwank', Math.min(...t.splits), Math.max(...t.splits)], ['f_gleich', t.pace]]); diag.push([0.8, ['g_schwank'], 1]); }
   } else if (sek) {
     art = 'dichte'; const n = t.saetze; const proMin = n ? min / n : 0; zeile('dichte', n ? ['v_saetze', n] : ['v_unb'], [n ? (min >= 25 && n >= 12 && proMin <= 4 ? 't_s1' : min >= 25 && proMin > 6 ? 't_s2' : 't_s3') : hand ? 't_hand' : 't_s4']);
-    if (n && min >= 25) { if (n >= 12 && proMin <= 4) { P.tempo += 0.3; pro.push([0.7, ['p_dicht', n, t.aktiv]]); diag.push([0.6, ['g_dicht', n, t.aktiv], 0]); } else if (proMin > 6) { P.tempo -= 0.8; con.push([1.3, ['c_wenigs', n, t.aktiv], ['f_saetze', Math.ceil(min / 4)]]); diag.push([1.3, ['g_wenigs', n, t.aktiv], 1]); } }
+    if (n && min >= 25) { if (n >= 12 && proMin <= 4) { P.tempo += 0.3; if (rpe >= 8) beweis('dicht'); pro.push([0.7, ['p_dicht', n, t.aktiv]]); diag.push([0.6, ['g_dicht', n, t.aktiv], 0]); } else if (proMin > 6) { P.tempo -= 0.8; con.push([1.3, ['c_wenigs', n, t.aktiv], ['f_saetze', Math.ceil(min / 4)]]); diag.push([1.3, ['g_wenigs', n, t.aktiv], 1]); } }
     if (!n && !hand && min >= 10) con.push([0.35, ['c_ohnes'], ['f_zaehl']]);
   } else if (STRECKE.has(t.sport)) zeile('tempo', mitWeg ? (t.sport === 'bike' || t.sport === 'row' ? ['v_unb'] : ['v_pace', t.pace]) : ['v_unb'], [mitWeg ? (t.splits.length ? 't_t5' : 't_t9') : 't_t6']);
   else { art = 'beweg'; zeile('beweg', t.bewegung != null ? ['v_proz', Math.round(t.bewegung * 100)] : ['v_unb'], [t.bewegung != null ? 't_b1' : hand ? 't_hand' : 't_b2']); }
@@ -105,26 +138,30 @@ export function bewerte(t, lang = 'de') {
     if (v.bestePace && t.pace < v.bestePace * 0.99 && t.pace > 0) rekord = 'pb'; else if (v.weiteste && t.km > v.weiteste * 1.05) rekord = 'weit';
     if (rekord) { P.vgl += 0.8; beweis('rekord'); pro.push([2, rekord === 'pb' ? ['p_pb'] : ['p_weit', rund(t.km)]]); diag.push([2, rekord === 'pb' ? ['g_pb'] : ['g_weit', rund(t.km)], 0]); Z.vgl[1] = ['t_v6']; }
   }
+  if (min >= 90 && t.rpe >= 8) beweis('lang');
   if (v.hart3 >= 2 && t.rpe >= 8) con.push([1.1, ['c_hart', v.hart3], ['f_ruhe']]);
 
   // 5) Glaubwürdigkeit
   let falsch = false; const starr = t.bewegung != null && t.bewegung < 0.02 && !mitWeg && !t.saetze;
-  if (starr) { P.tempo -= 0.6; max(t.rpe ? 4.9 : 1.9, 'o_starr'); con.push([t.rpe ? 1.9 : 5, ['c_starr'], ['f_handy']]); diag.push([t.rpe ? 1.9 : 5, ['g_starr'], 1]); if (art === 'dichte') zeile('dichte', ['v_unb'], ['t_b0']); else if (art === 'beweg') zeile('beweg', ['v_proz', 0], ['t_b0']); }
+  const nurUhr = starr && !t.rpe; // Uhr lief, Handy lag still, keine Sätze, keine Anstrengung: Da war nichts
+  if (nurUhr) { max(0, 'o_starr'); con.push([5, ['c_starr'], ['f_handy']]); diag.push([5, ['g_starr'], 1]); if (art === 'dichte') zeile('dichte', ['v_unb'], ['t_b0']); else if (art === 'beweg') zeile('beweg', ['v_proz', 0], ['t_b0']); }
+  // Beim Boxen, Schwimmen oder im Gym liegt das Handy eben im Spind. Das kostet nichts, nur nach oben ist ohne Beleg Schluss.
+  else if (starr) { max(7, 'o_spind'); con.push([0.45, ['c_spind'], ['f_handy']]); zeile(art === 'dichte' ? 'dichte' : art === 'beweg' ? 'beweg' : 'tempo', ['v_unb'], ['t_b3']); }
   if (lauf && t.km >= 1 && t.pace < 170) { falsch = true; max(3.9, 'o_fake'); con.push([6, ['c_auto', t.pace], ['f_stopp']]); diag.push([6, ['g_auto', t.pace], 1]); zeile('tempo', ['v_pace', t.pace], ['t_t8']); } else if ((t.sport === 'walk' || t.sport === 'hike') && t.kmh > 11) { falsch = true; max(3.9, 'o_fake'); con.push([6, ['c_geh', t.kmh], ['f_sport']]); diag.push([6, ['g_geh', t.kmh], 1]); zeile('tempo', ['v_pace', t.pace], ['t_t8']); }
   if (hand) { con.push([0.75, ['c_hand'], ['f_live']]); diag.push([0.3, ['g_hand'], 1]); }
 
-  // 6) Harte Grenzen: Über 7,0 nur mit Beweis, über 8,4 nur mit zweien, über 9,4 nur mit Rekord
+  // 6) Harte Grenzen. Mit gemessenem Niveau entscheidet das Tempo. Ohne: über 7,0 nur mit Beweis, über 8,4 mit zweien, über 9,4 mit vieren oder Rekord
   const b = beweise.length; const voll = min >= 45 || (lauf && t.km >= 8);
-  if (!b) max(7, hand ? 'o_hand' : 'o_b1'); if (b < 2 || !voll) max(8.4, 'o_b2'); if (!rekord || !(t.rpe >= 8) || b < 3) max(9.4, 'o_b3');
-  let boden = 2; let n = P.dauer + P.rpe + P.pause + P.tempo + P.vgl; const nichts = min < 5 || (STRECKE.has(t.sport) && t.gps && !mitWeg && min < 10);
-  if (nichts) { deckel = 1.9; boden = 1; n = 1 + (Math.min(5, min) / 5) * 0.9; Object.assign(P, { dauer: n, rpe: 0, pause: 0, tempo: 0, vgl: 0 }); warum = null; } else if (deckel < 2) { boden = 1; n = 1.5; }
-  if (min >= 30 && t.rpe >= 5 && q <= 0.12 && !starr && deckel >= 6 && !con.some((x) => x[0] >= 1)) boden = 6;
+  if (nv) { if (!(t.rpe >= 8)) max(9.4, 'o_top'); } else { if (!b) max(7, hand ? 'o_hand' : 'o_b1'); if (b < 2 || !voll) max(8.4, 'o_b2'); if (!((rekord && t.rpe >= 8 && b >= 3) || b >= 4)) max(9.4, 'o_b3'); }
+  let boden = 2; let n = P.dauer + P.rpe + P.pause + P.tempo + P.vgl + P.niveau; const nichts = min < 5 || (STRECKE.has(t.sport) && t.gps && !mitWeg && min < 10);
+  if (nichts) { deckel = 1.9; boden = 0; n = min < 1 ? 0 : (Math.min(5, min) / 5) * 1.9; Object.assign(P, { dauer: n, rpe: 0, pause: 0, tempo: 0, vgl: 0, niveau: 0 }); warum = null; } else if (nurUhr) { boden = 0; n = 0; }
+  if (!nv && min >= 30 && t.rpe >= 5 && q <= 0.12 && deckel >= 6 && !con.some((x) => x[0] >= 1)) boden = 6;
   const note = rund(klemm(n, boden, deckel)); if (n < boden) P.dauer += boden - n;
 
   // Diagnose: ein Urteil, ein Grund
   diag.sort((x, y) => y[0] - x[0]); const gut = note >= 6; const grund = (gut ? diag.find((x) => !x[2] && x[0] >= 0.5) : diag.find((x) => x[2])) || diag[0];
-  const kopf = note < 2 ? (starr ? ['u_still'] : ['u_kurz', t.aktiv]) : falsch ? ['u_fake'] : q > 0.5 ? ['u_pause'] : note < 4 ? ['u3'] : note < 5 ? ['u4'] : note < 6 ? ['u5'] : note <= 7 ? ['u6'] : note < 7.5 ? ['u7'] : note < 8.5 ? ['u8'] : note < 9.5 ? ['u9'] : ['u10'];
-  const z = [kopf, note < 2 && !starr ? null : grund && grund[1]].filter(Boolean);
+  const kopf = note < 2 ? (nurUhr ? ['u_still'] : ['u_kurz', t.aktiv]) : falsch ? ['u_fake'] : q > 0.5 ? ['u_pause'] : note < 4 ? ['u3'] : note < 5 ? ['u4'] : note < 6 ? ['u5'] : note <= 7 ? ['u6'] : note < 7.5 ? ['u7'] : note < 8.5 ? ['u8'] : note < 9.5 ? ['u9'] : ['u10'];
+  const z = [kopf, note < 2 && !nurUhr ? null : grund && grund[1]].filter(Boolean);
 
   // Stärken: unter 3,0 wird nichts schöngeredet, höchstens ein trockener Fakt
   // Ab 3,0 zwei belegte Stärken, wo die Daten sie hergeben. Trocken, ohne Lob für Kürze.
@@ -132,10 +169,10 @@ export function bewerte(t, lang = 'de') {
   pro.sort((x, y) => y[0] - x[0]); const p = note < 3 ? (note >= 2 ? [['p_fakt', t.aktiv]] : []) : pro.filter((x) => x[1]).slice(0, 3).map((x) => x[1]);
   // Kritik: nur, was in den Daten steht. Bei guten Noten sagt sie, was zur nächsten Stufe fehlt.
   if (note >= 9.5) con.push([0.3, ['c_erhol'], ['f_halte']]);
-  else if (note >= 6 && (n > deckel - 0.35 || !con.length)) con.push([0.3, [deckel <= 7 && !hand ? 'c_b1' : deckel <= 8.4 ? 'c_b2' : 'c_b3', rund(deckel)], null]);
+  else if (!nv && note >= 6 && (n > deckel - 0.35 || !con.length)) con.push([0.3, [deckel <= 7 && !hand ? 'c_b1' : deckel <= 8.4 ? 'c_b2' : 'c_b3', rund(deckel)], null]);
   if (note < 6) { if (!t.rpe && !t.saetze && !mitWeg) con.push([0.5, ['c_nix'], ['f_rpe']]); if (min < 20 && t.rpe) con.push([0.4, ['c_reiz'], ['f_hart', 7]]); }
   // Nie weniger als zwei Kritikpunkte: der Reihe nach, was die Daten sonst noch hergeben
-  const grenze = note >= 9.5 ? null : [deckel <= 7 && !hand ? 'c_b1' : deckel <= 8.4 ? 'c_b2' : 'c_b3', rund(deckel)];
+  const grenze = note >= 9.5 || nv ? null : [deckel <= 7 && !hand ? 'c_b1' : deckel <= 8.4 ? 'c_b2' : 'c_b3', rund(deckel)];
   const reserve = [t.rpe >= 6 && t.rpe <= 7 && ['c_luft', t.rpe], !v.n ? ['c_erst'] : !v.n14 ? ['c_lange'] : v.n14 < 3 && ['c_selten', v.n14 + 1], v.min14 && Math.abs(min / v.min14 - 1) < 0.15 && ['c_gleich', v.min14 * 60], note >= 6 && grenze, min < 45 && ['c_mittel', t.aktiv], ['c_mehr', t.aktiv]].filter(Boolean);
   for (const x of reserve) if (con.length < 2 && !con.some((y) => y[1][0] === x[0] || (/^c_b\d/.test(x[0]) && /^c_b\d/.test(y[1][0])))) con.push([0.2, x, null]);
   con.sort((x, y) => y[0] - x[0]); const kritik = con.slice(0, 3);
@@ -143,10 +180,10 @@ export function bewerte(t, lang = 'de') {
   const f = []; const nimm = (x) => { if (x && f.length < 2 && !f.some((y) => y[0] === x[0])) f.push(x); };
   if (note < 2) nimm(['f_20']); kritik.filter((x) => x[0] >= 0.3 && !(note < 2 && x[2] && x[2][0] === 'f_min')).forEach((x) => nimm(x[2] && x[2][0] === 'f_erhol' ? ['f_erhol'] : x[2])); if (note >= 6 || !f.length) nimm(mehr);
 
-  // Rechnung: vier bis fünf Zeilen, dazu die Obergrenze, wenn sie gegriffen hat
-  const r = ['dauer', 'rpe', 'pause', art, 'vgl'].map((k) => [k, Z[k][0], rund(P[k === 'dichte' || k === 'beweg' ? 'tempo' : k]), Z[k][1]]); const summe = r.reduce((s, x) => s + x[2], 0);
-  if (warum && summe - note >= 0.05) r.push(['grenze', ['v_max', rund(deckel)], rund(note - summe), [warum]]);
-  return { ...sprich({ z, r, p, c: kritik.map((x) => x[1]), f }, note, lang), c: { v: 2, z, r, p, c: kritik.map((x) => x[1]), f }, rahmen: [boden, rund(deckel)], von: 'regel' };
+  // Rechnung: vier bis sechs Zeilen, dazu die Obergrenze, wenn sie gegriffen hat
+  const r = [...(nv && !nichts ? ['niveau'] : []), 'dauer', 'rpe', 'pause', art, 'vgl'].map((k) => [k, Z[k][0], rund(P[k === 'dichte' || k === 'beweg' ? 'tempo' : k]), Z[k][1]]); const summe = r.reduce((s, x) => s + x[2], 0);
+  if (warum && summe - note >= 0.05) r.push(['grenze', ['v_max', rund(deckel)], rund(note - summe), [warum]]); else { const rest = rund(note - summe); if (Math.abs(rest) >= 0.05) r[0][2] = rund(r[0][2] + rest); }
+  return { ...sprich({ z, r, p, c: kritik.map((x) => x[1]), f }, note, lang), c: { v: 3, z, r, p, c: kritik.map((x) => x[1]), f }, rahmen: [boden, rund(deckel)], von: 'regel' };
 }
 /** Kennungen → Worte in der gewünschten Sprache */
 export function sprich(k, score, lang = 'de') {
@@ -174,13 +211,13 @@ const merk = new WeakMap();
 export function coachFuer(act, acts = [], lang = 'de') {
   const alt = merk.get(act); const key = `${lang}|${acts.length}|${act.score || 0}`; if (alt && alt.key === key) return alt.x;
   const k = act.tele && act.tele.c; const ki = act.von === 'ki' && act.tele && act.tele.k; let x;
-  if (act.score > 0 && k && k.v === 2 && !(ki && ki.l === lang)) x = { ...sprich(k, act.score, lang), von: 'regel' };
+  if (act.score > 0 && k && k.v === 3 && !(ki && ki.l === lang)) x = { ...sprich(k, act.score, lang), von: 'regel' };
   else { x = bewerte(telemetrie(act, acts), lang); if (ki && act.score > 0) x = { ...x, score: act.score, verdict: stufe(act.score), wort: urteil(act.score, lang) }; }
   if (ki && ki.l === lang) x = { ...x, summary: ki.s || x.summary, pros: ki.p && ki.p.length ? ki.p : x.pros, cons: ki.n && ki.n.length ? ki.n : x.cons, next_focus: ki.f && ki.f.length ? ki.f : x.next_focus, von: 'ki' };
   x.breakdown = angleich(x.breakdown, x.score); merk.set(act, { key, x }); return x;
 }
 /** Nur die Zahl, für Listen und Schnitte. Jedes Workout hat genau eine Note, überall dieselbe. */
-export const noteVon = (act, acts = []) => { const c = act.tele && act.tele.c; return act.score > 0 && ((c && c.v === 2) || (act.tele && act.tele.k) || act.fremd) ? act.score : coachFuer(act, acts, 'de').score; };
+export const noteVon = (act, acts = []) => { const c = act.tele && act.tele.c; return act.score > 0 && ((c && c.v === 3) || (act.tele && act.tele.k) || act.fremd) ? act.score : coachFuer(act, acts, 'de').score; };
 /** Der Wochenschnitt als eigene Analyse, gleiche Form. Statt der fünf Faktoren stehen die einzelnen Workouts da. name(einheit) → „Mi · Kraft“ */
 export function coachWoche(bild, acts = [], lang = 'de', name = () => '') {
   const l = bild.einheiten.map((x) => ({ ...x, c: coachFuer(x.act, acts, lang), name: name(x) })); const nach = [...l].sort((a, b) => b.c.score - a.c.score); const score = bild.note; const n = l.length; const s = (c) => satz(c, lang); if (!n || !score) return null;

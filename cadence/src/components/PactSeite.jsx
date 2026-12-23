@@ -4,7 +4,7 @@ import { Loader2, X } from 'lucide-react';
 import { ds } from '../core/backend.js';
 import { useNow } from '../core/basis.jsx';
 import { Haptics, SoundEngine } from '../core/fx.js';
-import { EINSAETZE, REGEL, letzterTag, pactAus, pactFehler, pactZeile } from '../lib/pacts.js';
+import { EINSAETZE, regel, letzterTag, pactAus, pactFehler, pactZeile } from '../lib/pacts.js';
 import { IconBtn, Press, Wordmark } from '../ui/kit.jsx';
 import { Punkte } from './sheets/teile.jsx';
 
@@ -29,7 +29,7 @@ export function PactSeite({ code, angemeldet, onZu, onKonto, onFertig }) {
             <p className="tnum text-f14 text-grau">{p.beginn > now ? pactZeile(p, now) : <>{pactZeile(p, now)}<span className="text-nebel"> · </span>bis {letzterTag(p.ende)}</>}</p>
             {p.leute.map((x, i) => <p key={i} className="flex items-center gap-3 pt-3 text-f16"><span className="min-w-0 flex-1 truncate font-medium" translate="no">{x.name}</span><Punkte n={Math.min(x.n, p.ziel)} ziel={p.ziel} /><span className="tnum w-7 text-right text-grau">{Math.min(x.n, p.ziel)}/{p.ziel}</span></p>)}
           </div>
-          <p className="mt-3 px-1 text-f12 leading-snug text-grau">{REGEL}</p>
+          <p className="mt-3 px-1 text-f12 leading-snug text-grau">{regel()}</p>
           <div className="mt-auto pt-8">
             {err && <p role="alert" className="mb-2 text-center text-f14 text-rot">{err}</p>}
             {p.dabei ? <Press onClick={onZu} className="ink rauch h-[56px] w-full rounded-full text-f16 font-semibold">Zu meinem Pact</Press>

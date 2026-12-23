@@ -56,7 +56,7 @@ const satz = (v: unknown, max = 160) => (typeof v === 'string' ? v.replace(/\s+/
 const saetze = (v: unknown, n: number) => liste(v, 6).map((x) => satz(x)).filter(Boolean).slice(0, n);
 /** Was rausgeht, hat immer dieselbe Form: score, verdict, summary, breakdown, pros, cons, next_focus */
 function befund(k: Roh, rahmen: (number | null)[], lang: Lang) {
-  const n = zahl(k.score, 1, 10); const summary = satz(k.summary, 280); if (n === null || summary.length < 8) return null;
+  const n = zahl(k.score, 0, 10); const summary = satz(k.summary, 280); if (n === null || summary.length < 8) return null;
   const score = Math.round(Math.min(rahmen[1] ?? 10, Math.max(rahmen[0] ?? 1, n)) * 10) / 10;
   if (Math.abs(score - n) > 1.5) return null; // Text und Note würden nicht mehr zusammenpassen
   const breakdown = liste(k.breakdown, 6).map(obj).filter((x) => FAKTOREN.includes(String(x.factor))).map((x) => ({ factor: String(x.factor), points: zahl(x.points, -10, 10) ?? 0, reason: satz(x.reason) })).filter((x) => x.reason).slice(0, 5);
@@ -69,7 +69,7 @@ function sauber(b: Roh) {
     splits: liste(b.splits, 60).map((x) => zahl(x, 0, 7200)), hoehenmeter: zahl(b.hoehe, 0, 20000), kalorien: zahl(b.kcal, 0, 20000), anstrengung: zahl(b.rpe, 1, 10), saetze: zahl(b.saetze, 0, 500) || null, anteil_mit_bewegung: zahl(b.bewegung, 0, 1),
     letzte_workouts: liste(v.letzte, 5).map(obj).map((x) => ({ min: zahl(x.min, 0, 2880), km: zahl(x.km, 0, 1000), pace: zahl(x.pace, 0, 7200), anstrengung: zahl(x.rpe, 1, 10), note: zahl(x.note, 1, 10) })),
     schnitt_14_tage: { workouts: zahl(v.n14, 0, 100), min: zahl(v.min14, 0, 2880), pace: zahl(v.pace14, 0, 7200) }, beste_pace: zahl(v.bestePace, 0, 7200), weiteste_km: zahl(v.weiteste, 0, 1000), hart3: zahl(v.hart3, 0, 20),
-    regelwerk_note: zahl(r.score, 1, 10), rahmen: rahmen.length === 2 && rahmen[0] !== null && rahmen[1] !== null ? rahmen : [1, 7],
+    regelwerk_note: zahl(r.score, 0, 10), rahmen: rahmen.length === 2 && rahmen[0] !== null && rahmen[1] !== null ? rahmen : [1, 7],
   };
 }
 

@@ -4,18 +4,18 @@ import { motion } from 'framer-motion';
 import { ChevronDown, Hand, Loader2, UserPlus } from 'lucide-react';
 import { Haptics, SoundEngine, fx } from '../../core/fx.js';
 import { sprache } from '../../lib/i18n.js';
-import { EINSAETZE, NOTE_AB, REGEL_KURZ, besserNaechste, ergebnis, laedtEin, letzterTag, pactWoche, pactZeile, rangliste, teilePact } from '../../lib/pacts.js';
+import { EINSAETZE, regelKurz, zaehltNicht, besserNaechste, ergebnis, laedtEin, letzterTag, pactWoche, pactZeile, rangliste, teilePact } from '../../lib/pacts.js';
 import { noteVon } from '../../lib/workoutCoach.js';
 import { Avatar, Chip, Field, Press, Segmented, Sheet, useApp } from '../../ui/kit.jsx';
 import { WortWahl } from '../../ui/WortWahl.jsx';
 import { Countdown, EinheitZeile, Punkte } from './teile.jsx';
 
 const Einsatz = ({ children }) => <span translate={EINSAETZE.includes(children) ? undefined : 'no'}>{children}</span>;
-const Regel = () => <p className="border-y hair py-3 text-center text-f14 text-grau [text-wrap:balance]" data-regel="">{REGEL_KURZ}</p>;
+const Regel = () => <p className="border-y hair py-3 text-center text-f14 text-grau [text-wrap:balance]" data-regel="">{regelKurz()}</p>;
 
 /** Eigene Workouts dieser Woche: was zählt, und warum der Rest nicht zählt */
 function eigene(acts, p) {
-  return acts.filter((a) => a.start >= p.beginn && a.start < p.ende && a.min >= 1).sort((a, b) => a.start - b.start).map((a) => { const note = noteVon(a, acts); const grund = a.source !== 'gps' ? 'nicht getrackt' : a.min < 20 ? 'unter 20 Min.' : (a.score || note) < NOTE_AB ? 'Note unter 6,0' : null; return { id: a.id, act: a, start: a.start, sport: a.sport, min: a.min, km: a.km || 0, note, grund }; });
+  return acts.filter((a) => a.start >= p.beginn && a.start < p.ende && a.min >= 1).sort((a, b) => a.start - b.start).map((a) => { const note = noteVon(a, acts); const grund = a.source !== 'gps' ? 'nicht getrackt' : a.min < 20 ? 'unter 20 Min.' : zaehltNicht(note); return { id: a.id, act: a, start: a.start, sport: a.sport, min: a.min, km: a.km || 0, note, grund }; });
 }
 function Mitglied({ x, platz, p, laeuft, liste, onCoach }) {
   const { pacts } = useApp(); const [auf, setAuf] = useState(false); const [busy, setBusy] = useState(false); const da = Math.min(x.n, p.ziel); const zeigbar = liste && liste.length > 0; const zustand = x.fertig ? 'Geschafft' : laeuft && x.fuehrt ? 'Führt' : laeuft && x.zahlt ? 'Zahlt gerade' : null;

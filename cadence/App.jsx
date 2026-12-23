@@ -61,6 +61,7 @@ import { fass, leiste, motivVon } from './src/ui/tropfen.ts';
 import { isRun, mitWerten, trainingFrom } from './src/training/analyse.js';
 import { ActivityLogger } from './src/training/ActivityLogger.jsx';
 import { useNachnote } from './src/training/useNachnote.js';
+import { setzeMensch } from './src/lib/workoutCoach.js';
 import { LiveSessionSheet } from './src/stunde/LiveSheet.jsx';
 import { CoachBreakdownSheet } from './src/components/CoachBreakdownSheet.jsx';
 import { cleanUsername, AppleLogo, ModePicker, CityField, SportWahl, PromptEditor, UsernameField, LegalSheet } from './src/profil/Einstellungen.jsx';
@@ -72,10 +73,6 @@ import { PlannedSheet } from './src/karte/Geplant.jsx';
 
 import { useClubHub, ClubSheet, CreateClubSheet } from './src/karte/Clubs.jsx';
 
-
-/** Optional: Registrierung nur mit Einladungscode (Prüfung im Client; Codes ohne Beachtung der Groß-/Kleinschreibung). */
-const REQUIRE_INVITE_CODE = true;
-const INVITE_CODES = ['CADENCE-BETA', 'AVRAN-BETA', `${BRAND.APP_NAME}-BETA`];
 
 const WATCHES = [
   { id: 'apple', name: 'Apple Watch', sub: 'Apple Health & Apple Watch' },
@@ -340,7 +337,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
     } catch (x) {
       if (!alive.current) return;
       setPhase('idle');
-      setErr(x && x.message === 'unavailable' ? 'Apple Health ist auf diesem Gerät nicht verfügbar.' : 'Kein Zugriff auf Apple Health – erlaube ihn unter Einstellungen › Health › Datenzugriff.');
+      setErr(x && x.message === 'unavailable' ? 'Apple Health ist auf diesem Gerät nicht verfügbar.' : 'Kein Zugriff auf Apple Health. Erlaube ihn unter Einstellungen › Health › Datenzugriff.');
     }
   };
   const others = WATCHES.filter((w) => w.id !== 'apple');
@@ -352,7 +349,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <BrandTile id={w.id} size={featured ? 48 : 40} />
         <span className="min-w-0 flex-1">
           <span className={`block font-semibold tracking-[-0.01em] ${featured ? 'text-f16' : 'text-f16'}`}>{featured ? 'Apple Health & Apple Watch' : w.name}</span>
-          <span className="block truncate text-f12 text-grau">{featured ? 'Empfohlen · Pace, Cadence & Herzfrequenz' : w.sub}</span>
+          <span className="block truncate text-f12 text-grau">{featured ? 'Empfohlen · Workouts und Herzfrequenz' : w.sub}</span>
         </span>
         <span className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border transition-colors ${on ? 'border-obsidian bg-obsidian text-white' : 'border-[rgba(17,17,19,.2)]'}`}>
           {on && <Check size={13} className="bold" />}
@@ -362,8 +359,8 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
   };
   const head = !bare && (
     <div className="mb-5 px-1">
-      <h2 className="serif text-f34 leading-[1.02]">Verbinde deinen Rhythmus.</h2>
-      <p className="mt-2 text-f14 leading-snug text-grau">{APP_NAME} liest Pace, Cadence und Herzfrequenz direkt von deiner Uhr.</p>
+      <h2 className="serif text-f34 leading-[1.02]">Verbinde deine Uhr.</h2>
+      <p className="mt-2 text-f14 leading-snug text-grau">Deine Workouts kommen direkt von deiner Uhr.</p>
     </div>
   );
   if (!IS_NATIVE) {
@@ -374,7 +371,7 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
           <BrandTile id="apple" size={48} />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2 text-f16 font-semibold tracking-[-0.01em]"><span className="h-[8px] w-[8px] shrink-0 rounded-full bg-linie" /> Health verbinden</span>
-            <span className="mt-1 block text-f14 leading-snug text-grau">Keine Smartwatch nötig – Apple Health synchronisiert Schritte, Distanz und Läufe direkt über dein iPhone sowie automatisch über Apple Watch, Garmin, Xiaomi, Whoop & Strava (Live-Sync in der iOS-App).</span>
+            <span className="mt-1 block text-f14 leading-snug text-grau">Kommt mit der iPhone-App: Apple Health mit Apple Watch, Garmin, Whoop und mehr. Bis dahin trackst du live mit dem Handy oder lädst eine .GPX-Datei hoch.</span>
           </span>
         </div>
         {onLater && !bare && <Press onClick={onLater} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Weiter <ArrowRight size={18} /></Press>}
@@ -430,13 +427,12 @@ const AUTH_ERR = {
   exists: 'Für diese E-Mail gibt es schon einen Account.',
   credentials: 'E-Mail oder Passwort stimmen nicht.',
   quota: 'Der Gerätespeicher ist voll.',
-  unconfirmed: 'Bitte bestätige zuerst deine E-Mail – der Link liegt in deinem Postfach.',
+  unconfirmed: 'Bitte bestätige zuerst deine E-Mail. Der Link liegt in deinem Postfach.',
   rate: 'Zu viele Versuche. Bitte warte einen Moment.',
   network: 'Keine Verbindung zum Server. Prüfe dein Internet.',
   disabled: 'Registrierungen sind gerade deaktiviert.',
   server: 'Der Server hat nicht geantwortet. Bitte versuche es erneut.',
   agb: 'Bitte akzeptiere AGB und Datenschutzerklärung.',
-  invite: 'Dieser Einladungscode ist ungültig.',
 };
 /** Pflicht-Checkbox AGB/Datenschutz (Registrierung per E-Mail und Apple). */
 function AgreeRow({ agree, setAgree, onOpen, error }) {
@@ -451,81 +447,17 @@ function AgreeRow({ agree, setAgree, onOpen, error }) {
     </div>
   );
 }
-function AppleSheet({ open, onClose, onDone }) {
-  const existing = useMemo(() => (open ? ds.appleAccount() : null), [open]);
-  const [name, setName] = useState('');
-  const [phase, setPhase] = useState('form');
-  const [err, setErr] = useState(null); const [shake, setShake] = useState(0);
-  const t = useRef(0);
-  useEffect(() => { if (open) { setName(existing ? existing.name : ''); setPhase('form'); setErr(null); } return () => clearTimeout(t.current); }, [open, existing]);
-  const go = () => {
-    if (!existing && name.trim().length < 2) { setErr('Wie dürfen wir dich nennen?'); setShake((s) => s + 1); return; }
-    setPhase('scan');
-    t.current = setTimeout(async () => {
-      try { const b = await ds.continueWithApple({ name: name.trim() }); setPhase('ok'); t.current = setTimeout(() => onDone(b), 650); }
-      catch (e) { setPhase('form'); setErr(AUTH_ERR[e.code] || 'Das hat nicht geklappt. Bitte versuche es erneut.'); setShake((s) => s + 1); }
-    }, 1100);
-  };
-  return (
-    <Sheet open={open} onClose={onClose} size="auto" label="Mit Apple anmelden" header={
-      <div className="flex items-center justify-between px-4 pb-1 pt-1">
-        <span className="flex items-center gap-1.5 text-f16 font-semibold"><AppleLogo size={15} /> Mit Apple anmelden</span>
-        <IconBtn label="Abbrechen" onClick={onClose} size={32} tone="soft"><X size={16} /></IconBtn>
-      </div>
-    }>
-      <div className="flex flex-col items-center px-6 pb-2 pt-4 text-center">
-        <AppIcon size={64} />
-        <AnimatePresence mode="wait">
-          {phase === 'form' ? (
-            <motion.div key="f" className="w-full" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <p className="mt-4 text-f16 font-semibold tracking-[-0.01em]">{existing ? `Weiter als ${existing.name || 'du'}?` : `Account für ${APP_NAME} mit deiner Apple-ID erstellen`}</p>
-              {!existing && (
-                <>
-                  <Field className="mt-5 text-left" label="Vorname" value={name} onChange={(e) => { setName(e.target.value); setErr(null); }} error={err} shake={shake}
-                    autoComplete="given-name" placeholder="Dein Vorname" maxLength={24} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} />
-                  <div className="card mt-3 flex items-center gap-3 rounded-[16px] px-4 py-3 text-left">
-                    <EyeOff size={17} className="text-graphit" />
-                    <span className="flex-1"><span className="block text-f14 font-medium">E-Mail-Adresse verbergen</span><span className="text-f12 text-grau">Weiterleitung über eine private Relay-Adresse</span></span>
-                    <Check size={17} className="bold text-obsidian" />
-                  </div>
-                </>
-              )}
-              <Press onClick={go} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
-                <AppleLogo size={16} color="#fff" /> {existing ? `Weiter als ${existing.name || 'du'}` : 'Fortfahren'}
-              </Press>
-            </motion.div>
-          ) : (
-            <motion.div key="s" className="flex flex-col items-center py-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <motion.span className="relative flex h-[76px] w-[76px] items-center justify-center" animate={phase === 'scan' ? { scale: [1, 1.06, 1] } : { scale: 1 }} transition={{ duration: 0.9, repeat: phase === 'scan' ? Infinity : 0 }}>
-                {phase === 'ok' ? <CircleCheck size={64} className="text-obsidian" /> : <ScanFace size={64} className="text-obsidian" />}
-              </motion.span>
-              <p className="mt-3 text-f16 font-medium">{phase === 'ok' ? 'Fertig' : 'Face ID'}</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <p className="mt-4 text-f12 leading-snug text-grau">Simulierter Ablauf im Prototyp – in der App-Store-Version übernimmt das „Mit Apple anmelden“ von iOS.</p>
-      </div>
-    </Sheet>
-  );
-}
-
-/** true, wenn die Person über einen persönlichen Link hier ist (Freundes-Pass, Club, Duell, offene Hälfte) */
-const cameByInvite = () => {
-  try { return /[?&](add|club|duel|haelfte|runde|pact|tap)=[^&]{3,}/.test(location.search) || !!localStorage.getItem(DUEL_KEY) || linkCode.da() || rundeLink.da() || pactLink.da(); } catch { return false; }
-};
 function AuthScreen({ onAuthed, restoring = false }) {
-  const [needCode] = useState(() => REQUIRE_INVITE_CODE && !cameByInvite());
   const [view, setView] = useState('start');
   const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
-  const [busy, setBusy] = useState(false); const [apple, setApple] = useState(false);
-  const [agree, setAgree] = useState(false); const [code, setCode] = useState(''); const [legal, setLegal] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [agree, setAgree] = useState(false); const [legal, setLegal] = useState(null);
   const cardCtl = useShake(shake);
   const fail = (e) => { setErr(e); setShake((s) => s + 1); };
-  /** Pflichtangaben vor jeder Registrierung (E-Mail oder Apple). Wer über einen Einladungslink kommt, braucht keinen Code. */
+  /** Pflichtangabe vor jeder Registrierung */
   const gate = () => {
-    if (needCode && !INVITE_CODES.some((c) => c.toLowerCase() === code.trim().toLowerCase())) { fail({ invite: AUTH_ERR.invite }); return false; }
     if (!agree) { fail({ agb: AUTH_ERR.agb }); return false; }
     return true;
   };
@@ -533,7 +465,6 @@ function AuthScreen({ onAuthed, restoring = false }) {
     if (!IS_NATIVE) return;
     SoundEngine.unlock();
     if (!gate()) return;
-    if (!ds.cloud) { setApple(true); return; }
     setBusy(true);
     try { await ds.signInWithApple(); } catch (x) { setBusy(false); fail({ apple: AUTH_ERR[x.code] || AUTH_ERR.server }); }
   };
@@ -562,16 +493,12 @@ function AuthScreen({ onAuthed, restoring = false }) {
     }
   };
   const go = (v) => { setView(v); setErr({}); setPw(''); setShow(false); };
-  const invite = needCode && (
-    <Field className="mt-3" label="Einladungscode" value={code} autoCapitalize="characters" spellCheck={false} placeholder="Code eingeben"
-      onChange={(e) => { setCode(e.target.value.slice(0, 32)); setErr({}); }} error={err.invite} />
-  );
   return (
     <div className="ambient absolute inset-0 flex flex-col overflow-y-auto noscroll px-5" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingBottom: 'calc(var(--bot) + 18px)' }}>
       <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
         <AppIcon size={132} ziel />
-        <OrcaWort height={56} glas className="mt-2" />
-        <p className="serif mt-3 text-f24 leading-[1.08] text-graphit">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
+        <OrcaWort x={24} className="mt-4" />
+        <p className="serif mt-5 text-f24 leading-[1.08] text-graphit">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
       </motion.div>
       <div className="min-h-[24px] flex-1" />
       <motion.div layout animate={cardCtl} transition={{ layout: { duration: 0.45, ease: EASE } }} className="card rim rounded-[32px] p-5">
@@ -579,16 +506,14 @@ function AuthScreen({ onAuthed, restoring = false }) {
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <p className="text-center text-f16 font-medium leading-snug text-graphit">{BRAND.CLAIM}</p>
-              <Press onClick={startApple} disabled={busy || restoring || !IS_NATIVE} aria-describedby={IS_NATIVE ? undefined : 'apple-ios'} className="mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-obsidian text-f16 font-semibold text-white disabled:opacity-45 shadow-[0_10px_24px_-10px_rgba(17,17,19,.6)]">
+              {IS_NATIVE && <Press onClick={startApple} disabled={busy || restoring} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
-              </Press>
-              {!IS_NATIVE && <p id="apple-ios" className="mt-1.5 text-center text-f12 font-medium text-grau">In der iOS-App verfügbar</p>}
+              </Press>}
               {err.apple && <p role="alert" className="mt-1.5 px-1 text-center text-f12 font-medium text-rot">{err.apple}</p>}
-              <Press onClick={() => go('register')} className="card mt-3 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
+              <Press onClick={() => go('register')} className={`${IS_NATIVE ? 'card mt-3' : 'ink mt-4'} flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>
                 <Mail size={18} /> Mit E-Mail registrieren
               </Press>
-              {invite}
-              <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />
+              {IS_NATIVE && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
               <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-f14 text-grau">Bereits einen Account? <span className="font-semibold text-obsidian">Anmelden</span></button>
             </motion.div>
           ) : view === 'confirm' ? (
@@ -610,7 +535,6 @@ function AuthScreen({ onAuthed, restoring = false }) {
               <Field className="mt-3" label="Passwort" type={show ? 'text' : 'password'} autoComplete={view === 'register' ? 'new-password' : 'current-password'} placeholder={view === 'register' ? 'Mindestens 8 Zeichen' : 'Dein Passwort'}
                 value={pw} onChange={(e) => { setPw(e.target.value); setErr({}); }} error={err.pw} hint={view === 'register' ? 'Mindestens 8 Zeichen, davon eine Zahl.' : undefined}
                 right={<button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-grau">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />
-              {view === 'register' && invite}
               {view === 'register' && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
               <Press type="submit" disabled={busy} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy ? <Loader2 size={18} className="spin" /> : view === 'register' ? 'Account erstellen' : 'Anmelden'}
@@ -623,19 +547,12 @@ function AuthScreen({ onAuthed, restoring = false }) {
         </AnimatePresence>
       </motion.div>
       <p className="mt-4 px-4 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
-      <AppleSheet open={apple} onClose={() => setApple(false)} onDone={(b) => { setApple(false); onAuthed(b); }} />
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
     </div>
   );
 }
 
-const WIZ = [
-  { t: 'Wer bist du?', s: 'Ein Foto kann warten.' },
-  { t: 'Dein Sport.', s: 'Wähl alles aus, was du machst.' },
-  { t: 'Zwei Sätze über dich.', s: 'Kuratierte Prompts – ehrlich schlägt perfekt.' },
-  { t: 'Verbinde deinen Rhythmus.', s: 'Schritte, Distanz und Läufe aus Apple Health – mit oder ohne Smartwatch.' },
-  { t: 'Nur Sport oder auch Date?', s: 'Jederzeit änderbar.' },
-];
+const WIZ = { 1: { t: 'Wer bist du?', s: 'Ein Foto kann warten.' }, 2: { t: 'Dein Sport.', s: 'Wähl alles aus, was du machst.' }, 5: { t: 'Nur Sport oder auch Date?', s: 'Jederzeit änderbar.' } };
 function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const { uid } = useApp() || {};
   const wStep = clamp(profile.step || 1, 1, 5);
@@ -646,9 +563,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
   const body = useRef(null);
-  const promptCtl = useShake(err.prompts ? shake : 0);
   const set = (patch) => { setProfile(patch); setErr({}); };
-  const prompts = profile.prompts.length >= 2 ? profile.prompts : [{ q: PROMPTS[0].q, a: '' }, { q: PROMPTS[2].q, a: '' }];
   const go = (n) => {
     if (n > step) Analytics.track(EV.ONBOARDING_STEP_COMPLETED, { step });
     setDir(n > step ? 1 : -1); setProfile({ step: n }); setErr({}); if (body.current) body.current.scrollTop = 0;
@@ -660,7 +575,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       if (profile.name.trim().length < 2) e.name = 'Bitte gib deinen Vornamen ein.';
       if (!USERNAME_RE.test(profile.username || '')) e.username = 'Wähle deinen @Benutzernamen (3–20 Zeichen: a–z, 0–9, . und _).';
       else if (uState === 'taken') e.username = `@${profile.username} ist bereits vergeben.`;
-      else if (uState === 'checking') e.username = 'Einen Moment – die Verfügbarkeit wird noch geprüft.';
+      else if (uState === 'checking') e.username = 'Einen Moment. Die Verfügbarkeit wird noch geprüft.';
       const age = Number(profile.age);
       if (!Number.isFinite(age) || age < 18 || age > 99) e.age = `${APP_NAME} ist ab 18 Jahren.`;
       if (profile.city.trim().length < 2) e.city = 'Wo trainierst du? Stadt eingeben oder Standort nutzen.';
@@ -674,16 +589,9 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
       go(2); return;
     }
     if (step === 2) { if (!profile.sports.length) { fail({ sports: 'Wähle mindestens eine Sportart.' }); return; } go(5); return; }
-    if (step === 3) {
-      const e = {}; prompts.forEach((p, i) => { if (p.a.trim().length < 3) e[`p${i}`] = true; });
-      if (Object.keys(e).length) { fail({ ...e, prompts: 'Beantworte beide Prompts mit ein paar Worten.' }); return; }
-      setProfile({ prompts: prompts.map((p) => ({ q: p.q, a: p.a.trim() })) }); go(4); return;
-    }
-    if (step === 4) { go(5); return; }
     onFinish();
   };
-  const W = WIZ[step - 1];
-  const setPrompt = (i, v) => { const next = prompts.slice(); next[i] = v; set({ prompts: next }); };
+  const W = WIZ[step];
   return (
     <div className="ambient absolute inset-0 flex flex-col">
       <div className="shrink-0 px-5" style={{ paddingTop: 'calc(var(--top) + 6px)' }}>
@@ -719,13 +627,6 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
                 {err.sports && <p role="alert" className="mt-3 px-1 text-f14 font-medium text-rot">{err.sports}</p>}
               </div>
             )}
-            {step === 3 && (
-              <motion.div className="flex flex-col gap-3" animate={promptCtl}>
-                {prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} error={err[`p${i}`]} onChange={(v) => setPrompt(i, v)} />)}
-                {err.prompts && <p role="alert" className="px-1 text-f14 font-medium text-rot">{err.prompts}</p>}
-              </motion.div>
-            )}
-            {step === 4 && <WatchHub bare value={profile.watch} onConnect={(w) => set({ watch: w })} />}
             {step === 5 && <ModePicker value={profile.mode} onChange={(m) => set({ mode: m })} />}
           </motion.div>
         </AnimatePresence>
@@ -734,7 +635,6 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
           {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? `${APP_NAME} starten` : <>Weiter <ArrowRight size={18} /></>}
         </Press>
-        {step === 4 && !profile.watch && <p className="mt-2 text-center text-f12 text-grau">Kann jederzeit später verbunden werden</p>}
       </div>
     </div>
   );
@@ -923,7 +823,7 @@ const REPLIES = [
   'Sehr gern. Ich bin diese Woche ziemlich flexibel.',
   'Haha, genau mein Humor. Schick mir einfach einen Vorschlag über das Plus.',
   'Perfekt. Und danach Kaffee?',
-  'Bin dabei – sag einfach, wann.',
+  'Bin dabei, sag einfach, wann.',
 ];
 const MEET = ['Parkeingang Nord', 'Brücke am Fluss', 'Stadion-Vorplatz', 'Uferpromenade', 'Café am Markt', 'Waldparkplatz'];
 function chatSession(me, partnerId, idea) {
@@ -1048,9 +948,9 @@ function CadenceApp() {
   }, []);
   const onStoreError = useCallback((e) => {
     if (!e) return;
-    if (e.code === 'quota') notify('Speicher voll – entferne ein Foto', Camera);
+    if (e.code === 'quota') notify('Speicher voll. Entferne ein Foto', Camera);
     else if (e.code === 'username') { if (phaseRef.current === 'app') notify('Dieser @Benutzername ist bereits vergeben', AtSign); }
-    else if (e.code === 'network' && Date.now() - netT.current > 30000) { netT.current = Date.now(); notify('Offline – Änderungen werden synchronisiert, sobald du wieder online bist', Info); }
+    else if (e.code === 'network' && Date.now() - netT.current > 30000) { netT.current = Date.now(); notify('Offline. Änderungen werden synchronisiert, sobald du wieder online bist', Info); }
   }, [notify]);
   const flush = useCallback(() => {
     const id = uidRef.current; if (!id) return;
@@ -1138,7 +1038,7 @@ function CadenceApp() {
   const deleteAccount = useCallback(async () => {
     const id = uidRef.current; if (!id) return false;
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
-    try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen – bitte erneut versuchen', Trash2); return false; }
+    try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen. Bitte versuch es erneut', Trash2); return false; }
     clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
     setChat({ open: false, id: null }); setTicket(null); setEventSheet(null); setPlanned(false); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
     setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
@@ -1195,7 +1095,7 @@ function CadenceApp() {
     if (CLOUD && ev.cloud && !opts.local) {
       ds.joinSession(ev.id, true).catch((e) => {
         if (/full/.test(String(e && e.message))) { setData((d) => { const j = { ...(d.joined || {}) }; delete j[ev.id]; return { ...d, joined: j, sessions: (d.sessions || []).filter((x) => x.ref !== ev.id) }; }); notify('Diese Session ist leider schon voll', Info); }
-        else notify('Keine Verbindung – Zusage wird nicht synchronisiert', Info);
+        else notify('Keine Verbindung. Zusage wird nicht synchronisiert', Info);
       });
     }
     if (!opts.silent) { fx.sync(); notify(`Du bist dabei · ${ev.title}`, CalendarCheck); }
@@ -1233,7 +1133,7 @@ function CadenceApp() {
       if (msg.type !== 'accept') setData((d) => ({ ...applyMessage(d, id, chatId, { ...msg, pending: true }), reads: { ...d.reads, [chatId]: msg.ts } }));
       const mark = (patch) => setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).map((x) => (x.id === msg.id ? { ...x, ...patch } : x)) } }));
       try { await ds.sendMessage(id, chatId, msg); if (uidRef.current === id) mark({ pending: false }); }
-      catch { if (uidRef.current === id) { mark({ pending: false, failed: true }); notify('Nachricht nicht gesendet – keine Verbindung', Send); } }
+      catch { if (uidRef.current === id) { mark({ pending: false, failed: true }); notify('Nachricht nicht gesendet. Keine Verbindung', Send); } }
       return;
     }
     flush();
@@ -1292,7 +1192,7 @@ function CadenceApp() {
     setData((d) => { const f = { ...(d.friends || {}) }; if (accept) f[pid] = { ...(f[pid] || {}), status: 'accepted', dir: 'in', at: Date.now() }; else delete f[pid]; return { ...d, friends: f }; });
     const p = byId(pid);
     if (accept) { fx.sync(); notify(`Du und ${p ? p.name : 'deine Freund:in'} seid jetzt befreundet`, UserCheck); Analytics.track(EV.FRIEND_REQUEST_ACCEPTED); }
-    if (CLOUD) { try { await ds.respondFriend(id, pid, accept); } catch { notify('Keine Verbindung – bitte erneut versuchen', Info); socialLoad.current(false); } }
+    if (CLOUD) { try { await ds.respondFriend(id, pid, accept); } catch { notify('Keine Verbindung. Bitte versuch es erneut', Info); socialLoad.current(false); } }
   }, [notify, setData]);
   const requestFriend = useCallback(async (p) => {
     const id = uidRef.current; if (!id) return;
@@ -1308,7 +1208,7 @@ function CadenceApp() {
         if (st === 'accepted') { setData((d) => ({ ...d, friends: { ...d.friends, [p.id]: { status: 'accepted', dir: 'out', at: Date.now() } } })); notify(`Du und ${p.name} seid jetzt befreundet`, UserCheck); }
       } catch {
         setData((d) => { const f = { ...(d.friends || {}) }; delete f[p.id]; return { ...d, friends: f }; });
-        notify('Anfrage nicht gesendet – keine Verbindung', UserPlus);
+        notify('Anfrage nicht gesendet. Keine Verbindung', UserPlus);
       }
       return;
     }
@@ -1319,10 +1219,10 @@ function CadenceApp() {
   }, [later, notify, respondFriend, setData]);
   const reportUser = useCallback(async (p, reason) => {
     try { await ds.report(uidRef.current, p.id, reason); notify('Meldung gesendet · danke!', Flag); return true; }
-    catch { notify('Meldung nicht gesendet – keine Verbindung', Flag); return false; }
+    catch { notify('Meldung nicht gesendet. Keine Verbindung', Flag); return false; }
   }, [notify]);
   const blockUser = useCallback(async (p) => {
-    try { await ds.block(uidRef.current, p.id); } catch { notify('Blockieren fehlgeschlagen – keine Verbindung', Ban); return false; }
+    try { await ds.block(uidRef.current, p.id); } catch { notify('Blockieren fehlgeschlagen. Keine Verbindung', Ban); return false; }
     setData((d) => { const f = { ...(d.friends || {}) }; delete f[p.id]; return { ...d, blocked: { ...(d.blocked || {}), [p.id]: true }, friends: f }; });
     setChat((c) => (c.id === p.id ? { open: false, id: null } : c));
     notify(`${p.name} ist blockiert`, Ban);
@@ -1463,7 +1363,7 @@ function CadenceApp() {
         await ds.saveActivities(id, fresh);
         const ids = new Set(fresh.map((x) => x.id));
         if (uidRef.current === id) setData((d) => ({ ...d, activities: (d.activities || []).map((x) => (ids.has(x.id) ? { ...x, synced: true } : x)) }));
-      } catch (e) { if (!opts.silent) notify('Auf diesem Gerät gespeichert – Sync folgt, sobald die Verbindung steht', Info); onStoreError(e); }
+      } catch (e) { if (!opts.silent) notify('Auf diesem Gerät gespeichert. Sync folgt, sobald die Verbindung steht', Info); onStoreError(e); }
     }
     return fresh.length;
   }, [notify, onStoreError, setData]);
@@ -1490,6 +1390,7 @@ function CadenceApp() {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [uid, phase, syncActs]);
+  setzeMensch(profile && profile.body && profile.body.sex, profile && profile.age); // nur für die Niveau-Tabelle, bleibt auf dem Handy
   useNachnote({ aktiv: phase === 'app', acts: data && data.activities, speichere: addActivities });
   // iOS-App: Apple Health beim Start, bei Rückkehr in die App und alle 15 min lesen
   const hkBusy = useRef(false);
@@ -1567,7 +1468,7 @@ function CadenceApp() {
 
   /** Freundschaft, Match und alle anderen Verbindungen lösen, ohne zu blockieren */
   const trenne = async (p) => {
-    try { await ds.rpc('unlink_person', { p_to: p.id }); } catch (e) { notify(e && e.code === 'update' ? 'Das Datenbank-Update fehlt noch.' : 'Nicht aufgelöst – keine Verbindung', Info); return false; }
+    try { await ds.rpc('unlink_person', { p_to: p.id }); } catch (e) { notify(e && e.code === 'update' ? 'Das Datenbank-Update fehlt noch.' : 'Nicht aufgelöst. Keine Verbindung', Info); return false; }
     const ohne = (o) => { const n = { ...(o || {}) }; delete n[p.id]; return n; }; setData((d) => ({ ...d, friends: ohne(d.friends), matches: ohne(d.matches), kontakte: ohne(d.kontakte) }));
     setChat((c) => (c.id === p.id ? { open: false, id: null } : c)); setPerson(null); notify(`Du und ${p.name} seid nicht mehr verbunden`, UserCheck);
     socialLoad.current(false); dates.lade(); runden.lade(); haelften.lade(); kreis.lade(); return true;

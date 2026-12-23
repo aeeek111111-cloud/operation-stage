@@ -17,7 +17,7 @@ const zahl = (s) => parseFloat(String(s).replace(',', '.'));
 
 export function ActivityLogger() {
   const { data, addActivities, profile, openWorkout } = useApp(); const acts = (data && data.activities) || [];
-  const [sport, setSport] = useState('run'); const [km, setKm] = useState(''); const [min, setMin] = useState(''); const [rpe, setRpe] = useState(null); const [pr, setPr] = useState({ label: '', w: '', reps: '' });
+  const [sport, setSport] = useState(() => (profile.sports || []).find((x) => SPORT.includes(x)) || 'strength'); const [km, setKm] = useState(''); const [min, setMin] = useState(''); const [rpe, setRpe] = useState(null); const [pr, setPr] = useState({ label: '', w: '', reps: '' });
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(null); const datei = useRef(null); const weit = MIT_STRECKE.has(sport); const gym = sport === 'strength' || sport === 'hybrid';
   const letzte = acts.slice().sort((a, b) => b.start - a.start).slice(0, 5); const fehler = (feld, text) => setErr({ feld, text }); const frisch = (f) => (e) => { f(e); setErr(null); };
   const merke = async (a) => { const fertig = benote(mitWerten(a, profile), acts, sprache()); const n = await addActivities([fertig], { silent: true }); return n ? fertig : null; }; // Die Coach-Seite öffnet sich gleich, ein Hinweis obendrauf wäre doppelt

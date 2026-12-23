@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 /* pacts.js hängt an der App (React, Server). Hier zählt die reine Logik, darum wird sie herausgeschnitten geprüft. */
 const roh = readFileSync(new URL('../src/lib/pacts.js', import.meta.url), 'utf8'); const von = roh.indexOf('const TAG = ') >= 0 ? roh.indexOf('const TAG = ') : 0; const bis = roh.indexOf("const LINK = 'cadence");
-const HILFE = "const wahl = (d) => d; const t = (x) => x; const roh = (x) => x; const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];\n";
+const HILFE = "const wahl = (d) => d; const t = (x) => x; const roh = (x) => x; const regelAlt = false; const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];\n";
 const { restText, ergebnis, ordnePacts, besserNaechste, pactAus, pactWoche, pactZeile, letzterTag, rangliste, laedtEin } = await import(`data:text/javascript,${encodeURIComponent(HILFE + roh.slice(von, bis))}`);
 const T = 86400000; const p = (o: object) => ({ id: 'a', ziel: 3, beginn: 0, ende: 7 * T, leute: [{ n: 1 }, { n: 3 }], ...o });
 
@@ -25,7 +25,7 @@ test('„Nächste Woche“ startet am Montag um 0 Uhr und endet am Sonntag danac
     assert.equal(new Date(w.beginn).toString(), new Date(2026, 11, 28).toString()); assert.equal(new Date(w.ende - 1).toDateString(), new Date(2027, 0, 3).toDateString()); assert.equal(letzterTag(w.ende), 'So, 03.01.');
     assert.equal(pactZeile(w, jetzt), 'Startet Montag · bis So, 03.01.'); // nie „noch 4 Tage“ der laufenden Woche
   }
-  const jetzt = new Date(2026, 11, 23, 15).getTime(); const w = pactWoche(false, jetzt); assert.equal(new Date(w.beginn).getDate(), 21); assert.equal(pactZeile(w, jetzt), 'Noch 4 Tage · ab Note 6,0');
+  const jetzt = new Date(2026, 11, 23, 15).getTime(); const w = pactWoche(false, jetzt); assert.equal(new Date(w.beginn).getDate(), 21); assert.equal(pactZeile({ ...w, ziel: 3 }, jetzt), 'Noch 4 Tage · 3 Workouts');
 });
 test('Zeitumstellung: Die Woche bleibt Montag bis Montag', () => { const w = pactWoche(false, new Date(2026, 9, 24, 12).getTime()); assert.equal(new Date(w.beginn).getHours(), 0); assert.equal(new Date(w.ende).getHours(), 0); assert.equal(new Date(w.ende).getDay(), 1); });
 test('Rangliste und Ergebnis-Satz', () => {

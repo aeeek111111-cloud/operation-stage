@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { sprache } from '../lib/i18n.js';
 import { benote } from '../lib/workoutCoach.js';
 
-const veraltet = (a, ab) => a.start > ab && a.source === 'gps' && a.score > 0 && a.von !== 'ki' && ((a.tele || {}).c || {}).v !== 2;
+const veraltet = (a, ab) => a.start > ab && a.source === 'gps' && a.score > 0 && a.von !== 'ki' && ((a.tele || {}).c || {}).v !== 3;
 export function useNachnote({ aktiv, acts, speichere }) {
   const fertig = useRef(new Set());
   useEffect(() => {

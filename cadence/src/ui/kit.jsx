@@ -492,7 +492,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
    ──────────────────────────────────────────────────────────────────────────── */
 /** Kopfzeilen: Orca und Schriftzug. height ist die Höhe der kleinen Buchstaben. */
 export function Wordmark({ height = 18, color = C.ink, className = '', ziel = false }) {
-  return <span role="img" aria-label={APP_NAME} translate="no" className={`inline-flex items-center gap-[6px] ${className}`}><OrcaBild size={height * 2} ziel={ziel} /><OrcaWort height={height * 1.75} hell={color === '#fff'} /></span>;
+  return <span role="img" aria-label={APP_NAME} translate="no" className={`inline-flex items-center gap-[6px] ${className}`}><OrcaBild size={height * 2} ziel={ziel} /><OrcaWort x={height * 0.86} farbe={color} /></span>;
 }
 /** Das ganze Zeichen auf Weiß: beim Anmelden landet hier der Orca vom Start-Bildschirm. */
 export const AppIcon = ({ size = 76, ziel = false }) => <OrcaBild size={size} ziel={ziel} />;

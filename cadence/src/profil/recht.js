@@ -4,7 +4,7 @@ import { APP_NAME, CLOUD } from '../core/basis.jsx';
 
 
 /* AGB & Datenschutz (App Store Guideline 1.2 & 5.1) – formatierte Info-Sheets */
-const LEGAL_WHO = BRAND.LEGAL_RESPONSIBLE ? BRAND.LEGAL_RESPONSIBLE : `Betreiber von ${APP_NAME} – Name und ladungsfähige Anschrift werden vor dem öffentlichen Start ergänzt.`;
+const LEGAL_WHO = BRAND.LEGAL_RESPONSIBLE ? BRAND.LEGAL_RESPONSIBLE : `Betreiber von ${APP_NAME}: Name und ladungsfähige Anschrift werden vor dem öffentlichen Start ergänzt.`;
 const LEGAL_MAIL = BRAND.SUPPORT_EMAIL ? `Kontakt: ${BRAND.SUPPORT_EMAIL}.` : 'Eine Kontakt-E-Mail wird vor dem öffentlichen Start ergänzt.';
 export const LEGAL = {
   agb: {
@@ -13,9 +13,9 @@ export const LEGAL = {
       ['Anbieter', `${LEGAL_WHO} ${LEGAL_MAIL}`],
       ['Geltungsbereich', `${APP_NAME} hilft dir, Trainingspartner:innen, Sessions und Communitys in deinem Tempo zu finden. Mit der Registrierung akzeptierst du diese Bedingungen.`],
       ['Konto & Mindestalter', 'Die Nutzung ist ab 18 Jahren erlaubt. Mach wahrheitsgemäße Angaben, nutze nur ein Konto und halte deine Zugangsdaten geheim.'],
-      ['Null Toleranz', 'Belästigende, diskriminierende, sexuell explizite, gewaltverherrlichende oder illegale Inhalte sind verboten – ebenso Fake-Profile, Spam und Werbung. Verstöße führen zur Entfernung der Inhalte und zum dauerhaften Ausschluss.'],
+      ['Null Toleranz', 'Belästigende, diskriminierende, sexuell explizite, gewaltverherrlichende oder illegale Inhalte sind verboten. Ebenso Fake-Profile, Spam und Werbung. Verstöße führen zur Entfernung der Inhalte und zum dauerhaften Ausschluss.'],
       ['Melden & Blockieren', 'Über „•••“ kannst du jedes Profil melden oder blockieren. Wir prüfen Meldungen innerhalb von 24 Stunden, entfernen beanstandete Inhalte und sperren verantwortliche Konten.'],
-      ['Sessions & Sicherheit', `Gemeinsame Trainings finden eigenverantwortlich statt. Triff dich an öffentlichen Orten und achte auf deine Gesundheit – ${APP_NAME} ersetzt keine ärztliche Beratung.`],
+      ['Sessions & Sicherheit', `Gemeinsame Trainings finden eigenverantwortlich statt. Triff dich an öffentlichen Orten und achte auf deine Gesundheit. ${APP_NAME} ersetzt keine ärztliche Beratung.`],
       ['Deine Inhalte', `Du bist für deine Fotos und Texte verantwortlich und erlaubst ${APP_NAME}, sie zum Betrieb der App anzuzeigen. Lade nur Fotos hoch, an denen du die Rechte hast.`],
       ['Kündigung', 'Du kannst dein Konto jederzeit unter Profil → Einstellungen → „Account & alle Daten löschen“ entfernen.'],
       ['Haftung & Recht', 'Wir haften nur für Vorsatz und grobe Fahrlässigkeit, soweit gesetzlich zulässig. Es gilt deutsches Recht.'],
@@ -38,7 +38,7 @@ export const LEGAL = {
       ['Zu zweit trainieren', 'Verschickst du einen Link, sieht jeder damit deinen Vornamen, deine Stadt, Sportart und Uhrzeit. Den Treffpunkt sieht nur, wer zusagt. Wer ohne Konto zusagt, gibt nur einen Vornamen an; wir löschen ihn 7 Tage nach dem Termin. Wer zugesagt hat, darf dir schreiben, bis 14 Tage nach dem Termin.'],
       ['Dein Rivale', 'Nach deinem ersten Workout ordnet dir der Server für sieben Tage einen anderen Menschen zu. Ihr seht voneinander nur Workouts, Stunden, Trainingstage, die durchschnittliche Coach-Note und ob gerade eins läuft, keinen Namen und keinen Ort. Eure Antworten auf die Frage liest niemand vor dem Reveal. Er kommt nur, wenn beide ihr Ziel schaffen; sonst löschen wir die Antworten sofort, nach einem Reveal 7 Tage später. Du kannst deine Antwort jederzeit zurückziehen und den Rivalen in den Einstellungen abschalten.'],
       ['Aktivitäts- & Gesundheitsdaten', 'Trainings (Sportart, Distanz, Dauer, Pace, Herzfrequenz-Zonen, falls vorhanden) speichern wir, um deine Woche und deine Rekorde zu berechnen. Daten aus Apple Health liest die App nur nach deiner ausdrücklichen Freigabe (Art. 9 Abs. 2 lit. a DSGVO); du kannst sie jederzeit in iOS widerrufen.'],
-      ['Bewertung deiner Workouts', 'Nach einem Workout bekommst du eine Note von 1 bis 10. Gerechnet wird sie auf deinem Handy. Ist der KI-Coach eingeschaltet, schicken wir dafür Sportart, Zeiten, Strecke, Tempo, Höhenmeter, Kalorien, Anstrengung und die Werte deiner letzten fünf Workouts an Anthropic (USA). Name, Ort, GPS-Spur und Gewicht sind nie dabei. Note und Messwerte siehst nur du.'],
+      ['Bewertung deiner Workouts', 'Nach einem Workout bekommst du eine Note von 0 bis 10. Gerechnet wird sie auf deinem Handy. Ist der KI-Coach eingeschaltet, schicken wir dafür Sportart, Zeiten, Strecke, Tempo, Höhenmeter, Kalorien, Anstrengung und die Werte deiner letzten fünf Workouts an Anthropic (USA). Name, Ort, GPS-Spur und Gewicht sind nie dabei. Note und Messwerte siehst nur du.'],
       ['Pacts', 'Machst du bei einem Pact mit, sehen die anderen darin deinen Vornamen, dein Foto und welche deiner Workouts zählen: Tag, Sportart, Dauer und Coach-Note. Uhrzeit, Ort und Strecke sehen sie nie. Wer den Einladungs-Link hat, sieht Vornamen und Stand, auch ohne Konto. Nach 60 Tagen werden Pacts gelöscht.'],
       ['Sport-Events', 'Sagst du bei einem Event zu, sehen andere nur die Anzahl, keine Namen. Trägst du selbst eins ein, sehen es alle Angemeldeten, ohne deinen Namen. Die Adresse suchen wir bei OpenStreetMap. Ist die KI eingeschaltet, geht der Text eines eingefügten Posts zum Auslesen an Anthropic (USA).'],
       ['Analyse (optional)', 'Nur mit deiner Zustimmung in den Einstellungen senden wir pseudonyme Nutzungsereignisse (ohne Namen, E-Mail, Koordinaten oder Texte) an PostHog (EU-Server). Widerruf jederzeit.'],

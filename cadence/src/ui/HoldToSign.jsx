@@ -22,7 +22,7 @@ export function HoldToSign({ label, onSign, disabled = false, className = '' }) 
   };
   const up = () => { if (!t.current) return; clearTimeout(t.current); t.current = 0; if (ref.current) ref.current.classList.remove('holding'); };
   return (
-    <button ref={ref} type="button" disabled={disabled || busy} aria-label={`${label} – gedrückt halten`}
+    <button ref={ref} type="button" disabled={disabled || busy} aria-label={`${label}, gedrückt halten`}
       onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
       onClick={(e) => { if (e.detail === 0 && !disabled && !busy) fire(); }}
       className={`sign relative flex h-[56px] w-full select-none items-center justify-center overflow-hidden rounded-full bg-[rgba(17,17,19,.07)] text-f16 font-semibold text-obsidian disabled:opacity-50 ${className}`}>
