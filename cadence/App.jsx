@@ -74,6 +74,8 @@ import { PlannedSheet } from './src/karte/Geplant.jsx';
 import { useClubHub, ClubSheet, CreateClubSheet } from './src/karte/Clubs.jsx';
 
 
+/** Erst einschalten, wenn „Mit Apple anmelden“ im Entwicklerkonto und in Supabase eingerichtet ist */
+const APPLE_LOGIN = false;
 const WATCHES = [
   { id: 'apple', name: 'Apple Watch', sub: 'Apple Health & Apple Watch' },
   { id: 'garmin', name: 'Garmin', sub: 'Garmin Connect' },
@@ -462,7 +464,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
     return true;
   };
   const startApple = async () => {
-    if (!IS_NATIVE) return;
+    if (!APPLE_LOGIN) return;
     SoundEngine.unlock();
     if (!gate()) return;
     setBusy(true);
@@ -506,14 +508,14 @@ function AuthScreen({ onAuthed, restoring = false }) {
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <p className="text-center text-f16 font-medium leading-snug text-graphit">{BRAND.CLAIM}</p>
-              {IS_NATIVE && <Press onClick={startApple} disabled={busy || restoring} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
+              {APPLE_LOGIN && <Press onClick={startApple} disabled={busy || restoring} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>}
               {err.apple && <p role="alert" className="mt-1.5 px-1 text-center text-f12 font-medium text-rot">{err.apple}</p>}
-              <Press onClick={() => go('register')} className={`${IS_NATIVE ? 'card mt-3' : 'ink mt-4'} flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>
+              <Press onClick={() => go('register')} className={`${APPLE_LOGIN ? 'card mt-3' : 'ink mt-4'} flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>
                 <Mail size={18} /> Mit E-Mail registrieren
               </Press>
-              {IS_NATIVE && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
+              {APPLE_LOGIN && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
               <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-f14 text-grau">Bereits einen Account? <span className="font-semibold text-obsidian">Anmelden</span></button>
             </motion.div>
           ) : view === 'confirm' ? (

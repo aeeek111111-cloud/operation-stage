@@ -1,9 +1,10 @@
 {
-  "appId": "app.cadence.rhythm",
+  "appId": "app.orcaloo",
   "appName": "Orcaloo",
   "webDir": "www",
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#FBFBFC"
-  }
+  },
+  "zoomEnabled": false
 }

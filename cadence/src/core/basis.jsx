@@ -232,7 +232,9 @@ export const uuid = () => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 };
 /** Adresse der App (GitHub Pages/Browser). In Capacitor stattdessen ein Deep Link (z. B. cadence://auth) registrieren. */
-export const appUrl = () => (typeof location !== 'undefined' ? `${location.origin}${location.pathname}` : '');
+/** In der iPhone-App zeigen geteilte Links auf die Webseite, nicht auf die App-interne Adresse. */
+const WEB = 'https://aeeek111111-cloud.github.io/operation-stage/cadence/';
+export const appUrl = () => (IS_NATIVE ? WEB : typeof location !== 'undefined' ? `${location.origin}${location.pathname}` : '');
 
 /* ────────────────────────────────────────────────────────────────────────────
    8 · ORT & KARTE: Geolocation, Nominatim (OpenStreetMap), Leaflet-Loader

@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, Info, Loader2, Minus, Pause, Play, Plus, QrCode, Square } from 'lucide-react';
 import { Analytics, EV, bucket } from '../../analytics.js';
 import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf, sportWort } from '../core/basis.jsx';
-import { fx } from '../core/fx.js';
+import { capPlugin, fx } from '../core/fx.js';
 import { Slider } from '../ui/Regler.jsx';
 import { STRECKE, aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, tempo, weiter } from '../lib/trackingEngine.js';
 import { kalorien } from '../lib/kalorien.js';
@@ -57,8 +57,9 @@ export function LiveSessionSheet({ open, onClose }) {
   const [phase, setPhase] = useState('pick'); // pick · recover · live · fertig
   const [gps, setGps] = useState('idle'); const [stop, setStop] = useState(false); const [effort, setEffort] = useState(null);
   const [busy, setBusy] = useState(false); const [, setTick] = useState(0); const [saved, setSaved] = useState(null); const [ergebnis, setErgebnis] = useState(null);
-  const S = useRef(null); const watchId = useRef(null); const lock = useRef(null); const motionFn = useRef(null); const starting = useRef(false);
+  const S = useRef(null); const watchId = useRef(null); const nativ = useRef(null); const lock = useRef(null); const motionFn = useRef(null); const starting = useRef(false);
   const stopSensors = useCallback(() => {
+    if (nativ.current) { const b = capPlugin('BackgroundGeolocation'); nativ.current.then((id) => b && id && b.removeWatcher({ id })).catch(() => {}); nativ.current = null; }
     if (watchId.current != null && typeof navigator !== 'undefined' && navigator.geolocation) navigator.geolocation.clearWatch(watchId.current);
     watchId.current = null;
     if (motionFn.current) { window.removeEventListener('devicemotion', motionFn.current); motionFn.current = null; }
@@ -98,7 +99,14 @@ export function LiveSessionSheet({ open, onClose }) {
       const fn = (e) => { if (S.current) bewegung(S.current, e); };
       window.addEventListener('devicemotion', fn); motionFn.current = fn;
     }
-    if (strecke && typeof navigator !== 'undefined' && navigator.geolocation) {
+    const BG = strecke ? capPlugin('BackgroundGeolocation') : null;
+    if (BG) { // iPhone-App: misst weiter, wenn das iPhone gesperrt ist
+      setGps('search');
+      nativ.current = Promise.resolve(BG.addWatcher({ requestPermissions: true, stale: false, distanceFilter: 0, backgroundTitle: 'Orcaloo', backgroundMessage: 'Dein Training läuft.' }, (l, e) => {
+        if (e) { const nein = e.code === 'NOT_AUTHORIZED'; setGps(nein ? 'denied' : 'weak'); return; }
+        if (l) onPos({ timestamp: l.time || Date.now(), coords: { latitude: l.latitude, longitude: l.longitude, accuracy: l.accuracy, altitude: l.altitude, altitudeAccuracy: l.altitudeAccuracy, speed: l.speed, heading: l.bearing } });
+      })).catch(() => { setGps('off'); return null; });
+    } else if (strecke && typeof navigator !== 'undefined' && navigator.geolocation) {
       setGps('search');
       try {
         watchId.current = navigator.geolocation.watchPosition(onPos, (err) => {
