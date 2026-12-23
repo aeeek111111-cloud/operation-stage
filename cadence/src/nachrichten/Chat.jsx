@@ -220,7 +220,7 @@ export function ChatSheet({ open, chatId, propose = false, draft = '', onClose }
       header={(
         <div className="flex items-center gap-2 px-3 pb-2">
           <IconBtn label="Zurück zu allen Nachrichten" onClick={onClose} size={36} tone="soft"><ChevronLeft size={19} /></IconBtn>
-          <button type="button" onClick={() => openPerson(id)} aria-label={`Profil von ${p.name} ansehen`} className="tap flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left">
+          <button type="button" onClick={() => openPerson(id)} aria-label={`Profil von ${p.name} ansehen`} data-ziehbar="" className="tap flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left">
             <Avatar src={p.photos[0]} name={p.name} size={36} />
             <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-f16 font-semibold">{p.name}</span><span className="block truncate text-f12 text-grau">{ART[artVon(data, id)]}{p.username ? ` · @${p.username}` : ''}</span></span>
           </button>

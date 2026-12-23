@@ -9,7 +9,7 @@ import { useSprache, roh, t, wahl } from './src/lib/i18n.js';
 import { MiniTutorial } from './src/components/MiniTutorial.jsx';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useReducedMotion, useMotionValue, useTransform, animate } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
 import { BRAND } from './brand.js';
 import { Analytics, EV } from './analytics.js';
@@ -54,7 +54,7 @@ import { capPlugin, SoundEngine, Haptics, fx } from './src/core/fx.js';
 import { Geo } from './src/core/geo.js';
 import { PROMPTS, PEERS, byId, EMPTY_DATA, USERNAME_RE, msgFromRow, applyMessage, ds, checkCode } from './src/core/backend.js';
 import {
-  C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, LiveDot, IconBtn, useShake, Field, SHEET_IN, sheetPull, Sheet, 
+  C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, LiveDot, IconBtn, useShake, Field, sheetPull, Sheet, 
   MetronomeA, Wordmark, AppIcon } from './src/ui/kit.jsx';
 import { useLinse } from './src/ui/linse.ts';
 import { fass, leiste, motivVon } from './src/ui/tropfen.ts';
@@ -1643,12 +1643,16 @@ function CadenceApp() {
   const depth = stack.length;
   // Offenes Blatt: Der Hintergrund tritt wie auf dem iPhone auf 0,96 zurück, bekommt runde Ecken, wird dunkler und folgt beim Ziehen dem Finger
   const sunk = depth > 0;
-  const sinkMv = useMotionValue(0);
-  useEffect(() => { const c = animate(sinkMv, sunk ? 1 : 0, SHEET_IN); return () => c.stop(); }, [sunk, sinkMv]);
-  const rootDim = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, 0.22 * s * (1 - p)));
-  const tritt = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, Math.min(1, s)) * (1 - p)); // Die Ecken wechseln in einem Schritt. Eine wachsende Rundung müsste Safari in jedem Bild neu malen.
-  const rund = useTransform(tritt, (v) => (v < 0.004 ? (compact ? 0 : 28) : 38));
-  const buehneY = useTransform(tritt, (v) => (v < 0.004 ? 'none' : `translate3d(0, calc(var(--top) * ${v.toFixed(4)}), 0) scale(${(1 - 0.04 * v).toFixed(5)})`)); useDunklerRand(sunk && compact);
+  // Auf und zu läuft als CSS-Übergang auf dem Grafikchip. Nur solange der Finger das Blatt zieht, folgt die Bühne ihm direkt.
+  const buehne = useRef(null); const dimm = useRef(null); const eckig = compact ? 0 : 28;
+  useEffect(() => {
+    const b = buehne.current; const d = dimm.current; if (!b || !d) return undefined; let zieht = false; let t = 0;
+    const lage = (v) => { b.style.transform = v > 0.004 ? `translate3d(0, calc(var(--top) * ${v.toFixed(4)}), 0) scale(${(1 - 0.04 * v).toFixed(5)})` : 'translate3d(0, 0px, 0) scale(1)'; d.style.opacity = (0.22 * v).toFixed(4); };
+    const weich = (an) => { b.style.transition = an ? 'transform .42s var(--gleit)' : 'none'; d.style.transition = an ? 'opacity .42s var(--gleit)' : 'none'; };
+    weich(true); lage(sunk ? 1 : 0); if (sunk) b.style.borderRadius = '38px'; else t = setTimeout(() => { b.style.borderRadius = `${eckig}px`; b.style.transform = 'none'; b.style.transition = 'none'; }, 440);
+    const los = sheetPull.on('change', (p) => { if (!sunk) return; const z = p > 0.001; if (z !== zieht) { zieht = z; if (z) weich(false); else { lage(1); void b.offsetWidth; weich(true); } } if (z) lage(1 - p); });
+    return () => { clearTimeout(t); los(); };
+  }, [sunk, eckig, phase]); useDunklerRand(sunk && compact);
   const introDone = (patch) => { ds.setDevice({ introSeen: true, ...patch }); setPhase('auth'); };
   const showStatus = !compact;
   return (
@@ -1658,7 +1662,7 @@ function CadenceApp() {
       <SheetCtx.Provider value={sheetCtx}>
         <LayerCtx.Provider value={layer}>
           <AppCtx.Provider value={ctx}>
-            <motion.div data-buehne="" className={`absolute inset-0 overflow-hidden ${sunk ? 'tief' : ''}`} style={{ borderRadius: rund, transform: buehneY, transformOrigin: '50% 0%' }}>
+            <div ref={buehne} data-buehne="" className={`absolute inset-0 overflow-hidden ${sunk ? 'tief' : ''}`} style={{ borderRadius: eckig, transformOrigin: '50% 0%' }}>
               <AnimatePresence mode="wait" initial={false}>
                 {phase === 'intro' && (
                   <motion.div key="intro" className="absolute inset-0" exit={{ opacity: 0, scale: 1.06, transition: { duration: 0.55, ease: EASE } }}>
@@ -1693,9 +1697,9 @@ function CadenceApp() {
                   </motion.div>
                 )}
               </AnimatePresence>
-              <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-[70] bg-black" style={{ opacity: rootDim }} />
+              <div ref={dimm} aria-hidden className="pointer-events-none absolute inset-0 z-[70] bg-black" style={{ opacity: 0 }} />
               <AnimatePresence>{launch && phase !== 'intro' && <LaunchIntro key="launch" onDone={() => setLaunch(false)} />}</AnimatePresence>
-            </motion.div>
+            </div>
             <AnimatePresence>{hCode && phase !== 'wizard' && !(launch && phase === 'app') && (
               <motion.div key="haelfte" className="absolute inset-0 z-[990]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
                 <HaelfteSeite key={phase === 'app' ? 'app' : 'gast'} code={hCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? hZu : null} onKonto={hZu} onFertig={() => haelften.lade()} />

@@ -1,7 +1,6 @@
 /* Liquid Glass, ruhig wie in iOS 26: eine flache, helle Fläche, eine feine Haarlinie, ein weicher Schatten.
    Keine Verläufe, keine Lichtbögen, keine doppelten Ränder. Leben kommt nur aus dem, was darunter durchläuft, und aus der Berührung.
    Wächter: tests/glas.test.ts. Glas gibt es nur für das, was schwebt oder was man drückt. Inhalte liegen flach auf Weiß. */
-const FEDER = 'linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017 19.4%,1.067 22.4%,1.089 25.9%,1.081 30.3%,1.017 44.1%,.996 53%,.997 62%,1)';
 
 /** Körper: ein einziger flacher Ton, kein Verlauf */
 export const KOERPER = 'linear-gradient(rgba(118,118,128,.075),rgba(118,118,128,.075))';
@@ -15,8 +14,8 @@ export const TON_KANTE = 'inset 0 .67px 0 rgba(255,255,255,.16),inset 0 0 0 .67p
 
 const KNOPF = 'button.ink.rounded-full:not([aria-pressed]):not([aria-checked]):not(.rauch):not(:disabled)';
 export const GLAS_CSS = `
-.cad{--feder:cubic-bezier(.34,1.42,.64,1)}
-@supports (transition-timing-function:linear(0,1)){.cad{--feder:${FEDER}}}
+/* Bewusst Bézier: linear() und Skript-Animationen drosselt Safari im Stromsparmodus auf 30 Bilder, eine Bézier-Bewegung läuft direkt auf dem Grafikchip */
+.cad{--feder:cubic-bezier(.34,1.42,.64,1);--gleit:cubic-bezier(.32,.72,0,1)}
 :where(.ink,.soft,.chrome,.card.rounded-full){position:relative;isolation:isolate}
 .ink,.pin-sel,.cad .cad-cluster.ink{color:#fff;border:0;background:rgba(28,28,30,.96);box-shadow:${TON_KANTE}}
 .ink:disabled{color:#66666C;background:rgba(118,118,128,.14);box-shadow:none}

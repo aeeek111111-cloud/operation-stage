@@ -390,12 +390,12 @@ export const Skeleton = ({ className = '', style }) => <span className={`skel bl
    12 · SHEETS — iOS-Physik: der Screen darunter skaliert auf 0,95, Radius 28, Dim.
    Gestapelte Sheets rücken nach hinten. Griff & Kopfzeile ziehen zum Schließen.
    ──────────────────────────────────────────────────────────────────────────── */
-export const SHEET_IN = { type: 'spring', stiffness: 340, damping: 33, mass: 0.9 };
-const SHEET_OUT = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
+/* Apples Blatt-Kurve. transform als Ganzes und eine Bézier-Kurve: So übernimmt der Grafikchip die Bewegung, auch im Stromsparmodus flüssig. */
+export const SHEET_IN = { duration: 0.42, ease: [0.32, 0.72, 0, 1] };
+const SHEET_OUT = { duration: 0.28, ease: [0.32, 0.72, 0, 1] };
 /** 0 = Sheet offen, 1 = ganz heruntergezogen – koppelt den Hintergrund (0,95 → 1) an den Finger. */
 export const sheetPull = motionValue(0);
 const PULL_SPRING = { type: 'spring', stiffness: 420, damping: 30 };
-const SHEET_VARIANTS = { out: (v) => ({ y: '100%', transition: v ? { type: 'spring', stiffness: 520, damping: 46, velocity: v, restDelta: 1 } : SHEET_OUT }) };
 export function Sheet({ open, onClose, label, title, subtitle, left, right, header, footer, children, size = 'large', bodyRef, bodyClass = '', closeLabel = 'Schließen' }) {
   const layer = useContext(LayerCtx);
   const { stack, push, pop } = useContext(SheetCtx);
@@ -419,7 +419,8 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
   const covered = idx >= 0 && idx < stack.length - 1;
   const kb = useKeyboardInset(open && idx >= 0 && !covered);
   const dismiss = () => { if (performance.now() - openedAt.current > 380) closeRef.current(); };
-  const startDrag = (e) => { if (e.target.closest('button,a,input,textarea,select,[data-nodrag]')) return; controls.start(e); };
+  // data-ziehbar: ein Knopf im Kopf, an dem man das Blatt trotzdem ziehen kann (Name im Chat)
+  const startDrag = (e) => { const k = e.target.closest('button,a,input,textarea,select,[data-nodrag]'); if (k && !k.hasAttribute('data-ziehbar')) return; controls.start(e); };
   // Pull-to-dismiss auch aus dem Inhalt: ganz oben + Zug nach unten → das Sheet folgt dem Finger (wie iOS)
   useEffect(() => {
     const panel = panelRef.current; const body = panel && panel.querySelector('[data-sheet-body]');
@@ -452,18 +453,20 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
   const h = `calc(100% - var(--top) - ${offset + kb}px)`;
   if (!layer) return null;
   return createPortal(
-    <AnimatePresence custom={dragOut.current}>
+    <AnimatePresence>
       {open && (
         <React.Fragment key="s">
           <motion.div className="pointer-events-auto absolute inset-0" style={{ zIndex: 10 + level * 2 }} onClick={dismiss}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} aria-hidden="true" />
+          <motion.div className="pointer-events-none absolute inset-x-0 flex flex-col" data-blatt=""
+            style={{ zIndex: 11 + level * 2, bottom: kb, transformOrigin: '50% 0%', willChange: 'transform', ...(size === 'large' ? { height: h } : { maxHeight: h }) }}
+            initial={{ transform: 'translateY(102%) scale(1)' }} animate={{ transform: `translateY(0%) scale(${covered ? 0.94 : 1})` }} exit={{ transform: 'translateY(102%) scale(1)', transition: dragOut.current ? { duration: 0.2, ease: [0.2, 0.6, 0.4, 1] } : SHEET_OUT }} transition={SHEET_IN}>
           <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label={label || (typeof title === 'string' ? title : undefined)} tabIndex={-1}
-            className="sheet pointer-events-auto absolute inset-x-0 flex flex-col rounded-t-[34px] outline-none"
-            style={{ zIndex: 11 + level * 2, bottom: kb, transformOrigin: '50% 0%', ...(size === 'large' ? { height: h } : { maxHeight: h }) }}
-            initial={{ y: '100%' }} animate={{ y: 0, scale: covered ? 0.94 : 1 }} exit="out" variants={SHEET_VARIANTS} custom={dragOut.current} transition={SHEET_IN}
+            className="sheet pointer-events-auto relative flex min-h-0 flex-auto flex-col rounded-t-[34px] outline-none"
             drag="y" dragControls={controls} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.14, bottom: 0.92 }} dragTransition={{ bounceStiffness: 380, bounceDamping: 26 }}
             onDrag={(e, info) => { if (stack.length <= 1) sheetPull.set(clamp(info.offset.y / 340, 0, 1)); }}
             onDragEnd={(e, info) => {
+              const el = panelRef.current; if (el) { const stopp = (x) => { x.stopPropagation(); x.preventDefault(); }; el.addEventListener('click', stopp, { capture: true, once: true }); setTimeout(() => el.removeEventListener('click', stopp, { capture: true }), 80); } // Ziehen ist kein Tippen
               animate(sheetPull, 0, PULL_SPRING);
               // Wohin würde es weitergleiten? Schwung zählt so viel wie der Weg.
               const ziel = info.offset.y + info.velocity.y * 0.18; if (info.velocity.y > -120 && ziel > Math.min(240, (panelRef.current ? panelRef.current.offsetHeight : 600) * 0.36)) { dragOut.current = Math.max(1, info.velocity.y); closeRef.current(); }
@@ -487,6 +490,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
             <div ref={bodyRef} data-sheet-body="" onScroll={(e) => { if (kante.current && e.target === e.currentTarget) kante.current.style.opacity = e.currentTarget.scrollTop > 2 ? 1 : 0; }} className={`noscroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClass}`} style={footer ? undefined : { paddingBottom: 'calc(var(--bot) + 18px)' }}>{children}</div>
             {footer && <div className="shrink-0" style={{ paddingBottom: kb ? 8 : 'calc(var(--bot) + 8px)' }}>{footer}</div>}
             <motion.div aria-hidden className="pointer-events-none absolute inset-0 bg-black" initial={false} animate={{ opacity: covered ? 0.1 : 0 }} transition={SHEET_IN} />
+          </motion.div>
           </motion.div>
         </React.Fragment>
       )}

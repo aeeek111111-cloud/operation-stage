@@ -77,6 +77,17 @@ export function SwipeTabs({ tab, tabs, onTab, onPeek, children }) {
       if (drive) emitPill(cur - off / W);
     };
     const loop = runLoop((dt) => { const a = s.step(dt); paint(); return a; });
+    /** Der letzte Weg bis zum Einrasten läuft auf dem Grafikchip, nicht im Skript. So bleibt er im Stromsparmodus flüssig. */
+    let lauf = []; const lage = (u) => `perspective(1200px) translate3d(${f2(u * W)}px,0,${f2(-Math.abs(u) * 220)}px) rotateY(${f2(u * 24)}deg)`;
+    const halt = () => { lauf.forEach((a) => a.cancel()); lauf = []; };
+    const gleite = () => {
+      const list = live.current.tabs; const u0 = s.x / W; const side = other < 0 ? 0 : other > cur ? 1 : -1; halt(); s.set(0); s.awake = false; const alt = other; other = -1; if (drive) { drive = false; emitPill(null); }
+      panes().forEach((p) => {
+        const j = list.indexOf(p.dataset.tab); const von = j === cur ? u0 : j === alt && side ? u0 + side : null; p.style.transform = ''; if (von == null || !p.animate) { p.style.visibility = ''; p.style.zIndex = ''; return; }
+        p.style.visibility = 'visible'; p.style.zIndex = j === cur ? '2' : '1'; const a = p.animate([{ transform: lage(von) }, { transform: lage(j === cur ? 0 : side) }], { duration: 380, easing: 'cubic-bezier(.32,.72,0,1)' });
+        const weg = () => { p.style.visibility = ''; p.style.zIndex = ''; }; a.onfinish = weg; a.oncancel = weg; lauf.push(a);
+      });
+    };
     const blocked = (t) => {
       for (let n = t; n && n !== el; n = n.parentElement) {
         if (n.matches && n.matches(BLOCK)) return true;
@@ -96,7 +107,7 @@ export function SwipeTabs({ tab, tabs, onTab, onPeek, children }) {
       if (!g.lock) {
         if (Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 1.3) {
           if (!e.cancelable) { g = null; return; } // Scrollen läuft bereits
-          g.lock = 1; g.x0 = t.clientX; W = el.clientWidth || W; g.base = s.x; s.grab(); vt.reset(); drive = true;
+          halt(); g.lock = 1; g.x0 = t.clientX; W = el.clientWidth || W; g.base = s.x; s.grab(); vt.reset(); drive = true;
           const list = live.current.tabs; live.current.onPeek?.([list[cur - 1], list[cur + 1]].filter(Boolean));
         } else if (Math.abs(dy) > 9) { g = null; return; } else return;
       }
@@ -118,21 +129,21 @@ export function SwipeTabs({ tab, tabs, onTab, onPeek, children }) {
       const j = cur + dir;
       if (dir && j >= 0 && j < n) { other = cur; cur = j; s.p[0] = off + dir * W; tick(6); live.current.onTab(live.current.tabs[j]); }
       if (red) { s.set(0); s.awake = false; paint(); return; }
-      s.release(v); s.to(0); loop.wake();
+      gleite();
     };
     api.current = {
       sync(t) {
         const j = live.current.tabs.indexOf(t); if (j < 0 || j === cur) return;
         const from = cur; cur = j; g = null; drive = false;
         if (red) { s.set(0); s.awake = false; paint(); return; }
-        other = -1; W = el.clientWidth || W; s.set((j > from ? 1 : -1) * W * 0.3); s.to(0); loop.wake();
+        other = -1; W = el.clientWidth || W; s.set((j > from ? 1 : -1) * W * 0.3); gleite();
       },
     };
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
     return () => {
-      loop.stop(); api.current = null;
+      loop.stop(); halt(); api.current = null;
       el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end);
     };
@@ -158,7 +169,9 @@ export function LiquidPill({ index, className, style }) {
       el.style.transform = `translateX(${f2(sp.x * 100)}%) scale(${(g * (1 + s)).toFixed(4)},${(g / Math.sqrt(1 + s)).toFixed(4)})`;
     };
     const loop = runLoop((dt) => { const a = sp.step(dt); dehn.to(Math.min(0.55, Math.abs(sp.vel) * 0.034)); const b = dehn.step(dt); const c = heb.step(dt); paint(); return a || b || c; });
-    const go = (x) => { if (red) { sp.set(x); sp.awake = false; paint(); } else { sp.to(x); loop.wake(); } };
+    // Ohne Finger fährt die Auswahl als CSS-Übergang. Nur beim Ziehen rechnet das Skript.
+    const fahr = (x) => { sp.set(x); sp.awake = false; dehn.set(0); heb.set(0); dehn.awake = false; heb.awake = false; void el.offsetWidth; el.style.transition = 'transform .46s cubic-bezier(.3,1.22,.45,1)'; paint(); };
+    const go = (x) => { if (!red && drive == null) { fahr(x); return; } el.style.transition = 'none'; if (red) { sp.set(x); sp.awake = false; paint(); } else { sp.to(x); loop.wake(); } };
     st.current = (i) => { if (drive == null) go(i); };
     const sub = (x) => { drive = x; heb.to(x == null ? 0 : 1); go(x == null ? idx.current : clamp(x, -0.2, 3.2)); };
     pillSubs.add(sub); paint();

@@ -7,7 +7,7 @@ import { Haptics, fx } from '../core/fx.js';
 import { sprache } from '../lib/i18n.js';
 import { EINSAETZE, ergebnis, laedtEin, pactZeile } from '../lib/pacts.js';
 import { Z, binde, schiedsrichter } from '../lib/gestureArbitrator.js';
-import { FEDERN, clamp, feder, reducedMotion, rubberBand, runLoop, zielSeite } from '../lib/springPhysics.js';
+import { FEDERN, clamp, feder, reducedMotion, rubberBand, zielSeite } from '../lib/springPhysics.js';
 import { actCal } from '../training/analyse.js';
 import { buehne, ordneBuehne, wochenBild } from '../lib/wochenBild.js';
 import { noteVon } from '../lib/workoutCoach.js';
@@ -86,10 +86,13 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
   useLayoutEffect(() => { const e = box.current; if (!e) return undefined; const m = () => { const b = Math.max(280, e.clientWidth); const h = Math.max(300, e.clientHeight); setMass((x) => (x.W === b && Math.abs(x.H - h) < 1 ? x : { W: b, H: h })); }; m(); const o = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(m) : null; if (o) o.observe(e); return () => o && o.disconnect(); }, []);
   /* ── Wischen mit Schwung ─ */
   const z = useRef({}); z.current = { reihe, i, W, jetzt, wackel }; const kachel = useRef(null);
-  const griffe = { pact: useRef(null), rivale: useRef(null), woche: useRef(null) }; const S = useRef(null); if (!S.current) S.current = { x: feder(0, FEDERN.seite), lauf: null, reihe: '' }; const st = S.current;
-  const zeichne = () => { const b = bahn.current; if (!b) return; b.style.transform = `translate3d(${(-st.x.x).toFixed(2)}px,0,0)`; const breit = z.current.W || 393; for (let j = 0; j < b.children.length; j += 1) b.children[j].style.opacity = clamp(1.3 - 1.36 * Math.abs(st.x.x / breit - j), 0, 1).toFixed(3); }; if (!st.lauf) st.lauf = runLoop((dt) => { const w = st.x.step(dt); zeichne(); return w; });
-  useLayoutEffect(() => { const ziel = i * W; const key = `${reihe.join()}|${W}`; if (still || st.reihe !== key) { st.reihe = key; st.x.set(ziel); zeichne(); } else if (!st.x.held) { st.x.to(ziel); st.lauf.wake(); } }, [i, W, reihe.join(), wackel]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => st.lauf.stop(), [st]);
+  const griffe = { pact: useRef(null), rivale: useRef(null), woche: useRef(null) }; const S = useRef(null); if (!S.current) S.current = { x: feder(0, FEDERN.seite), reihe: '' }; const st = S.current;
+  const zeichne = () => { const b = bahn.current; if (!b) return; b.style.transform = `translate3d(${(-st.x.x).toFixed(2)}px,0,0)`; const breit = z.current.W || 393; for (let j = 0; j < b.children.length; j += 1) b.children[j].style.opacity = clamp(1.3 - 1.36 * Math.abs(st.x.x / breit - j), 0, 1).toFixed(3); };
+  // Dem Finger folgt das Skript. Das Einrasten danach ist ein CSS-Übergang auf dem Grafikchip, damit es auch im Stromsparmodus nicht ruckelt.
+  const weich = (an) => { const b = bahn.current; if (!b) return; const u = an ? '.44s cubic-bezier(.32,.72,0,1)' : ''; b.style.transition = u && `transform ${u}`; for (const c of b.children) c.style.transition = u && `opacity ${u}`; };
+  const fahre = (ziel) => { const b = bahn.current; st.x.release(0); st.x.set(ziel); st.x.awake = false; if (!b) return; void b.offsetWidth; weich(true); zeichne(); };
+  const greif = () => { const b = bahn.current; if (b && b.style.transition) { const m = new DOMMatrix(getComputedStyle(b).transform); st.x.set(-m.m41); weich(false); zeichne(); } st.x.grab(); };
+  useLayoutEffect(() => { const ziel = i * W; const key = `${reihe.join()}|${W}`; if (still || st.reihe !== key) { st.reihe = key; weich(false); st.x.set(ziel); st.x.awake = false; zeichne(); } else if (!st.x.held && st.x.x !== ziel) fahre(ziel); }, [i, W, reihe.join(), wackel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = box.current; if (!el) return undefined; let ab = 0; const g = () => griffe[z.current.jetzt].current; let raf = 0;
     const a = schiedsrichter({
@@ -97,12 +100,12 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
       bewegt: (e) => {
         if (e.z === Z.OBJECT_DRAG || e.z === Z.WAVE_SCRUB) { const h = g(); if (h) h.zieh(e); return; }
         if (e.z === Z.LONG_PRESS_WIGGLE) { if (kachel.current) kachel.current.fuehre(z.current.jetzt, e); return; } // derselbe Finger zieht gleich weiter
-        if (e.z !== Z.HORIZONTAL_SWIPE) return; const { reihe: q, i: k, W: b } = z.current; if (!st.x.held) { ab = st.x.x; st.x.grab(); }
+        if (e.z !== Z.HORIZONTAL_SWIPE) return; const { reihe: q, i: k, W: b } = z.current; if (!st.x.held) { greif(); ab = st.x.x + e.dx; }
         let x = ab - e.dx; const max = (q.length - 1) * b; if (x < 0) x = rubberBand(x, b); else if (x > max) x = max + rubberBand(x - max, b); st.x.move(x); zeichne(); void k;
       },
       ende: (e) => {
         el.classList.remove('beruehrt'); if (e.z === Z.LONG_PRESS_WIGGLE) { if (kachel.current) kachel.current.lass(); return; } if (e.z === Z.OBJECT_DRAG || e.z === Z.WAVE_SCRUB) { const h = g(); if (h) h.lass(e); return; }
-        if (e.z !== Z.HORIZONTAL_SWIPE) return; const { reihe: q, i: k, W: b } = z.current; const n = e.abbruch ? k : zielSeite({ seite: k, weg: -(st.x.x - k * b), v: e.vx, breite: b, n: q.length }); st.x.release(-e.vx); st.x.to(n * b); st.lauf.wake(); if (n !== k) { Haptics.micro(); setAnsicht(q[n]); }
+        if (e.z !== Z.HORIZONTAL_SWIPE) return; const { reihe: q, i: k, W: b } = z.current; const n = e.abbruch ? k : zielSeite({ seite: k, weg: -(st.x.x - k * b), v: e.vx, breite: b, n: q.length }); fahre(n * b); if (n !== k) { Haptics.micro(); setAnsicht(q[n]); }
       },
       lang: () => { Haptics.tap('medium'); setWackel(true); },
     });
