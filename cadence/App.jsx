@@ -25,6 +25,8 @@ import { useHaelften } from './src/haelfte/useHaelften.js';
 import { useZweiter } from './src/zweiter/useZweiter.js';
 import { EinladungSheet } from './src/zweiter/Zweiter.jsx';
 import { useFinden } from './src/finden/useFinden.js';
+import { useStabil } from './src/core/stabil.js';
+import { PersonSheet } from './src/freunde/Person.jsx';
 import { useDates } from './src/date/useDates.js';
 import { DateTab } from './src/date/DateTab.jsx';
 import { NachrichtenTab } from './src/nachrichten/NachrichtenTab.jsx';
@@ -200,7 +202,8 @@ const SCREEN_W = 393, SCREEN_H = 852, BODY_PAD = 14;
 function useDunklerRand(an) {
   useEffect(() => {
     const m = document.querySelector('meta[name="theme-color"]'); const setze = (c) => { if (m) m.setAttribute('content', c); document.body.style.background = c; }; if (!an) return undefined;
-    setze('#111113'); return () => setze('#FBFBFC');
+    // Erst nach der Bewegung: Die Farbe der Seite zu wechseln, malt in Safari alles neu
+    const t = setTimeout(() => setze('#111113'), 340); return () => { clearTimeout(t); setTimeout(() => { if (!document.querySelector('[data-buehne].tief')) setze('#FBFBFC'); }, 340); };
   }, [an]);
 }
 function useViewport() {
@@ -910,6 +913,8 @@ function GateBarrier({ ok, reduce }) {
   );
 }
 
+/** Eine Ansicht rechnet nur neu, wenn sich ihre Daten ändern, nicht wenn irgendwo ein Blatt aufgeht */
+const Ansicht = { takt: React.memo(HomeTab), runden: React.memo(RundenTab), post: React.memo(NachrichtenTab), date: React.memo(DateTab) };
 function SceneHost() {
   const layer = useContext(LayerCtx); const reduce = useReducedMotion();
   const { openLive } = useApp();
@@ -1600,6 +1605,7 @@ function CadenceApp() {
     setData((d) => ({ ...d, friends: { ...(d.friends || {}), [pid]: { status: 'accepted', dir: 'in', at: Date.now() } } }));
     if (ds.cloud && !PEERS.has(pid)) { try { await ds.fetchPeers([pid], profileRef.current); } catch { /* kommt mit dem nächsten Laden */ } } setPeersVer((v) => v + 1);
   }, [setData]);
+  const [person, setPerson] = useState(null);
   const finden = useFinden({ uid, active: phase === 'app', offen: tab === 'date', stadt: profile ? `${profile.city}|${profile.coords ? 1 : 0}` : '', notify, onFreund: neuerFreund });
   const runden = useRunden({ uid, active: phase === 'app', offen: tab === 'runden', stadt: profile ? `${profile.city}|${profile.coords ? 1 : 0}` : '', notify });
   const pacts = usePacts({ uid, active: phase === 'app', marke: data ? (data.activities || []).filter((a) => a.score > 0).length : 0, notify });
@@ -1617,15 +1623,22 @@ function CadenceApp() {
   const punkte = { post: unread, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, runden: runden.meine.filter((r) => r.fragen || (r.stand === 'vorbei' && r.dabei && r.leute.some((p) => !p.ich && !p.gast) && !r.leute.some((p) => p.wahl || p.treffer))).length };
   const zweiter = useZweiter({ uid, active: phase === 'app', notify, stunden });
 
-  const ctx = {
-    uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin,
+  /** Freundschaft, Match und alle anderen Verbindungen lösen, ohne zu blockieren */
+  const trenne = async (p) => {
+    try { await ds.rpc('unlink_person', { p_to: p.id }); } catch (e) { notify(e && e.code === 'update' ? 'Das Datenbank-Update fehlt noch.' : 'Nicht aufgelöst – keine Verbindung', Info); return false; }
+    const ohne = (o) => { const n = { ...(o || {}) }; delete n[p.id]; return n; }; setData((d) => ({ ...d, friends: ohne(d.friends), matches: ohne(d.matches), kontakte: ohne(d.kontakte) }));
+    setChat((c) => (c.id === p.id ? { open: false, id: null } : c)); setPerson(null); notify(`Du und ${p.name} seid nicht mehr verbunden`, UserCheck);
+    socialLoad.current(false); dates.lade(); runden.lade(); haelften.lade(); kreis.lade(); return true;
+  };
+  const ctx = useStabil({
+    lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin,
     tab, setTab, openChat, markRead, openPass: setTicket, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet(true),
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, pacts, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v),
-  };
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v), openPerson: setPerson, trenne,
+  });
 
   const depth = stack.length;
   // Offenes Blatt: Der Hintergrund tritt wie auf dem iPhone auf 0,96 zurück, bekommt runde Ecken, wird dunkler und folgt beim Ziehen dem Finger
@@ -1633,7 +1646,8 @@ function CadenceApp() {
   const sinkMv = useMotionValue(0);
   useEffect(() => { const c = animate(sinkMv, sunk ? 1 : 0, SHEET_IN); return () => c.stop(); }, [sunk, sinkMv]);
   const rootDim = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, 0.22 * s * (1 - p)));
-  const tritt = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, Math.min(1, s)) * (1 - p)); const rund = useTransform(tritt, (v) => (v < 0.004 ? (compact ? 0 : 28) : Math.max(compact ? 0 : 28, 38 * Math.min(1, v * 4))));
+  const tritt = useTransform([sinkMv, sheetPull], ([s, p]) => Math.max(0, Math.min(1, s)) * (1 - p)); // Die Ecken wechseln in einem Schritt. Eine wachsende Rundung müsste Safari in jedem Bild neu malen.
+  const rund = useTransform(tritt, (v) => (v < 0.004 ? (compact ? 0 : 28) : 38));
   const buehneY = useTransform(tritt, (v) => (v < 0.004 ? 'none' : `translate3d(0, calc(var(--top) * ${v.toFixed(4)}), 0) scale(${(1 - 0.04 * v).toFixed(5)})`)); useDunklerRand(sunk && compact);
   const introDone = (patch) => { ds.setDevice({ introSeen: true, ...patch }); setPhase('auth'); };
   const showStatus = !compact;
@@ -1644,7 +1658,7 @@ function CadenceApp() {
       <SheetCtx.Provider value={sheetCtx}>
         <LayerCtx.Provider value={layer}>
           <AppCtx.Provider value={ctx}>
-            <motion.div data-buehne="" className="absolute inset-0 overflow-hidden" style={{ borderRadius: rund, transform: buehneY, transformOrigin: '50% 0%' }}>
+            <motion.div data-buehne="" className={`absolute inset-0 overflow-hidden ${sunk ? 'tief' : ''}`} style={{ borderRadius: rund, transform: buehneY, transformOrigin: '50% 0%' }}>
               <AnimatePresence mode="wait" initial={false}>
                 {phase === 'intro' && (
                   <motion.div key="intro" className="absolute inset-0" exit={{ opacity: 0, scale: 1.06, transition: { duration: 0.55, ease: EASE } }}>
@@ -1667,10 +1681,10 @@ function CadenceApp() {
                     <SwipeTabs tab={tab} tabs={tabIds} onTab={setTab} onPeek={peekTabs}>
                       {tabIds.map((t) => visited.has(t) && (
                         <TabPane key={t} id={t} active={tab === t}>
-                          {t === 'takt' && <HomeTab />}
-                          {t === 'runden' && <RundenTab active={tab === 'runden'} />}
-                          {t === 'post' && <NachrichtenTab />}
-                          {t === 'date' && <DateTab />}
+                          {t === 'takt' && <Ansicht.takt />}
+                          {t === 'runden' && <Ansicht.runden active={tab === 'runden'} />}
+                          {t === 'post' && <Ansicht.post />}
+                          {t === 'date' && <Ansicht.date />}
                         </TabPane>
                       ))}
                     </SwipeTabs>
@@ -1710,6 +1724,7 @@ function CadenceApp() {
                 </Sheet>
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
                 <EinladungSheet duel={duel} onClose={closeDuel} />
+                <PersonSheet id={person} chatOffen={chat.open && chat.id === person} onClose={() => setPerson(null)} />
                 <UserActionsSheet target={userActions} onClose={() => setUserActions(null)} />
                 <ClubSheet />
                 <CreateClubSheet />

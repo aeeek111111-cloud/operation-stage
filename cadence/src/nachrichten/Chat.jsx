@@ -94,10 +94,10 @@ function ProposalCard({ m, partner, onAccept }) {
 
 /* ── 5D-Brücken: echte App-Daten → Glas-Komponenten ── */
 function ChatView({ id, bodyRef }) {
-  const { data, acceptProposal, typing, openPass, sessions } = useApp();
+  const { data, acceptProposal, typing, openPass, sessions, openPerson } = useApp();
   const p = byId(id);
   const msgs = data.chats[id] || [];
-  const isTyping = !!typing[id];
+  const isTyping = !!typing[id]; const seit = useRef(Date.now()); // nur neue Nachrichten fliegen ein, der alte Verlauf steht sofort
   useEffect(() => { const el = bodyRef.current; if (el) requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; }); }, [msgs.length, isTyping, bodyRef]);
   useEffect(() => {
     const el = bodyRef.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
@@ -110,9 +110,12 @@ function ChatView({ id, bodyRef }) {
   return (
     <div className="px-3 pb-3 pt-2">
       <div className="mb-4 flex flex-col items-center pt-2 text-center">
-        <Avatar src={p.photos[0]} name={p.name} size={64} />
-        <p className="mt-2 flex items-center gap-1.5 text-f16 font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}</p>
-        <p className="mt-0.5 text-f14 text-grau">{ART[artVon(data, id)]}{p.city ? ` · ${p.city}` : ''}</p>
+        <button type="button" onClick={() => openPerson(id)} aria-label={`Profil von ${p.name} ansehen`} className="tap flex flex-col items-center">
+          <Avatar src={p.photos[0]} name={p.name} size={64} />
+          <span className="mt-2 text-f16 font-semibold">{p.name}{p.age ? `, ${p.age}` : ''}</span>
+          <span className="mt-0.5 text-f14 text-grau">{ART[artVon(data, id)]}{p.city ? ` · ${p.city}` : ''}</span>
+          <span className="soft mt-2.5 flex h-[34px] items-center rounded-full px-4 text-f14 font-medium">Profil ansehen</span>
+        </button>
       </div>
       {!msgs.length && <p className="serif mx-auto mb-6 max-w-[280px] text-center text-f18 leading-snug text-graphit">{artVon(data, id) === 'date' ? `Ihr habt schon eine Stunde gemeinsam. Schreib ${firstName(p.name) || p.name}, wie sie für dich war.` : `Schreib ${firstName(p.name) || p.name}, wann es passt. Mit dem Plus schlägst du eine Stunde vor.`}</p>}
       {msgs.map((m, i) => {
@@ -127,7 +130,7 @@ function ChatView({ id, bodyRef }) {
             {m.type === 'system' ? (
               <p className="my-2 text-center text-f12 text-grau">{m.text}</p>
             ) : (
-              <motion.div className={`flex ${mine ? 'justify-end' : 'justify-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
+              <motion.div className={`flex ${mine ? 'justify-end' : 'justify-start'} ${tail ? 'mb-2' : 'mb-[3px]'}`} initial={m.ts > seit.current ? { opacity: 0, y: 8, scale: 0.98 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
                 {m.type === 'proposal' ? (
                   <div className="flex flex-col items-end gap-1.5" style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
                     <ProposalCard m={m} partner={p} onAccept={() => acceptProposal(id, m.id)} />
@@ -208,7 +211,7 @@ function Composer({ id, initialTray = false, draft = '' }) {
 }
 
 export function ChatSheet({ open, chatId, propose = false, draft = '', onClose }) {
-  const { data, markRead, openUserActions } = useApp(); const body = useRef(null);
+  const { data, markRead, openUserActions, openPerson } = useApp(); const body = useRef(null);
   const last = useRef(chatId); if (open && chatId) last.current = chatId; const id = open ? chatId : last.current; const p = id ? byId(id) : null;
   useEffect(() => { if (open && id) markRead(id); }, [open, id, data.chats, markRead]);
   if (!p) return <Sheet open={false} onClose={onClose} />;
@@ -217,8 +220,10 @@ export function ChatSheet({ open, chatId, propose = false, draft = '', onClose }
       header={(
         <div className="flex items-center gap-2 px-3 pb-2">
           <IconBtn label="Zurück zu allen Nachrichten" onClick={onClose} size={36} tone="soft"><ChevronLeft size={19} /></IconBtn>
-          <Avatar src={p.photos[0]} name={p.name} size={36} />
-          <div className="min-w-0 flex-1 leading-tight"><p className="truncate text-f16 font-semibold">{p.name}</p><p className="truncate text-f12 text-grau">{ART[artVon(data, id)]}{p.username ? ` · @${p.username}` : ''}</p></div>
+          <button type="button" onClick={() => openPerson(id)} aria-label={`Profil von ${p.name} ansehen`} className="tap flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left">
+            <Avatar src={p.photos[0]} name={p.name} size={36} />
+            <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-f16 font-semibold">{p.name}</span><span className="block truncate text-f12 text-grau">{ART[artVon(data, id)]}{p.username ? ` · @${p.username}` : ''}</span></span>
+          </button>
           <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={34} tone="soft"><Ellipsis size={18} /></IconBtn>
         </div>
       )}>

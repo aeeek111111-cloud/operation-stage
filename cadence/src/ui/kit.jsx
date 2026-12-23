@@ -74,15 +74,17 @@ const CSS = `
 :where(.cad) svg.lucide:is([width="21"],[width="22"]){stroke-width:1.68}
 .cad svg.lucide.bold{stroke-width:3}
 .ambient{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 55%)}
-.card{background:#fff;border:.5px solid rgba(17,17,19,.07);box-shadow:0 1px 2px rgba(17,17,19,.03),0 14px 34px -20px rgba(17,17,19,.16)}
+.card{background:#fff;border:.5px solid rgba(17,17,19,.07);box-shadow:0 2px 6px rgba(17,17,19,.045)}
 .card .card:not(.rounded-full){background:none;border-color:transparent;box-shadow:none}
 :where(.rim){position:relative}
 .auslauf{position:absolute;top:0;bottom:0;width:40px;pointer-events:none;transition:opacity .2s}
 .auslauf.rechts{right:0;background:linear-gradient(90deg,rgba(251,251,252,0),rgba(251,251,252,.97) 84%)}
 .auslauf.links{left:0;background:linear-gradient(270deg,rgba(251,251,252,0),rgba(251,251,252,.97) 84%)}
-.blattkopf{background:linear-gradient(180deg,#FFFFFF,#FBFBFC);box-shadow:inset 0 2.5px .5px #fff}
+.blattkopf{background:linear-gradient(180deg,#FFFFFF,#FBFBFC)}
 .flach{background:transparent}
-.sheet{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 160px);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14),inset 0 2.5px .5px #fff,0 -18px 60px -18px rgba(0,0,0,.3)}
+.sheet{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 160px)}
+/* Der Schatten über dem Blatt ist ein fertiger Verlauf. Ein echter weicher Schatten dieser Größe wird in Safari in jedem Bild der Bewegung neu gerechnet und ließ Blätter hängen. */
+.sheet::before{content:"";position:absolute;left:0;right:0;top:-26px;height:60px;z-index:-1;pointer-events:none;background:linear-gradient(0deg,rgba(0,0,0,.13),rgba(0,0,0,.05) 62%,rgba(0,0,0,0))}
 .hair{border-color:rgba(17,17,19,.08)}
 .photo{filter:saturate(.86) contrast(1.02)}
 .noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}

@@ -9,7 +9,7 @@ export const KOERPER = 'linear-gradient(rgba(118,118,128,.075),rgba(118,118,128,
 const HAAR = 'inset 0 0 0 .67px rgba(0,0,0,.065)';
 export const KANTE = `${HAAR},inset 0 1.2px .4px rgba(255,255,255,.7)`;
 /** --hub: 0 in Ruhe, 1 unter dem Finger (druck.ts). Das Glas hebt sich, der Schatten wird tiefer. */
-const SCHATTEN = '0 calc(8px + 4px*var(--hub,0)) calc(22px + 8px*var(--hub,0)) rgba(0,0,0,calc(.035 + .06*var(--hub,0)))';
+const SCHATTEN = '0 calc(3px + 6px*var(--hub,0)) calc(8px + 16px*var(--hub,0)) rgba(0,0,0,calc(.045 + .05*var(--hub,0)))';
 /** Getöntes Glas (schwarz): flache Farbe, oben eine kaum sichtbare Lichtkante */
 export const TON_KANTE = 'inset 0 .67px 0 rgba(255,255,255,.16),inset 0 0 0 .67px rgba(255,255,255,.05)';
 
@@ -23,8 +23,8 @@ export const GLAS_CSS = `
 /* Klares Glas: Knöpfe, Chips, Leisten, Kartennadeln */
 .soft,.pin:not(.pin-sel),.cad-cluster:not(.ink),.card.rounded-full,${KNOPF}{border:0;color:#111113;box-shadow:${KANTE},${SCHATTEN}}
 /* Die Hauptknöpfe schweben etwas höher. Mehr unterscheidet sie nicht. */
-.ink.rauch:not(:disabled){box-shadow:${TON_KANTE},0 calc(6px + 4px*var(--hub,0)) calc(18px + 8px*var(--hub,0)) -4px rgba(0,0,0,.2)}
-.soft.klar{box-shadow:${KANTE},0 calc(4px + 4px*var(--hub,0)) calc(14px + 8px*var(--hub,0)) -2px rgba(0,0,0,.06)}
+.ink.rauch:not(:disabled){box-shadow:${TON_KANTE},0 calc(4px + 6px*var(--hub,0)) calc(11px + 15px*var(--hub,0)) -3px rgba(0,0,0,.2)}
+.soft.klar{box-shadow:${KANTE},0 calc(3px + 5px*var(--hub,0)) calc(9px + 13px*var(--hub,0)) -1px rgba(0,0,0,.06)}
 .soft[aria-pressed]{box-shadow:${KANTE},0 3px 8px rgba(0,0,0,.035)}
 .soft,.card.rounded-full,${KNOPF}{background:${KOERPER},rgba(255,255,255,.56)}
 .pin:not(.pin-sel),.cad-cluster:not(.ink){background:${KOERPER},rgba(255,255,255,.9)}
@@ -61,8 +61,10 @@ export const GLAS_CSS = `
 .roehre.steh i{top:auto;right:0;border-radius:22px;background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,.02) 45%,rgba(255,255,255,.12)),rgba(27,27,30,.96)}
 .schalter.an{background:#111113;box-shadow:${TON_KANTE}}
 .roehre b{position:absolute;top:4px;bottom:4px;width:1px;margin-left:-.5px;background:rgba(255,255,255,.75)}
+/* Hinter einem offenen Blatt: Glas ohne laufende Trübung. Sie müsste sonst in jedem Bild der Bewegung neu gerechnet werden. */
+.tief .glass-nav::before,.tief .chrome:not(.gross)::before{background:rgba(251,251,252,.94);-webkit-backdrop-filter:none;backdrop-filter:none}
 /* Wo Inhalt unter schwebendes Glas läuft, löst er sich vorher auf */
-.rand-unten{position:absolute;left:0;right:0;bottom:0;z-index:2;height:calc(var(--bot,8px) + 92px);pointer-events:none;background:linear-gradient(0deg,rgba(252,252,253,.94),rgba(252,252,253,.8) 38%,rgba(252,252,253,0));-webkit-mask:linear-gradient(0deg,#000 46%,transparent);mask:linear-gradient(0deg,#000 46%,transparent);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.rand-unten{position:absolute;left:0;right:0;bottom:0;z-index:2;height:calc(var(--bot,8px) + 92px);pointer-events:none;background:linear-gradient(0deg,rgba(252,252,253,.94),rgba(252,252,253,.8) 38%,rgba(252,252,253,0))}
 .regler{position:relative;height:44px;touch-action:none;cursor:grab;outline:none}
 .regler:active{cursor:grabbing}
 .regler .bahn{position:absolute;left:0;right:0;top:19px;height:6px;border-radius:6px;background:rgba(118,118,128,.2);overflow:hidden}
