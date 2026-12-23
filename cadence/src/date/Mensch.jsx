@@ -34,19 +34,20 @@ export function StundeAnbieten({ m, alt = null, onFertig, text = 'Workout-Date s
     </div>
   );
 }
-export function MenschSheet({ m, onClose, nurSehen = false }) {
+/** fuss: eigener Fuß statt der Date-Knöpfe (Freunde finden) */
+export function MenschSheet({ m, onClose, nurSehen = false, fuss = null }) {
   const { dates, takt, openUserActions, notify, openLive } = useApp(); const [zeit, setZeit] = useState(false); useEffect(() => { setZeit(false); }, [m]);
   if (!m) return <Sheet open={false} onClose={onClose} />; const ich = takt; const fehlt = Math.max(0, 3 - dates.tage);
   return (
     <Sheet open={!!m} onClose={onClose} title={`${m.name}, ${m.age}`} subtitle={nahText(m)} right={nurSehen ? undefined : <span className="flex gap-2"><IconBtn label={`${m.name} melden oder blockieren`} onClick={() => openUserActions({ ...m, username: '' })} size={34} tone="soft"><Ellipsis size={18} /></IconBtn><IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn></span>}
-      footer={nurSehen || zeit ? undefined : (
+      footer={fuss || (nurSehen || zeit ? undefined : (
         <div className="px-5 pt-2">
           {dates.stufe < 2 ? <><p className="mb-2 text-center text-f14 text-grau">{fehlt === 1 ? 'Noch ein Tag' : `Noch ${fehlt} Tage`} mit Workout, dann kannst du Workout-Dates senden.</p><Press onClick={() => { onClose(); setTimeout(openLive, 320); }} className="ink h-[54px] w-full rounded-full text-f16 font-semibold">Workout starten</Press></>
             : !m.offen ? <p className="py-3 text-center text-f14 leading-snug text-grau">{m.name} ist noch neu hier. Bald kannst du ein Workout-Date senden.</p>
               : dates.offene >= 3 ? <p className="py-3 text-center text-f14 leading-snug text-grau">Drei Anfragen sind offen. Warte auf eine Antwort.</p>
                 : <Press onClick={() => setZeit(true)} className="ink h-[54px] w-full rounded-full text-f16 font-semibold">Workout-Date senden</Press>}
         </div>
-      )}>
+      ))}>
       <div className="px-5 pb-5">
         {zeit ? (
           <div className="pt-2"><p className="serif text-f24 leading-[1.08]">Wann trainiert ihr?</p><p className="mb-5 mt-2 text-f14 leading-snug text-grau">Jeder in seinem Gym, zur selben Zeit. Danach öffnet sich der Chat.</p><StundeAnbieten m={m} onFertig={() => { notify(`${m.name} hat deine Anfrage`); onClose(); }} /><button type="button" onClick={() => setZeit(false)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Zurück</button></div>

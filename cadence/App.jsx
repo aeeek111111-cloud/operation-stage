@@ -24,6 +24,7 @@ import { useStunden } from './src/stunde/useStunden.js';
 import { useHaelften } from './src/haelfte/useHaelften.js';
 import { useZweiter } from './src/zweiter/useZweiter.js';
 import { EinladungSheet } from './src/zweiter/Zweiter.jsx';
+import { useFinden } from './src/finden/useFinden.js';
 import { useDates } from './src/date/useDates.js';
 import { DateTab } from './src/date/DateTab.jsx';
 import { NachrichtenTab } from './src/nachrichten/NachrichtenTab.jsx';
@@ -43,7 +44,7 @@ import { readLive } from './src/training/liveStore.ts';
 import {
   Users, Watch, Plus, Check, X, ChevronLeft, CalendarPlus, Activity, Heart, Send, Route, Lock, Eye, EyeOff, 
   ArrowLeftRight, RotateCcw, Camera, Trash2, Mail, ArrowRight, Loader2, Info, CircleCheck, UserPlus, ScanFace, CalendarCheck, Flag, 
-  Ban, AtSign, UserCheck, Play } from 'lucide-react';
+  Ban, AtSign, UserCheck, Play, Handshake } from 'lucide-react';
 import {
   APP_NAME, CLOUD, IS_NATIVE, EASE, spring, DEFAULT_CENTER, WDL, clamp, pad2, paceStr, timeStr, dayKey, newId, 
   firstName, hashStr, mulberry32, R_EARTH, toRad, useNow, buildICS, downloadFile, copyText, uuid, num0 } from './src/core/basis.jsx';
@@ -261,7 +262,7 @@ function PhoneFrame({ compact, scale, children }) {
   );
 }
 
-/** Vier Ansichten. Date erscheint nur, wenn es eingeschaltet ist. */
+/** Vier Ansichten. Ohne Date heißt die vierte „Freunde“. */
 const TABS = [
   { id: 'takt', label: 'Heute', icon: MetroIcon },
   { id: 'runden', label: 'Runden', icon: Users },
@@ -1391,8 +1392,10 @@ function CadenceApp() {
       if (announce) {
         const newReq = Object.keys(s.friends).find((pid) => s.friends[pid].dir === 'in' && s.friends[pid].status === 'pending' && !(before.friends || {})[pid]);
         const accepted = Object.keys(s.friends).find((pid) => s.friends[pid].status === 'accepted' && (before.friends || {})[pid] && before.friends[pid].status !== 'accepted');
+        const neu = Object.keys(s.friends).find((pid) => s.friends[pid].status === 'accepted' && !(before.friends || {})[pid] && byId(pid)); // beide haben gewischt
         if (newReq && byId(newReq)) notify(`Freundschaftsanfrage von ${byId(newReq).name}`, UserPlus);
         else if (accepted && byId(accepted)) notify(`${byId(accepted).name} hat deine Anfrage angenommen`, UserCheck);
+        else if (neu) notify(`Du und ${byId(neu).name} seid jetzt befreundet`, UserCheck);
       }
       setData((d) => {
         const chats = { ...s.chats };
@@ -1592,6 +1595,12 @@ function CadenceApp() {
     return true;
   };
   const dates = useDates({ uid, active: phase === 'app', an: dateAn, notify, stunden });
+  // Neue Freunde finden: der vierte Tab, wenn Date aus ist. Ohne Datenbank-Update bleibt er weg.
+  const neuerFreund = useCallback(async (pid) => {
+    setData((d) => ({ ...d, friends: { ...(d.friends || {}), [pid]: { status: 'accepted', dir: 'in', at: Date.now() } } }));
+    if (ds.cloud && !PEERS.has(pid)) { try { await ds.fetchPeers([pid], profileRef.current); } catch { /* kommt mit dem nächsten Laden */ } } setPeersVer((v) => v + 1);
+  }, [setData]);
+  const finden = useFinden({ uid, active: phase === 'app', offen: tab === 'date', stadt: profile ? `${profile.city}|${profile.coords ? 1 : 0}` : '', notify, onFreund: neuerFreund });
   const runden = useRunden({ uid, active: phase === 'app', offen: tab === 'runden', stadt: profile ? `${profile.city}|${profile.coords ? 1 : 0}` : '', notify });
   const pacts = usePacts({ uid, active: phase === 'app', marke: data ? (data.activities || []).filter((a) => a.score > 0).length : 0, notify });
   const kreis = useKreis({ uid, active: phase === 'app', minuten: stunden.summe ? stunden.summe.minutes : 0, freunde: friendIds.length, notify });
@@ -1603,7 +1612,7 @@ function CadenceApp() {
   }, [haelften.liste, dates.kontakte, runden.kontakte]); // eslint-disable-line react-hooks/exhaustive-deps
   // Deine belegten letzten 7 Tage, Vergleichsmaß im Date-Bereich
   const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 20 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tabs = useMemo(() => TABS.filter((t) => t.id !== 'date' || dateAn), [dateAn]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
+  const tabs = useMemo(() => TABS.map((t) => (t.id === 'date' && !dateAn ? { ...t, label: 'Freunde', icon: Handshake } : t)).filter((t) => t.id !== 'date' || dateAn || finden.da), [dateAn, finden.da]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
   const punkte = { post: unread, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, runden: runden.meine.filter((r) => r.fragen || (r.stand === 'vorbei' && r.dabei && r.leute.some((p) => !p.ich && !p.gast) && !r.leute.some((p) => p.wahl || p.treffer))).length };
   const zweiter = useZweiter({ uid, active: phase === 'app', notify, stunden });
@@ -1615,7 +1624,7 @@ function CadenceApp() {
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
     openUserActions: setUserActions, reportUser, blockUser, inviteToSession, refreshEvents, deleteAccount, addActivities, coachKI: (t) => ds.coach(t), openTutorial: () => setTutorial('ruf'), hk, hkSync, hub, runden, pacts, kreis, dateAn, schalteDate, openTapIn: () => setTapIn(true), openRunde: setRunde,
-    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, takt, openProfil: (v = 'stunden') => setProfilAuf(v),
+    openLive: () => setLiveOpen(true), openWorkout: setWorkout, stunden, haelften, zweiter, dates, finden, takt, openProfil: (v = 'stunden') => setProfilAuf(v),
   };
 
   const depth = stack.length;

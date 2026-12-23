@@ -35,7 +35,8 @@ Ein Push auf einen anderen Branch ändert dort nichts.
   (Schema `backup_ab`, verschwindet nach 30 Tagen). Die alte App-Version läuft damit weiter.
 - **Danach:** [`supabase_migration_runden.sql`](supabase_migration_runden.sql) (Runden, Tap-In, Bürgen, ein Geschlecht pro Konto, Date-Schalter). Gleiche Regeln: eine Transaktion, mehrfach ausführbar.
 - **Zuletzt:** [`supabase/migrations/precision_events_i18n.sql`](supabase/migrations/precision_events_i18n.sql) (Workout-Note, Sport-Events mit geprüften Terminen, 4er-Runden zu Events). Gleiche Regeln.
-- **Neues Projekt:** nur [`supabase.sql`](supabase.sql) ausführen, alle Migrationen sind darin enthalten.
+- **Danach:** [`home_stage.sql`](supabase/migrations/home_stage.sql), dann [`friends_swipe.sql`](supabase/migrations/friends_swipe.sql) (neue Freunde durch Wischen, ab 18). Gleiche Regeln.
+- **Neues Projekt:** erst [`supabase.sql`](supabase.sql), dann die Dateien aus „Danach“ in dieser Reihenfolge.
 - **Edge Functions, alle freiwillig** (`supabase/functions`): `analyze-workout` und `import-social-event` brauchen das Secret `ANTHROPIC_API_KEY`. Ohne sie rechnet und liest die App selbst. `sync-public-events` ist vorbereitet und braucht `CRON_SECRET` und `EVENT_SOURCES`.
 - **Reihenfolge:** erst SQL, dann den Branch live nehmen. Fehlt das SQL noch, startet die App trotzdem und sagt es an.
 - `brand.js`: `LEGAL_RESPONSIBLE` und `SUPPORT_EMAIL` ausfüllen, bevor Fremde mitmachen. Beides steht öffentlich in AGB und Datenschutz.

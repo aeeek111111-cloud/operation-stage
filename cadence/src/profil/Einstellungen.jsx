@@ -419,7 +419,7 @@ function Geschlecht({ className = '' }) {
 }
 
 export function MyProfileView({ onPreview, onAccounts }) {
-  const { uid, profile, setProfile, notify, openTutorial, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
+  const { uid, profile, setProfile, notify, openTutorial, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate, finden } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
   const date = async (an) => { setDateBusy(true); await schalteDate(an); setDateBusy(false); };
   const [editing, setEditing] = useState(null);
   const [legal, setLegal] = useState(null);
@@ -455,7 +455,7 @@ export function MyProfileView({ onPreview, onAccounts }) {
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-nebel" /></span> : undefined} />
       </Group>
       <Group title="Date">
-        <SettingRow icon={Heart} title="Date" sub={dateAn ? 'Eigener Tab. Sieht nur, wer auch hier ist' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
+        <SettingRow icon={Heart} title="Date" sub={dateAn ? 'Eigener Tab. Sieht nur, wer auch hier ist' : finden.da ? 'Aus. Der vierte Tab zeigt Freunde' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
       </Group>
       <Group title="Dein Rivale">
         <SettingRow icon={Swords} title="Dein Rivale" sub="Sieben Tage, ein echter Mensch" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Dein Rivale" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />

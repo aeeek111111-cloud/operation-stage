@@ -8,6 +8,7 @@ import { Chip, IconBtn, Press, Segmented, Sheet, Switch, useApp } from '../ui/ki
 import { DATE_FRAGE, phaseVon, wannDate } from './dates.ts';
 import { ErsteStunde } from './ErsteStunde.jsx';
 import { Bild, MenschKarte, MenschSheet, StundeAnbieten } from './Mensch.jsx';
+import { FreundeFinden } from '../finden/FreundeFinden.jsx';
 import { Schloss } from './Schloss.jsx';
 
 const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { value: 'd', label: 'Divers' }]; const ANDERE = [['w', 'Frauen'], ['m', 'Männer'], ['d', 'Diverse']];
@@ -40,12 +41,19 @@ function Angebot({ v }) {
 }
 
 const STAND = { vorher: 'Verabredet', tuer: 'Jetzt einchecken', da: 'Ihr trefft euch gerade', laeuft: 'Eure Stunde läuft', warten: 'Fast fertig', rueckblick: 'Euer Rückblick ist da', vorbei: 'Neue Zeit finden' };
+/** Mit Date gibt es hier zwei Bereiche, ohne Date nur Freunde. Dann steht nirgends ein Wort über Date. */
 export function DateTab() {
+  const { dateAn, finden } = useApp(); const [teil, setTeil] = useState('date'); if (!dateAn) return <FreundeFinden />;
+  const oben = finden.da ? <div className="px-5 pb-1 pt-1.5"><Segmented value={teil} onChange={setTeil} label="Bereich" options={[{ value: 'date', label: 'Date' }, { value: 'freunde', label: 'Freunde' }]} /></div> : null;
+  return teil === 'freunde' && finden.da ? <FreundeFinden oben={oben} /> : <DateAnsicht oben={oben} />;
+}
+function DateAnsicht({ oben }) {
   const { dates, openLive } = useApp(); const now = useNow(15000); const [mensch, setMensch] = useState(null); const [stunde, setStunde] = useState(null); const [sheet, setSheet] = useState(false);
   const offen = dates.liste.filter((v) => !v.ja); const ja = dates.liste.filter((v) => v.ja && !(v.gesehen && v.chat)); const fehlt = Math.max(0, 3 - dates.tage);
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain" style={{ paddingTop: 'calc(var(--top) + 4px)', paddingBottom: 'calc(var(--bot) + 124px)' }}>
       <Kopf titel="Date">{dates.drin && <IconBtn label="Date einstellen" onClick={() => setSheet(true)}><SlidersHorizontal size={18} /></IconBtn>}</Kopf>
+      {oben}
       {!dates.bereit ? <div className="flex h-[50vh] items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : !dates.drin ? (
         <div className="px-6 pt-4">
           <Schloss stufe={dates.stufe ? 1 : 0} className="w-[min(58%,230px)]" />

@@ -12,7 +12,7 @@ export const LEER: DateStand = { bereit: false, tage: 0, stufe: 0, drin: false, 
 /** Die eine Date-Frage. Sie steht nur hinter der Wand. */
 export const DATE_FRAGE = 'Mein perfektes Date nach einem langen Lauf …';
 
-const menschAus = (r: Roh): Mensch => ({
+export const menschAus = (r: Roh): Mensch => ({
   id: s(r?.id), name: s(r?.name, 24) || 'Jemand', age: n(r?.age), city: s(r?.city, 40), photos: l(r?.photos).filter((x): x is string => typeof x === 'string' && /^https:/.test(x)), sports: l(r?.sports).filter((x): x is string => typeof x === 'string'),
   prompts: l(r?.prompts).map((x) => ({ q: s((x as Roh)?.q, 120), a: s((x as Roh)?.a, 300) })).filter((x) => x.q && x.a), minutes: n(r?.minutes), min7: n(r?.min7), units7: n(r?.units7), kept: n((r?.word as Roh)?.kept), von: n((r?.word as Roh)?.of), offen: r?.offen === true, buergen: n(r?.buergen), satz: s(r?.satz, 160), nah: r?.nah == null ? null : n(r?.nah),
 });
