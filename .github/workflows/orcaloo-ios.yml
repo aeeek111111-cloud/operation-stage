@@ -2,13 +2,13 @@ name: Orcaloo iPhone
 on:
   workflow_dispatch:
   push:
-    branches: [claude/cadence-phase-ab, claude/cadence-mobile-app-yj9lp3]
+    branches: [claude/cadence-phase-ab]
     paths: ['cadence/ios/**', 'cadence/package.json', 'cadence/capacitor.config.json', '.github/workflows/orcaloo-ios.yml']
 permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 40
     defaults: { run: { working-directory: cadence } }
     steps:
