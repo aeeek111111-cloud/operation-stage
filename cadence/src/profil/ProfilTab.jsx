@@ -1,6 +1,6 @@
 /* Dein Profil: belegte Stunden, dein Satz, vier Wochen als Taktband, jede Einheit einzeln. Kein Rang, keine Punkte. */
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, ClipboardPen, Handshake, MapPin, QrCode, Settings, Share, ShieldCheck, TrendingUp, X } from 'lucide-react';
+import { ChevronRight, ClipboardPen, Handshake, MapPin, QrCode, Settings, Share, ShieldCheck, TrendingUp, UserPlus, X } from 'lucide-react';
 import { buergText, quote } from '../runden/runden.ts';
 import { MON } from '../core/basis.jsx';
 import { Avatar, IconBtn, Press, Segmented, Sheet, useApp } from '../ui/kit.jsx';
@@ -95,6 +95,7 @@ export function ProfilSheet({ ansicht, onClose }) {
             <IconBtn label="Partner-Scan: zusammen trainiert" onClick={openTapIn} size={32} tone="soft"><Handshake size={15} /></IconBtn>
           </div>
         )}
+        {profile.username && <Press onClick={() => setSheet('pass')} className="ink rauch mb-2 mt-3 flex h-[46px] items-center justify-center gap-2 rounded-full px-6 text-f14 font-semibold"><UserPlus size={16} /> Freunde einladen</Press>}
         <p className="mt-1 flex items-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {profile.city || 'Ort fehlt'}</p>
         {quote(w.kept || 0, w.of || 0) != null && <p className="tnum mt-1 text-f14 font-medium">{`${quote(w.kept || 0, w.of || 0)} % verlässlich`}</p>}
         {stunden.summe && stunden.summe.buergen > 0 && <p className="mt-1 flex items-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(stunden.summe.buergen)}</p>}
@@ -104,8 +105,13 @@ export function ProfilSheet({ ansicht, onClose }) {
       {view === 'stunden' ? <Einheiten /> : <MyProfileView bearbeiten={ansicht === 'ich'} onPreview={dates.drin ? () => setSheet('vorschau') : null} onAccounts={() => setSheet('konten')} />}
       <MenschSheet m={ich} nurSehen onClose={() => setSheet(null)} />
       <AccountsSheet open={sheet === 'konten'} onClose={() => setSheet(null)} />
-      <Sheet open={sheet === 'pass'} onClose={() => setSheet(null)} size="auto" title="Freundes-Pass" subtitle="Zum schnellen Hinzufügen scannen lassen">
-        {profile.username && <div className="px-5"><AddPass profile={profile} /><Press onClick={() => shareProfile(profile, notify)} className="ink rauch mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={16} /> Link teilen</Press></div>}
+      <Sheet open={sheet === 'pass'} onClose={() => setSheet(null)} size="auto" title="Freunde einladen" subtitle="Scannen lassen oder Link schicken">
+        {profile.username && <div className="px-5"><AddPass profile={profile} /><Press onClick={() => shareProfile(profile, notify)} className="ink rauch mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={16} /> Link verschicken</Press>
+          <ol className="soft mt-3 space-y-1.5 rounded-[20px] px-4 py-3 text-f14 text-graphit">
+            <li>1. Code scannen und Konto anlegen</li>
+            <li>2. Teilen-Symbol → „Zum Home-Bildschirm“</li>
+            <li>3. Dort einmal anmelden</li>
+          </ol></div>}
       </Sheet>
     </Sheet>
   );
