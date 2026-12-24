@@ -8,7 +8,8 @@ permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } } # der erste freie Mac reicht
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults: { run: { working-directory: cadence } }
     steps:
@@ -17,9 +18,10 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci
       - run: npm run cap:www && npx cap sync ios
+      - name: Neuestes Xcode wählen
+        run: X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi; xcodebuild -version; xcrun simctl list runtimes
       - name: Bauen
         run: |
-          xcodebuild -version
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build | tail -60
       - name: Starten und Foto machen
@@ -32,4 +34,4 @@ jobs:
           xcrun simctl spawn "$ID" launchctl list | grep -i orcaloo
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: fotos, path: /tmp/start.png }
+        with: { name: 'fotos-${{ matrix.os }}', path: /tmp/start.png }
