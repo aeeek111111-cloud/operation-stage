@@ -29,7 +29,7 @@ export function useWoche(woche = 0) {
 /** „4,2 Std. · Ø 8,1“ oder ein ruhiger Satz */
 export const wochenText = (b) => (b.n ? <><span className="tnum">{zeitText(b.min)}</span>{b.note > 0 && <span className="tnum"> · Ø {de(b.note)}</span>}</> : 'Noch kein Workout diese Woche');
 
-const Titel = ({ children, unter }) => <div className="px-8 text-center"><h2 className="serif line-clamp-2 pb-[3px] -mb-[3px] text-f24 leading-[1.2] [overflow-wrap:anywhere]">{children}</h2><p className="tnum mt-1 text-f14 leading-[1.35] text-grau">{unter}</p></div>;
+const Titel = ({ children, unter }) => <div className="px-8 text-center"><h2 className="serif line-clamp-2 -mb-[3px] -mt-1 pb-[3px] pt-1 text-f24 leading-[1.2] [overflow-wrap:anywhere]">{children}</h2><p className="tnum mt-1 text-f14 leading-[1.35] text-grau">{unter}</p></div>;
 
 function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu }) {
   const now = useNow(30000); sprache();
@@ -40,11 +40,11 @@ function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu })
       <Press onClick={() => onNeu('eigen')} className="mt-3 flex h-[44px] items-center gap-1.5 rounded-full px-5 text-f16 font-medium text-grau"><Plus size={16} /> Eigenes Ziel</Press>
     </div>
   );
-  const e = fertig ? ergebnis(p) : null;
+  const e = fertig ? ergebnis(p) : null; const luft = Math.round(clamp((H - 372) * 0.34, 0, 34)); const rest = Math.max(0, Math.round((H - 58 - luft - 300 * k) / 2));
   return (
-    <div className="flex h-full flex-col justify-center" style={{ gap: clamp((H - 372) * 0.34, 0, 34) }}>
+    <div className="flex h-full flex-col justify-center" style={{ gap: luft }}>
       <Titel unter={fertig ? <>Letzte Woche · <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span></> : pactZeile(p, now)}>{fertig ? laedtEin(e) : <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span>}</Titel>
-      <PactBogen key={p.id} ref={griff} p={p} laeuft={laeuft} vorbei={fertig} k={k} W={W} aktiv={aktiv} onAuf={onAuf} />
+      <PactBogen key={p.id} ref={griff} p={p} laeuft={laeuft} vorbei={fertig} k={k} W={W} hoch={luft - 2} tief={rest} aktiv={aktiv} onAuf={onAuf} />
     </div>
   );
 }

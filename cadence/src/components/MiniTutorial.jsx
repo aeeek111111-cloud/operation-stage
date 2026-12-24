@@ -61,7 +61,7 @@ function Karte({ k, i, x, w, aktiv }) {
   return (
     <section className="flex h-full w-full min-w-full shrink-0 snap-center snap-always flex-col justify-end overflow-hidden px-6" aria-hidden={!aktiv} inert={aktiv ? undefined : ''}>
       <motion.div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ x: bildX, opacity: op }}><Bild aktiv={aktiv} /></motion.div>
-      <motion.div className="w-full" style={{ opacity: op }}><h2 className="serif text-center text-f34 leading-[1.04] [overflow-wrap:break-word]">{k.titel}</h2><p className="mx-auto mt-3 min-h-[48px] max-w-[310px] text-center text-f16 leading-snug text-grau">{k.text}</p><div className="flex h-[44px] items-center justify-center">{k.macher && <Macher />}</div></motion.div>
+      <motion.div className="w-full" style={{ opacity: op }}><h2 className="serif text-center text-f34 leading-[1.04] [overflow-wrap:break-word]">{k.titel}</h2><p className="mx-auto mt-3 min-h-[66px] max-w-[310px] text-center text-f16 leading-snug text-grau">{k.text}</p><div className="flex h-[44px] items-center justify-center">{k.macher && <Macher />}</div></motion.div>
     </section>
   );
 }

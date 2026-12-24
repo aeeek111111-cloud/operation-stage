@@ -344,7 +344,7 @@ export function LegalSheet({ doc, onClose }) {
 }
 function KiCoachRow() {
   const [an, setAn] = useState(kiAn);
-  return <SettingRow icon={Sparkles} title="KI für Coach und Import" sub="Nutzt anonymisierte KI-Auswertung ohne deinen Namen" right={<Switch on={an} label="KI für Coach und Import" onChange={(v) => { setzeKi(v); setAn(v); }} />} />;
+  return <SettingRow icon={Sparkles} title="KI für Coach und Import" sub="Auswertung durch KI, ohne deinen Namen" right={<Switch on={an} label="KI für Coach und Import" onChange={(v) => { setzeKi(v); setAn(v); }} />} />;
 }
 /** Körperdaten (privat, nur Berechnungen) – live mit Tagesziel, Eiweiß und Puls je nach Fokus */
 const FOKUS_SATZ = { endurance: 'Lang und ruhig. Du kannst dabei noch reden.', strength: 'Etwas mehr essen, viel Eiweiß. Der Puls gilt fürs Aufwärmen.', hybrid: 'Kraft und Laufen zusammen. Zügig, aber nicht am Limit.', definition: 'Etwas weniger essen, viel Eiweiß. So bleiben die Muskeln.' };
@@ -484,14 +484,14 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
       <Group title="Du">
         <SettingRow icon={UserRound} title="Profil bearbeiten" sub="Fotos, Name, Geburtstag, Stadt, Sport" onClick={() => setEditing('profil')} />
-        <SettingRow icon={Dumbbell} title="Körper und Fokus" sub="Größe, Gewicht, Kalorien, Puls. Bleibt privat" onClick={() => setEditing('koerper')} />
+        <SettingRow icon={Dumbbell} title="Körper und Fokus" sub="Größe, Gewicht, Puls. Bleibt privat" onClick={() => setEditing('koerper')} />
         <SettingRow icon={Flag} title="Wochenziel" sub={`${wortVon(profile)} Workouts pro Woche`} onClick={() => setEditing('ziel')} />
         <SettingRow icon={Watch} title={IS_NATIVE && profile.watch ? 'Health aktiv' : 'Uhr verbinden'} sub={IS_NATIVE ? (profile.watch ? 'Apple Health · live' : 'Apple Watch, Garmin, Whoop & Co.') : 'Mit der iPhone-App · hier eintragen oder .GPX'} onClick={openWatch}
           right={IS_NATIVE && profile.watch ? <span className="flex items-center gap-2"><LiveDot size={7} /><ChevronRight size={17} className="text-nebel" /></span> : undefined} />
       </Group>
       <Group title="Menschen">
         <SettingRow icon={Heart} title="Date" sub={dateAn ? 'An. Sieht nur, wer auch hier ist' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
-        <SettingRow icon={Swords} title="Geheimer Gegner" sub="Jede Woche ein anderer Mensch" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Geheimer Gegner" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
+        <SettingRow icon={Swords} title="Rivale" sub="Jede Woche ein neuer, erst anonym" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Rivale" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
         {frau && <SettingRow icon={ShieldCheck} title="Gegner nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Gegner nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
         <SettingRow icon={Timer} title="Freunden live zeigen" sub="Wann du trainierst. Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunden live zeigen, wann du trainierst" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
         {ds.cloud && <SettingRow icon={Ban} title="Blockiert" sub="Ansehen und freigeben" onClick={() => setEditing('blockiert')} />}

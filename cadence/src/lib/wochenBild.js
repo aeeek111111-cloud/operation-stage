@@ -33,13 +33,19 @@ export function wochenBild(data, { jetzt = Date.now(), woche = 0, note = () => 0
   const min = alle.reduce((s, x) => s + x.min, 0); const arten = nachZeit(alle, 'sport');
   return { von, bis, tage, heute: tage.findIndex((t) => t.heute), einheiten: alle, n: alle.length, min, kcal: alle.reduce((s, x) => s + x.kcal, 0), arten, note: mittel(alle.map((x) => x.note)), konstanz: tage.filter((t) => t.min >= 5).length };
 }
+/** Anteile als ganze Prozent, die zusammen immer genau 100 ergeben: Der größte Rest wird zuerst aufgerundet */
+export function ganzeProzent(l) {
+  const u = l.map((x) => Math.floor(x * 100 + 1e-9)); let fehlt = 100 - u.reduce((a, b) => a + b, 0);
+  l.map((x, i) => [x * 100 - u[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, i]) => { if (fehlt > 0) { u[i] += 1; fehlt -= 1; } }); return u;
+}
 /** Aufschlüsselung nach Sportart: Zeit, Anteil, Kalorien, Schnitte und das, was zur Sportart passt */
 export function nachSport(einheiten) {
   const ges = einheiten.reduce((s, x) => s + x.min, 0) || 1;
-  return nachZeit(einheiten, 'sport').map((sport) => {
+  const zeilen = nachZeit(einheiten, 'sport').map((sport) => {
     const l = einheiten.filter((x) => x.sport === sport); const min = l.reduce((s, x) => s + x.min, 0); const km = l.reduce((s, x) => s + x.km, 0); const mitKm = l.filter((x) => x.km >= 0.3); const kmMin = mitKm.reduce((s, x) => s + ((x.act.tele && x.act.tele.aktiv) || x.min * 60) / 60, 0); const kmS = mitKm.reduce((s, x) => s + x.km, 0);
     return { sport, n: l.length, min, anteil: min / ges, kcal: l.reduce((s, x) => s + x.kcal, 0), rpe: mittel(l.map((x) => x.rpe)), note: mittel(l.map((x) => x.note)), km: rund(km), pace: kmS > 0 ? Math.round((kmMin * 60) / kmS) : null, saetze: l.reduce((s, x) => s + zahl(x.act.tele && x.act.tele.saetze), 0) };
   });
+  const p = ganzeProzent(zeilen.map((z) => z.anteil)); return zeilen.map((z, i) => ({ ...z, prozent: p[i] }));
 }
 /** Runs von Tagen ohne Workout zusammenfassen: [{ von, bis }], damit „Do–So“ statt vier Namen dasteht. Heute bleibt für sich. */
 export function luecken(tage) { const l = []; tage.forEach((t) => { if (t.min > 0) return; const z = l[l.length - 1]; if (z && z.bis === t.i - 1 && !t.heute && !tage[z.bis].heute) z.bis = t.i; else l.push({ von: t.i, bis: t.i }); }); return l; }

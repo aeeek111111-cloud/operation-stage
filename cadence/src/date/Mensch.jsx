@@ -10,15 +10,15 @@ import { WannWahl } from '../takt/NaechsteStunde.jsx';
 import { vorschlag } from '../takt/einheiten.ts';
 import { nahText, rhythmus, suchtText, wannDate } from './dates.ts';
 
-/** Ohne Foto (oder wenn es nicht lädt) steht der Anfangsbuchstabe groß auf dunklem Grund, wie beim Avatar. Große Bilder werden dann flacher. */
-export function Bild({ src, name, className = '' }) {
+/** Ohne Foto (oder wenn es nicht lädt) steht der Anfangsbuchstabe groß auf dunklem Grund, wie beim Avatar. Große Bilder werden dann flacher. hoch = der Buchstabe rückt nach oben, weil unten der Name steht. */
+export function Bild({ src, name, className = '', hoch = false }) {
   const [kaputt, setKaputt] = useState(null); const da = src && kaputt !== src; const gross = className.includes('w-full');
-  return <span className={`relative block overflow-hidden ${da ? 'bg-linie' : ''} ${da ? className : className.replace('aspect-[4/5]', 'aspect-[16/11]')}`} style={da ? undefined : { background: 'linear-gradient(165deg, #3A3A3F, #111113 78%)' }}>{da ? <img src={src} alt={name} loading="lazy" onError={() => setKaputt(src)} className="absolute inset-0 h-full w-full object-cover" /> : <span className="absolute inset-0 grid place-items-center"><span className={`serif leading-none text-white ${gross ? 'text-f72' : 'text-f24'}`} translate="no">{(name || '?').charAt(0).toUpperCase()}</span></span>}</span>;
+  return <span className={`relative block overflow-hidden ${da ? 'bg-linie' : ''} ${da ? className : className.replace('aspect-[4/5]', 'aspect-[16/11]')}`} style={da ? undefined : { background: 'linear-gradient(165deg, #3A3A3F, #111113 78%)' }}>{da ? <img src={src} alt={name} loading="lazy" onError={() => setKaputt(src)} className="absolute inset-0 h-full w-full object-cover" /> : <span className={`absolute inset-x-0 top-0 grid place-items-center ${hoch ? 'h-[62%]' : 'h-full'}`}><span className={`serif leading-none text-white ${gross ? 'text-f72' : 'text-f24'}`} translate="no">{(name || '?').charAt(0).toUpperCase()}</span></span>}</span>;
 }
 export function MenschKarte({ m, onClick }) {
   return (
     <button type="button" onClick={onClick} className="tap card rim block w-full overflow-hidden rounded-[28px] text-left" aria-label={`${m.name}, ${m.age}, ${nahText(m)} · ${ruf(m.minutes, m.kept, m.von)}`}>
-      <span className="relative block"><Bild src={m.photos[0]} name={m.name} className="aspect-[4/5] w-full" /><span className="absolute inset-x-0 bottom-0 h-[46%]" style={{ background: 'linear-gradient(180deg, rgba(17,17,19,0), rgba(17,17,19,.72))' }} />
+      <span className="relative block"><Bild hoch src={m.photos[0]} name={m.name} className="aspect-[4/5] w-full" /><span className="absolute inset-x-0 bottom-0 h-[46%]" style={{ background: 'linear-gradient(180deg, rgba(17,17,19,0), rgba(17,17,19,.72))' }} />
         <span className="absolute inset-x-5 bottom-4 text-white"><span className="serif block text-f34 leading-tight">{m.name}, {m.age}</span><span className="block text-f14 text-white/80">{nahText(m)}</span></span></span>
       <span className="block px-5 py-4"><span className="tnum block text-f16 font-medium">{rufLang(m.minutes, m.kept, m.von)}</span>{m.sucht && <span className="mt-0.5 block text-f14 text-graphit">Sucht: <span>{suchtText(m.sucht)}</span></span>}{m.buergen > 0 && <span className="mt-1 flex items-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(m.buergen)}</span>}</span>
     </button>

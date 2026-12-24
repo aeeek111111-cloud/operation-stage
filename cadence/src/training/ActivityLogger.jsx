@@ -52,7 +52,7 @@ export function ActivityLogger({ kopf = true }) {
         {weit && <Field label="Kilometer" value={km} inputMode="decimal" placeholder="z. B. 8,5" error={meldung('km')} onChange={frisch((e) => setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)))} />}
         <Field label="Minuten" value={min} inputMode="numeric" placeholder="z. B. 45" error={meldung('min')} onChange={frisch((e) => setMin(e.target.value.replace(/\D/g, '').slice(0, 4)))} />
       </div>
-      <div className="mt-6" data-nodrag=""><p className="mb-2 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Anstrengung (RPE 1–10)</p><Anstrengung value={rpe} onChange={setRpe} /></div>
+      <div className="mt-6" data-nodrag=""><p className="mb-2 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Anstrengung (1–10)</p><Anstrengung value={rpe} onChange={setRpe} /></div>
       {gym && (
         <div className="mt-6 border-t hair pt-4">
           <p className="flex items-center gap-1.5 text-f14 text-grau"><Medal size={15} /> Bester Satz, wenn du magst</p>

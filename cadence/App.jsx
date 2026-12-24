@@ -65,7 +65,7 @@ import { PROMPTS, PEERS, byId, EMPTY_DATA, USERNAME_RE, msgFromRow, applyMessage
 import {
   C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, LiveDot, IconBtn, useShake, Field, sheetPull, Sheet, Seite, 
   AppIcon } from './src/ui/kit.jsx';
-import { useTastatur, useTastaturHoehe } from './src/ui/tastatur.js';
+import { useTastatur, useTastaturHoehe, zeigeFehler } from './src/ui/tastatur.js';
 import { useLinse } from './src/ui/linse.ts';
 import { fass, leiste, motivVon } from './src/ui/tropfen.ts';
 import { isRun, mitWerten, trainingFrom } from './src/training/analyse.js';
@@ -436,11 +436,13 @@ const AUTH_ERR = {
   agb: 'Bitte akzeptiere AGB und Datenschutzerklärung.',
 };
 /** Pflicht-Checkbox AGB/Datenschutz (Registrierung per E-Mail und Apple). */
-function AgreeRow({ agree, setAgree, onOpen, error }) {
+function AgreeRow({ agree, setAgree, onOpen, error, shake = 0 }) {
+  const box = useRef(null);
+  useEffect(() => { if (shake && error) zeigeFehler(box.current); }, [shake]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mt-4">
       <label className="flex cursor-pointer items-start gap-2.5 text-left text-f14 leading-snug text-grau">
-        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="peer sr-only" />
+        <input ref={box} type="checkbox" checked={agree} aria-invalid={!!error} onChange={(e) => setAgree(e.target.checked)} className="peer sr-only" />
         <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-obsidian ${agree ? 'border-obsidian bg-obsidian text-white' : error ? 'border-rot bg-white' : 'border-[rgba(17,17,19,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
         <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
       </label>
@@ -514,7 +516,7 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
               <Press onClick={() => go('register')} className={`${APPLE_LOGIN ? 'card mt-3' : 'ink rauch mt-4'} flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>
                 <Mail size={18} /> Mit E-Mail registrieren
               </Press>
-              {APPLE_LOGIN && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
+              {APPLE_LOGIN && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} shake={shake} />}
               <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-f14 text-grau">Bereits einen Account? <span className="font-semibold text-obsidian">Anmelden</span></button>
             </motion.div>
           ) : view === 'confirm' ? (
@@ -537,7 +539,7 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
               <Field className="mt-3" label="Passwort" type={show ? 'text' : 'password'} autoComplete={view === 'register' ? 'new-password' : 'current-password'} placeholder={view === 'register' ? 'Mindestens 8 Zeichen' : 'Dein Passwort'}
                 value={pw} onChange={(e) => { setPw(e.target.value); setErr({}); }} error={err.pw} hint={view === 'register' ? 'Mindestens 8 Zeichen, davon eine Zahl.' : undefined}
                 right={<button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-grau">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />
-              {view === 'register' && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
+              {view === 'register' && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} shake={shake} />}
               <Press type="submit" disabled={busy} className="ink rauch mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy ? <Loader2 size={18} className="spin" /> : view === 'register' ? 'Account erstellen' : 'Anmelden'}
               </Press>
@@ -576,11 +578,11 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
     if (step === 1) {
       const e = {};
       if (profile.name.trim().length < 2) e.name = 'Bitte gib deinen Vornamen ein.';
-      if (!USERNAME_RE.test(profile.username || '')) e.username = 'Wähle deinen @Benutzernamen (3–20 Zeichen: a–z, 0–9, . und _).';
+      if (!USERNAME_RE.test(profile.username || '')) e.username = '3–20 Zeichen, nur a–z, 0–9, . und _';
       else if (uState === 'taken') e.username = `@${profile.username} ist bereits vergeben.`;
       else if (uState === 'checking') e.username = 'Einen Moment. Die Verfügbarkeit wird noch geprüft.';
       const age = Number(profile.age);
-      if (!Number.isFinite(age) || age < 18 || age > 99) e.age = `${APP_NAME} ist ab 18 Jahren.`;
+      if (!profile.born) e.age = 'Bitte wähle deinen Geburtstag.'; else if (!Number.isFinite(age) || age < 18 || age > 99) e.age = `${APP_NAME} ist ab 18 Jahren.`;
       if (profile.city.trim().length < 2) e.city = 'Wo trainierst du? Stadt eingeben oder Standort nutzen.';
       if (Object.keys(e).length) { fail(e); return; }
       if (!profile.coords) {

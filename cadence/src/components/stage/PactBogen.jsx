@@ -6,26 +6,26 @@ import { BOGEN, Bild, Kragen, KragenVorn, LAENGE, Perle, bogenPunkt, ortBei, ric
 
 let messer = null; const breite = (s, fett = 450, px = 14) => { try { if (!messer) messer = document.createElement('canvas').getContext('2d'); messer.font = `${fett} ${px}px -apple-system, BlinkMacSystemFont, Inter, sans-serif`; return messer.measureText(s).width; } catch { return s.length * px * 0.55; } };
 const ueber = (a, b, l = 0) => a.x < b.x + b.b + l && a.x + a.b + l > b.x && a.y < b.y + b.h + l && a.y + a.h + l > b.y;
-/** Schilder so setzen, dass sie weder Perlen, Glas, Rand noch einander berühren. mx = Mitte des Bogens in der Bühne (Breite W) */
-export function legeSchilder(perlen, { W, mx, k, R }) {
+/** Schilder so setzen, dass sie weder Perlen, Glas, Rand noch einander berühren. mx = Mitte des Bogens in der Bühne (Breite W), hoch und tief = wie weit sie über den Bogen hinausdürfen, ohne in Titel oder Punkte zu laufen */
+export function legeSchilder(perlen, { W, mx, k, R, hoch = 1e3, tief = 1e3 }) {
   const rohr = []; for (let g = 178; g > -106; g -= 7) rohr.push(bogenPunkt(g).map((v) => v * k)); const da = [];
   return perlen.map((p) => {
     const h = p.sub ? 38 : 22; const links = -mx + 14; const rechts = W - mx - 14; const lage = [];
     const r = { art: 'r', x: p.x + R + 9, y: p.y - 11, b: Math.min(p.b, Math.max(56, rechts - (p.x + R + 9))), h }; const o = { art: 'o', x: clamp(p.x - p.b / 2, links, rechts - p.b), y: p.y - R - 7 - h, b: p.b, h }; const l = { art: 'l', x: p.x - R - 9 - p.b, y: p.y - 11, b: p.b, h }; const u = { art: 'u', x: clamp(p.x - p.b / 2, links, rechts - p.b), y: p.y + R + 6, b: p.b, h };
     (p.grad < 66 ? [r, o, l, u] : p.grad < 116 ? [o, u, r, l] : [r, l, o, u]).forEach((s, i) => [0, -18, 18, -34, 34].forEach((dy, j) => lage.push({ ...s, y: s.y + dy, preis: i * 14 + j * 9 })));
-    let best = null; lage.forEach((s) => { let c = s.preis; perlen.forEach((q) => { const nx = clamp(q.x, s.x, s.x + s.b); const ny = clamp(q.y, s.y, s.y + s.h); const d = Math.hypot(nx - q.x, ny - q.y); if (d < R + 3) c += 60 + (R - d); }); rohr.forEach(([x, y]) => { const d = Math.hypot(clamp(x, s.x, s.x + s.b) - x, clamp(y, s.y, s.y + s.h) - y); if (d < 13.5 * k) c += 16; }); da.forEach((q) => { if (ueber(s, q, 3)) c += 220; }); if (s.x < links - 1 || s.x + s.b > rechts + 1) c += 90; if (!best || c < best.c) best = { ...s, c }; });
+    let best = null; lage.forEach((s) => { let c = s.preis; perlen.forEach((q) => { const nx = clamp(q.x, s.x, s.x + s.b); const ny = clamp(q.y, s.y, s.y + s.h); const d = Math.hypot(nx - q.x, ny - q.y); if (d < R + 3) c += 60 + (R - d); }); rohr.forEach(([x, y]) => { const d = Math.hypot(clamp(x, s.x, s.x + s.b) - x, clamp(y, s.y, s.y + s.h) - y); if (d < 13.5 * k) c += 16; }); da.forEach((q) => { if (ueber(s, q, 3)) c += 220; }); if (s.x < links - 1 || s.x + s.b > rechts + 1) c += 90; if (s.y < -150 * k - hoch || s.y + s.h > 150 * k + tief) c += 300; if (!best || c < best.c) best = { ...s, c }; });
     da.push(best); return best;
   });
 }
 
-export const PactBogen = forwardRef(function PactBogen({ p, laeuft, vorbei = false, k = 1, W = 393, aktiv = true, onAuf }, ref) {
+export const PactBogen = forwardRef(function PactBogen({ p, laeuft, vorbei = false, k = 1, W = 393, hoch, tief, aktiv = true, onAuf }, ref) {
   const still = reducedMotion(); const n = p.leute.length; const R = n > 4 ? 19.5 : 22.5; const mx = W * 0.44; const lang = sprache();
   // Feste Plätze: Fortschritt auf der Kurve, Gleichstand rückt genau eine Perle weiter. Du liegst bei Gleichstand vorn.
   const plan = useMemo(() => {
     const l = [...p.leute].map((x, i) => ({ ...x, i })).sort((a, b) => (a.ich ? 1 : 0) - (b.ich ? 1 : 0)); const s = ordnePerlen(l.map((x) => ortBei(x.n / p.ziel)), 2 * R + 1.5, 15, LAENGE - 14); const min = Math.min(...l.map((x) => x.n)); const gleich = l.every((x) => x.n === min);
     const q = l.map((x, i) => { const grad = winkelBei(s[i]); const [px, py] = bogenPunkt(grad); const name = x.ich ? (lang === 'en' ? 'You' : lang === 'fr' ? 'Toi' : 'Du') : x.name; const stand = `${Math.min(x.n, p.ziel)}/${p.ziel}`; const zahlt = vorbei ? x.n < p.ziel && l.some((y) => y.n >= p.ziel) : laeuft && !gleich && x.n === min && x.n < p.ziel; return { id: x.id || `p${i}`, ich: x.ich, name, stand, s: s[i], grad, x: px * k, y: py * k, sub: zahlt, b: Math.max(breite(name, 500) + 7 + breite(stand), zahlt ? breite('Paying right now', 400, 12) : 0) + 2 }; });
-    const ort = legeSchilder(q, { W, mx, k, R: R * k }); return q.map((x, i) => ({ ...x, schild: ort[i] }));
-  }, [p, laeuft, vorbei, k, W, R, mx, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+    const ort = legeSchilder(q, { W, mx, k, R: R * k, hoch, tief }); return q.map((x, i) => ({ ...x, schild: ort[i] }));
+  }, [p, laeuft, vorbei, k, W, R, mx, hoch, tief, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const el = useRef([]); const schild = useRef([]); const glas = useRef(null); const blob = useRef([null, null]); const S = useRef(null);
   if (!S.current) S.current = { o: [], e: [], wart: [], griff: null, welle: null, neu: true, lauf: null };
   const st = S.current;

@@ -6,7 +6,7 @@ import { BRAND } from '../../brand.js';
 import { X } from 'lucide-react';
 import { APP_NAME, clamp, initials } from '../core/basis.jsx';
 import { reducedMotion } from '../physics/spatialPhysics.js';
-import { istTextfeld, useTastaturHoehe, zeigeFeld, useSeitenPlatz } from './tastatur.js';
+import { istTextfeld, useTastaturHoehe, zeigeFehler, useSeitenPlatz } from './tastatur.js';
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
 import { GLAS_CSS } from './glas.ts';
@@ -382,7 +382,7 @@ export function Field({ label, error, shake = 0, right, left, as = 'input', clas
   const El = as; const feld = useRef(null); const wahlfeld = (props.type === 'date' || props.type === 'time') && !props.value; // leer zeigt das iPhone darin gar nichts, darum steht dann ein eigenes Wort da
   const id = useId();
   const ctl = useShake(shake);
-  useEffect(() => { if (shake && error) zeigeFeld(feld.current); }, [shake]); // eslint-disable-line react-hooks/exhaustive-deps -- fehlt etwas weiter oben, rollt das Blatt dorthin
+  useEffect(() => { if (shake && error) zeigeFehler(feld.current); }, [shake]); // eslint-disable-line react-hooks/exhaustive-deps -- fehlt etwas weiter oben, rollt das Blatt dorthin
   useLayoutEffect(() => { if (autoFocus && feld.current) feld.current.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- noch im Tipp, sonst öffnet das iPhone keine Tastatur; ohne Rutschen der Seite
   return (
     <motion.div className={className} animate={ctl}>
@@ -534,7 +534,7 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
                 <div className="flex min-h-[48px] items-center gap-2 px-5 pb-2 pt-1">
                   {left}
                   <div className="min-w-0 flex-1">
-                    {title && <h2 className="serif line-clamp-2 pb-0.5 text-f24 leading-[1.12]">{title}</h2>}
+                    {title && <h2 className="serif -mt-1 line-clamp-2 pb-0.5 pt-1 text-f24 leading-[1.12]">{title}</h2>}
                     {subtitle && <p className="truncate text-f12 text-grau">{subtitle}</p>}
                   </div>
                   {right !== undefined ? right : <IconBtn label={closeLabel} onClick={() => closeRef.current()} size={34} tone="soft"><X size={17} /></IconBtn>}

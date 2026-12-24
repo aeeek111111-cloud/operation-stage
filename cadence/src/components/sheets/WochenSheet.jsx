@@ -56,9 +56,9 @@ function Sportart({ s }) {
   const eigen = [s.km > 0 && `${de(s.km)} km`, s.pace && fuss && `${paceStr(s.pace)} /km`, s.pace && (s.sport === 'bike' || s.sport === 'row') && `${de(3600 / s.pace)} km/h`, s.saetze > 0 && satz && `${s.saetze} ${satz}`].filter(Boolean);
   return (
     <li className="border-t hair py-3.5" data-sportart={s.sport}>
-      <p className="flex items-center gap-3 text-f16"><S.icon size={18} strokeWidth={1.7} className="shrink-0 text-grau" /><span className="min-w-0 flex-1 truncate font-semibold">{sportWort(s.sport)}</span><span className="serif tnum text-f18">{Math.round(s.anteil * 100)} %</span></p>
+      <p className="flex items-center gap-3 text-f16"><S.icon size={18} strokeWidth={1.7} className="shrink-0 text-grau" /><span className="min-w-0 flex-1 truncate font-semibold">{sportWort(s.sport)}</span><span className="serif tnum text-f18">{s.prozent} %</span></p>
       <p className="tnum mt-1 pl-[30px] text-f14 leading-snug text-grau">{hm(s.min)} · {s.n === 1 ? '1 Workout' : `${s.n} Workouts`} · {kcalText(s.kcal)} kcal</p>
-      <p className="tnum pl-[30px] text-f14 leading-snug text-grau">Ø Note {de(s.note)}{s.rpe > 0 && <> · Ø RPE {de(s.rpe)}</>}{eigen.length > 0 && <span translate="no"> · {eigen.join(' · ')}</span>}</p>
+      <p className="tnum pl-[30px] text-f14 leading-snug text-grau">Ø Note {de(s.note)}{s.rpe > 0 && <> · Anstrengung {de(s.rpe)}</>}{eigen.length > 0 && <span translate="no"> · {eigen.join(' · ')}</span>}</p>
     </li>
   );
 }
@@ -102,7 +102,7 @@ export function WochenSheet({ open, teil: startTeil = 'tag', tag: startTag = nul
   return (
     <Sheet open={open} onClose={onClose} title="Tag & Woche">
       <div className="px-5 pb-8 pt-1" data-wochen-blatt="">
-        <Segmented value={teil} onChange={(v) => { setTeil(v); if (v === 'tag' && teil !== 'tag') setTag(heute); }} label="Zeitraum" options={[{ value: 'tag', label: tagName === 'Heute' ? 'Heute' : <span translate="no">{tagName.charAt(0).toUpperCase() + tagName.slice(1)}</span> }, { value: 'woche', label: 'Woche' }, { value: 'einheiten', label: 'Einheiten' }]} />
+        <Segmented value={teil} onChange={(v) => { setTeil(v); if (v === 'tag' && teil !== 'tag') setTag(heute); }} label="Zeitraum" options={[{ value: 'tag', label: tagName === 'Heute' ? 'Heute' : <span translate="no">{tagName.charAt(0).toUpperCase() + tagName.slice(1)}</span> }, { value: 'woche', label: 'Woche' }, { value: 'einheiten', label: 'Workouts' }]} />
         <div className="mt-6">{teil === 'tag' ? <Tag bild={bild} tag={tag} onTag={setTag} onCoach={onCoach} onLos={los} /> : teil === 'woche' ? <Woche w={w} onW={setW} onCoach={onCoach} /> : <Einheiten onCoach={onCoach} onLos={los} />}</div>
       </div>
     </Sheet>

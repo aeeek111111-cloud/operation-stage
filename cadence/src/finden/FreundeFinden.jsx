@@ -69,7 +69,7 @@ function Karte({ m, vorn, tiefe, wurf, voll, onWisch, onAuf }) {
       drag={vorn ? 'x' : false} dragSnapToOrigin dragMomentum={false} dragElastic={1} dragConstraints={{ left: 0, right: 0 }} onDragStart={() => { gezogen.current = true; }}
       onDragEnd={(_, i) => { setTimeout(() => { gezogen.current = false; }, 60); if (Math.abs(i.offset.x) > WEIT || (Math.abs(i.velocity.x) > 520 && Math.abs(i.offset.x) > 30 && Math.sign(i.velocity.x) === Math.sign(i.offset.x))) wirf(i.offset.x > 0, i.velocity.x); }}>
       <button type="button" tabIndex={vorn ? 0 : -1} disabled={!vorn} onClick={() => { if (!gezogen.current) onAuf(m); }} style={{ scale: '1' }} className="absolute inset-0 block w-full bg-linie text-left" aria-label={`Profil von ${m.name} ansehen`}>
-        <span className="pointer-events-none absolute inset-0"><Bild src={m.photos[0]} name={m.name} className="h-full w-full" /></span>
+        <span className="pointer-events-none absolute inset-0"><Bild hoch src={m.photos[0]} name={m.name} className="h-full w-full" /></span>
         <span className="absolute inset-x-0 bottom-0 h-[52%]" style={{ background: 'linear-gradient(180deg, rgba(17,17,19,0), rgba(17,17,19,.78))' }} />
         <span className="absolute inset-x-5 bottom-5 text-white">
           <span className="serif block truncate text-f34 leading-tight">{m.name}, {m.age}</span>

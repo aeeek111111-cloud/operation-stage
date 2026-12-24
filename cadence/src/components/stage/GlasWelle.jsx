@@ -58,7 +58,7 @@ export const GlasWelle = forwardRef(function GlasWelle({ bild, k = 1, W = 393, H
       <canvas ref={c} aria-hidden className="pointer-events-none absolute top-0" style={{ left: -RAND, width: W + 2 * RAND, height: H }} />
       <span aria-hidden className="pointer-events-none absolute left-0 top-0 text-f14 leading-[17px]">
         {tage.map((x) => x.min > 0 && <span key={x.i} ref={(e) => { schild.current[x.i] = e; lage.current[x.i] = null; }} translate="no" className={`absolute left-0 top-0 whitespace-nowrap ${x.i === sel ? 'text-obsidian' : 'text-graphit'}`} style={{ opacity: 0 }} />)}
-        {frei.map((l, j) => <span key={`f${l.von}`} ref={(e) => { schild.current[`f${j}`] = e; }} translate="no" className="absolute left-0 top-0 whitespace-nowrap text-grau" style={{ opacity: 0 }}>{l.von === l.bis ? (tage[l.von].heute ? t('Heute') : wt(l.von)) : `${wt(l.von)}–${wt(l.bis)}`}</span>)}
+        {frei.map((l, j) => <span key={`f${l.von}`} ref={(e) => { schild.current[`f${j}`] = e; }} translate="no" className="absolute left-0 top-0 whitespace-nowrap text-grau" style={{ opacity: 0 }}>{l.von === l.bis ? (tage[l.von].heute ? wahl('Heute', 'Today', 'Auj.') : wt(l.von)) : `${wt(l.von)}–${wt(l.bis)}`}</span>)}
       </span>
     </button>
   );

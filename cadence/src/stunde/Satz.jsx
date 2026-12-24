@@ -12,7 +12,7 @@ export function StundenZeile({ h, stufe, note }) {
   return (
     <div className="flex items-center gap-3 border-t hair py-3 first:border-t-0">
       <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-dunst text-graphit"><S.icon size={17} /></span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-f16 font-medium">{S.label}</span><span className="tnum block truncate text-f12 text-grau">{tagZeit(h.start)} · {stufe || STUFEN[h.level] || ''}</span></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-f16 font-medium">{S.label}</span><span className="tnum block truncate text-f12 text-grau">{tagZeit(h.start)} · {stufe || (h.level === 'timer_only' ? 'live' : STUFEN[h.level]) || ''}</span></span>
       <span className="tnum shrink-0 text-right text-f16 font-semibold">{h.min} <span className="text-f12 font-medium text-grau">Min.</span></span>
       {note > 0 && <span className="serif tnum w-9 shrink-0 text-right text-f18" aria-label={`Note ${de(note)}`}>{de(note)}</span>}
     </div>

@@ -55,7 +55,7 @@ export function FriendsSheet({ open, query = '', onClose }) {
   const action = (p) => {
     const f = friends[p.id];
     if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Send size={14} /> Chat</Press>;
-    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink rauch flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>;
+    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink rauch flex h-[36px] items-center rounded-full px-4 text-f14 font-semibold">Annehmen</Press>;
     if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(17,17,19,.06)] px-3.5 text-f14 font-semibold text-grau"><Clock size={13} /> Angefragt</span>;
     return <Press onClick={() => requestFriend(p)} className="ink rauch flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><UserPlus size={14} /> Hinzufügen</Press>;
   };
@@ -87,8 +87,8 @@ export function FriendsSheet({ open, query = '', onClose }) {
                   const p = byId(id);
                   return (
                     <PersonRow key={id} p={p} onProfil={() => openPerson(id)}>
-                      <Press onClick={() => respondFriend(id, true)} className="ink rauch flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>
-                      <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-f14 font-semibold text-grau">Ablehnen</Press>
+                      <Press onClick={() => respondFriend(id, true)} className="ink rauch flex h-[36px] items-center rounded-full px-4 text-f14 font-semibold">Annehmen</Press>
+                      <button type="button" onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="tap -mr-1.5 grid h-[40px] w-[36px] shrink-0 place-items-center"><X size={17} /></button>
                     </PersonRow>
                   );
                 })}

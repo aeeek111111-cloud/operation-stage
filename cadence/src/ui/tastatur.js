@@ -24,6 +24,12 @@ export function zeigeFeld(e) {
   if (!e || !e.isConnected) return; const b = e.closest('[data-sheet-body],[data-tasten]'); if (!b || b.dataset.rollt) return; const d = abstand(e, b); if (Math.abs(d) > 1) b.scrollBy({ top: d, behavior: 'smooth' });
 }
 
+/** Fehlt etwas, kommt die erste offene Stelle ins Bild, auch wenn die Seite gerade noch von der Tastatur zurückrollt */
+export function zeigeFehler(e) {
+  const b = e && e.closest('[data-sheet-body],[data-tasten]'); if (!b || b.querySelector('[aria-invalid="true"]') !== e) return;
+  zeigeFeld(e); setTimeout(() => zeigeFeld(e), 380);
+}
+
 /* Das iPhone meldet die Höhe der Tastatur oft erst, wenn sie schon ganz oben ist. Darum merkt sich die App die letzte Höhe und schiebt das Blatt sofort mit hoch. Stimmt sie nicht, wird sie gleich danach berichtigt. */
 const MERK = 'cadence.v2.tastatur'; let merk = 0; try { merk = Number(localStorage.getItem(MERK)) || (typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches ? (window.innerHeight > 760 ? 380 : 300) : 0); } catch { /* ohne Speicher */ } // beim allerersten Mal geschätzt
 const merke = (h) => { if (h < 160 || h === merk || h > window.innerHeight * 0.7) return; merk = h; try { localStorage.setItem(MERK, String(h)); } catch { /* ohne Speicher */ } };

@@ -336,8 +336,8 @@ export function ClubSheet() {
                     <p className="truncate text-f16 font-semibold">{p.name || `${APP_NAME}-Mitglied`}</p>
                     {p.username && <p className="truncate text-f12 text-grau">@{p.username}</p>}
                   </div>
-                  <Press scale={0.94} onClick={act(async () => { await hub.reject(c, x.user); notify('Anfrage abgelehnt', X); })} className="soft flex h-[34px] shrink-0 items-center rounded-full px-3 text-f14 font-semibold">Ablehnen</Press>
-                  <Press scale={0.94} onClick={act(async () => { await hub.accept(c, x.user); fx.sync(); notify(`${p.name || 'Neues Mitglied'} ist jetzt dabei`, UserCheck); })} className="ink rauch flex h-[34px] shrink-0 items-center rounded-full px-3 text-f14 font-semibold">Annehmen</Press>
+                  <Press scale={0.94} onClick={act(async () => { await hub.accept(c, x.user); fx.sync(); notify(`${p.name || 'Neues Mitglied'} ist jetzt dabei`, UserCheck); })} className="ink rauch flex h-[36px] shrink-0 items-center rounded-full px-4 text-f14 font-semibold">Annehmen</Press>
+                  <button type="button" aria-label={`Anfrage von ${p.name || 'dieser Person'} ablehnen`} onClick={act(async () => { await hub.reject(c, x.user); notify('Anfrage abgelehnt', X); })} className="tap -mx-1.5 grid h-[40px] w-[36px] shrink-0 place-items-center"><X size={17} /></button>
                 </div>
               );
             }) : <p className="text-f14 text-grau">Keine offenen Anfragen.</p>}
