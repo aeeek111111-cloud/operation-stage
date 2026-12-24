@@ -7,7 +7,7 @@ import { Analytics, EV, bucket } from '../../analytics.js';
 import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf, sportWort } from '../core/basis.jsx';
 import { capPlugin, fx } from '../core/fx.js';
 import { Slider } from '../ui/Regler.jsx';
-import { unbelegt } from '../lib/pacts.js';
+import { unbelegt, warumNicht } from '../lib/pacts.js';
 import { STRECKE, aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, tempo, weiter } from '../lib/trackingEngine.js';
 import { kalorien } from '../lib/kalorien.js';
 import { kiAn } from '../lib/kiCoach.js';
@@ -15,6 +15,7 @@ import { bewerte, coachFuer, hefte, pruefeKI, telemetrie } from '../lib/workoutC
 import { karteAct } from '../lib/shareCard.js';
 import { einWort, zaehlWort } from '../lib/zaehlwort.js';
 import { CoachBefund, CoachFuss, kopfZeile } from '../components/CoachBreakdownSheet.jsx';
+import { PactSprung } from '../components/PactSprung.jsx';
 import { Aufklapp, FxBoundary, IconBtn, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
 import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
@@ -53,7 +54,7 @@ const RPE = ['sehr leicht', 'leicht', 'locker', 'spürbar', 'fordernd', 'anstren
 const SATZSPORT = new Set(['strength', 'hybrid', 'climb']);
 
 export function LiveSessionSheet({ open, onClose }) {
-  const { uid, profile, data: appData, addActivities, notify, stunden, openTapIn, coachKI } = useApp();
+  const { uid, profile, data: appData, addActivities, notify, stunden, pacts, openTapIn, coachKI } = useApp();
   const meine = useMemo(() => { const m = (profile.sports || []).filter((x) => ALLE.some((a) => a.id === x)); return m.length ? m : ['run', 'strength']; }, [profile.sports]);
   const [sport, setSport] = useState(meine[0]); const [mehr, setMehr] = useState(false);
   const [phase, setPhase] = useState('pick'); // pick · recover · live · fertig
@@ -154,13 +155,14 @@ export function LiveSessionSheet({ open, onClose }) {
     const t = telemetrie(act, (appData && appData.activities) || []); const regel = bewerte(t, sprache());
     const fertig = hefte(act, regel, sprache());
     const curve = strecke ? curveFromTrack(s.trk) : null; if (curve) curveStore.set(uid, act.id, curve);
+    const pact = pacts.da; const ich = pact && act.start >= pact.beginn && pact.leute.find((x) => x.ich); const pactVor = ich ? ich.n : null; // der Stand, bevor dieses Workout zählt
     let h = null;
     try { h = await stunden.ende({ effort, min: Math.floor(secs / 60) }); await addActivities([fertig], { silent: true }); } finally { setBusy(false); }
     stunden.lade(); // die GPS-Strecke kann die Stufe noch anheben
     Analytics.track(EV.GPS_SESSION_FINISHED, { sport: s.sport, km: bucket(km, [1, 3, 5, 10, 21, 42]), min: bucket(secs / 60, [10, 20, 30, 60, 120]) });
     fx.sync();
     const fragKi = kiAn();
-    setErgebnis({ ...h, act: fertig, gps: strecke && km >= 0.5, laedt: fragKi }); reset('fertig');
+    setErgebnis({ ...h, act: fertig, gps: strecke && km >= 0.5, laedt: fragKi, pactVor }); reset('fertig');
     if (!fragKi) return;
     const ki = pruefeKI(await coachKI({ ...t, regel: { score: regel.score, rahmen: regel.rahmen } }).catch(() => null), regel, sprache()); const ende = ki ? hefte(act, ki, sprache()) : fertig;
     if (ki) addActivities([ende], { silent: true });
@@ -275,6 +277,7 @@ export function LiveSessionSheet({ open, onClose }) {
           <CoachBefund c={befund} act={ergebnis.act} kopf={kopfZeile(ergebnis.act)} laedt={ergebnis.laedt} hinweis={(
             <div className="mt-6 flex flex-col items-center">
               <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{gezaehlt ? `Zählt, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Nur für dich gespeichert. ${ergebnis.grund || (ergebnis.act.min < 5 ? 'Das war zu kurz.' : unbelegt(ergebnis.act) ? wahl(`Es fehlen ${zaehlWort(ergebnis.act.sport)}.`, `Your ${zaehlWort(ergebnis.act.sport)} are missing.`, `Il manque tes ${zaehlWort(ergebnis.act.sport)}.`) : 'Der Start kam nicht beim Server an.')}`}</span></p>
+              {gezaehlt && ergebnis.pactVor != null && !warumNicht(ergebnis.act, ergebnis.act.score) && <PactSprung vorher={ergebnis.pactVor} />}
               {gezaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-4 flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-f14 font-semibold"><QrCode size={17} /> Zusammen trainiert? Partner-Scan</Press>}
             </div>
           )} />

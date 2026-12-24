@@ -10,8 +10,8 @@ export function StageDetailSheets({ blatt, onBlatt }) {
   return (
     <>
       <PactSheet open={art === 'pact'} p={art === 'pact' ? frisch : null} zeigMich={!!(blatt && blatt.ich)} onClose={zu} onCoach={openWorkout} />
-      <PactErgebnis open={art === 'ergebnis'} p={art === 'ergebnis' ? frisch : null} onClose={zu} onNeu={() => onBlatt({ art: 'neu', was: 'Kaffee' })} onCoach={openWorkout} />
-      <PactStart open={art === 'neu'} was={blatt && blatt.was} onClose={zu} />
+      <PactErgebnis open={art === 'ergebnis'} p={art === 'ergebnis' ? frisch : null} onClose={zu} onNeu={(wie) => onBlatt({ art: 'neu', wie })} onCoach={openWorkout} />
+      <PactStart open={art === 'neu'} was={blatt && blatt.was} wie={blatt && blatt.wie} onClose={zu} />
       <RivalenSheet open={art === 'rivale' && !zweiter.letzte} onClose={zu} />
       <RevealSheet open={art === 'rivale' && !!zweiter.letzte} onClose={zu} />
       <WochenSheet open={art === 'woche'} teil={blatt && blatt.teil} tag={blatt ? blatt.tag : null} onClose={zu} onCoach={openWorkout} />

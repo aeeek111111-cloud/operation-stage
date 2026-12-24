@@ -11,7 +11,7 @@ const likesAus = (l) => (l && Number.isFinite(l.rest) ? { max: l.max, rest: Math
 export function findenFehler(e) {
   const c = String((e && e.code) || ''); const m = String((e && e.message) || '');
   if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.'; if (/adults/.test(m)) return 'Trag zuerst dein Alter im Profil ein. Freunde finden geht ab 18.';
-  if (/train first/.test(m)) return 'Mach zuerst ein Workout, dann öffnet sich Freunde.'; if (/too many/.test(m)) return 'Für heute genug. Morgen geht es weiter.'; if (/not possible/.test(m)) return 'Das geht mit dieser Person gerade nicht.';
+  if (/photo first/.test(m)) return 'Füge zuerst ein Foto von dir hinzu.'; if (/train first/.test(m)) return 'Mach zuerst ein Workout, dann öffnet sich Freunde.'; if (/too many/.test(m)) return 'Für heute genug. Morgen geht es weiter.'; if (/not possible/.test(m)) return 'Das geht mit dieser Person gerade nicht.';
   return 'Das hat gerade nicht geklappt.';
 }
 export function useFinden({ uid, active, offen, stadt, notify, onFreund }) {

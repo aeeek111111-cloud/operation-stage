@@ -63,6 +63,19 @@ export function ergebnis(p) {
   const offen = p.leute.filter((x) => x.n < p.ziel); if (!offen.length) return { art: 'alle', wer: [] };
   return { art: offen.length === p.leute.length ? 'keiner' : 'einer', wer: offen };
 }
+/** „Ben lud 2× ein · Du 1×“. b = Antwort von pact_history_summary, '' = es gibt noch nichts zu erzählen */
+export function bilanzText(b) {
+  if (!b || !(b.fertig >= 1)) return ''; const l = b.leute.filter((x) => x.n > 0); if (!l.length) return wahl('Bisher musste niemand einladen.', 'Nobody has had to treat yet.', 'Personne n’a encore dû inviter.');
+  const ich = wahl('Du', 'You', 'Toi'); return l.map((x, i) => (i ? `${x.ich ? ich : x.name} ${x.n}×` : wahl(`${x.ich ? 'Du hast' : `${x.name} hat`} ${x.n}× eingeladen`, `${x.ich ? ich : x.name} treated ${x.n}×`, `${x.ich ? 'Tu as' : `${x.name} a`} invité ${x.n}×`))).join(' · ');
+}
+/** Was ein Workout im Pact verändert hat. vorher = dein Stand davor. Der Server zählt selbst nach, darum gilt sein Wert, sobald er höher ist. */
+export function pactSprung(p, vorher) {
+  const ich = p && p.leute.find((x) => x.ich); if (!ich) return null; const n = Math.max(ich.n, vorher + 1); const andere = p.leute.filter((x) => !x.ich); const rest = p.ziel - n;
+  const vorbei = andere.filter((x) => x.n >= vorher && x.n < n).sort((a, b) => b.n - a.n)[0]; const gleich = andere.filter((x) => x.n === n)[0]; const vorn = andere.length > 0 && andere.every((x) => x.n < n);
+  const text = vorher < p.ziel && rest <= 0 ? 'Ziel geschafft. Diese Woche bist du sicher.' : rest < 0 || vorher >= p.ziel ? 'Dein Ziel hast du schon. Das hier ist Zugabe.' : vorbei ? `Du überholst ${vorbei.name}.` : gleich ? `Du holst ${gleich.name} ein.` : vorn ? 'Du liegst vorn.' : rest === 1 ? 'Noch 1 Workout bis zum Ziel.' : `Noch ${rest} Workouts bis zum Ziel.`;
+  const stups = andere.filter((x) => x.n < p.ziel && x.n < n && !x.gestupst).sort((a, b) => a.n - b.n)[0] || null;
+  return { von: Math.min(vorher, p.ziel), bis: Math.min(n, p.ziel), ziel: p.ziel, text, stups, geschafft: rest <= 0 };
+}
 /** Freitag bis Sonntag lohnt sich eher die nächste Woche */
 export const besserNaechste = (d = new Date()) => [5, 6, 0].includes(d.getDay());
 
@@ -103,6 +116,15 @@ export function usePacts({ uid, active, marke, notify }) {
   return {
     ...ordnePacts(liste, Date.now(), gesehen), lade, bereit,
     neu: useCallback(async (einsatz, ziel, naechste) => { const r = await tu('pact_new', { p_stake: einsatz, p_goal: ziel, p_next: naechste }); return r && r.id ? pactAus(r) : null; }, [tu]),
+    /** Gleiche Runde noch einmal. War jemand schneller, kommst du in dessen Pact. Ohne Datenbank-Update entsteht ein normaler neuer Pact. { p, frisch } oder null */
+    revanche: useCallback(async (alt) => {
+      try { const r = await ds.rpc('pact_rematch', { p_id: alt.id }); await lade(); return { p: pactAus(r), frisch: r.frisch === true }; } catch (e) {
+        if (!e || e.code !== 'update') { notify(pactFehler(e)); return null; }
+        const r = await tu('pact_new', { p_stake: alt.einsatz, p_goal: alt.ziel, p_next: false }); return r && r.id ? { p: pactAus(r), frisch: true } : null;
+      }
+    }, [tu, lade, notify]),
+    /** Wochen in Folge und wer wie oft eingeladen hat. null = noch nichts da oder das Datenbank-Update fehlt */
+    bilanz: useCallback(async (id) => { try { const r = await ds.rpc('pact_history_summary', { p_id: id }); return r ? { serie: z(r.serie), fertig: z(r.fertig), leute: (Array.isArray(r.leute) ? r.leute : []).map((x) => ({ id: s(x.id), ich: x.ich === true, name: s(x.name, 24) || 'Jemand', n: z(x.n) })) } : null; } catch { return null; } }, []),
     stups: useCallback((id, wen) => tu('pact_nudge', { p_id: id, p_to: wen }), [tu]), raus: useCallback((id) => tu('pact_leave', { p_id: id }), [tu]),
     /** Gezählte Workouts aller Mitglieder: Tag, Sportart, Dauer, Note. null = das Datenbank-Update fehlt noch */
     einheiten: useCallback(async (id) => { try { const r = await ds.rpc('pact_units', { p_id: id }); return (Array.isArray(r) ? r : []).map((u, i) => ({ id: `p${i}_${s(u.wer)}`, wer: s(u.wer), start: Date.parse(u.start), sport: s(u.sport, 24) || 'other', min: z(u.min), km: 0, note: u.note == null ? null : z(u.note), grund: null })).filter((u) => Number.isFinite(u.start) && u.note > 0); } catch { return null; } }, []),
