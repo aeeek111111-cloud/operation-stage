@@ -8,6 +8,8 @@ import { EVENT_FILTER, landName, ordne, ort, tagMonatKurz } from '../lib/globalE
 import { Chip, Press, Segmented } from '../ui/kit.jsx';
 import { Reihe } from '../ui/Reihe.jsx';
 
+/** Ausgeblendet, bis das Lesen von Posts verlässlich klappt. Der Rest (EventImport.jsx, Server-Funktion) bleibt liegen. */
+const POST_IMPORT = false;
 export function EventZeile({ e, onOpen }) {
   const d = tagMonatKurz(e); const S = sportOf(e.sport);
   return (
@@ -43,7 +45,7 @@ export function EventsTeil({ ev, onOpen, onBereich, onImport }) {
           {l.orte.length > 0 && <><p className="mt-5 text-f14 font-semibold">Treffpunkte</p>{l.orte.slice(0, 8).map((e) => <EventZeile key={e.id} e={e} onOpen={onOpen} />)}</>}
         </motion.div>
       )}
-      <Press onClick={onImport} className="soft mx-auto mt-3 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><Plus size={16} /> Post importieren</Press>
+      {POST_IMPORT && <Press onClick={onImport} className="soft mx-auto mt-3 flex h-[46px] items-center gap-2 rounded-full px-5 text-f14 font-semibold"><Plus size={16} /> Post importieren</Press>}
     </section>
   );
 }

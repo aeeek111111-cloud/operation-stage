@@ -20,8 +20,8 @@ const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { val
 /** Einmal gewählt, bleibt es so */
 export const Fest = ({ l }) => <div className="flex min-h-[48px] items-center justify-between gap-3 rounded-[16px] bg-dunst px-4 py-2.5 text-f16"><span>{ALLE.every((k) => l.includes(k)) ? 'Alle' : ANDERE.filter(([k]) => l.includes(k)).map(([k, n]) => <span key={k} className="mr-2">{n}</span>)}</span><Lock size={15} className="shrink-0 text-nebel" /></div>;
 
-/** Was gilt, bevor ihr euch seht. alter und offen kommen vom eigenen Stand, der Rest gilt immer. Wer Date nicht eingeschaltet hat, liest hier auch nichts davon. */
-export const freundeRegeln = (offen, alter, date) => [['Ab 18 Jahren', alter], [date ? 'Ein Workout öffnet Freunde und Date' : 'Ein Workout öffnet Freunde', offen], ['Du siehst nur Leute, die auch trainiert haben und hier mitmachen', null], ['Es muss für beide passen', null], ['Höchstens 60 km entfernt', null], [date ? 'Hier geht es ums Training. Zum Daten gibt es Date' : 'Hier geht es ums Training, nicht ums Daten', null]];
+/** Was gilt, bevor ihr euch seht. alter und offen kommen vom eigenen Stand, der Rest gilt immer. Hier geht es nur ums Training. */
+export const freundeRegeln = (offen, alter, foto) => [['Ab 18 Jahren', alter], ['Ein Workout öffnet Freunde', offen], ['Ein Foto von dir', foto], ['Du siehst nur Leute, die auch trainiert haben und hier mitmachen', null], ['Es muss für beide passen', null], ['Höchstens 60 km entfernt', null], ['Hier geht es nur ums Training', null]];
 
 function Wahl({ onFertig }) {
   const { finden } = useApp(); const fest = finden.gender; const [g, setG] = useState(fest); const [seeks, setSeeks] = useState(() => (finden.fest ? finden.seeks : fest ? [fest] : [])); const beruehrt = useRef(false); const [busy, setBusy] = useState(false); const [sicher, setSicher] = useState(false); const alle = ALLE.every((k) => seeks.includes(k));
@@ -85,8 +85,8 @@ function Karte({ m, vorn, tiefe, wurf, voll, onWisch, onAuf }) {
 }
 
 export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
-  const { finden, dateAn, data, profile, openFriends, openChat, openLive, notify } = useApp(); const [auf, setAuf] = useState(null); const [treffer, setTreffer] = useState(null); const [sheet, setSheet] = useState(false); const [raus, setRaus] = useState(false); const wurf = useRef(null); const letzt = useRef(null); if (treffer) letzt.current = treffer; const T = treffer || letzt.current;
-  const weg = data.blocked || {}; const fr = data.friends || {}; const leute = finden.leute.filter((m) => !weg[m.id] && !fr[m.id]); const top = leute[0];
+  const { finden, data, profile, openFriends, openChat, openLive, openProfil, notify } = useApp(); const foto = (profile.photos || []).some(Boolean); const [auf, setAuf] = useState(null); const [treffer, setTreffer] = useState(null); const [sheet, setSheet] = useState(false); const [raus, setRaus] = useState(false); const wurf = useRef(null); const letzt = useRef(null); if (treffer) letzt.current = treffer; const T = treffer || letzt.current;
+  const weg = data.blocked || {}; const fr = data.friends || {}; const leute = finden.leute.filter((m) => !weg[m.id] && !fr[m.id] && m.photos.length > 0); const top = leute[0];
   const alt = Number(profile.age) >= 18; const suchen = <button type="button" onClick={() => openFriends()} className="tap mx-auto mt-2 flex h-[46px] items-center gap-2 px-4 text-f14 font-medium text-grau"><Search size={16} /> Jemanden nach Namen suchen</button>;
   const wisch = async (m, ja) => { const beide = await finden.wisch(m, ja); if (beide) { fx.match(); setTreffer(m); } };
   const rest = finden.likes ? finden.likes.rest : null; const voll = rest === 0 ? () => { Haptics.tap('light'); notify('Für heute genug. Morgen geht es weiter.'); } : null;
@@ -97,7 +97,7 @@ export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
       <Kopf titel={titel}>{finden.drin && <IconBtn label="Auswahl ändern" onClick={() => setSheet(true)}><SlidersHorizontal size={18} /></IconBtn>}</Kopf>
       {oben}
       {!finden.bereit ? <div className="flex flex-1 items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : finden.gesperrt ? (
-        <div className="px-5 pt-14 text-center"><p className="serif text-f28 leading-[1.08]">Freunde ist für dich geschlossen.</p><p className="mx-auto mt-3 max-w-[310px] text-f16 leading-snug text-grau">Mehrere Leute haben gemeldet, dass du hier nur daten willst. Dafür gibt es Date. Deine Freunde, Chats und Pacts bleiben.</p><p className="mt-5 text-f14 text-grau">Ein Irrtum? Schreib uns.</p><Macher /></div>
+        <div className="px-5 pt-14 text-center"><p className="serif text-f28 leading-[1.08]">Freunde ist für dich geschlossen.</p><p className="mx-auto mt-3 max-w-[310px] text-f16 leading-snug text-grau">Mehrere Leute haben gemeldet, dass es dir hier nicht ums Training geht. Deine Freunde, Chats und Pacts bleiben.</p><p className="mt-5 text-f14 text-grau">Ein Irrtum? Schreib uns.</p><Macher /></div>
       ) : !finden.offen ? (
         <div className="px-5 pt-[clamp(8px,calc(26vh-150px),84px)]">
           <Schloss freunde className="w-[104px]" />
@@ -105,7 +105,15 @@ export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
           <p className="mx-auto mt-3 max-w-[310px] text-center text-f16 leading-snug text-grau">Hier ist nur, wer wirklich trainiert.</p>
           <Press onClick={openLive} className="ink rauch mt-6 h-[56px] w-full rounded-full text-f16 font-semibold">Workout starten</Press>
           {suchen}
-          <Regeln className="mt-5" titel="So funktioniert es" l={freundeRegeln(false, alt, dateAn)} />
+          <Regeln className="mt-5" titel="So funktioniert es" l={freundeRegeln(false, alt, foto)} />
+        </div>
+      ) : !foto ? (
+        <div className="px-5 pt-3 text-center" data-foto-fehlt="">
+          <Perlen klein />
+          <h2 className="serif mt-4 text-f28 leading-[1.05]">Erst ein Foto von dir.</h2>
+          <p className="mx-auto mt-2 max-w-[310px] text-f16 leading-snug text-grau">Du siehst hier alle mit Bild. Die anderen wollen dich auch sehen.</p>
+          <Press onClick={() => openProfil('ich')} className="ink rauch mt-6 h-[54px] w-full rounded-full text-f16 font-semibold">Foto hinzufügen</Press>{suchen}
+          <Regeln className="mt-4 text-left" titel="So funktioniert es" l={freundeRegeln(true, alt, false)} />
         </div>
       ) : !finden.drin ? (
         <div className="px-5 pt-3">
@@ -113,7 +121,7 @@ export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
           <h2 className="serif mt-4 text-center text-f28 leading-[1.05]">Finde Leute zum Trainieren.</h2>
           <p className="mx-auto mt-2 max-w-[310px] text-center text-f14 leading-snug text-grau">Wollt ihr beide, seid ihr Freunde und könnt schreiben.</p>
           <div className="card rim mt-5 rounded-[28px] p-5"><Wahl /></div>{suchen}
-          <Regeln className="mt-4" titel="So funktioniert es" l={freundeRegeln(true, alt, dateAn)} />
+          <Regeln className="mt-4" titel="So funktioniert es" l={freundeRegeln(true, alt, foto)} />
         </div>
       ) : top ? (
         <>
@@ -129,10 +137,10 @@ export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
         </>
       ) : (
         <div className="px-5 pb-6 pt-8 text-center">
-          <Perlen klein /><p className="serif mt-4 text-f24 leading-[1.1]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-2 max-w-[300px] text-f14 leading-snug text-grau">Fehlt ein Freund? Er muss auch trainiert und hier auf „Los geht’s“ getippt haben. Oder such ihn direkt.</p>
+          <Perlen klein /><p className="serif mt-4 text-f24 leading-[1.1]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-2 max-w-[300px] text-f14 leading-snug text-grau">Fehlt ein Freund? Er braucht ein Foto, ein Workout und muss hier auf „Los geht’s“ getippt haben. Oder such ihn direkt.</p>
           <Press onClick={() => openFriends()} className="ink rauch mx-auto mt-5 flex h-[52px] items-center gap-2 rounded-full px-7 text-f16 font-semibold"><Search size={17} /> Nach Namen suchen</Press>
           {finden.letzter && <button type="button" onClick={finden.zurueck} className="tap mx-auto mt-2 flex h-[44px] items-center gap-2 px-4 text-f14 font-medium text-grau"><RotateCcw size={15} /> Letzte Karte zurückholen</button>}
-          <Regeln className="mt-7" titel="Wen du hier siehst" l={freundeRegeln(true, alt, dateAn)} />
+          <Regeln className="mt-7" titel="Wen du hier siehst" l={freundeRegeln(true, alt, foto)} />
         </div>
       )}
       <MenschSheet m={auf} onClose={() => setAuf(null)} fuss={<div className="flex gap-2.5 px-5 pt-2"><Press onClick={() => ausProfil(false)} className="soft h-[54px] flex-1 rounded-full text-f16 font-semibold">Weiter</Press><Press onClick={() => ausProfil(true)} className="ink rauch h-[54px] flex-[1.7] rounded-full text-f16 font-semibold">Zusammen trainieren</Press></div>} />
@@ -145,7 +153,7 @@ export function FreundeFinden({ oben = null, titel = 'Freunde' }) {
         </div>}
       </Sheet>
       <Sheet open={sheet} onClose={() => { setSheet(false); setRaus(false); }} size="auto" title="Auswahl">
-        <div className="px-5 pb-3 pt-1"><Wahl key={sheet ? 'auf' : 'zu'} onFertig={() => setSheet(false)} /><Regeln className="mt-6" l={freundeRegeln(true, alt, dateAn)} />
+        <div className="px-5 pb-3 pt-1"><Wahl key={sheet ? 'auf' : 'zu'} onFertig={() => setSheet(false)} /><Regeln className="mt-6" l={freundeRegeln(true, alt, foto)} />
           <button type="button" onClick={async () => { if (!raus) { setRaus(true); return; } if (await finden.raus()) { setSheet(false); setRaus(false); } }} className="tap mt-1 h-[46px] w-full text-f14 font-medium text-grau">{raus ? 'Wirklich aufhören? Freunde bleiben.' : 'Nicht mehr mitmachen'}</button></div>
       </Sheet>
     </div>

@@ -12,7 +12,7 @@ import { ART, artVon, chatIds, chatSince, isUnread, lastMsg, msgPreview } from '
 export const Marke = ({ art }) => <span className={`inline-flex h-[20px] shrink-0 items-center rounded-full px-2 text-f12 font-medium ${art === 'date' ? 'bg-silber text-obsidian' : 'bg-dunst text-graphit'}`}>{ART[art]}</span>;
 
 export function NachrichtenTab() {
-  const { data, dateAn, dates, kreis, stunden, friendReqs, openChat, openFriends, openPerson, setTab } = useApp();
+  const { data, dateAn, dates, kreis, stunden, friendReqs, openChat, openFriends, openPerson, openMenschen } = useApp();
   const ids = chatIds(data).sort((a, b) => { const x = lastMsg(data.chats[a]); const y = lastMsg(data.chats[b]); return (y ? y.ts : chatSince(data, b)) - (x ? x.ts : chatSince(data, a)); });
   const zu = dates.liste.filter((v) => v.ja && !v.chat);
   return (
@@ -20,7 +20,7 @@ export function NachrichtenTab() {
       <Kopf titel="Chat"><IconBtn label={friendReqs ? `Freunde finden, ${friendReqs} neue Anfragen` : 'Freunde finden'} onClick={() => openFriends()} className="relative"><UserPlus size={19} />{friendReqs > 0 && <span className="tnum absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-bold text-white">{friendReqs}</span>}</IconBtn></Kopf>
       <div className="mt-3 px-3">
         {zu.map((v) => (
-          <button key={v.id} type="button" onClick={() => setTab('date')} className="tap flex w-full items-center gap-3 rounded-[20px] px-2 py-3 text-left">
+          <button key={v.id} type="button" onClick={() => openMenschen('date')} className="tap flex w-full items-center gap-3 rounded-[20px] px-2 py-3 text-left">
             <Avatar src={v.mensch.photos[0]} name={v.mensch.name} size={52} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="truncate text-f16 font-semibold">{v.mensch.name}</span><Marke art="date" /></span><span className="mt-0.5 flex items-start gap-1.5 text-f14 leading-snug text-grau"><Lock size={13} className="mt-[3px] shrink-0" /> Öffnet nach eurem Workout-Date, spätestens {wannDate(v.chatAb)}</span></span>
           </button>
         ))}

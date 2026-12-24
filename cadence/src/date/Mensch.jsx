@@ -44,7 +44,7 @@ export function MenschSheet({ m, onClose, nurSehen = false, fuss = null }) {
       footer={fuss || (nurSehen || zeit ? undefined : (
         <div className="px-5 pt-2">
           {dates.stufe < 2 ? <><p className="mb-2 text-center text-f14 text-grau">{fehlt === 1 ? 'Noch ein Tag' : `Noch ${fehlt} Tage`} mit Workout, dann kannst du Workout-Dates senden.</p><Press onClick={() => { onClose(); setTimeout(openLive, 320); }} className="ink rauch h-[54px] w-full rounded-full text-f16 font-semibold">Workout starten</Press></>
-            : !m.offen ? <p className="py-3 text-center text-f14 leading-snug text-grau">{m.name} ist noch neu hier. Bald kannst du ein Workout-Date senden.</p>
+            : !m.offen ? <p className="py-3 text-center text-f14 leading-snug text-grau">{`${m.name} braucht erst 3 Trainingstage. Dann kannst du ein Workout-Date senden.`}</p>
               : dates.offene >= 3 ? <p className="py-3 text-center text-f14 leading-snug text-grau">Drei Anfragen sind offen. Warte auf eine Antwort.</p>
                 : <Press onClick={() => setZeit(true)} className="ink rauch h-[54px] w-full rounded-full text-f16 font-semibold">Workout-Date senden</Press>}
         </div>

@@ -32,6 +32,9 @@ const ANDERE: [RegExp, string][] = [
   [/^(\d+) Tage Pause, und du bist wiedergekommen\.$/, '$1 Tage Pause, dann wieder da.'], [/^(\d+) von (\d+) Einheiten in vier Wochen warst du nicht allein\.$/, '$1 von $2 Workouts in vier Wochen mit anderen.'],
   [/^\d+ Sportarten in vier Wochen: .+$/, '$&'], [/^.+ in dieser Woche, .+ in der davor\.$/, '$&'], [/^(?:Eine|\d+) Einheit(?:en)? in vier Wochen, .+ belegt\.$/, '$&'],
 ];
+/** Als Satz der Woche taugt nur ein Muster: Serie, Häufigkeit, gemeinsam, Rekord. Zeilen über einen einzelnen Termin bleiben weg. */
+const EINZELN = [/^Dein erster Schlag:/, /^\S+: \d+ von 10\./, /Vor dir war hier niemand\.$/, /^Eine Einheit in vier Wochen,/];
+export const istMuster = (x: string): boolean => !!x && !EINZELN.some((a) => a.test(x));
 export const satzAndere = (x: string): string => { const t = ANDERE.find(([a]) => a.test(x)); return t ? satzText(x.replace(t[0], t[1])) : ''; };
 export const uhrVersatz = (r: Zeile, jetzt = Date.now()): number => { const n = r.now ? Date.parse(r.now) : Number.NaN; return Number.isFinite(n) ? n - jetzt : 0; };
 

@@ -55,7 +55,7 @@ import { readLive } from './src/training/liveStore.ts';
 import {
   Watch, Plus, Check, X, ChevronLeft, CalendarPlus, Activity, Heart, Send, Route, Lock, Eye, EyeOff, 
   ArrowLeftRight, RotateCcw, Camera, Trash2, Mail, ArrowRight, Loader2, Info, CircleCheck, UserPlus, ScanFace, CalendarCheck, Flag, 
-  Ban, AtSign, UserCheck, Play, Handshake, CalendarDays } from 'lucide-react';
+  Ban, AtSign, UserCheck, Play, Users, CalendarDays } from 'lucide-react';
 import {
   APP_NAME, CLOUD, IS_NATIVE, EASE, spring, DEFAULT_CENTER, WDL, clamp, pad2, paceStr, timeStr, dayKey, newId, 
   firstName, hashStr, R_EARTH, toRad, useNow, buildICS, downloadFile, copyText, uuid, num0 } from './src/core/basis.jsx';
@@ -228,12 +228,12 @@ function PhoneFrame({ compact, scale, children }) {
   );
 }
 
-/** Vier Ansichten. Ohne Date heißt die vierte „Freunde“. */
+/** Vier Ansichten. Date ist nie ein eigener Tab, sondern höchstens ein Bereich neben Freunde. */
 const TABS = [
   { id: 'takt', label: 'Heute', icon: TabOrca },
   { id: 'runden', label: 'Events', icon: CalendarDays },
   { id: 'post', label: 'Chat', icon: ChatGlyph },
-  { id: 'date', label: 'Date', icon: Heart },
+  { id: 'date', label: 'Freunde', icon: Users },
 ];
 /** Schwebende Leiste aus klarem Glas, wie in iOS 26.
     Unter dem Finger hebt sich die Auswahl als Tropfen ab, vergrößert, was darunter liegt, und folgt. Loslassen wechselt den Tab. */
@@ -648,7 +648,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
 
 function HomeTab() {
   const { upcoming } = useApp();
-  return <TaktTab termin={upcoming ? <LiveActivity key={upcoming.id} s={upcoming} /> : null} />;
+  return <TaktTab gleich={!!upcoming && upcoming.start - Date.now() < 2 * 3600000} termin={upcoming ? <LiveActivity key={upcoming.id} s={upcoming} /> : null} />;
 }
 const FILL = {
   coffee: { title: 'Kaffee', sub: 'Frisch gebrüht' },
@@ -898,7 +898,7 @@ function CadenceApp() {
   const [data, setDataState] = useState(boot.data);
   const [neuAuf, setNeuAuf] = useState(false); const [rbWoche, setRbWoche] = useState(null); const [ersteWeg, setErsteWeg] = useState(0);
   const [events, setEvents] = useState(boot.events); const eventsRef = useRef(events); eventsRef.current = events; const neuLaden = useRef(() => {}); const ladeStunden = useRef(() => {});
-  const [tab, setTabState] = useState('takt');
+  const [tab, setTabState] = useState('takt'); const [menschen, setMenschen] = useState('freunde');
   const [visited, setVisited] = useState(() => new Set(['takt']));
   const [profilAuf, setProfilAuf] = useState(null); // Profil hinter dem Bild oben rechts
   const [toast, setToast] = useState(null);
@@ -1500,12 +1500,13 @@ function CadenceApp() {
   const haelften = useHaelften({ uid, active: phase === 'app', notify });
   // Der Server entscheidet, ob Date an ist. Ohne Netz oder ohne Datenbank-Update gilt, was auf diesem Handy steht.
   const dateAn = stunden.prefs.date_on != null ? stunden.prefs.date_on : !!profile && profile.mode === 'dating';
+  const openMenschen = (teil) => { setMenschen(teil); setTab('date'); }; // Freunde oder Date, beide im selben Tab
   const schalteDate = async (an) => {
     const r = await stunden.setPrefs({ date_on: an }); if (!r) return false;   // setPrefs hat den Grund schon genannt
     setProfile({ mode: an ? 'dating' : 'sport' });
     if (r.date_on !== an) notify(r.date_on == null ? 'Nur auf diesem Handy gespeichert, das Datenbank-Update fehlt noch' : 'Der Server hat die Änderung nicht übernommen', Info);
     else notify(an ? 'Date ist an' : 'Date ist aus, dein Eintrag ist gelöscht', Heart);
-    if (an) { setProfilAuf(null); setTimeout(() => setTab('date'), 380); }
+    if (an) { setProfilAuf(null); setTimeout(() => openMenschen('date'), 380); }
     return true;
   };
   const dates = useDates({ uid, active: phase === 'app', an: dateAn, notify, stunden });
@@ -1527,7 +1528,7 @@ function CadenceApp() {
   }, [haelften.liste, dates.kontakte, runden.kontakte]); // eslint-disable-line react-hooks/exhaustive-deps
   // Deine belegten letzten 7 Tage, Vergleichsmaß im Date-Bereich
   const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 5 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tabs = useMemo(() => TABS.map((t) => (t.id === 'date' && !dateAn ? { ...t, label: 'Freunde', icon: Handshake } : t)).filter((t) => t.id !== 'date' || dateAn || finden.da), [dateAn, finden.da]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
+  const tabs = useMemo(() => TABS.filter((t) => t.id !== 'date' || dateAn || finden.da), [dateAn, finden.da]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
   // Die anderen Ansichten bauen sich nach dem Start im Hintergrund auf, eine nach der anderen. So öffnet sich jede sofort und ohne Ruckeln.
   const steht = phase === 'app' && !!data; useEffect(() => { if (!steht) return undefined; const l = tabIds.map((t, i) => setTimeout(() => peekTabs([t]), 1500 + i * 700)); return () => l.forEach(clearTimeout); }, [steht, tabIds, peekTabs]);
@@ -1553,7 +1554,7 @@ function CadenceApp() {
   };
   const ctx = useStabil({
     lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin,
-    tab, setTab, openChat, markRead, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet('uhr'), openNachtragen: () => setWatchSheet('eintragen'),
+    tab, setTab, menschen, setMenschen, openMenschen, openChat, markRead, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet('uhr'), openNachtragen: () => setWatchSheet('eintragen'),
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, antworte, nochmal, unblockUser, removeActivity,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,

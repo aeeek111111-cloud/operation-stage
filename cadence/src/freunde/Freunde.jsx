@@ -128,7 +128,7 @@ export function FriendsSheet({ open, query = '', onClose }) {
 }
 
 const REPORT_REASONS = [
-  { id: 'dating', label: 'Will hier nur daten', sub: 'Freunde ist zum Trainieren da. Melden das drei Leute, ist die Person dort raus', icon: Heart },
+  { id: 'dating', label: 'Will hier nicht trainieren', sub: 'Freunde ist zum Trainieren da. Melden das drei Leute, ist die Person dort raus', icon: Heart },
   { id: 'fake', label: 'Fake-Profil', sub: 'Gibt sich als jemand anderes aus', icon: UserRound },
   { id: 'spam', label: 'Spam', sub: 'Werbung, Links oder Massennachrichten', icon: Mail },
   { id: 'abuse', label: 'Unangemessenes Verhalten', sub: 'Belästigung, Beleidigung oder anstößige Inhalte', icon: Flag },

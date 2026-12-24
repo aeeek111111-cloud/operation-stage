@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fehlerText, satzAndere, satzText, stundeAus, tage, uhrVersatz } from '../src/stunde/stunden.ts';
+import { fehlerText, istMuster, satzAndere, satzText, stundeAus, tage, uhrVersatz } from '../src/stunde/stunden.ts';
 
 test('Zeile vom Server wird zur Stunde, unbekannte Stufen werden nie besser als die Uhr', () => {
   const h = stundeAus({ id: 'x', sport: 'run', started_at: '2026-12-22T18:00:00Z', ended_at: null, minutes: 0, verification_level: 'erfunden' });
@@ -24,4 +24,8 @@ test('Der Satz der Woche: überall dieselben Wörter, und andere lesen nie „du
   assert.equal(satzAndere('12 Tage Pause, und du bist wiedergekommen.'), '12 Tage Pause, dann wieder da.'); assert.equal(satzAndere('3 von 7 Einheiten in vier Wochen warst du nicht allein.'), '3 von 7 Workouts in vier Wochen mit anderen.');
   assert.equal(satzAndere('3 Sportarten in vier Wochen: Laufen, Kraft und Hybrid.'), '3 Sportarten in vier Wochen: Laufen, Kraft und HYROX.'); assert.equal(satzAndere('Eine Einheit in vier Wochen, 45 Minuten, belegt.'), 'Ein Workout in vier Wochen: 45 Minuten.');
   for (const x of ['Dein erster Schlag: Mittwoch, 20:40 Uhr, 55 Minuten Laufen.', 'Donnerstag: 9 von 10. Freitag warst du wieder da.', 'Samstag, 17 Uhr gehört dir.', 'Der Mittwoch gehört dir: 3 von 4 Wochen.', 'In vier Wochen hast du 4-mal vor 7 Uhr angefangen.', '5 von 7 Einheiten hast du zwischen 18 und 19 Uhr angefangen.', 'Deine längste Einheit: 2 Stunden am Sonntag.', '']) assert.equal(satzAndere(x), '');
+});
+test('Satz der Woche: nur echte Muster, kein einzelner Termin', () => {
+  for (const x of ['Dein erster Schlag: Mittwoch, 22:34 Uhr, 55 Minuten Hybrid.', 'Dienstag: 8 von 10. Mittwoch warst du wieder da.', 'Montag, 18 Uhr: Vor dir war hier niemand.', 'Eine Einheit in vier Wochen, 45 Minuten, belegt.', '']) assert.equal(istMuster(x), false, x);
+  for (const x of ['Der Mittwoch gehört dir: 3 von 4 Wochen.', '3 von 8 Einheiten in vier Wochen warst du nicht allein.', '5 Einheiten in vier Wochen, 4,5 Stunden, alle belegt.', 'Deine längste Einheit: 2 Stunden am Sonntag.', '12 Tage Pause, und du bist wiedergekommen.', 'In vier Wochen hast du 4-mal nach 21 Uhr angefangen.']) assert.equal(istMuster(x), true, x);
 });

@@ -1,6 +1,6 @@
 /* Ansicht 1 · Heute: das Datum, eine Skulptur aus Glas, zwei Knöpfe. Alles andere liegt eine Berührung tiefer. */
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Play, ScanText } from 'lucide-react';
+import { CalendarDays, Play } from 'lucide-react';
 import { firstName, sportOf, useNow } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
 import { HomeStage, useWoche, wochenText } from '../components/HomeStage.jsx';
@@ -8,7 +8,7 @@ import { StageDetailSheets } from '../components/StageDetailSheets.jsx';
 import { geplantes } from '../lib/geplant.js';
 import { loc, wahl } from '../lib/i18n.js';
 import { MeineRunde, wichtig } from '../runden/RundenTab.jsx';
-import { Glocke, Wartet } from '../neues/Neues.jsx';
+import { Glocke, useWartet } from '../neues/Neues.jsx';
 import { OrcaBild } from '../orca/Orca.jsx';
 import { ProfilKnopf } from '../ui/Kopf.jsx';
 import { Avatar, Press, SheetCtx, useApp } from '../ui/kit.jsx';
@@ -22,8 +22,7 @@ function Datum({ hoch }) {
 }
 
 /** Freund:innen, deren Stunde gerade wirklich läuft */
-function Gerade() {
-  const { stunden } = useApp(); const list = stunden.live.map((x) => ({ ...x, p: byId(x.uid) })).filter((x) => x.p); if (!list.length) return null;
+function Gerade({ list }) {
   const n = list.slice(0, 2).map((x) => firstName(x.p.name)); const mehr = list.length - n.length;
   return (
     <div className="mx-6 mt-2 flex w-fit max-w-[90%] items-center gap-2 text-f14 text-graphit">
@@ -33,10 +32,13 @@ function Gerade() {
   );
 }
 
-export function TaktTab({ termin = null }) {
-  const { data, sessions, haelften, runden, stunden, tab, openPlanned, openLive, openTapIn, openRunde, openWorkout } = useApp(); const now = useNow(60000); const { stack } = useContext(SheetCtx);
+/** termin = Karte des nächsten Treffens, gleich = es beginnt in den nächsten zwei Stunden */
+export function TaktTab({ termin = null, gleich = false }) {
+  const { data, sessions, haelften, runden, stunden, tab, openPlanned, openLive, openRunde, openWorkout } = useApp(); const now = useNow(60000); const { stack } = useContext(SheetCtx);
   const bild = useWoche(0); const [ansicht, setAnsicht] = useState(''); const [blatt, setBlatt] = useState(null); const welle = ansicht === 'woche';
   const geplant = useMemo(() => geplantes({ data, sessions, haelften: haelften.liste, runden: runden.meine }, now).length, [data, sessions, haelften.liste, runden.meine, now]);
+  // Über der Skulptur steht höchstens eine Zeile: erst der Termin, der gleich beginnt, dann was auf dich wartet, dann wer gerade trainiert
+  const wartet = useWartet(); const gerade = stunden.live.map((x) => ({ ...x, p: byId(x.uid) })).filter((x) => x.p); const zeile = termin && gleich ? termin : wartet || termin || (gerade.length > 0 ? <Gerade list={gerade} /> : null);
   const fragen = wichtig(runden.meine, now).filter((r) => r.fragen || r.stand === 'vorbei').slice(0, 1); // nur was eine Antwort von dir braucht
   return (
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain">
@@ -52,14 +54,11 @@ export function TaktTab({ termin = null }) {
           <Glocke />
           <ProfilKnopf />
         </header>
-        <Wartet />
-        {termin}
-        <Gerade />
+        {zeile}
         <HomeStage bild={bild} aktiv={tab === 'takt' && stack.length === 0} onAnsicht={setAnsicht} onNote={() => openWorkout({ woche: bild })}
           onPact={(p, fertig, ich) => setBlatt({ art: fertig ? 'ergebnis' : 'pact', p, ich })} onNeu={(was) => setBlatt({ art: 'neu', was })} onRivale={() => setBlatt({ art: 'rivale' })} onWoche={(t, teil) => setBlatt({ art: 'woche', teil: teil || 'tag', tag: t })} />
-        <div className="mx-[38px] mt-4 flex gap-[14px] max-[389px]:mx-5 max-[389px]:gap-2.5">
-          <Press onClick={openLive} className="ink rauch flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{stunden.offen ? 'Zum Workout' : wahl('Workout starten', 'Start workout', 'Démarrer')}</span></Press>
-          <Press onClick={openTapIn} aria-label="Tap-In" className="soft klar flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-f16 font-medium"><ScanText size={18} strokeWidth={1.7} /> <span className="max-[359px]:hidden">Tap-In</span></Press>
+        <div className="mx-[38px] mt-4 max-[389px]:mx-5">
+          <Press onClick={openLive} className="ink rauch flex h-[52px] w-full items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{stunden.offen ? 'Zum Workout' : wahl('Workout starten', 'Start workout', 'Démarrer')}</span></Press>
         </div>
         {fragen.length > 0 && <div className="mt-5 px-5">{fragen.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}
       </div>

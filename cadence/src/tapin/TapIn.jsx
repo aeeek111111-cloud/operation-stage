@@ -32,7 +32,7 @@ export function TapInSheet({ open, onClose }) {
   }, [open, code, bis, fertig, stand && stand.stand]); // eslint-disable-line react-hooks/exhaustive-deps
   const p = fertig && stand.mit_id ? kreis.von(stand.mit_id) : null;
   return (
-    <Sheet open={open} onClose={onClose} title="Tap-In" subtitle="Lass deinen Trainingspartner scannen" size="auto">
+    <Sheet open={open} onClose={onClose} title="Partner-Scan" subtitle="Lass deinen Trainingspartner scannen" size="auto">
       <div className="px-5 pb-4 pt-2">
         <AnimatePresence mode="wait" initial={false}>
           {fertig ? (
@@ -46,7 +46,7 @@ export function TapInSheet({ open, onClose }) {
           ) : (
             <motion.div key="qr" exit={{ opacity: 0, scale: 0.94 }} className="text-center">
               <div className="relative mx-auto w-full max-w-[290px]">
-                <div className="card grid aspect-square w-full place-items-center rounded-[34px] p-6">{err ? <p className="px-4 text-f16 text-grau">{err}</p> : !code ? <Loader2 size={24} className="spin text-nebel" /> : stand && stand.stand === 'scan' ? <p className="serif text-f24 leading-tight">Gescannt.<span className="block text-grau">Gleich da …</span></p> : <QR text={`${appUrl()}?tap=${code}`} size={232} label="QR-Code für den Tap-In" />}</div>
+                <div className="card grid aspect-square w-full place-items-center rounded-[34px] p-6">{err ? <p className="px-4 text-f16 text-grau">{err}</p> : !code ? <Loader2 size={24} className="spin text-nebel" /> : stand && stand.stand === 'scan' ? <p className="serif text-f24 leading-tight">Gescannt.<span className="block text-grau">Gleich da …</span></p> : <QR text={`${appUrl()}?tap=${code}`} size={232} label="QR-Code für den Partner-Scan" />}</div>
                 {code && !err && <Restzeit k={stand && stand.stand === 'scan' ? 0 : rest / 30} />}
               </div>
               <p className="tnum mt-3 text-f14 text-grau">{err ? <button type="button" onClick={neu} className="tap h-[40px] px-3 font-medium text-obsidian">Nochmal versuchen</button> : `Neu in ${rest} Sekunden · geht auch ohne Konto`}</p>

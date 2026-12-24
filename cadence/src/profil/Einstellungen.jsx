@@ -9,7 +9,7 @@ import { Analytics, EV } from '../../analytics.js';
 import { BRAND } from '../../brand.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
-  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
+  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, QrCode, Swords,
   Sparkles, BookOpen, Languages, UserRound, Dumbbell, Flag, Ban,
 } from 'lucide-react';
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
@@ -94,7 +94,7 @@ export const AppleLogo = ({ size = 18, color = 'currentColor' }) => (
 /** Akt 4 / Wizard-Schritt 5: Sichtbarkeit */
 const MODES = [
   { id: 'sport', title: 'Nur Sport', sub: 'Events, Clubs und Freunde.', icon: Users },
-  { id: 'dating', title: 'Sport und Date', sub: 'Mit eigenem Tab. Öffnet sich nach deinem ersten Workout.', icon: Heart },
+  { id: 'dating', title: 'Sport und Date', sub: 'Eigener Bereich neben Freunde. Öffnet sich nach deinem ersten Workout.', icon: Heart },
 ];
 export function ModePicker({ value, onChange }) {
   return (
@@ -471,7 +471,7 @@ function Geschlecht({ className = '' }) {
 const Erklaert = ({ children }) => <p className="pb-3 text-f16 leading-snug text-graphit">{children}</p>;
 
 export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
-  const { uid, profile, setProfile, notify, openTutorial, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate, finden } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
+  const { uid, profile, setProfile, notify, openTutorial, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate, finden, openTapIn } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
   const date = async (an) => { setDateBusy(true); await schalteDate(an); setDateBusy(false); };
   const [editing, setEditing] = useState(null); useEffect(() => { if (!bearbeiten) return undefined; const h = setTimeout(() => setEditing('profil'), 420); return () => clearTimeout(h); }, [bearbeiten]);
   const [legal, setLegal] = useState(null);
@@ -491,6 +491,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
       </Group>
       <Group title="Menschen">
         <SettingRow icon={Heart} title="Date" sub={dateAn ? 'An. Sieht nur, wer auch hier ist' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
+        <SettingRow icon={QrCode} title="Partner-Scan" sub="Zusammen trainiert? Bestätigt es per QR-Code" onClick={openTapIn} />
         <SettingRow icon={Swords} title="Rivale" sub="Jede Woche ein neuer, erst anonym" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Rivale" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
         {frau && <SettingRow icon={ShieldCheck} title="Gegner nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Gegner nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
         <SettingRow icon={Timer} title="Freunden live zeigen" sub="Wann du trainierst. Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunden live zeigen, wann du trainierst" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />

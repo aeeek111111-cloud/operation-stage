@@ -11,18 +11,18 @@ import { EINSATZ, neuText, neuUnter } from './useNeues.js';
 const ICON = { like: Heart, anfrage: UserPlus, freund: UserPlus, pact_ja: HeartHandshake, stups: HeartHandshake, duell_ja: Swords, nachricht: MessageCircle, event_ja: CalendarDays, event_weg: CalendarDays };
 /** Was beim Antippen aufgeht */
 function useOeffne() {
-  const { openChat, openFriends, oeffneEinladung, setTab } = useApp();
+  const { openChat, openFriends, oeffneEinladung, setTab, openMenschen } = useApp();
   return (x) => {
     if (x.art === 'einladung' && x.e) { oeffneEinladung(x.e, { chat: x.von, id: x.id }); return; }
-    if (x.art === 'anfrage') openFriends(); else if (x.art === 'like' || x.art === 'date' || x.art === 'date_ja') setTab('date'); else if (x.art === 'event_ja' || x.art === 'event_weg') setTab('runden'); else if (x.von) openChat(x.von);
+    if (x.art === 'anfrage') openFriends(); else if (x.art === 'like') openMenschen('freunde'); else if (x.art === 'date' || x.art === 'date_ja') openMenschen('date'); else if (x.art === 'event_ja' || x.art === 'event_weg') setTab('runden'); else if (x.von) openChat(x.von);
   };
 }
 export function Glocke() {
   const { neues, openNeues, rueckblick } = useApp(); const n = neues.zahl + (rueckblick && rueckblick.neu ? 1 : 0);
   return <button type="button" onClick={openNeues} aria-label={n ? `Benachrichtigungen: ${n} neu` : 'Benachrichtigungen'} className="tap relative grid h-[50px] w-[44px] shrink-0 place-items-center text-graphit"><Bell size={21} strokeWidth={1.6} />{n > 0 && <span data-glocke={n} className="tnum absolute right-[3px] top-[6px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-semibold leading-none text-white">{n > 9 ? '9+' : n}</span>}</button>;
 }
-/** Heute: zuerst, was auf dich wartet. Sonst, am Ende der Woche, der Pact, der noch kippen kann. */
-export function Wartet() {
+/** Heute: zuerst, was auf dich wartet. Sonst, am Ende der Woche, der Pact, der noch kippen kann. Gibt die fertige Zeile zurück oder null, damit Heute nie zwei übereinander zeigt. */
+export function useWartet() {
   const { neues, pacts, openNeues, openLive, rueckblick, openRueckblick } = useApp(); const oeffne = useOeffne(); const l = neues.offen; const p = pacts.da; const ich = p && p.leute.length > 1 && p.leute.find((x) => x.ich); const rest = p ? p.ende - Date.now() : 0; const fehlt = ich ? p.ziel - ich.n : 0;
   const zeile = (inhalt, tu, label) => <button type="button" data-wartet="" onClick={tu} aria-label={label} className="tap mx-5 mt-3 flex min-h-[54px] items-center gap-3 rounded-full bg-white py-1.5 pl-2 pr-4 text-left shadow-[0_1px_2px_rgba(17,17,19,.06),0_10px_26px_-14px_rgba(17,17,19,.28)]">{inhalt}<ChevronRight size={16} className="shrink-0 text-nebel" /></button>;
   const auch = !!(rueckblick && rueckblick.neu);

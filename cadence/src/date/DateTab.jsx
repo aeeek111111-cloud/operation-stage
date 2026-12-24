@@ -46,11 +46,11 @@ function Angebot({ v }) {
 }
 
 const STAND = { vorher: 'Verabredet', tuer: 'Jetzt einchecken', da: 'Du bist eingecheckt', laeuft: 'Euer Workout läuft', warten: 'Fast fertig', rueckblick: 'Euer Rückblick ist da', vorbei: 'Neue Zeit finden' };
-/** Mit Date gibt es hier zwei Bereiche, ohne Date nur Freunde. Dann steht nirgends ein Wort über Date. */
+/** Freunde ist der normale Bereich. Date steht nur daneben, wenn du es selbst eingeschaltet hast. Sonst fällt hier kein Wort darüber. */
 export function DateTab() {
-  const { dateAn, finden } = useApp(); const [teil, setTeil] = useState('date'); if (!dateAn) return <FreundeFinden />;
-  const oben = finden.da ? <div className="px-5 pb-1 pt-3"><Segmented value={teil} onChange={setTeil} label="Bereich" options={[{ value: 'date', label: 'Date' }, { value: 'freunde', label: 'Freunde' }]} /></div> : null;
-  return teil === 'freunde' && finden.da ? <FreundeFinden oben={oben} /> : <DateAnsicht oben={oben} />;
+  const { dateAn, dates, finden, menschen: teil, setMenschen: setTeil } = useApp(); if (!dateAn) return <FreundeFinden />; const neu = dates.liste.some((v) => !v.ja && !v.vonMir);
+  const oben = finden.da ? <div className="px-5 pb-1 pt-3"><Segmented value={teil} onChange={setTeil} label="Bereich" options={[{ value: 'freunde', label: 'Freunde' }, { value: 'date', label: neu ? <span className="relative">Date<span aria-hidden className="absolute -right-[13px] top-[2px] h-[7px] w-[7px] rounded-full bg-obsidian" /></span> : 'Date' }]} /></div> : null;
+  return teil !== 'date' && finden.da ? <FreundeFinden oben={oben} /> : <DateAnsicht oben={oben} />;
 }
 function DateAnsicht({ oben }) {
   const { dates, openLive, profile } = useApp(); const regeln = dateRegeln(dates, profile); const now = useNow(15000); const [mensch, setMensch] = useState(null); const [stunde, setStunde] = useState(null); const [sheet, setSheet] = useState(false);
