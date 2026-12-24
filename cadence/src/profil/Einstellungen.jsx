@@ -10,7 +10,7 @@ import { BRAND } from '../../brand.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
   ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
-  Sparkles, Languages, UserRound, Dumbbell, Flag, Ban,
+  Sparkles, BookOpen, Languages, UserRound, Dumbbell, Flag, Ban,
 } from 'lucide-react';
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
@@ -51,7 +51,7 @@ export function Geburtstag({ value, onChange, error, shake }) {
 /** In den Einstellungen: einmal eintragen, danach steht er fest und das Alter zählt von selbst weiter */
 function GeburtstagFest() {
   const { profile, setProfile } = useApp(); const [b, setB] = useState(''); const [ja, setJa] = useState(false); const a = Number(alterAus(b));
-  if (profile.born) return <div><span className="mb-1.5 block px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geburtstag</span><div className="field flex items-center justify-between"><span className="tnum">{tagText(profile.born)}</span><Lock size={15} className="text-grau" /></div><p className="mt-1.5 px-1 text-f12 text-grau">{`Einmal festgelegt. Falsch? Schreib @${BRAND.MACHER_IG} auf Instagram`}</p></div>;
+  if (profile.born) return <div><span className="mb-1.5 block text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geburtstag</span><div className="field flex items-center justify-between"><span className="tnum">{tagText(profile.born)}</span><Lock size={15} className="text-grau" /></div><p className="mt-1.5 text-f12 text-grau">{`Einmal festgelegt. Falsch? Schreib @${BRAND.MACHER_IG} auf Instagram`}</p></div>;
   return <div><Geburtstag value={b} onChange={(v) => { setB(v); setJa(false); }} error={b && !(a >= 18 && a <= 99) ? `${APP_NAME} ist ab 18 Jahren.` : ''} />
     {a >= 18 && a <= 99 && <Press onClick={() => { if (!ja) { setJa(true); return; } fx.sync(); setProfile({ born: b, age: String(a) }); }} className="ink rauch mt-2.5 h-[48px] w-full rounded-full text-f16 font-semibold">{ja ? 'Ja, für immer so' : `${tagText(b)} festlegen`}</Press>}</div>;
 }
@@ -93,7 +93,7 @@ export const AppleLogo = ({ size = 18, color = 'currentColor' }) => (
 
 /** Akt 4 / Wizard-Schritt 5: Sichtbarkeit */
 const MODES = [
-  { id: 'sport', title: 'Nur Sport', sub: 'Runden, Clubs und Freunde.', icon: Users },
+  { id: 'sport', title: 'Nur Sport', sub: 'Events, Clubs und Freunde.', icon: Users },
   { id: 'dating', title: 'Sport und Date', sub: 'Mit eigenem Tab. Öffnet sich nach deinem ersten Workout.', icon: Heart },
 ];
 export function ModePicker({ value, onChange }) {
@@ -104,7 +104,7 @@ export function ModePicker({ value, onChange }) {
           const on = value === m.id;
           return (
             <Press key={m.id} scale={0.97} role="radio" aria-checked={on} onClick={() => { if (!on) { fx.tick(); onChange(m.id); } }}
-              className={`card rim relative flex min-h-[188px] flex-col rounded-[28px] p-4 text-left transition-shadow duration-300 ${on ? 'shadow-[0_0_0_2px_#111113,0_18px_40px_-18px_rgba(17,17,19,.45)]' : ''}`}>
+              style={on ? { boxShadow: '0 0 0 2px #111113, 0 18px 40px -18px rgba(17,17,19,.45)' } : undefined} className="card rim relative flex min-h-[176px] flex-col rounded-[28px] p-4 text-left transition-shadow duration-300">
               <span className={`flex h-[44px] w-[44px] items-center justify-center rounded-full transition-colors duration-300 ${on ? 'bg-obsidian text-white' : 'bg-dunst text-obsidian'}`}><m.icon size={21} /></span>
               <span className="mt-auto pt-4 text-f16 font-semibold leading-[1.15] tracking-[-0.02em]">{m.title}</span>
               <span className="mt-1.5 text-f12 leading-snug text-grau">{m.sub}</span>
@@ -118,7 +118,6 @@ export function ModePicker({ value, onChange }) {
           );
         })}
       </div>
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-f14 text-grau"><ArrowLeftRight size={13} /> Jederzeit mit einem Tap änderbar</p>
     </div>
   );
 }
@@ -181,7 +180,7 @@ function PhotoPicker({ photos, onChange, notify, max = 3, pflicht = false }) {
     <div>
       <div className="grid h-[236px] grid-cols-[1.45fr_1fr] grid-rows-2 gap-2.5">{[0, 1, 2].map((i) => slot(i, i === 0))}</div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={onFile} />
-      <p className="mt-2 px-1 text-f12 text-grau">{photos.length ? 'Das Hauptfoto sehen alle.' : 'Mit Foto finden dich andere leichter.'}</p>
+      <p className="mt-2 text-f12 text-grau">{photos.length ? 'Das Hauptfoto sehen alle.' : 'Mit Foto finden dich andere leichter.'}</p>
     </div>
   );
 }
@@ -203,12 +202,12 @@ export function CityField({ city, onPick, error, shake, notify }) {
     finally { setBusy(false); }
   };
   return (
-    <div>
+    <div data-gruppe="">
       <Field label="Wohnort" value={q} placeholder="z. B. Hamburg" autoComplete="address-level2" error={error} shake={shake}
         onChange={(e) => { setQ(e.target.value); const c = Geo.findCity(e.target.value); onPick({ city: e.target.value, coords: c ? { lat: c.lat, lng: c.lng } : null }); }}
         right={<button type="button" onClick={locate} disabled={busy} aria-label="Aktuellen Standort verwenden" className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full bg-dunst text-obsidian">{busy ? <Loader2 size={17} className="spin" /> : <LocateFixed size={18} />}</button>} />
       {sugg.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2 px-1">
+        <div className="mt-2 flex flex-wrap gap-2">
           {sugg.map((s) => <Chip key={s.name} small icon={MapPin} onClick={() => { setQ(s.name); onPick({ city: s.name, coords: { lat: s.lat, lng: s.lng } }); }}>{s.name}</Chip>)}
         </div>
       )}
@@ -219,11 +218,8 @@ export function CityField({ city, onPick, error, shake, notify }) {
 export function SportWahl({ p, set }) {
   const toggle = (k) => set({ sports: p.sports.includes(k) ? p.sports.filter((s) => s !== k) : [...p.sports, k] });
   return (
-    <div>
-      <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Sportarten</p>
-      <div className="flex flex-wrap gap-2">
-        {SPORT_KEYS.map((k) => <Chip key={k} active={p.sports.includes(k)} icon={SPORTS[k].icon} onClick={() => toggle(k)}>{SPORTS[k].label}</Chip>)}
-      </div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Sportarten">
+      {SPORT_KEYS.map((k) => <Chip key={k} active={p.sports.includes(k)} icon={SPORTS[k].icon} onClick={() => toggle(k)}>{SPORTS[k].label}</Chip>)}
     </div>
   );
 }
@@ -241,8 +237,8 @@ export function PromptEditor({ value, onChange, idx, exclude, error }) {
         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-nebel" />
       </div>
       <textarea value={value.a} onChange={(e) => onChange({ ...value, a: e.target.value.slice(0, 140) })} rows={3} maxLength={140} aria-label={`Antwort auf: ${value.q}`}
-        placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent px-1 text-f18 leading-[1.15] outline-none ${error ? 'placeholder:text-rot/60' : ''}`} />
-      <div className="flex justify-between px-1 text-f12 text-grau"><span>Für alle sichtbar</span><span className="tnum">{value.a.length}/140</span></div>
+        placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent text-f18 leading-[1.15] outline-none ${error ? 'placeholder:text-rot/60' : ''}`} />
+      <div className="flex justify-between text-f12 text-grau"><span>Für alle sichtbar</span><span className="tnum">{value.a.length}/140</span></div>
     </div>
   );
 }
@@ -267,7 +263,7 @@ export function UsernameField({ value, onChange, uid, onStatus, error, shake, cu
       <Field label="Benutzername" value={value} left="@" placeholder="dein.name" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username"
         onChange={(e) => onChange(cleanUsername(e.target.value))} error={error} shake={shake}
         right={<span className="flex h-[40px] w-[40px] items-center justify-center">{st === 'checking' ? <Loader2 size={16} className="spin text-nebel" /> : st === 'free' || st === 'own' ? <CircleCheck size={19} className="text-obsidian" /> : st === 'taken' ? <X size={18} className="text-rot" /> : null}</span>} />
-      {!error && hint && <p aria-live="polite" className={`mt-1.5 px-1 text-f12 font-medium ${st === 'free' ? 'text-obsidian' : st === 'taken' ? 'text-rot' : 'text-grau'}`}>{hint}</p>}
+      {!error && hint && <p aria-live="polite" className={`mt-1.5 text-f12 font-medium ${st === 'free' ? 'text-obsidian' : st === 'taken' ? 'text-rot' : 'text-grau'}`}>{hint}</p>}
     </div>
   );
 }
@@ -360,21 +356,21 @@ function BodyDataForm({ p, set }) {
     <div className="flex flex-col gap-3">
       <p className="flex items-start gap-1.5 rounded-[16px] bg-dunst px-3 py-2.5 text-f12 leading-snug text-grau"><Lock size={13} className="mt-[2px] shrink-0" /> Bleibt privat. Wird nie öffentlich im Profil angezeigt, nur für Kalorien, Belastung & Zonen genutzt.</p>
       <div className="grid grid-cols-2 gap-2.5">
-        <Field label="Größe (cm)" inputMode="numeric" value={b.height_cm || ''} placeholder="178" onChange={(e) => put({ height_cm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
-        <Field label="Gewicht (kg)" inputMode="decimal" value={b.weight_kg || ''} placeholder="74" onChange={(e) => put({ weight_kg: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5) })} />
+        <Field label="Größe (cm)" inputMode="numeric" value={b.height_cm || ''} placeholder="z. B. 178" onChange={(e) => put({ height_cm: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+        <Field label="Gewicht (kg)" inputMode="decimal" value={b.weight_kg || ''} placeholder="z. B. 74" onChange={(e) => put({ weight_kg: e.target.value.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5) })} />
       </div>
-      <Field label="Ruhepuls (optional, bpm)" inputMode="numeric" value={b.resting_hr || ''} placeholder="58" onChange={(e) => put({ resting_hr: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+      <Field label="Ruhepuls (optional, bpm)" inputMode="numeric" value={b.resting_hr || ''} placeholder="z. B. 58" onChange={(e) => put({ resting_hr: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
       <div>
-        <p className="mb-1.5 px-1 text-f12 font-semibold text-grau">Trainingsfokus</p>
+        <p className="mb-2 mt-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Trainingsfokus</p>
         <div className="flex flex-wrap gap-1.5">{BODY_FOCI.map(([v, l]) => <Chip key={v} small active={fokus === v} onClick={() => put({ goal_focus: v })}>{l}</Chip>)}</div>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
-        {[['kcal am Tag', zahl(F.kcal), ''], ['Eiweiß am Tag', zahl(F.eiweiss), 'g'], ['Trainingspuls', F.puls.join('–'), '']].map(([k, v, u]) => (
-          <div key={k} className="rounded-[16px] bg-[rgba(17,17,19,.05)] px-2 py-2.5"><span className="tnum block text-f16 font-semibold">{v}<span className="ml-0.5 text-f12 font-medium text-grau">{u}</span></span><span className="text-f12 text-grau">{k}</span></div>
+        {[['kcal am Tag', zahl(F.kcal), ''], ['Eiweiß am Tag', zahl(F.eiweiss), F.eiweiss ? 'g' : ''], ['Trainingspuls', F.puls.join('–'), '']].map(([k, v, u]) => (
+          <div key={k} className="rounded-[16px] bg-[rgba(17,17,19,.05)] px-2 py-2.5"><span className="tnum block text-f16 font-semibold">{v}{u && <span className="ml-0.5 text-f12 font-medium text-grau">{u}</span>}</span><span className="text-f12 text-grau">{k}</span></div>
         ))}
       </div>
-      <p className="px-1 text-f14 leading-snug text-graphit">{FOKUS_SATZ[fokus]}</p>
-      <div className="border-t hair px-1 pt-3 text-f12 leading-relaxed text-grau">
+      <p className="text-f14 leading-snug text-graphit">{FOKUS_SATZ[fokus]}</p>
+      <div className="border-t hair pt-3 text-f12 leading-relaxed text-grau">
         {[['Max-Puls', `${ph.hrMax} bpm`], ['Grundumsatz', ph.bmr ? `${zahl(ph.bmr)} kcal` : '–']].map(([k, v]) => <p key={k} className="tnum flex justify-between"><span>{k}</span><span>{v}</span></p>)}
         <p className="mt-1.5 leading-snug">Diese zwei hängen nur von Alter und Körper ab, nicht vom Fokus. Alles sind Schätzwerte.</p>
       </div>
@@ -417,7 +413,7 @@ export const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
 export const Group = ({ title, children }) => (
   <section className="mt-6">
     {title && <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{title}</p>}
-    <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">{children}</div>
+    <div className="card mx-5 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">{children}</div>
   </section>
 );
 
@@ -434,7 +430,7 @@ export function AccountsSheet({ open, onClose }) {
   };
   return (
     <Sheet open={open} onClose={onClose} size="auto" title="Account wechseln" subtitle="Accounts auf diesem Gerät">
-      <div className="px-4">
+      <div className="px-5">
         <div className="card overflow-hidden rounded-[24px]">
           {list.map((a, i) => (
             <div key={a.id} className={i ? 'border-t hair' : ''}>
@@ -446,7 +442,7 @@ export function AccountsSheet({ open, onClose }) {
               {pwFor === a.id && (
                 <form className="flex items-start gap-2 px-4 pb-3" onSubmit={(e) => { e.preventDefault(); pick(a); }}>
                   <Field className="flex-1" type="password" autoComplete="current-password" placeholder="Passwort" value={pw} onChange={(e) => { setPw(e.target.value); setErr(null); }} error={err} shake={shake} autoFocus />
-                  <Press type="submit" disabled={busy} className="ink flex h-[52px] items-center rounded-full px-4 text-f14 font-semibold">{busy ? <Loader2 size={16} className="spin" /> : 'Wechseln'}</Press>
+                  <Press type="submit" disabled={busy} className="ink rauch flex h-[52px] items-center rounded-full px-4 text-f14 font-semibold">{busy ? <Loader2 size={16} className="spin" /> : 'Wechseln'}</Press>
                 </form>
               )}
             </div>
@@ -464,12 +460,15 @@ function Geschlecht({ className = '' }) {
   const setze = async () => { const x = neu; const r = await stunden.setPrefs({ gender: x }); if (r) { setProfile((p) => ({ body: { ...(p.body || {}), sex: { w: 'female', m: 'male', d: 'diverse' }[x] } })); setNeu(null); } };
   return (
     <div className={className}>
-      <p className="mb-1.5 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geschlecht</p>
+      <p className="mb-1.5 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geschlecht</p>
       {zu ? <p className="field flex items-center justify-between"><span>{NAME[g]}</span><Lock size={15} className="text-nebel" /></p> : <Segmented value={neu || g || ''} onChange={setNeu} label="Geschlecht" options={['w', 'm', 'd'].map((x) => ({ value: x, label: NAME[x] }))} />}
-      {neu && neu !== g && !zu ? <Press onClick={setze} className="ink mt-2 h-[46px] w-full rounded-full text-f14 font-semibold">{NAME[neu]} für immer festlegen</Press> : <p className="mt-1.5 px-1 text-f12 text-grau">{zu ? `Einmal festgelegt. Falsch? Schreib @${BRAND.MACHER_IG} auf Instagram` : 'Sieht niemand. Du wählst es nur einmal'}</p>}
+      {neu && neu !== g && !zu ? <Press onClick={setze} className="ink rauch mt-2 h-[46px] w-full rounded-full text-f14 font-semibold">{NAME[neu]} für immer festlegen</Press> : <p className="mt-1.5 text-f12 text-grau">{zu ? `Einmal festgelegt. Falsch? Schreib @${BRAND.MACHER_IG} auf Instagram` : 'Sieht niemand. Du wählst es nur einmal'}</p>}
     </div>
   );
 }
+
+/** Der eine Satz, der vor einer Entscheidung wichtig ist. Er steht im Blatt und wird nie abgeschnitten. */
+const Erklaert = ({ children }) => <p className="pb-3 text-f16 leading-snug text-graphit">{children}</p>;
 
 export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
   const { uid, profile, setProfile, notify, openTutorial, openWatch, signOut, deleteAccount, stunden, dates, dateAn, schalteDate, finden } = useApp(); const [dateBusy, setDateBusy] = useState(false); const frau = stunden.prefs.gender === 'w';
@@ -479,7 +478,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
   const [deleting, setDeleting] = useState(false);
   const [uname, setUname] = useState(profile.username || ''); const [ust, setUst] = useState('idle');
   useEffect(() => { if (ust === 'free' && uname !== profile.username) setProfile({ username: uname }); }, [ust, uname]); // eslint-disable-line react-hooks/exhaustive-deps
-  const prompts = profile.prompts.length >= 2 ? profile.prompts : [{ q: PROMPTS[0].q, a: '' }, { q: PROMPTS[2].q, a: '' }];
+  const prompts = [0, 1].map((i) => profile.prompts[i] || { q: PROMPTS.filter((x) => !x.dating && !profile.prompts.some((y) => y && y.q === x.q))[i].q, a: '' });
   const setPrompt = (i, v) => { const next = prompts.slice(); next[i] = v; setProfile({ prompts: next }); };
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}>
@@ -494,7 +493,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
         <SettingRow icon={Heart} title="Date" sub={dateAn ? 'An. Sieht nur, wer auch hier ist' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
         <SettingRow icon={Swords} title="Geheimer Gegner" sub="Jede Woche ein anderer Mensch" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Geheimer Gegner" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
         {frau && <SettingRow icon={ShieldCheck} title="Gegner nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Gegner nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
-        <SettingRow icon={Timer} title="Freunde sehen, wann ich trainiere" sub="Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunde sehen, wann ich trainiere" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
+        <SettingRow icon={Timer} title="Freunden live zeigen" sub="Wann du trainierst. Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunden live zeigen, wann du trainierst" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
         {ds.cloud && <SettingRow icon={Ban} title="Blockiert" sub="Ansehen und freigeben" onClick={() => setEditing('blockiert')} />}
       </Group>
       <Group title="App">
@@ -502,7 +501,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
         <SettingRow icon={Volume2} title="Töne" right={<Switch on={profile.sounds !== false} label="Töne" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
         {ds.cloud && <KiCoachRow />}
         {Analytics.enabled ? <AnalyticsConsentRow /> : null}
-        <SettingRow icon={Sparkles} title="Kurze Einführung" sub="Was Orcaloo besonders macht" onClick={openTutorial} />
+        <SettingRow icon={BookOpen} title="Kurze Einführung" sub="Was Orcaloo besonders macht" onClick={openTutorial} />
       </Group>
       <Group title="Konto">
         {ds.cloud && <SettingRow icon={Lock} title="Passwort ändern" onClick={() => setEditing('passwort')} />}
@@ -515,7 +514,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
       <p className="mt-4 px-6 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Alles wird verschlüsselt übertragen. Dein genauer Standort verlässt dein Handy nicht.' : `Demo-Modus: ${APP_NAME} speichert Profil, Fotos, Chats und Sessions lokal auf diesem Gerät. Passwörter nur als gesalzener PBKDF2-Hash.`}</p>
       <Sheet open={editing === 'profil'} onClose={() => setEditing(null)} title="Profil bearbeiten">
         <div className="pb-8">
-          <div className="px-4 pt-2"><PhotoPicker photos={profile.photos} pflicht={dateAn} onChange={(photos) => setProfile({ photos })} notify={notify} />
+          <div className="px-5 pt-2"><PhotoPicker photos={profile.photos} pflicht={dateAn} onChange={(photos) => setProfile({ photos })} notify={notify} />
             {onPreview && <Press onClick={onPreview} className="card mt-3 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Eye size={17} /> So sieht dich jemand im Date-Bereich</Press>}</div>
           <Group title="Über dich">
             <div className="flex flex-col gap-3 p-4">
@@ -527,28 +526,31 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
             </div>
           </Group>
           <Group title="Sport"><div className="p-4"><SportWahl p={profile} set={setProfile} /></div></Group>
-          <Group title="Fragen für dein Profil"><div className="flex flex-col gap-3 p-3">{prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} onChange={(v) => setPrompt(i, v)} />)}</div></Group>
+          <Group title="Fragen für dein Profil"><div className="flex flex-col p-[2px]">{prompts.map((p, i) => <PromptEditor key={i} idx={i} value={p} exclude={prompts[1 - i].q} onChange={(v) => setPrompt(i, v)} />)}</div></Group>
         </div>
       </Sheet>
-      <Sheet open={editing === 'koerper'} onClose={() => setEditing(null)} title="Körper und Fokus"><div className="px-5 pb-8 pt-2"><BodyDataForm p={profile} set={setProfile} /></div></Sheet>
+      <Sheet open={editing === 'koerper'} onClose={() => setEditing(null)} size="auto" title="Körper und Fokus"><div className="px-5 pb-8 pt-2"><BodyDataForm p={profile} set={setProfile} /></div></Sheet>
       <Sheet open={editing === 'ziel'} onClose={() => setEditing(null)} size="auto" title="Wochenziel" subtitle="Workouts pro Woche"><div className="px-5 pb-4 pt-2"><WortWahl ab={2} value={wortVon(profile)} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} /><p className="mt-4 text-f14 leading-snug text-grau">Schaffst du es und dein Rivale auch, könnt ihr euch enthüllen. Ein neues Ziel gilt ab dem nächsten Rivalen.</p></div></Sheet>
       <BlockierteSheet open={editing === 'blockiert'} onClose={() => setEditing(null)} /><PasswortSheet open={editing === 'passwort'} onClose={() => setEditing(null)} />
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
-      <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?" subtitle="Profil, Fotos, Stunden, Chats, Freundschaften und Sessions werden sofort und unwiderruflich gelöscht.">
-        <div className="flex flex-col gap-2.5 px-4">
+      <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?">
+        <div className="flex flex-col gap-2.5 px-5">
+          <Erklaert>Profil, Fotos, Workouts, Chats, Freunde und Treffen werden sofort und für immer gelöscht.</Erklaert>
           <Press disabled={deleting} onClick={async () => { setDeleting(true); const ok = await deleteAccount(); setDeleting(false); if (ok) setEditing(null); }}
             className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{deleting ? <Loader2 size={18} className="spin" /> : <><Trash2 size={17} /> Endgültig löschen</>}</Press>
           <Press disabled={deleting} onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>
       </Sheet>
-      <Sheet open={editing === 'date'} onClose={() => setEditing(null)} size="auto" title="Date ausschalten?" subtitle="Dein Eintrag wird sofort gelöscht. Chats bleiben.">
-        <div className="flex flex-col gap-2.5 px-4">
-          <Press onClick={() => { setEditing(null); date(false); }} className="ink h-[52px] w-full rounded-full text-f16 font-semibold">Ausschalten und löschen</Press>
+      <Sheet open={editing === 'date'} onClose={() => setEditing(null)} size="auto" title="Date ausschalten?">
+        <div className="flex flex-col gap-2.5 px-5">
+          <Erklaert>Dein Eintrag wird sofort gelöscht. Chats bleiben.</Erklaert>
+          <Press onClick={() => { setEditing(null); date(false); }} className="ink rauch h-[52px] w-full rounded-full text-f16 font-semibold">Ausschalten und löschen</Press>
           <Press onClick={() => setEditing(null)} className="card h-[50px] w-full rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>
       </Sheet>
-      <Sheet open={editing === 'logout'} onClose={() => setEditing(null)} size="auto" title="Abmelden?" subtitle={ds.cloud ? `Deine Daten bleiben in deinem ${APP_NAME}-Konto gespeichert.` : 'Deine Daten bleiben auf diesem Gerät gespeichert.'}>
-        <div className="flex flex-col gap-2.5 px-4">
+      <Sheet open={editing === 'logout'} onClose={() => setEditing(null)} size="auto" title="Abmelden?">
+        <div className="flex flex-col gap-2.5 px-5">
+          <Erklaert>{ds.cloud ? `Deine Daten bleiben in deinem ${APP_NAME}-Konto gespeichert.` : 'Deine Daten bleiben auf diesem Gerät gespeichert.'}</Erklaert>
           <Press onClick={() => { setEditing(null); signOut(); }} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white"><LogOut size={17} /> Abmelden</Press>
           <Press onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>

@@ -18,14 +18,14 @@ export function legeSchilder(perlen, { W, mx, k, R }) {
   });
 }
 
-export const PactBogen = forwardRef(function PactBogen({ p, laeuft, k = 1, W = 393, aktiv = true, onAuf }, ref) {
+export const PactBogen = forwardRef(function PactBogen({ p, laeuft, vorbei = false, k = 1, W = 393, aktiv = true, onAuf }, ref) {
   const still = reducedMotion(); const n = p.leute.length; const R = n > 4 ? 19.5 : 22.5; const mx = W * 0.44; const lang = sprache();
   // Feste Plätze: Fortschritt auf der Kurve, Gleichstand rückt genau eine Perle weiter. Du liegst bei Gleichstand vorn.
   const plan = useMemo(() => {
     const l = [...p.leute].map((x, i) => ({ ...x, i })).sort((a, b) => (a.ich ? 1 : 0) - (b.ich ? 1 : 0)); const s = ordnePerlen(l.map((x) => ortBei(x.n / p.ziel)), 2 * R + 1.5, 15, LAENGE - 14); const min = Math.min(...l.map((x) => x.n)); const gleich = l.every((x) => x.n === min);
-    const q = l.map((x, i) => { const grad = winkelBei(s[i]); const [px, py] = bogenPunkt(grad); const name = x.ich ? (lang === 'en' ? 'You' : lang === 'fr' ? 'Toi' : 'Du') : x.name; const stand = `${Math.min(x.n, p.ziel)}/${p.ziel}`; const zahlt = laeuft && !gleich && x.n === min && x.n < p.ziel; return { id: x.id || `p${i}`, ich: x.ich, name, stand, s: s[i], grad, x: px * k, y: py * k, sub: zahlt, b: Math.max(breite(name, 500) + 7 + breite(stand), zahlt ? breite('Paying right now', 400, 12) : 0) + 2 }; });
+    const q = l.map((x, i) => { const grad = winkelBei(s[i]); const [px, py] = bogenPunkt(grad); const name = x.ich ? (lang === 'en' ? 'You' : lang === 'fr' ? 'Toi' : 'Du') : x.name; const stand = `${Math.min(x.n, p.ziel)}/${p.ziel}`; const zahlt = vorbei ? x.n < p.ziel && l.some((y) => y.n >= p.ziel) : laeuft && !gleich && x.n === min && x.n < p.ziel; return { id: x.id || `p${i}`, ich: x.ich, name, stand, s: s[i], grad, x: px * k, y: py * k, sub: zahlt, b: Math.max(breite(name, 500) + 7 + breite(stand), zahlt ? breite('Paying right now', 400, 12) : 0) + 2 }; });
     const ort = legeSchilder(q, { W, mx, k, R: R * k }); return q.map((x, i) => ({ ...x, schild: ort[i] }));
-  }, [p, laeuft, k, W, R, mx, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p, laeuft, vorbei, k, W, R, mx, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const el = useRef([]); const schild = useRef([]); const glas = useRef(null); const blob = useRef([null, null]); const S = useRef(null);
   if (!S.current) S.current = { o: [], e: [], wart: [], griff: null, welle: null, neu: true, lauf: null };
   const st = S.current;
@@ -72,7 +72,7 @@ export const PactBogen = forwardRef(function PactBogen({ p, laeuft, k = 1, W = 3
           {plan.map((q, i) => (
             <span key={`s${q.id}`} ref={(e) => { schild.current[i] = e; }} className="absolute left-0 top-0 leading-[22px]" style={{ width: q.schild.b }}>
               <span className="flex items-baseline gap-[6px] text-f14"><span className="truncate font-semibold tracking-[-0.01em]" translate="no">{q.name}</span><span className="tnum shrink-0 text-grau">{q.stand}</span></span>
-              {q.sub && <span className="block whitespace-nowrap text-f12 leading-[14px] text-grau">Zahlt gerade</span>}
+              {q.sub && <span className="block whitespace-nowrap text-f12 leading-[14px] text-grau">{vorbei ? 'Lädt ein' : 'Zahlt gerade'}</span>}
             </span>
           ))}
         </span>

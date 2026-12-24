@@ -309,7 +309,7 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
   const byId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
   return (
     <div className="absolute inset-0 isolate" style={{ '--map-t': 'calc(var(--top) + 100px)' }}>
-      <div ref={box} className="absolute inset-0" role="application" aria-label="Karte mit Runs und Sessions in deiner Nähe" />
+      <div ref={box} className="absolute inset-0" role="application" aria-label="Karte mit Treffen und Events in deiner Nähe" />
       {[...els].map(([id, el]) => { const it = byId.get(id); return it && el ? createPortal(<MarkerPin item={it} selected={id === selectedId} />, el, id) : null; })}
     </div>
   );
@@ -325,7 +325,7 @@ export function PreviewCard({ ev, onClose, onOpen }) {
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 text-left">
         <SportKachel sport={ev.sport} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-f12 font-semibold text-grau"><S.icon size={12} /> {S.label}{ev.mine && ' · Deine Session'}</span>
+          <span className="flex items-center gap-1.5 text-f12 font-semibold text-grau"><S.icon size={12} /> {S.label}{ev.mine && ' · Dein Treffen'}</span>
           <span className="block truncate text-f16 font-semibold tracking-[-0.015em]" translate="no">{ev.title}</span>
           <span className="block truncate text-f12 text-grau">{shortWhen(ev.start)} · {fmtDist(ev.away)} entfernt</span>
         </span>
@@ -334,7 +334,7 @@ export function PreviewCard({ ev, onClose, onOpen }) {
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <span className="rounded-full bg-dunst px-2.5 py-1 text-f12 font-semibold">{ev.pace}</span>
         <span className="rounded-full bg-dunst px-2.5 py-1 text-f12 font-semibold">{ev.level}</span>
-        {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-dunst px-2.5 py-1 text-f12 font-semibold text-obsidian">{ev.drink === 'matcha' ? <><Leaf size={12} /> Post-Run-Matcha</> : <><Coffee size={12} /> Post-Run-Coffee</>}</span>}
+        {ev.coffee && <span className="flex items-center gap-1 rounded-full bg-dunst px-2.5 py-1 text-f12 font-semibold text-obsidian">{ev.drink === 'matcha' ? <><Leaf size={12} /> danach Matcha</> : <><Coffee size={12} /> danach Kaffee</>}</span>}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="flex items-center gap-2"><PeopleStack ids={ev.people} size={28} /><span className="tnum text-f12 text-grau">{ev.going}/{ev.max}</span></span>

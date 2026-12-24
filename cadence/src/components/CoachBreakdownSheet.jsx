@@ -41,7 +41,7 @@ export function CoachBefund({ c, act = null, kopf, hinweis = null, laedt = false
   const { uid, data, profile } = useApp(); const kg = num0((profile.body || {}).weight_kg); const acts = data.activities || []; const kurve = useMemo(() => (act ? curveStore.get(uid, act.id) : null), [uid, act && act.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const vorher = act && act.prLabel ? prBoard(acts.filter((x) => x && x.id !== act.id && x.start < act.start && String(x.prLabel || '').toLowerCase() === String(act.prLabel).toLowerCase()))[0] : null; const x = (act && act.tele) || {}; const fremd = act && act.fremd;
   return (
-    <div className="px-6" data-coach-note={c.score}>
+    <div className="px-5" data-coach-note={c.score}>
       <p className="text-center text-f14 text-grau">{kopf}</p>
       <motion.p initial={{ opacity: 0, y: 10, scale: 0.94 }} animate={{ opacity: laedt ? 0.2 : 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 170, damping: 22 }} className="serif tnum mt-4 whitespace-nowrap text-center text-f72 leading-none" aria-label={`Note ${de(c.score)} von 10`}>{de(c.score)}<span className="text-f28 text-nebel"> / 10</span></motion.p>
       <p className="serif mt-2.5 text-center text-f24 leading-[1.15]" aria-live="polite">{laedt ? 'Coach rechnet …' : <span translate="no">{c.wort}</span>}</p>
@@ -107,7 +107,7 @@ export function CoachBreakdownSheet({ act, onClose }) {
   return (
     <Sheet open={!!act} onClose={onClose} label="Coach-Analyse" title={<span className="text-f18">Coach</span>} footer={<CoachFuss karte={karte} onFertig={onClose} />}>
       <div className="pb-8 pt-2"><CoachBefund key={a.woche ? 'w' : a.id} c={c} act={a.woche ? null : a} kopf={a.woche ? 'Deine Woche' : a.fremd ? <><span translate="no">{a.fremd}</span> · {kopfZeile(a)}</> : kopfZeile(a)} onEinheit={(u) => { fx.tick(); openWorkout(u); }} />
-        {!a.woche && !a.fremd && acts.some((x) => x.id === a.id) && <div className="mx-6 mt-10 border-t hair pt-3 text-center"><button type="button" disabled={weg === 2} onClick={async () => { if (weg !== 1) { setWeg(1); return; } setWeg(2); if (await removeActivity(a)) onClose(); else setWeg(0); }} className="tap min-h-[44px] px-4 text-f14 font-medium text-rot">{weg ? 'Wirklich löschen? Nochmal tippen' : 'Workout löschen'}</button><p className="mx-auto max-w-[280px] text-f12 leading-snug text-grau">Es zählt dann auch nicht mehr für Pact und Rivale.</p></div>}</div>
+        {!a.woche && !a.fremd && acts.some((x) => x.id === a.id) && <div className="mx-5 mt-10 border-t hair pt-3 text-center"><button type="button" disabled={weg === 2} onClick={async () => { if (weg !== 1) { setWeg(1); return; } setWeg(2); if (await removeActivity(a)) onClose(); else setWeg(0); }} className="tap min-h-[44px] px-4 text-f14 font-medium text-rot">{weg ? 'Wirklich löschen? Nochmal tippen' : 'Workout löschen'}</button><p className="mx-auto max-w-[280px] text-f12 leading-snug text-grau">Es zählt dann auch nicht mehr für Pact und Rivale.</p></div>}</div>
     </Sheet>
   );
 }

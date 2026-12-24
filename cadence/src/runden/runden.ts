@@ -28,6 +28,8 @@ export const LEVEL = ['', 'Einstieg', 'Regelmäßig', 'Ambitioniert'];
 export const stdText = (min: number) => { const h = Math.max(0, z(min)) / 60; return `${(h < 10 ? Math.floor(h * 10) / 10 : Math.floor(h)).toLocaleString(loc())} Std.`; };
 export const quote = (kept: number, von: number) => (von >= 3 ? Math.round((kept / von) * 100) : null);
 export const ruf = (min: number, kept: number, von: number) => { const q = quote(kept, von); return min < 5 && !von ? 'Neu dabei' : `${stdText(min)}${q == null ? '' : ` · ${q} % verlässlich`}`; };
+/** Dieselbe Zeile für Karten und Profile, wo sonst niemand weiß, was die Stunden bedeuten */
+export const rufLang = (min: number, kept: number, von: number) => { const q = quote(kept, von); return min < 5 && !von ? 'Neu dabei' : `${stdText(min)} trainiert${q == null ? '' : ` · ${q} % verlässlich`}`; };
 export const buergText = (n: number) => (n > 0 ? `Verbürgt von ${n} ${n === 1 ? 'Trainingspartner' : 'Trainingspartnern'}` : '');
 export const standText = (r: Pick<Runde, 'stand' | 'n'>) => (r.stand === 'steht' ? 'Findet statt' : r.stand === 'aus' ? 'Fällt aus, zu wenige' : r.stand === 'vorbei' ? 'Vorbei' : r.n ? `${r.n}/4 · ab 3 Personen bestätigt` : 'Sei der Erste');
 export const ARTEN: { id: Art; label: string }[] = [{ id: 'friend', label: 'Freund' }, { id: 'partner', label: 'Sportpartner' }, { id: 'date', label: 'Date' }];

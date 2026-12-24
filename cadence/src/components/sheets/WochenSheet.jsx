@@ -39,7 +39,7 @@ function Tag({ bild, tag, onTag, onCoach, onLos }) {
     <div data-teil="tag">
       <TageWahl tage={bild.tage} wahl={tag} onWahl={onTag} />
       <p className="mt-7 text-f14 text-grau" translate="no">{d.charAt(0).toUpperCase() + d.slice(1)}</p>
-      <h3 className="serif tnum mt-1 text-f48 leading-none">{x.min > 0 ? hm(x.min) : x.heute ? 'Bereit' : x.zukunft ? 'Kommt noch' : 'Frei'}</h3>
+      <h3 className="serif tnum mt-2 text-f48 leading-none">{x.min > 0 ? hm(x.min) : x.heute ? 'Bereit' : x.zukunft ? 'Kommt noch' : 'Frei'}</h3>
       {x.min > 0 ? (
         <>
           <div className="mt-6 grid grid-cols-2 gap-x-6"><Zahl k="Kalorien" v={kcalText(x.kcal)} u="kcal" /><Zahl k="Ø Anstrengung" v={rpe ? de(rpe) : '–'} u={rpe ? '/ 10' : null} />{x.einheiten.length > 1 && <><Zahl k="Ø Note" v={de(x.note)} u="/ 10" /><Zahl k="Workouts" v={x.einheiten.length} /></>}</div>
@@ -101,7 +101,7 @@ export function WochenSheet({ open, teil: startTeil = 'tag', tag: startTag = nul
   const los = () => { onClose(); setTimeout(openLive, 340); }; const x = bild.tage[tag]; const tagName = !x || x.heute ? 'Heute' : new Date(x.ab).toLocaleDateString(loc(), { weekday: 'long' });
   return (
     <Sheet open={open} onClose={onClose} title="Tag & Woche">
-      <div className="px-6 pb-8 pt-1" data-wochen-blatt="">
+      <div className="px-5 pb-8 pt-1" data-wochen-blatt="">
         <Segmented value={teil} onChange={(v) => { setTeil(v); if (v === 'tag' && teil !== 'tag') setTag(heute); }} label="Zeitraum" options={[{ value: 'tag', label: tagName === 'Heute' ? 'Heute' : <span translate="no">{tagName.charAt(0).toUpperCase() + tagName.slice(1)}</span> }, { value: 'woche', label: 'Woche' }, { value: 'einheiten', label: 'Einheiten' }]} />
         <div className="mt-6">{teil === 'tag' ? <Tag bild={bild} tag={tag} onTag={setTag} onCoach={onCoach} onLos={los} /> : teil === 'woche' ? <Woche w={w} onW={setW} onCoach={onCoach} /> : <Einheiten onCoach={onCoach} onLos={los} />}</div>
       </div>

@@ -1,5 +1,5 @@
 /* Stand der Sport-Events: laden, zusagen, 4er-Runde, eintragen, melden */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CLOUD } from '../core/basis.jsx';
 import { ds } from '../core/backend.js';
 import { Geo } from '../core/geo.js';
@@ -12,12 +12,14 @@ const FEHLER = [[/too many events/, 'Fünf eigene Events am Tag sind genug.'], [
 const fehlerText = (e) => (e && e.code === 'update' ? 'Dafür fehlt noch das Datenbank-Update.' : e && e.code === 'netz' ? 'Keine Verbindung.' : (FEHLER.find(([r]) => r.test(String((e && e.message) || ''))) || [0, 'Das hat gerade nicht geklappt.'])[1]);
 export function useSportEvents(active) {
   const { uid, notify, origin, home, runden } = useApp(); const lang = useSprache(); const hier = origin.pos || home;
-  const [st, setSt] = useState({ bereit: false, fehlt: false, alle: [] }); const [land, setLand] = useState(null);
+  const [st, setSt] = useState({ bereit: false, fehlt: false, alle: [] }); const [land, setLand] = useState(null); const da = useRef(false); da.current = st.bereit || active;
   const lade = useCallback(async () => {
     if (!CLOUD) { setSt({ bereit: true, fehlt: true, alle: [] }); return; }
     try { const r = await ds.rpc('sport_events_list', { p_lang: lang }); setSt({ bereit: true, fehlt: false, alle: (r || []).map(eventAus) }); } catch (e) { setSt((x) => ({ ...x, bereit: true, fehlt: !x.alle.length && !!e && e.code === 'update' })); }
   }, [lang]);
   useEffect(() => { if (active && uid) lade(); }, [active, uid, lade]);
+  // Schon einmal im Hintergrund laden, damit beim ersten Öffnen kein Ladekreis steht
+  useEffect(() => { if (!uid) return undefined; const t = setTimeout(() => { if (!da.current) lade(); }, 900); return () => clearTimeout(t); }, [uid, lade]);
   const { lat, lng } = hier; useEffect(() => { if (!active) return undefined; let da = true; Geo.land(lat, lng).then((l) => { if (da && l) setLand(l); }); return () => { da = false; }; }, [active, lat, lng]);
   const nimm = useCallback((r) => { const e = eventAus(r); setSt((x) => ({ ...x, alle: x.alle.some((a) => a.id === e.id) ? x.alle.map((a) => (a.id === e.id ? e : a)) : [...x.alle, e] })); return e; }, []);
   const tu = useCallback(async (name, args) => { try { return await ds.rpc(name, args); } catch (e) { notify(fehlerText(e)); return null; } }, [notify]);

@@ -18,14 +18,14 @@ export function TicketSheet({ h, onClose }) {
   const raus = async () => { if (!weg && zu) { setWeg(true); return; } await haelften.absagen(h.code); setWeg(false); onClose(); };
   return (
     <Sheet open={!!h} onClose={() => { setWeg(false); onClose(); }} title={zeitText(h.start)} subtitle={[datumText(h.start), sportText(h), h.ort].filter(Boolean).join(' · ')} size="auto">
-      <div className="px-6 pb-4 pt-3">
+      <div className="px-5 pb-4 pt-3">
         <Glas zu={zu} {...seiten(h)} />
         {h.status === 'off' && <p className="mt-5 text-center text-f16 text-grau">Abgesagt.</p>}
         {h.status !== 'off' && (
           <div className="mt-6 flex flex-col gap-2">
-            {h.meine && !zu && <Press onClick={() => ladeEin(terminEinladung(h))} className="ink flex h-[54px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><UserPlus size={17} /> Jemanden einladen</Press>}
-            {!h.meine && !h.dabei && <Press onClick={async () => { const r = await haelften.nimm(h.code); if (r) { SoundEngine.impact(); Haptics.impact(); onClose(); } }} className="ink h-[54px] rounded-full text-f16 font-semibold">Ich bin dabei</Press>}
-            {zu && partner && <Press onClick={() => { onClose(); setTimeout(() => openChat(partner), 320); }} className="ink flex h-[54px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><MessageCircle size={17} /> {name} schreiben</Press>}
+            {h.meine && !zu && <Press onClick={() => ladeEin(terminEinladung(h))} className="ink rauch flex h-[54px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><UserPlus size={17} /> Jemanden einladen</Press>}
+            {!h.meine && !h.dabei && <Press onClick={async () => { const r = await haelften.nimm(h.code); if (r) { SoundEngine.impact(); Haptics.impact(); onClose(); } }} className="ink rauch h-[54px] rounded-full text-f16 font-semibold">Ich bin dabei</Press>}
+            {zu && partner && <Press onClick={() => { onClose(); setTimeout(() => openChat(partner), 320); }} className="ink rauch flex h-[54px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><MessageCircle size={17} /> {name} schreiben</Press>}
             {zu && <Press onClick={() => kalender(h)} className="soft flex h-[50px] items-center justify-center gap-2 rounded-full text-f16 font-semibold"><CalendarPlus size={17} /> In den Kalender</Press>}
             {zu && <p className="px-2 pt-2 text-center text-f14 leading-snug text-grau">{partner ? 'Startet beide pünktlich, dann zählt es gemeinsam.' : `${name || 'Dein Gast'} hat noch kein Konto. Dein Workout zählt trotzdem.`}</p>}
             {(h.meine || h.dabei) && <button type="button" onClick={raus} className="tap h-[44px] text-f14 font-medium text-grau">{weg ? 'Wirklich absagen? Nochmal tippen' : zu ? 'Absagen' : 'Zurückziehen'}</button>}

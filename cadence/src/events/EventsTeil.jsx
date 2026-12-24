@@ -20,18 +20,18 @@ export function EventZeile({ e, onOpen }) {
 }
 export function EventsTeil({ ev, onOpen, onBereich, onImport }) {
   const wo = { hier: ev.hier, land: ev.land }; const nah = useMemo(() => ordne(ev.alle, { bereich: 'nah', ...wo }), [ev.alle, ev.hier, ev.land]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [wahlB, setBereich] = useState(null); const bereich = wahlB || (nah.termine.length ? 'nah' : 'land'); const [sport, setSport] = useState('all'); const [mehr, setMehr] = useState(5);
+  const [wahlB, setBereich] = useState(null); const bereich = wahlB || (!ev.bereit || nah.termine.length ? 'nah' : 'land'); const [sport, setSport] = useState('all'); const [mehr, setMehr] = useState(5);
   const l = useMemo(() => ordne(ev.alle, { bereich, sport, ...wo }), [ev.alle, ev.hier, ev.land, bereich, sport]); // eslint-disable-line react-hooks/exhaustive-deps
   const welt = useMemo(() => (l.termine.length || bereich === 'welt' ? null : ordne(ev.alle, { bereich: 'welt', sport, ...wo }).termine), [l, ev.alle, sport, bereich]); // eslint-disable-line react-hooks/exhaustive-deps
   const rest = l.termine.length - mehr; const setze = (b) => { setBereich(b); setMehr(5); }; const name = EVENT_FILTER.find(([id]) => id === sport)[1];
   useEffect(() => { onBereich(bereich); }, [bereich]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="mt-4 px-4" aria-label="Sport-Events">
+    <section className="mt-4 px-5" aria-label="Sport-Events">
       <Segmented small value={bereich} onChange={setze} label="Wo?" options={[{ value: 'nah', label: 'In deiner Nähe' }, { value: 'land', label: landName(ev.land) }, { value: 'welt', label: 'Weltweit' }]} />
       <div className="mt-3"><Reihe role="group" aria-label="Sportart">{EVENT_FILTER.map(([id, n]) => <Chip key={id} small active={sport === id} onClick={() => { setSport(id); setMehr(5); }}>{n}</Chip>)}</Reihe></div>
-      {!ev.bereit ? <div className="grid h-[180px] place-items-center text-grau"><Loader2 size={20} className="spin" /></div> : ev.fehlt ? <p className="px-1 py-6 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p> : (
+      {!ev.bereit ? <div className="grid h-[180px] place-items-center text-grau"><Loader2 size={20} className="spin" /></div> : ev.fehlt ? <p className="py-6 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p> : (
         // Bewusst ohne AnimatePresence: In Safari blieb die alte Liste sonst unter dem neuen Filter stehen
-        <motion.div key={`${bereich}|${sport}`} data-events={`${bereich}|${sport}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: EASE }} className="mt-2 px-1">
+        <motion.div key={`${bereich}|${sport}`} data-events={`${bereich}|${sport}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: EASE }} className="mt-2">
           {l.termine.slice(0, mehr).map((e) => <EventZeile key={e.id} e={e} onOpen={onOpen} />)}
           {!l.termine.length && (
             <div className="py-9 text-center" data-leer="">

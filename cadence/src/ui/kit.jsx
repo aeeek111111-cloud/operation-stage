@@ -1,10 +1,12 @@
 /* Bausteine der Oberfläche: Knöpfe, Sheets, Felder, Wortmarke und globale Styles */
-import React, { useState, useEffect, useRef, useId, useContext } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useId, useContext } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useReducedMotion, useDragControls, useAnimationControls, animate, motionValue } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion, useIsPresent, useDragControls, useAnimationControls, useMotionValue, animate, motionValue } from 'framer-motion';
 import { BRAND } from '../../brand.js';
 import { X } from 'lucide-react';
-import { APP_NAME, clamp, initials, useKeyboardInset } from '../core/basis.jsx';
+import { APP_NAME, clamp, initials } from '../core/basis.jsx';
+import { reducedMotion } from '../physics/spatialPhysics.js';
+import { istTextfeld, useTastaturHoehe, zeigeFeld, useSeitenPlatz } from './tastatur.js';
 import { Haptics } from '../core/fx.js';
 import { MOMENTE_CSS } from './momente.ts';
 import { GLAS_CSS } from './glas.ts';
@@ -50,10 +52,13 @@ const CSS = `
 :where(.cad) :where(:focus-visible){outline:2px solid rgba(17,17,19,.6);outline-offset:2px}
 .cad .searchbox:focus-within{box-shadow:0 0 0 3px rgba(17,17,19,.24),0 8px 24px -8px rgba(17,17,19,.12)}
 .cad :focus:not(:focus-visible){outline:none}
+@media (hover:none) and (pointer:coarse){.cad :focus-visible{outline:none}} /* Auf dem Handy gibt es keinen Tastatur-Rahmen. Er taucht sonst nach dem Schließen eines Blatts um den Knopf auf. */
 .serif{font-family:Newsreader,ui-serif,"New York",Georgia,serif;font-weight:400;letter-spacing:-.022em;text-wrap:balance;font-feature-settings:"pnum"}
 .heim .serif{font-family:Heim,ui-serif,"New York",Georgia,serif;letter-spacing:-.012em} /* Startseite: schmaler, gerader Schnitt wie in der Vorlage */
 .serif.tnum{font-feature-settings:"tnum"}
 .serif.truncate{text-wrap:nowrap}
+:where(.cad) :where(p,li){text-wrap-style:pretty}
+.cad .text-center,.cad .text-center p{text-wrap-style:balance}
 .tnum{font-variant-numeric:tabular-nums}
 :where(.cad) svg.lucide{stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 :where(.cad) svg.lucide:is([width="11"],[width="12"]){stroke-width:2.8}
@@ -69,8 +74,17 @@ const CSS = `
 :where(.rim){position:relative}
 .auslauf{position:absolute;top:0;bottom:0;width:40px;pointer-events:none;transition:opacity .2s}
 .auslauf.rechts{right:0;background:linear-gradient(90deg,rgba(251,251,252,0),rgba(251,251,252,.97) 84%)}
+.aufklapp{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .36s var(--gleit),opacity .22s}.aufklapp.auf{grid-template-rows:1fr;opacity:1}.aufklapp>div{overflow:hidden;min-height:0}
+.auslauf-unten{position:sticky;bottom:0;display:block;height:20px;z-index:3;pointer-events:none;background:linear-gradient(180deg,rgba(251,251,252,0),rgba(251,251,252,.96) 88%)}
 .auslauf.links{left:0;background:linear-gradient(270deg,rgba(251,251,252,0),rgba(251,251,252,.97) 84%)}
 .blattkopf{background:linear-gradient(180deg,#FFFFFF,#FBFBFC)}
+/* Hinter dem Blatt: oben an der Uhr hell, nach unten dunkler. So gibt es an der Statusleiste nie eine harte Kante. */
+.fest{overflow:hidden;overflow:clip} /* clip statt hidden: So kann auch Safari den Rahmen der App nicht verschieben, wenn ein Feld den Fokus bekommt */
+.schleier{background:linear-gradient(180deg,rgba(17,17,19,0),rgba(17,17,19,.11) 100px,rgba(17,17,19,.25) 260px)}
+.sheet,.blattfuss,.platz,[data-tasten]{transition:padding-bottom .3s cubic-bezier(.38,.7,.12,1)}
+.auslauf-oben{position:sticky;top:0;display:block;height:14px;margin-bottom:-14px;z-index:3;pointer-events:none;background:linear-gradient(0deg,rgba(251,251,252,0),#FBFBFC)}
+/* Direkt nach dem Öffnen steht alles sofort auf seinem Stand. Sonst sähe man, wie die letzte Auswahl zur neuen wandert. */
+[data-frisch] :is(button,span,i,div,p){transition-duration:0s!important}
 .flach{background:transparent}
 .sheet{background:linear-gradient(180deg,#FFFFFF,#FBFBFC 160px)}
 /* Der Schatten über dem Blatt ist ein fertiger Verlauf. Ein echter weicher Schatten dieser Größe wird in Safari in jedem Bild der Bewegung neu gerechnet und ließ Blätter hängen. */
@@ -177,6 +191,7 @@ const CSS = `
 .field:focus{background:#fff;border-color:rgba(17,17,19,.3);box-shadow:0 0 0 4px rgba(17,17,19,.05)}
 .field.err{border-color:rgba(163,33,43,.5);box-shadow:0 0 0 4px rgba(163,33,43,.07)}
 input[type=date].field{-webkit-appearance:none;appearance:none;display:block;min-width:0;text-align:left;line-height:50px}input.field::-webkit-date-and-time-value{text-align:left;line-height:50px}
+.field.leer:not(:focus)::-webkit-datetime-edit{color:transparent}.field.leer:focus~.feldwort{opacity:0}
 textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad input::placeholder,.cad textarea::placeholder{color:#66666C}
 .cad select{-webkit-appearance:none;appearance:none}
@@ -251,18 +266,20 @@ export const Press = React.forwardRef(function Press({ className = '', children,
   );
 });
 
+/** Bilder, die schon einmal da waren, stehen beim nächsten Mal sofort. Sonst blendet dasselbe Profilbild in jedem Blatt neu ein. */
+const GELADEN = new Set();
 /** Foto mit Shimmer-Platzhalter; lädt lazy & asynchron dekodiert. */
 export function Photo({ id, tier = 'p', className = '', alt = '', pos, eager = false, onFehlt }) {
   const src = ph(id, tier);
-  const [state, setState] = useState({ src, ok: false, err: false });
-  if (state.src !== src) setState({ src, ok: false, err: false });
+  const [state, setState] = useState(() => ({ src, ok: GELADEN.has(src), err: false })); const schon = useRef(GELADEN.has(src));
+  if (state.src !== src) { schon.current = GELADEN.has(src); setState({ src, ok: schon.current, err: false }); }
   return (
     <span className={`skel ${state.ok || state.err ? 'done' : ''} block overflow-hidden ${className}`} aria-hidden={alt ? undefined : true}>
       {src && !state.err && (
         <img
           ref={(el) => { if (el && el.complete && el.naturalWidth && !state.ok) setState((s) => ({ ...s, ok: true })); }}
-          src={src} alt={alt} draggable={false} decoding="async" loading={eager ? 'eager' : 'lazy'}
-          onLoad={() => setState((s) => ({ ...s, ok: true }))} onError={() => { setState((s) => ({ ...s, err: true })); if (onFehlt) onFehlt(); }}
+          src={src} alt={alt} draggable={false} decoding={schon.current ? 'sync' : 'async'} loading={eager || schon.current ? 'eager' : 'lazy'}
+          onLoad={() => { GELADEN.add(src); setState((s) => ({ ...s, ok: true })); }} onError={() => { setState((s) => ({ ...s, err: true })); if (onFehlt) onFehlt(); }}
           className={`photo absolute inset-0 h-full w-full select-none object-cover transition-opacity duration-500 ${state.ok ? 'opacity-100' : 'opacity-0'}`}
           style={pos ? { objectPosition: pos } : undefined}
         />
@@ -342,6 +359,17 @@ export function IconBtn({ children, onClick, label, className = '', size = 40, t
   );
 }
 
+/** Klappt Inhalt weich auf und zu. Das Blatt wächst dabei Bild für Bild mit, darum springt nichts und beim Zuklappen bleibt kein Loch. */
+export function Aufklapp({ auf, className = '', children }) {
+  const r = useRef(null); const [da, setDa] = useState(auf); const [weit, setWeit] = useState(auf);
+  useEffect(() => {
+    if (auf === weit && da === auf) return undefined; const e = r.current; if (e) e.setAttribute('data-klappt', ''); let f = 0;
+    if (auf) { setDa(true); f = requestAnimationFrame(() => { f = requestAnimationFrame(() => setWeit(true)); }); } else setWeit(false);
+    const t = setTimeout(() => { if (e) e.removeAttribute('data-klappt'); if (!auf) setDa(false); }, 420); return () => { cancelAnimationFrame(f); clearTimeout(t); };
+  }, [auf]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={r} className={`aufklapp ${weit ? 'auf' : ''}`} aria-hidden={!auf}><div className={className}>{da && children}</div></div>;
+}
+
 /** Formularfeld mit Label, Fehlertext und Shake bei Fehlern */
 const SHAKE = { x: [0, -10, 9, -7, 6, -3, 2, 0], transition: { duration: 0.45, ease: 'easeOut' } };
 /** Shake-Animation, ausgelöst über einen Zähler (ohne das Feld neu zu mounten → Fokus bleibt) */
@@ -350,23 +378,26 @@ export function useShake(n) {
   useEffect(() => { if (n) ctl.start(SHAKE); }, [n, ctl]);
   return ctl;
 }
-export function Field({ label, error, shake = 0, right, left, as = 'input', className = '', hint, ...props }) {
-  const El = as;
+export function Field({ label, error, shake = 0, right, left, as = 'input', className = '', hint, autoFocus = false, ...props }) {
+  const El = as; const feld = useRef(null); const wahlfeld = (props.type === 'date' || props.type === 'time') && !props.value; // leer zeigt das iPhone darin gar nichts, darum steht dann ein eigenes Wort da
   const id = useId();
   const ctl = useShake(shake);
+  useEffect(() => { if (shake && error) zeigeFeld(feld.current); }, [shake]); // eslint-disable-line react-hooks/exhaustive-deps -- fehlt etwas weiter oben, rollt das Blatt dorthin
+  useLayoutEffect(() => { if (autoFocus && feld.current) feld.current.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- noch im Tipp, sonst öffnet das iPhone keine Tastatur; ohne Rutschen der Seite
   return (
     <motion.div className={className} animate={ctl}>
-      {label && <label htmlFor={id} className="mb-1.5 block px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">{label}</label>}
+      {label && <label htmlFor={id} className="mb-1.5 block text-f12 font-semibold uppercase tracking-[0.04em] text-grau">{label}</label>}
       <div className="relative">
-        <El id={id} aria-invalid={!!error} aria-describedby={error ? `${id}e` : undefined} className={`field ${error ? 'err' : ''} ${right ? 'pr-12' : ''}`} style={left ? { paddingLeft: 34 } : undefined} {...props} />
+        <El ref={feld} id={id} aria-invalid={!!error} aria-describedby={error ? `${id}e` : undefined} className={`field ${error ? 'err' : ''} ${wahlfeld ? 'leer' : ''} ${right ? 'pr-12' : ''}`} style={left ? { paddingLeft: 34 } : undefined} {...props} />
+        {wahlfeld && <span aria-hidden className="feldwort pointer-events-none absolute inset-y-0 left-[17px] flex items-center text-f16 text-grau">{props.type === 'date' ? 'Tag wählen' : 'Uhrzeit wählen'}</span>}
         {left && <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-f16 font-semibold text-grau">{left}</div>}
         {right && <div className="absolute inset-y-0 right-1.5 flex items-center">{right}</div>}
       </div>
       <AnimatePresence initial={false}>
         {error ? (
-          <motion.p key="e" id={`${id}e`} role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 px-1 text-f12 font-medium text-rot">{error}</motion.p>
+          <motion.p key="e" id={`${id}e`} role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 text-f12 font-medium text-rot">{error}</motion.p>
         ) : hint ? (
-          <motion.p key="h" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-1.5 px-1 text-f12 text-grau">{hint}</motion.p>
+          <motion.p key="h" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-1.5 text-f12 text-grau">{hint}</motion.p>
         ) : null}
       </AnimatePresence>
     </motion.div>
@@ -376,38 +407,71 @@ export function Field({ label, error, shake = 0, right, left, as = 'input', clas
 export const Skeleton = ({ className = '', style }) => <span className={`skel block ${className}`} style={style} aria-hidden="true" />;
 
 /* ────────────────────────────────────────────────────────────────────────────
-   12 · SHEETS — iOS-Physik: der Screen darunter skaliert auf 0,95, Radius 28, Dim.
-   Gestapelte Sheets rücken nach hinten. Griff & Kopfzeile ziehen zum Schließen.
+   12 · BLÄTTER wie in iOS 26: Die Seite dahinter bleibt stehen und wird dunkler (.schleier in App.jsx).
+   Gestapelte Blätter rücken nach hinten. Griff, Kopfzeile und der Inhalt ganz oben ziehen zum Schließen.
    ──────────────────────────────────────────────────────────────────────────── */
 /* Apples Blatt-Kurve. transform als Ganzes und eine Bézier-Kurve: So übernimmt der Grafikchip die Bewegung, auch im Stromsparmodus flüssig. */
 export const SHEET_IN = { duration: 0.42, ease: [0.32, 0.72, 0, 1] };
 const SHEET_OUT = { duration: 0.28, ease: [0.32, 0.72, 0, 1] };
-/** 0 = Sheet offen, 1 = ganz heruntergezogen – koppelt den Hintergrund (0,95 → 1) an den Finger. */
+/** 0 = Blatt offen, 1 = ganz heruntergezogen. Koppelt die Abdunklung an den Finger. */
+/** Hinaus: per Knopf immer gleich, per Finger im Tempo des Fingers */
+const RAUS = { raus: (d) => { const w = d ? d.h * 1.02 : 0; const T = d ? clamp(w / Math.max(d.v * 1.1, 1700), 0.17, 0.3) : 0; return { transform: 'translateY(102%) scale(1)', transition: d ? { duration: T, ease: [0.3, clamp((d.v * T * 0.3) / w, 0.12, 0.9), 0.5, 1] } : SHEET_OUT }; } };
 export const sheetPull = motionValue(0);
 const PULL_SPRING = { type: 'spring', stiffness: 420, damping: 30 };
-export function Sheet({ open, onClose, label, title, subtitle, left, right, header, footer, children, size = 'large', bodyRef, bodyClass = '', closeLabel = 'Schließen' }) {
+const FRISCH = 460; // so lange nach dem Öffnen springen Schalter und Chips ohne Übergang auf ihren Stand
+/** Fängt Tipps neben das Blatt. Schließt es sich gerade, geht ein Tipp schon wieder auf die Seite dahinter. */
+function Fang({ z, onClick }) { const da = useIsPresent(); return <div data-fang="" aria-hidden className="absolute inset-0" style={{ zIndex: z, pointerEvents: da ? 'auto' : 'none' }} onClick={onClick} />; }
+
+/** Eine ganze Seite mit Eingabefeldern (Anmelden, Einladungslinks). Der Tastatur macht sie selbst Platz, statt sich von Safari verschieben zu lassen. */
+export function Seite({ className = '', oben = 8, unten = 18, children, ...rest }) {
+  const r = useRef(null); useSeitenPlatz(r, useTastaturHoehe(true, r));
+  return (
+    <div ref={r} data-tasten="" className="ambient noscroll absolute inset-0 overflow-y-auto overscroll-contain" {...rest}>
+      <div className={`flex min-h-full flex-col ${className}`} style={{ paddingTop: `calc(var(--top) + ${oben}px)`, paddingBottom: `calc(var(--bot) + ${unten}px)` }}>{children}</div>
+      <div aria-hidden />
+    </div>
+  );
+}
+
+/** size: „auto“ = so hoch wie der Inhalt, „large“ = ganze Höhe · fussHart: der Fuß hat eine eigene Kante (Chat), sonst läuft der Inhalt darüber weich aus */
+export function Sheet({ open, onClose, label, title, subtitle, left, right, header, footer, fussHart = false, children, size = 'large', bodyRef, bodyClass = '', closeLabel = 'Schließen' }) {
   const layer = useContext(LayerCtx);
   const { stack, push, pop } = useContext(SheetCtx);
   const id = useId();
   const closeRef = useRef(onClose); closeRef.current = onClose;
   const openedAt = useRef(0);
-  const panelRef = useRef(null); const kante = useRef(null);
+  const huelle = useRef(null); const panelRef = useRef(null); const kante = useRef(null);
   const controls = useDragControls();
-  const dragOut = useRef(0);
+  const dragOut = useRef(null); const zug = useMotionValue(0); const offen = useRef(open); offen.current = open;
+  useLayoutEffect(() => { if (open) { zug.stop(); zug.set(0); } }, [open, zug]);
   useEffect(() => {
     if (!open) return undefined;
-    openedAt.current = performance.now(); dragOut.current = 0;
+    openedAt.current = performance.now(); dragOut.current = null;
     const prev = document.activeElement;
     push(id, () => closeRef.current());
-    const t = setTimeout(() => panelRef.current && panelRef.current.focus({ preventScroll: true }), 60);
-    return () => { clearTimeout(t); pop(id); if (prev && typeof prev.focus === 'function' && document.contains(prev)) prev.focus({ preventScroll: true }); };
+    const t = setTimeout(() => { const p = panelRef.current; if (p && !p.contains(document.activeElement)) p.focus({ preventScroll: true }); }, 60);
+    const f = setTimeout(() => { if (huelle.current) huelle.current.removeAttribute('data-frisch'); }, FRISCH);
+    return () => {
+      clearTimeout(t); clearTimeout(f); pop(id); const a = document.activeElement; if (istTextfeld(a) && panelRef.current && panelRef.current.contains(a)) a.blur(); // die Tastatur geht mit dem Blatt
+      if (prev && !istTextfeld(prev) && typeof prev.focus === 'function' && document.contains(prev)) prev.focus({ preventScroll: true });
+    };
   }, [open, id, push, pop]);
   const idx = stack.indexOf(id);
   const lastIdx = useRef(0); if (idx >= 0) lastIdx.current = idx;
   const level = idx >= 0 ? idx : lastIdx.current;
   const covered = idx >= 0 && idx < stack.length - 1;
-  const kb = useKeyboardInset(open && idx >= 0 && !covered);
+  const kb = useTastaturHoehe(open && idx >= 0 && !covered, panelRef); const kbSeit = useRef(0); const kbAlt = useRef(0); if (kbAlt.current !== kb) { kbAlt.current = kb; kbSeit.current = performance.now(); }
   const dismiss = () => { if (performance.now() - openedAt.current > 380) closeRef.current(); };
+  // Wird der Inhalt höher oder niedriger, gleitet die Oberkante, statt zu springen. Die Knöpfe im Fuß bleiben dabei stehen.
+  useEffect(() => {
+    const h = huelle.current; const p = panelRef.current; if (!open || !h || !p || typeof ResizeObserver === 'undefined') return undefined; let alt = h.offsetHeight; let an = null; let af = null;
+    const ro = new ResizeObserver(() => {
+      const neu = h.offsetHeight; const d = neu - alt; alt = neu; const jetzt = performance.now(); if (Math.abs(d) < 3 || h.querySelector('[data-klappt]') || jetzt - openedAt.current < FRISCH || jetzt - kbSeit.current < 700 || reducedMotion() || typeof p.animate !== 'function') return;
+      const rest = an && an.playState === 'running' ? new DOMMatrixReadOnly(getComputedStyle(p).transform).m42 : 0; if (an) an.cancel(); if (af) af.cancel(); const f = p.querySelector('.blattfuss'); const wie = { duration: 360, easing: 'cubic-bezier(.32,.72,0,1)' };
+      an = p.animate([{ transform: `translateY(${d + rest}px)` }, { transform: 'translateY(0px)' }], wie); af = f ? f.animate([{ transform: `translateY(${-(d + rest)}px)`, background: '#FBFBFC' }, { transform: 'translateY(0px)', background: '#FBFBFC' }], wie) : null;
+    });
+    ro.observe(h); return () => { ro.disconnect(); if (an) an.cancel(); if (af) af.cancel(); };
+  }, [open, layer]);
   // data-ziehbar: ein Knopf im Kopf, an dem man das Blatt trotzdem ziehen kann (Name im Chat)
   const startDrag = (e) => { const k = e.target.closest('button,a,input,textarea,select,[data-nodrag]'); if (k && !k.hasAttribute('data-ziehbar')) return; controls.start(e); };
   // Pull-to-dismiss auch aus dem Inhalt: ganz oben + Zug nach unten → das Sheet folgt dem Finger (wie iOS)
@@ -438,35 +502,36 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
     L.forEach(([n, f, o]) => body.addEventListener(n, f, o));
     return () => L.forEach(([n, f]) => body.removeEventListener(n, f));
   }, [open, layer, controls]);
-  const offset = 8 + level * 10;
-  const h = `calc(100% - var(--top) - ${offset + kb}px)`;
+  const h = `calc(100% - var(--top) - ${8 + level * 10}px)`;
   if (!layer) return null;
   return createPortal(
-    <AnimatePresence>
+    <AnimatePresence custom={dragOut.current}>
       {open && (
         <React.Fragment key="s">
-          <motion.div className="pointer-events-auto absolute inset-0" style={{ zIndex: 10 + level * 2 }} onClick={dismiss}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} aria-hidden="true" />
-          <motion.div className="pointer-events-none absolute inset-x-0 flex flex-col" data-blatt=""
-            style={{ zIndex: 11 + level * 2, bottom: kb, transformOrigin: '50% 0%', willChange: 'transform', ...(size === 'large' ? { height: h } : { maxHeight: h }) }}
-            initial={{ transform: 'translateY(102%) scale(1)' }} animate={{ transform: `translateY(0%) scale(${covered ? 0.94 : 1})` }} exit={{ transform: 'translateY(102%) scale(1)', transition: dragOut.current ? { duration: 0.2, ease: [0.2, 0.6, 0.4, 1] } : SHEET_OUT }} transition={SHEET_IN}>
+          <Fang z={10 + level * 2} onClick={dismiss} />
+          <motion.div ref={huelle} className="blatt pointer-events-none absolute inset-x-0 bottom-0 flex flex-col" data-blatt="" data-frisch=""
+            style={{ zIndex: 11 + level * 2, transformOrigin: '50% 0%', willChange: 'transform', minHeight: size === 'large' ? h : '0px', maxHeight: h }}
+            initial={{ transform: 'translateY(102%) scale(1)' }} animate={{ transform: `translateY(0%) scale(${covered ? 0.94 : 1})` }} exit="raus" variants={RAUS} transition={SHEET_IN}>
           <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label={label || (typeof title === 'string' ? title : undefined)} tabIndex={-1}
-            className="sheet pointer-events-auto relative flex min-h-0 flex-auto flex-col rounded-t-[34px] outline-none"
+            className="sheet pointer-events-auto relative flex min-h-0 flex-auto flex-col rounded-t-[34px] outline-none" style={{ paddingBottom: kb, y: zug }}
             drag="y" dragControls={controls} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.14, bottom: 0.92 }} dragTransition={{ bounceStiffness: 380, bounceDamping: 26 }}
             onDrag={(e, info) => { if (stack.length <= 1) sheetPull.set(clamp(info.offset.y / 340, 0, 1)); }}
             onDragEnd={(e, info) => {
               const el = panelRef.current; if (el) { const stopp = (x) => { x.stopPropagation(); x.preventDefault(); }; el.addEventListener('click', stopp, { capture: true, once: true }); setTimeout(() => el.removeEventListener('click', stopp, { capture: true }), 80); } // Ziehen ist kein Tippen
-              animate(sheetPull, 0, PULL_SPRING);
               // Wohin würde es weitergleiten? Schwung zählt so viel wie der Weg.
-              const ziel = info.offset.y + info.velocity.y * 0.18; if (info.velocity.y > -120 && ziel > Math.min(240, (panelRef.current ? panelRef.current.offsetHeight : 600) * 0.36)) { dragOut.current = Math.max(1, info.velocity.y); closeRef.current(); }
+              const ziel = info.offset.y + info.velocity.y * 0.18; const zu = info.velocity.y > -120 && ziel > Math.min(240, (panelRef.current ? panelRef.current.offsetHeight : 600) * 0.36);
+              if (!zu) { animate(sheetPull, 0, PULL_SPRING); return; }
+              // Es bleibt, wo der Finger es losgelassen hat, und gleitet von dort im selben Tempo hinaus. Ohne den Halt federt es zurück und lugt unten nochmal hervor.
+              zug.stop(); dragOut.current = { v: Math.max(0, info.velocity.y), h: el ? el.offsetHeight : 600 }; closeRef.current();
+              setTimeout(() => { if (!offen.current) return; dragOut.current = null; animate(sheetPull, 0, PULL_SPRING); animate(zug, 0, { type: 'spring', stiffness: 380, damping: 34 }); }, 60); // Es will nicht zugehen, etwa weil noch eine Frage kommt
             }}>
-            <span aria-hidden className="absolute inset-x-0 top-full h-[160px] bg-papier" />
+            <span aria-hidden className="absolute inset-x-0 top-full h-[70vh] bg-papier" />
             {/* Der Kopf ist immer deckend. Sobald darunter etwas weggescrollt ist, zeigt eine Haarlinie die Kante. */}
             <div className="blattkopf relative z-[2] shrink-0 touch-none rounded-t-[34px]" onPointerDown={startDrag}>
               <span ref={kante} aria-hidden data-kante="" className="pointer-events-none absolute inset-x-0 bottom-0 border-t hair transition-opacity duration-200" style={{ opacity: 0 }} />
-              <div className="flex justify-center pb-1 pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(17,17,19,.16)]" /></div>
+              <div className="flex justify-center pb-1 pt-2"><span className="h-[5px] w-9 rounded-full bg-[rgba(17,17,19,.16)] transition-opacity duration-300" style={{ opacity: covered ? 0 : 1 }} /></div>
               {header || ((title || left) && (
-                <div className="flex min-h-[48px] items-center gap-2 px-4 pb-2 pt-1">
+                <div className="flex min-h-[48px] items-center gap-2 px-5 pb-2 pt-1">
                   {left}
                   <div className="min-w-0 flex-1">
                     {title && <h2 className="serif line-clamp-2 pb-0.5 text-f24 leading-[1.12]">{title}</h2>}
@@ -476,9 +541,9 @@ export function Sheet({ open, onClose, label, title, subtitle, left, right, head
                 </div>
               ))}
             </div>
-            <div ref={bodyRef} data-sheet-body="" onScroll={(e) => { if (kante.current && e.target === e.currentTarget) kante.current.style.opacity = e.currentTarget.scrollTop > 2 ? 1 : 0; }} className={`noscroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClass}`} style={footer ? undefined : { paddingBottom: 'calc(var(--bot) + 18px)' }}>{children}</div>
-            {footer && <div className="shrink-0" style={{ paddingBottom: kb ? 8 : 'calc(var(--bot) + 8px)' }}>{footer}</div>}
-            <motion.div aria-hidden className="pointer-events-none absolute inset-0 bg-black" initial={false} animate={{ opacity: covered ? 0.1 : 0 }} transition={SHEET_IN} />
+            <div ref={bodyRef} data-sheet-body="" onScroll={(e) => { if (kante.current && e.target === e.currentTarget) kante.current.style.opacity = e.currentTarget.scrollTop > 2 ? 1 : 0; }} className={`noscroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClass}`} style={footer ? undefined : { paddingBottom: kb ? 18 : 'calc(var(--bot) + 18px)' }}>{children}{footer && !fussHart && <span aria-hidden className="auslauf-unten" />}</div>
+            {footer && <div className="blattfuss relative z-[4] shrink-0" style={{ paddingBottom: kb ? '8px' : 'calc(var(--bot) + 8px)' }}>{footer}</div>}
+            <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-[5] rounded-t-[34px] bg-black" initial={false} animate={{ opacity: covered ? 0.1 : 0 }} transition={SHEET_IN} />
           </motion.div>
           </motion.div>
         </React.Fragment>

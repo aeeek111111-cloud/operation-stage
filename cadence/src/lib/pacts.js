@@ -38,10 +38,10 @@ export function laedtEin(e) {
   const ich = e.wer.some((x) => x.ich); const n = e.wer.filter((x) => !x.ich).map((x) => x.name); if (ich) n.unshift(wahl('Du', 'You', 'Toi')); const u = wahl('und', 'and', 'et'); const wer = n.length > 1 ? `${n.slice(0, -1).join(', ')} ${u} ${n[n.length - 1]}` : n[0]; const viele = n.length > 1;
   return roh(ich ? (viele ? wahl(`${wer} ladet ein.`, `${wer} are treating.`, `${wer}, vous invitez.`) : wahl('Du lädst ein.', 'You’re treating.', 'Tu invites.')) : viele ? wahl(`${wer} laden ein.`, `${wer} are treating.`, `${wer} invitent.`) : wahl(`${wer} lädt ein.`, `${wer} is treating.`, `${wer} invite.`));
 }
-/** Reihenfolge mit Zustand: Wer vorn liegt, führt. Wer hinten liegt und das Ziel noch nicht hat, zahlt gerade. Bei Gleichstand aller gibt es beides nicht. */
+/** Reihenfolge mit Zustand: Gleich viele Workouts, gleicher Platz. Wer vorn liegt, führt. Wer hinten liegt und das Ziel noch nicht hat, zahlt gerade. Bei Gleichstand aller gibt es beides nicht. */
 export function rangliste(p) {
   const n = p.leute.map((x) => x.n); const max = Math.max(...n); const min = Math.min(...n); const gleich = max === min;
-  return [...p.leute].sort((a, b) => b.n - a.n || (b.ich ? 1 : 0) - (a.ich ? 1 : 0)).map((x) => ({ ...x, fertig: x.n >= p.ziel, fuehrt: !gleich && x.n === max, zahlt: !gleich && x.n === min && x.n < p.ziel }));
+  return [...p.leute].sort((a, b) => b.n - a.n || (b.ich ? 1 : 0) - (a.ich ? 1 : 0)).map((x) => ({ ...x, platz: x.n ? 1 + n.filter((y) => Math.min(y, p.ziel) > Math.min(x.n, p.ziel)).length : '–', fertig: x.n >= p.ziel, fuehrt: !gleich && x.n === max, zahlt: !gleich && x.n === min && x.n < p.ziel }));
 }
 /** Wer sein Ziel verfehlt hat, lädt ein */
 export function ergebnis(p) {

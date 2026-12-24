@@ -1,7 +1,7 @@
 /* Dein Profil: belegte Stunden, dein Satz, vier Wochen als Taktband, jede Einheit einzeln. Kein Rang, keine Punkte. */
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, ClipboardPen, MapPin, QrCode, Settings, Share, ShieldCheck, TrendingUp, X } from 'lucide-react';
-import { buergText, ruf } from '../runden/runden.ts';
+import { buergText, quote } from '../runden/runden.ts';
 import { MON } from '../core/basis.jsx';
 import { Avatar, IconBtn, Press, Segmented, Sheet, useApp } from '../ui/kit.jsx';
 import { SprachWahl } from '../ui/SprachWahl.jsx';
@@ -36,7 +36,7 @@ function Taktband({ einheiten }) {
 }
 
 function Einheiten() {
-  const { data, training: tr, openWorkout, openLive, openWatch, stunden } = useApp(); const [alle, setAlle] = useState(false); const [zahlen, setZahlen] = useState(false);
+  const { data, training: tr, openWorkout, openLive, openNachtragen, stunden } = useApp(); const [alle, setAlle] = useState(false); const [zahlen, setZahlen] = useState(false);
   const einheiten = useMemo(() => einheitenAus(data), [data]); const list = useMemo(() => einheitenAus(data, 1).filter((x) => x.quelle !== 'vorab'), [data]);
   // Jedes Workout hat eine Note und öffnet dieselbe Coach-Seite, auch wenn es auf einem anderen Gerät lief und hier keine Messwerte liegen
   const acts = data.activities || []; const zeilen = useMemo(() => list.map((x) => { const a = acts.find((y) => String(y.id) === x.id || (x.quelle === 'belegt' && y.sport === x.sport && Math.abs(y.start - x.start) < 20 * 60000)) || { id: `h_${x.id}`, sport: x.sport, start: x.start, min: Math.max(1, Math.round(x.min)), km: 0, source: 'gps' }; return { x, a, note: noteVon(a, acts) }; }), [list, acts]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -56,11 +56,11 @@ function Einheiten() {
           {!alle && list.length > 6 && <button type="button" onClick={() => setAlle(true)} className="tap h-[48px] w-full text-f14 font-medium text-grau">Alle {list.length} ansehen</button>}
         </div>
       ) : (
-        <Press onClick={openLive} className="ink mt-4 h-[54px] w-full rounded-full text-f16 font-semibold">Erstes Workout starten</Press>
+        <Press onClick={openLive} className="ink rauch mt-4 h-[54px] w-full rounded-full text-f16 font-semibold">Erstes Workout starten</Press>
       )}
-      <button type="button" onClick={openWatch} className="tap mt-4 flex h-[48px] w-full items-center gap-3 border-t hair text-left text-f14 text-graphit"><ClipboardPen size={17} /> <span className="flex-1">Workout nachtragen (nur Log)</span><ChevronRight size={16} className="text-nebel" /></button>
-      <Sheet open={zahlen} onClose={() => setZahlen(false)} title="Mehr Zahlen">
-        <div className="px-4 pb-4">
+      <button type="button" onClick={openNachtragen} className="tap mt-4 flex h-[48px] w-full items-center gap-3 border-t hair text-left text-f14 text-graphit"><ClipboardPen size={17} /> <span className="flex-1">Workout nachtragen</span><ChevronRight size={16} className="text-nebel" /></button>
+      <Sheet open={zahlen} onClose={() => setZahlen(false)} size="auto" title="Mehr Zahlen">
+        <div className="px-5 pb-4">
           <PerformanceChart tr={tr} />
           <GymPRCard acts={data.activities} />
           {tr.records.length > 0 && (
@@ -95,7 +95,7 @@ export function ProfilSheet({ ansicht, onClose }) {
           </div>
         )}
         <p className="mt-1 flex items-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {profile.city || 'Ort fehlt'}</p>
-        {stunden.summe && <p className="tnum mt-1 text-f14 font-medium">{ruf(stunden.summe.minutes, w.kept || 0, w.of || 0)}</p>}
+        {quote(w.kept || 0, w.of || 0) != null && <p className="tnum mt-1 text-f14 font-medium">{`${quote(w.kept || 0, w.of || 0)} % verlässlich`}</p>}
         {stunden.summe && stunden.summe.buergen > 0 && <p className="mt-1 flex items-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(stunden.summe.buergen)}</p>}
         <div className="mt-3"><SatzFuss /></div>
       </div>
@@ -104,7 +104,7 @@ export function ProfilSheet({ ansicht, onClose }) {
       <MenschSheet m={ich} nurSehen onClose={() => setSheet(null)} />
       <AccountsSheet open={sheet === 'konten'} onClose={() => setSheet(null)} />
       <Sheet open={sheet === 'pass'} onClose={() => setSheet(null)} size="auto" title="Freundes-Pass" subtitle="Zum schnellen Hinzufügen scannen lassen">
-        {profile.username && <div className="px-5"><AddPass profile={profile} /><Press onClick={() => shareProfile(profile, notify)} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={16} /> Link teilen</Press></div>}
+        {profile.username && <div className="px-5"><AddPass profile={profile} /><Press onClick={() => shareProfile(profile, notify)} className="ink rauch mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Share size={16} /> Link teilen</Press></div>}
       </Sheet>
     </Sheet>
   );

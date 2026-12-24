@@ -383,7 +383,7 @@ function cleanSession(s) {
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const start = num(s.start, NaN); if (!Number.isFinite(start)) return null;
   return {
-    id: str(s.id, 64) || newId('p_'), sport: SPORTS[s.sport] ? s.sport : 'run', title: str(s.title, 80) || 'Session', short: str(s.short, 40), start,
+    id: str(s.id, 64) || newId('p_'), sport: SPORTS[s.sport] ? s.sport : 'run', title: str(s.title, 80) || 'Workout', short: str(s.short, 40), start,
     dur: clamp(num(s.dur, 60), 10, 720), km: s.km == null ? undefined : clamp(num(s.km, 0), 0, 500),
     lat: clamp(num(s.lat, 0), -90, 90), lng: clamp(num(s.lng, 0), -180, 180), place: str(s.place, 80), pace: str(s.pace, 32), ev: UUID.test(s.ev || '') ? s.ev : undefined,
   };
@@ -392,7 +392,7 @@ export function msgFromRow(r, me) {
   const p = r.payload && typeof r.payload === 'object' ? r.payload : {};
   const base = { id: r.id, from: r.sender_id === me ? 'me' : r.sender_id, ts: Date.parse(r.created_at) || Date.now(), ...(UUID.test(p.statt || '') ? { statt: p.statt } : {}) };
   if (p.antwort && ['ja', 'nein', 'weg'].includes(p.antwort.art) && UUID.test(p.antwort.ref || '')) return { ...base, type: 'antwort', art: p.antwort.art, ref: p.antwort.ref, text: String(r.body || '') };
-  if (r.kind === 'proposal') { const s = cleanSession(p.session); return s ? { ...base, type: 'proposal', session: s, status: 'pending' } : { ...base, type: 'text', text: 'Session-Vorschlag', context: null }; }
+  if (r.kind === 'proposal') { const s = cleanSession(p.session); return s ? { ...base, type: 'proposal', session: s, status: 'pending' } : { ...base, type: 'text', text: 'Workout-Vorschlag', context: null }; }
   if (r.kind === 'accept') return { ...base, type: 'accept', ref: typeof p.ref === 'string' ? p.ref.slice(0, 64) : '' };
   const e = p.einladung; if (e && ['pact', 'rivale', 'club', 'event', 'termin'].includes(e.art) && /^[A-Za-z0-9-]{1,80}$/.test(e.code || '')) return { ...base, type: 'einladung', text: String(r.body || ''), einladung: { art: e.art, code: e.code, titel: String(e.titel || '').slice(0, 80) } };
   return { ...base, type: 'text', text: String(r.body || ''), context: typeof p.context === 'string' ? p.context.slice(0, 140) : null };
@@ -897,7 +897,7 @@ class CloudBackend extends DataService {
   }
 }
 export const ds = CLOUD ? new CloudBackend(new LocalStore('cadence.v2.')) : new DataService(new LocalStore('cadence.v2.'));
-const goalStr = (g) => (g.type === 'km' ? `${g.value} km pro Woche` : `${g.value} ${g.value === 1 ? 'Session' : 'Sessions'} pro Woche`);
+const goalStr = (g) => (g.type === 'km' ? `${g.value} km pro Woche` : `${g.value} ${g.value === 1 ? 'Workout' : 'Workouts'} pro Woche`);
 
 /* ────────────────────────────────────────────────────────────────────────────
    18 · APPLE-ÖKOSYSTEM: Kalender (.ics), Karten, Event-Pass (Wallet-Stil), Live Activity

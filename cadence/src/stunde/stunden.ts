@@ -20,6 +20,8 @@ export const stundeAus = (r: Zeile): BelegteStunde => ({
   effort: r.effort == null ? null : Number(r.effort), level: ((r.level || r.verification_level) as Stufe) in STUFEN ? ((r.level || r.verification_level) as Stufe) : 'timer_only', partner: r.partner_id || null,
 });
 /** Differenz zwischen Server- und Handy-Uhr, damit die laufende Zeit stimmt */
+/** Der Server schreibt seine Sätze noch mit alten Wörtern. Hier bekommen sie die, die überall sonst in der App stehen. */
+export const satzText = (x: string): string => x.replace(/^Dein erster Schlag:/, 'Dein erstes Workout:').replace(/\bHybrid\b/g, 'HYROX');
 export const uhrVersatz = (r: Zeile, jetzt = Date.now()): number => { const n = r.now ? Date.parse(r.now) : Number.NaN; return Number.isFinite(n) ? n - jetzt : 0; };
 
 /** Verständliche Antwort, wenn der Server nein sagt */

@@ -17,8 +17,8 @@ const Regel = () => <p className="border-y hair py-3 text-center text-f14 text-g
 function eigene(acts, p) {
   return acts.filter((a) => a.start >= p.beginn && a.start < p.ende && a.min >= 1).sort((a, b) => a.start - b.start).map((a) => { const note = noteVon(a, acts); const grund = a.source === 'health' ? null : a.source !== 'gps' ? 'von Hand eingetragen' : a.min < 5 ? 'zu kurz' : unbelegt(a) ? 'Sätze fehlen' : zaehltNicht(note); return { id: a.id, act: a, start: a.start, sport: a.sport, min: a.min, km: a.km || 0, note, grund }; });
 }
-function Mitglied({ x, platz, p, laeuft, liste, onCoach }) {
-  const { pacts } = useApp(); const [auf, setAuf] = useState(false); const [busy, setBusy] = useState(false); const da = Math.min(x.n, p.ziel); const zeigbar = liste && liste.length > 0; const zustand = x.fertig ? 'Geschafft' : laeuft && x.fuehrt ? 'Führt' : laeuft && x.zahlt ? 'Zahlt gerade' : null;
+function Mitglied({ x, platz, p, laeuft, laedt = false, liste, onCoach }) {
+  const { pacts } = useApp(); const [auf, setAuf] = useState(false); const [busy, setBusy] = useState(false); const da = Math.min(x.n, p.ziel); const zeigbar = liste && liste.length > 0; const zustand = x.fertig ? 'Geschafft' : laeuft && x.fuehrt ? 'Führt' : laeuft && x.zahlt ? 'Zahlt gerade' : laedt ? 'Lädt ein' : null;
   const stups = async () => { setBusy(true); const ok = await pacts.stups(p.id, x.id); setBusy(false); if (ok) { SoundEngine.impact(); Haptics.impact(); } };
   return (
     <li className="border-t hair" data-mitglied={x.ich ? 'ich' : x.name}>
@@ -52,12 +52,12 @@ export function PactSheet({ open, p: jetzt, onClose, onCoach }) {
   const raus = async () => { setBusy(true); const ok = await pacts.raus(p.id); setBusy(false); if (ok) { fx.tick(); onClose(); } };
   return (
     <Sheet open={open} onClose={onClose} size="auto" title={<Einsatz>{p.einsatz}</Einsatz>} label="Dein Pact" subtitle={laeuft ? `Bis ${letzterTag(p.ende)}, 23:59` : pactZeile(p)}>
-      <div className="px-6 pb-3 pt-3" data-pact-blatt="">
+      <div className="px-5 pb-3 pt-3" data-pact-blatt="">
         <p className="mb-4 text-center text-f14 text-grau">{laeuft ? 'Noch' : 'Startet in'}</p>
         <Countdown ende={laeuft ? p.ende : p.beginn} label={laeuft ? 'Zeit bis zum Ende' : 'Zeit bis zum Start'} />
         <div className="mt-7"><Regel /></div>
         <p className="mt-6 pb-3 text-f16 leading-snug text-graphit">{p.ziel === 1 ? 'Wer kein Workout schafft, lädt ein.' : `Wer keine ${p.ziel} Workouts schafft, lädt ein.`}</p>
-        <ol>{rangliste(p).map((x, i) => <Mitglied key={x.id} x={x} platz={i + 1} p={p} laeuft={laeuft} liste={liste(x)} onCoach={onCoach} />)}</ol>
+        <ol>{rangliste(p).map((x) => <Mitglied key={x.id} x={x} platz={x.platz} p={p} laeuft={laeuft} liste={liste(x)} onCoach={onCoach} />)}</ol>
         {p.leute.length < 6 && <Press onClick={() => ladeEin(pactEinladung(p))} className={`${allein ? 'ink rauch' : 'soft klar'} mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}><UserPlus size={18} /> Freunde einladen</Press>}
         {!frag ? <button type="button" onClick={() => { setFrag(true); Haptics.micro(); }} className="tap mt-1.5 h-[48px] w-full text-f14 font-medium text-grau">Aussteigen</button> : (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-5 border-t hair pt-5 text-center" role="alertdialog" aria-label="Aussteigen bestätigen">
@@ -76,9 +76,9 @@ export function PactErgebnis({ open, p: jetzt, onClose, onNeu, onCoach }) {
   const e = ergebnis(p); const weg = (dann) => { onClose(); setTimeout(() => { pacts.weglegen(p.id); if (dann) dann(); }, 320); };
   return (
     <Sheet open={open} onClose={onClose} size="auto" title={laedtEin(e)} label="Ergebnis der letzten Woche" subtitle={<>Letzte Woche · <Einsatz>{p.einsatz}</Einsatz></>}>
-      <div className="px-6 pb-3 pt-2">
+      <div className="px-5 pb-3 pt-2">
         <p className="pb-4 text-f16 leading-snug text-graphit">{e.art === 'alle' ? 'Niemand muss einladen.' : e.art === 'keiner' ? 'Jeder zahlt selbst.' : `Das Ziel waren ${p.ziel} Workouts.`}</p>
-        <ol>{rangliste(p).map((x, i) => <Mitglied key={x.id} x={x} platz={i + 1} p={p} laeuft={false} liste={liste(x)} onCoach={onCoach} />)}</ol>
+        <ol>{rangliste(p).map((x) => <Mitglied key={x.id} x={x} platz={x.platz} p={p} laeuft={false} laedt={e.art === 'einer' && !x.fertig} liste={liste(x)} onCoach={onCoach} />)}</ol>
         <Press onClick={() => weg(onNeu)} className="ink rauch mt-6 h-[54px] w-full rounded-full text-f16 font-semibold">Neuer Pact</Press>
         <button type="button" onClick={() => weg()} className="tap mt-1.5 h-[48px] w-full text-f14 font-medium text-grau">Weglegen</button>
       </div>
@@ -95,10 +95,10 @@ export function PactStart({ open, was: vor, onClose }) {
   return (
     <Sheet open={open} onClose={onClose} title="Pact starten" subtitle="Mit 2 bis 6 Freunden" size="auto"
       footer={<div className="px-5 pt-2"><Press onClick={los} disabled={busy || einsatz.length < 2} className="ink rauch flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Starten und Freunde einladen'}</Press></div>}>
-      <div className="px-6 pb-4 pt-2">
+      <div className="px-5 pb-4 pt-2">
         <p className="mb-2.5 text-f14 text-grau">Wer es nicht schafft, lädt ein zu</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Einsatz">{EINSAETZE.map((x) => <Chip key={x} active={was === x} onClick={() => setWas(x)}>{x}</Chip>)}<Chip active={was === 'eigen'} onClick={() => setWas('eigen')}>Eigene Idee</Chip></div>
-        {was === 'eigen' && <div className="mt-3"><Field label="Eigene Idee" value={eigen} autoFocus={vor === 'eigen'} onChange={(e) => setEigen(e.target.value.slice(0, 40))} placeholder="z. B. Frühstück" /></div>}
+        {was === 'eigen' && <div className="mt-3"><Field label="Eigene Idee" value={eigen} autoFocus={vor !== 'eigen'} onChange={(e) => setEigen(e.target.value.slice(0, 40))} placeholder="z. B. Frühstück" /></div>}
         <p className="mb-2 mt-7 text-f14 text-grau">Workouts für jeden</p><WortWahl value={ziel} onChange={setZiel} />
         <Segmented className="mt-7" value={woche} onChange={setWoche} label="Welche Woche?" options={[{ value: 'jetzt', label: 'Diese Woche' }, { value: 'dann', label: 'Nächste Woche' }]} />
         <p className="tnum mt-3 text-center text-f16" data-zeitraum="" aria-live="polite">{woche === 'dann' ? pactZeile(w) : `Ab sofort · bis ${letzterTag(w.ende)}`}</p>

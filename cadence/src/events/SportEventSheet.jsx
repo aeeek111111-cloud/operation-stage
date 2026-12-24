@@ -17,8 +17,8 @@ export function SportEventSheet({ e: roh, ev, onClose }) {
   const tu = async (was, f) => { setBusy(was); const r = await f(); setBusy(''); return r; };
   const kalender = () => downloadFile(`${BRAND.SLUG}-event.ics`, buildICS({ id: `event-${e.id}`, title: e.title, start: e.start, dur: e.ganz ? 240 : 120, place: [e.adresse, e.stadt].filter(Boolean).join(', '), desc: e.url || '' }), 'text/calendar');
   return (
-    <Sheet open={!!roh} onClose={onClose} label={e.title} title={<span translate="no">{e.title}</span>} subtitle={wann(e, true)}>
-      <div className="px-5 pb-6">
+    <Sheet open={!!roh} onClose={onClose} size="auto" label={e.title} title={<span translate="no">{e.title}</span>} subtitle={wann(e, true)}>
+      <div className="px-5 pb-2">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-f14 text-grau"><span className="flex items-center gap-1.5"><S.icon size={15} /> {/hyrox/i.test(e.title) ? 'HYROX' : S.label}</span>{e.sicher ? <span className="flex items-center gap-1.5"><BadgeCheck size={15} className="text-obsidian" /> Geprüfter Termin</span> : <span>Von einem Mitglied eingetragen</span>}{e.n > 0 && <span className="flex items-center gap-1.5"><Users size={15} /> <span className="tnum">{e.n} dabei</span></span>}</p>
         {e.text && <p className="mt-3 text-f16 leading-snug text-graphit" translate="no">{e.text}</p>}
         <div className="mt-5">
@@ -28,7 +28,7 @@ export function SportEventSheet({ e: roh, ev, onClose }) {
           {e.tt && <Zeile icon={Music2} href={profil.tt(e.tt)} sub="TikTok">@{e.tt}</Zeile>}
           {e.url && <Zeile icon={ArrowUpRight} href={e.url} sub={e.sicher ? 'Quelle und Anmeldung' : 'Post'}>{seite(e.url)}</Zeile>}
         </div>
-        <Press disabled={!!busy} onClick={() => tu('geh', () => ev.geh(e, !e.dabei))} aria-pressed={e.dabei || undefined} className="ink mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy === 'geh' ? <Loader2 size={18} className="spin" /> : e.dabei ? <><Check size={18} /> Du bist dabei</> : e.spot ? 'Hier trainiere ich' : 'Ich bin dabei'}</Press>
+        <Press disabled={!!busy} onClick={() => tu('geh', () => ev.geh(e, !e.dabei))} aria-pressed={!!e.dabei} className={`${e.dabei ? 'soft' : 'ink rauch'} mt-5 flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>{busy === 'geh' ? <Loader2 size={18} className="spin" /> : e.dabei ? <><Check size={18} /> Du bist dabei</> : e.spot ? 'Hier trainiere ich' : 'Ich bin dabei'}</Press>
         <Press onClick={() => ladeEin({ art: 'event', code: e.id, titel: e.title, text: `${e.title}, ${wann(e, true)}`, url: e.url || '' })} className="soft mt-2.5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><UserPlus size={18} /> Freunde einladen</Press>
         {!e.spot && !e.tbc && <Press disabled={!!busy} onClick={async () => { const id = e.runde || await tu('runde', () => ev.runde(e)); if (id) { onClose(); setTimeout(() => openRunde(id), 380); } }} className="soft mt-2.5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy === 'runde' ? <Loader2 size={18} className="spin" /> : <><Users size={18} /> {e.runde ? 'Zu deiner Gruppe' : 'Leute dafür finden'}</>}</Press>}
         {!e.spot && !e.runde && e.suchen > 0 && <p className="mt-2 text-center text-f12 text-grau">{e.suchen} suchen gerade Leute</p>}

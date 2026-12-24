@@ -63,8 +63,9 @@ import { capPlugin, SoundEngine, Haptics, fx } from './src/core/fx.js';
 import { Geo } from './src/core/geo.js';
 import { PROMPTS, PEERS, byId, EMPTY_DATA, USERNAME_RE, msgFromRow, applyMessage, ds, checkCode } from './src/core/backend.js';
 import {
-  C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, LiveDot, IconBtn, useShake, Field, sheetPull, Sheet, 
+  C, GlobalStyles, LayerCtx, SheetCtx, AppCtx, useApp, Press, LiveDot, IconBtn, useShake, Field, sheetPull, Sheet, Seite, 
   AppIcon } from './src/ui/kit.jsx';
+import { useTastatur, useTastaturHoehe } from './src/ui/tastatur.js';
 import { useLinse } from './src/ui/linse.ts';
 import { fass, leiste, motivVon } from './src/ui/tropfen.ts';
 import { isRun, mitWerten, trainingFrom } from './src/training/analyse.js';
@@ -168,14 +169,6 @@ const HealthBridge = {
    14 · GERÄTERAHMEN, STATUSLEISTE, TAB-BAR MIT CHAT-BUBBLE, TOAST
    ──────────────────────────────────────────────────────────────────────────── */
 const SCREEN_W = 393, SCREEN_H = 852, BODY_PAD = 14;
-/** Hinter einem offenen Blatt ist der Rand dunkel. Safari färbt damit auch seine Leiste oben passend. */
-function useDunklerRand(an) {
-  useEffect(() => {
-    const m = document.querySelector('meta[name="theme-color"]'); const setze = (c) => { if (m) m.setAttribute('content', c); document.body.style.background = c; }; if (!an) return undefined;
-    // Erst nach der Bewegung: Die Farbe der Seite zu wechseln, malt in Safari alles neu
-    const t = setTimeout(() => setze('#111113'), 340); return () => { clearTimeout(t); setTimeout(() => { if (!document.querySelector('[data-buehne].tief')) setze('#FBFBFC'); }, 340); };
-  }, [an]);
-}
 function useViewport() {
   const get = () => {
     if (typeof window === 'undefined') return { compact: false, scale: 1 };
@@ -210,7 +203,7 @@ function StatusBar({ light }) {
 function PhoneFrame({ compact, scale, children }) {
   if (compact) {
     return (
-      <div className="cad cad-full fixed inset-0 overflow-hidden bg-black" style={{ '--top': 'max(env(safe-area-inset-top), 12px)', '--bot': 'max(env(safe-area-inset-bottom), 8px)' }}>
+      <div className="cad cad-full fest fixed inset-0 bg-papier" style={{ '--top': 'max(env(safe-area-inset-top), 12px)', '--bot': 'max(env(safe-area-inset-bottom), 8px)' }}>
         {children}
       </div>
     );
@@ -225,7 +218,7 @@ function PhoneFrame({ compact, scale, children }) {
         <div className="absolute inset-0 rounded-[68px] p-[3px]"
           style={{ background: 'linear-gradient(145deg,#F3F3F6 0%,#E4E4E9 24%,#E4E4E9 52%,#96969C 78%,#F3F3F6 100%)', boxShadow: '0 1px 2px rgba(17,17,19,.12), 0 40px 80px -30px rgba(17,17,19,.45), 0 80px 140px -60px rgba(17,17,19,.35)' }}>
           <div className="h-full w-full rounded-[65px] bg-black p-[11px]" style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)' }}>
-            <div className="relative h-full w-full overflow-hidden rounded-[54px] bg-black" style={{ '--top': '54px', '--bot': '22px', WebkitMaskImage: '-webkit-radial-gradient(white, black)', isolation: 'isolate' }}>
+            <div className="relative h-full w-full overflow-hidden rounded-[54px] bg-papier" style={{ '--top': '54px', '--bot': '22px', WebkitMaskImage: '-webkit-radial-gradient(white, black)', isolation: 'isolate' }}>
               {children}
             </div>
           </div>
@@ -294,10 +287,12 @@ function GlasBanner({ von = 0, className, children, ...rest }) {
   );
 }
 
-/** Toast unter der Safe-Area; bei offenem Sheet unterhalb von dessen Kopfzeile (Zurück-Pfeil & Schließen bleiben frei). */
+/** Meldung oben am Rand. Über einem hohen Blatt steht sie unter dessen Kopfzeile, damit Zurück und Schließen frei bleiben. Den Platz sucht sie sich einmal und bleibt dort, auch wenn das Blatt inzwischen zugeht. */
 function Toast({ toast, depth = 0 }) {
+  const platz = useRef({ id: 0, oben: 12 });
+  if (toast && platz.current.id !== toast.id) { const l = document.querySelectorAll('[data-blatt]'); const b = depth ? l[l.length - 1] : null; platz.current = { id: toast.id, oben: b && b.offsetTop < 130 ? 84 : 12 }; }
   return (
-    <div className="pointer-events-none absolute left-1/2 z-[1300] flex w-[calc(100%_-_112px)] -translate-x-1/2 justify-center" style={{ top: depth ? 'calc(var(--top) + 84px)' : 'calc(var(--top) + 12px)' }}>
+    <div className="pointer-events-none absolute left-1/2 z-[1300] flex w-[calc(100%_-_112px)] -translate-x-1/2 justify-center" style={{ top: `calc(var(--top) + ${platz.current.oben}px)` }}>
       <AnimatePresence>
         {toast && (
           <GlasBanner key={toast.id} role="status" von={-26} className="max-w-full gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-f14 font-semibold">
@@ -376,11 +371,11 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
         <div className="card rim flex items-start gap-3 rounded-[24px] p-4">
           <BrandTile id="apple" size={48} />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2 text-f16 font-semibold tracking-[-0.01em]"><span className="h-[8px] w-[8px] shrink-0 rounded-full bg-linie" /> Health verbinden</span>
+            <span className="block text-f16 font-semibold tracking-[-0.01em]">Health verbinden</span>
             <span className="mt-1 block text-f14 leading-snug text-grau">Kommt mit der iPhone-App: Apple Health mit Apple Watch, Garmin, Whoop und mehr. Bis dahin trackst du live mit dem Handy oder lädst eine .GPX-Datei hoch.</span>
           </span>
         </div>
-        {onLater && !bare && <Press onClick={onLater} className="ink mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Weiter <ArrowRight size={18} /></Press>}
+        {onLater && !bare && <Press onClick={onLater} className="ink rauch mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Weiter <ArrowRight size={18} /></Press>}
       </div>
     );
   }
@@ -407,19 +402,19 @@ function WatchHub({ value, onConnect, onLater, bare = false, onDisconnect }) {
             <LiveDot size={9} /> Health aktiv <span className="font-normal text-grau">· {watchName(value)}</span>
           </motion.div>
         ) : (
-          <Press onClick={connect} disabled={phase === 'connecting'} className="ink relative flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
+          <Press onClick={connect} disabled={phase === 'connecting'} className="ink rauch relative flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
             {phase === 'connecting' ? <><Loader2 size={18} className="spin" /> Verbinde mit {watchName(sel)} …</> : <><Watch size={18} /> Verbinden</>}
           </Press>
         )}
       </div>
-      {err && <p role="alert" className="mt-2 px-1 text-center text-f12 font-medium text-rot">{err}</p>}
+      {err && <p role="alert" className="mt-2 text-center text-f12 font-medium text-rot">{err}</p>}
       {onLater && phase !== 'done' && (
         <button type="button" onClick={onLater} className="tap mx-auto mt-3 block px-4 py-2 text-f14 font-medium text-grau">Später verbinden</button>
       )}
       {onDisconnect && value && phase === 'done' && (
         <button type="button" onClick={onDisconnect} className="tap mx-auto mt-3 block px-4 py-2 text-f14 font-medium text-rot">Verbindung trennen</button>
       )}
-      <p className="mt-3 flex items-start gap-1.5 px-1 text-f12 leading-snug text-grau"><Lock size={12} className="mt-[1px] shrink-0" /> Nur Lesezugriff auf Trainings, Distanz, Kalorien & Herzfrequenz. Garmin, Whoop, Coros, Polar & Xiaomi kommen über Apple Health.</p>
+      <p className="mt-3 flex items-start gap-1.5 text-f12 leading-snug text-grau"><Lock size={12} className="mt-[1px] shrink-0" /> Nur Lesezugriff auf Trainings, Distanz, Kalorien & Herzfrequenz. Garmin, Whoop, Coros, Polar & Xiaomi kommen über Apple Health.</p>
     </div>
   );
 }
@@ -444,17 +439,17 @@ const AUTH_ERR = {
 function AgreeRow({ agree, setAgree, onOpen, error }) {
   return (
     <div className="mt-4">
-      <label className="flex cursor-pointer items-start gap-2.5 px-1 text-left text-f14 leading-snug text-grau">
+      <label className="flex cursor-pointer items-start gap-2.5 text-left text-f14 leading-snug text-grau">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="peer sr-only" />
         <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-obsidian ${agree ? 'border-obsidian bg-obsidian text-white' : error ? 'border-rot bg-white' : 'border-[rgba(17,17,19,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
         <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
       </label>
-      {error && <p role="alert" className="mt-1.5 px-1 text-f12 font-medium text-rot">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-f12 font-medium text-rot">{error}</p>}
     </div>
   );
 }
-function AuthScreen({ onAuthed, restoring = false }) {
-  const [view, setView] = useState('start');
+function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
+  const [view, setView] = useState(ab);
   const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
@@ -500,23 +495,23 @@ function AuthScreen({ onAuthed, restoring = false }) {
   };
   const go = (v) => { setView(v); setErr({}); setPw(''); setShow(false); };
   return (
-    <div className="ambient absolute inset-0 flex flex-col overflow-y-auto noscroll px-5" style={{ paddingTop: 'calc(var(--top) + 40px)', paddingBottom: 'calc(var(--bot) + 18px)' }}>
-      <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }}>
+    <Seite className="px-5" oben={40}>
+      <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
         <AppIcon size={132} ziel />
         <OrcaWort x={24} className="mt-4" />
-        <p className="serif mt-5 text-f24 leading-[1.08] text-graphit">{BRAND.TAGLINE_LINES.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
+        <p className="serif mt-5 text-f24 leading-[1.08] text-graphit">{BRAND.TAGLINE}</p>
       </motion.div>
       <div className="min-h-[24px] flex-1" />
-      <motion.div layout animate={cardCtl} transition={{ layout: { duration: 0.45, ease: EASE } }} className="card rim rounded-[32px] p-5">
+      <motion.div layout animate={cardCtl} transition={{ layout: { duration: 0.45, ease: EASE } }} className="card rim rounded-[32px] p-5" data-gruppe="">
         <AnimatePresence mode="wait" initial={false}>
           {view === 'start' ? (
             <motion.div key="start" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <p className="text-center text-f16 font-medium leading-snug text-graphit">{BRAND.CLAIM}</p>
-              {APPLE_LOGIN && <Press onClick={startApple} disabled={busy || restoring} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
+              {APPLE_LOGIN && <Press onClick={startApple} disabled={busy || restoring} className="ink rauch mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy || restoring ? <Loader2 size={18} className="spin" /> : <><AppleLogo size={17} color="#fff" /> Mit Apple fortfahren</>}
               </Press>}
-              {err.apple && <p role="alert" className="mt-1.5 px-1 text-center text-f12 font-medium text-rot">{err.apple}</p>}
-              <Press onClick={() => go('register')} className={`${APPLE_LOGIN ? 'card mt-3' : 'ink mt-4'} flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>
+              {err.apple && <p role="alert" className="mt-1.5 text-center text-f12 font-medium text-rot">{err.apple}</p>}
+              <Press onClick={() => go('register')} className={`${APPLE_LOGIN ? 'card mt-3' : 'ink rauch mt-4'} flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>
                 <Mail size={18} /> Mit E-Mail registrieren
               </Press>
               {APPLE_LOGIN && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
@@ -527,7 +522,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
               <span className="ink mx-auto flex h-12 w-12 items-center justify-center rounded-full"><Mail size={20} /></span>
               <p className="serif mt-3 text-f24 leading-[1.05]">Fast geschafft.</p>
               <p className="mt-2 text-f14 leading-relaxed text-grau">Wir haben dir einen Bestätigungslink an <b className="font-semibold text-obsidian">{email.trim()}</b> geschickt. Tippe darauf und melde dich danach hier an.</p>
-              <Press onClick={() => go('login')} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Zur Anmeldung <ArrowRight size={18} /></Press>
+              <Press onClick={() => go('login')} className="ink rauch mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Zur Anmeldung <ArrowRight size={18} /></Press>
             </motion.div>
           ) : (
             <motion.form key={view} onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
@@ -535,14 +530,15 @@ function AuthScreen({ onAuthed, restoring = false }) {
                 <IconBtn label="Zurück" onClick={() => go('start')} size={34} tone="soft"><ChevronLeft size={18} /></IconBtn>
                 <h2 className="text-f18 font-semibold tracking-[-0.02em]">{view === 'register' ? 'Account erstellen' : 'Willkommen zurück'}</h2>
               </div>
+              {view === 'register' && <p className="-mt-1 mb-4 text-f14 leading-snug text-grau">{BRAND.CLAIM}</p>}
               <Field label="E-Mail" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="name@beispiel.de"
                 value={email} onChange={(e) => { setEmail(e.target.value); setErr({}); }} error={err.email} />
-              {err.exists && <button type="button" onClick={() => go('login')} className="tap mt-1 px-1 text-f14 font-semibold text-obsidian">Stattdessen anmelden</button>}
+              {err.exists && <button type="button" onClick={() => go('login')} className="tap mt-1 text-f14 font-semibold text-obsidian">Stattdessen anmelden</button>}
               <Field className="mt-3" label="Passwort" type={show ? 'text' : 'password'} autoComplete={view === 'register' ? 'new-password' : 'current-password'} placeholder={view === 'register' ? 'Mindestens 8 Zeichen' : 'Dein Passwort'}
                 value={pw} onChange={(e) => { setPw(e.target.value); setErr({}); }} error={err.pw} hint={view === 'register' ? 'Mindestens 8 Zeichen, davon eine Zahl.' : undefined}
                 right={<button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-grau">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />
               {view === 'register' && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} />}
-              <Press type="submit" disabled={busy} className="ink mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
+              <Press type="submit" disabled={busy} className="ink rauch mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy ? <Loader2 size={18} className="spin" /> : view === 'register' ? 'Account erstellen' : 'Anmelden'}
               </Press>
               <button type="button" onClick={() => go(view === 'register' ? 'login' : 'register')} className="tap mx-auto mt-3.5 block py-1 text-f14 text-grau">
@@ -555,7 +551,7 @@ function AuthScreen({ onAuthed, restoring = false }) {
       <Macher className="mx-auto mt-2 shrink-0" />
       <p className="mt-1 px-4 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
-    </div>
+    </Seite>
   );
 }
 
@@ -569,7 +565,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const [dir, setDir] = useState(1);
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
-  const body = useRef(null);
+  const body = useRef(null); const seite = useRef(null); const kb = useTastaturHoehe(true, seite);
   const set = (patch) => { setProfile(patch); setErr({}); };
   const go = (n) => {
     if (n > step) Analytics.track(EV.ONBOARDING_STEP_COMPLETED, { step });
@@ -600,7 +596,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   };
   const W = WIZ[step];
   return (
-    <div className="ambient absolute inset-0 flex flex-col">
+    <div ref={seite} className="ambient platz absolute inset-0 flex flex-col" style={{ paddingBottom: kb }}>
       <div className="shrink-0 px-5" style={{ paddingTop: 'calc(var(--top) + 6px)' }}>
         <div className="flex h-[40px] items-center gap-2">
           {step > 1 ? <IconBtn label="Zurück" onClick={() => go(step === 5 ? 2 : step - 1)} size={36} tone="card"><ChevronLeft size={19} /></IconBtn>
@@ -615,7 +611,8 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
           ))}
         </div>
       </div>
-      <div ref={body} className="noscroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6">
+      <div ref={body} data-tasten="" className="noscroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6">
+        <span aria-hidden className="auslauf-oben" />
         <AnimatePresence mode="popLayout" initial={false} custom={dir}>
           <motion.div key={step} custom={dir} initial={{ opacity: 0, x: dir * 36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -36 }} transition={{ duration: 0.26, ease: EASE }}>
             <h1 className="serif mt-6 text-f34 leading-[1.02]">{W.t}</h1>
@@ -630,16 +627,16 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
             )}
             {step === 2 && (
               <div>
-                <SportWahl kurz p={profile} set={set} />
-                {err.sports && <p role="alert" className="mt-3 px-1 text-f14 font-medium text-rot">{err.sports}</p>}
+                <SportWahl p={profile} set={set} />
+                {err.sports && <p role="alert" className="mt-3 text-f14 font-medium text-rot">{err.sports}</p>}
               </div>
             )}
             {step === 5 && <ModePicker value={profile.mode} onChange={(m) => set({ mode: m })} />}
           </motion.div>
         </AnimatePresence>
       </div>
-      <div className="relative z-[2] shrink-0 px-5 pt-2" style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), var(--bot)) + 14px)' }}>
-        <Press onClick={nextStep} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
+      <div className="relative z-[2] shrink-0 px-5 pt-2" style={{ paddingBottom: kb ? 10 : 'calc(var(--bot) + 14px)' }}>
+        <Press onClick={nextStep} disabled={busy} className="ink rauch flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
           {busy ? <Loader2 size={18} className="spin" /> : step === 5 ? `${APP_NAME} starten` : <>Weiter <ArrowRight size={18} /></>}
         </Press>
       </div>
@@ -810,7 +807,7 @@ function SceneHost() {
                 <motion.div className="h-full origin-left rounded-full bg-obsidian" initial={{ scaleX: reduce ? clamp(num0(sc.progress), 0, 1) : 0 }} animate={{ scaleX: clamp(num0(sc.progress), 0, 1) }} transition={{ delay: d(0.95), duration: d(0.8), ease: EASE }} />
               </div>
               <p className="tnum mt-1.5 text-right text-f12 text-grau">{Math.round(clamp(num0(sc.progress), 0, 1) * 100)} % geschafft</p>
-              <Press onClick={() => { close(); setTimeout(openLive, reduce ? 0 : 380); }} className="ink mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
+              <Press onClick={() => { close(); setTimeout(openLive, reduce ? 0 : 380); }} className="ink rauch mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={16} /> Jetzt erlaufen</Press>
               <button type="button" onClick={close} className="tap mt-1 h-[40px] w-full text-f14 font-semibold text-grau">Später</button>
             </motion.div>
           )}
@@ -1021,33 +1018,36 @@ function CadenceApp() {
   const sheetCtx = useMemo(() => ({ ...sheetApi, stack }), [sheetApi, stack]);
 
   /* ── Konto ──────────────────────────────────────────────────────────── */
+  // Beim Abmelden, Löschen und Wechseln geht jedes Blatt zu. Sonst steht nach der nächsten Anmeldung noch eins offen.
+  const allesZu = useCallback(() => {
+    setChat({ open: false, id: null }); setProfilAuf(null); setEventSheet(null); setPlanned(false); setNeuAuf(false); setRbWoche(null); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null);
+    setWorkout(null); setLiveOpen(false); setTapIn(false); setRunde(null); setPerson(null); setEinladen(null); setDuel(null);
+  }, []);
   const enter = useCallback((b) => {
-    clearSim(); PEERS.clear();
+    clearSim(); PEERS.clear(); allesZu();
     uidRef.current = b.uid; profileRef.current = b.profile; dataRef.current = b.data;
     setUid(b.uid); setProfileState(b.profile); setDataState(b.data);
     setEvents(ds.snapshot().events);
-    setTabState('takt'); setVisited(new Set(['takt'])); setChat({ open: false, id: null }); setOriginState({ pos: null, approx: true, asked: false });
+    setTabState('takt'); setVisited(new Set(['takt'])); setOriginState({ pos: null, approx: true, asked: false });
     setPhase(b.profile.onboarded ? 'app' : 'wizard');
-  }, []);
+  }, [allesZu]);
   const signOut = useCallback(async () => {
     flush(); clearSim();
     await ds.logout();
     // Profil & Daten bleiben bis zur nächsten Anmeldung im Speicher, damit der ausblendende App-Screen
     // sauber weiterrendert; ohne uid wird nichts mehr gespeichert.
     uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setNeuAuf(false); setRbWoche(null); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
-    setPhase('auth');
-  }, [flush]);
+    allesZu(); authAb.current = 'login'; setPhase('auth');
+  }, [flush, allesZu]);
   /** Account & alle Daten löschen (Cloud: Storage-Dateien + RPC delete_own_account) – danach abgemeldet. */
   const deleteAccount = useCallback(async () => {
     const id = uidRef.current; if (!id) return false;
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
     try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen. Bitte versuch es erneut', Trash2); return false; }
     clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
-    setChat({ open: false, id: null }); setEventSheet(null); setPlanned(false); setNeuAuf(false); setRbWoche(null); setWatchSheet(false); setFriendsSheet({ open: false, q: '' }); setUserActions(null); setWorkout(null); setLiveOpen(false);
-    setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
+    allesZu(); authAb.current = 'start'; setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
     return true;
-  }, [notify]);
+  }, [notify, allesZu]);
   const switchTo = useCallback(async (id, password) => {
     flush();
     const b = await ds.switchAccount(id, { password });
@@ -1099,7 +1099,7 @@ function CadenceApp() {
     if (CLOUD && ev.cloud && !opts.local) {
       ds.joinSession(ev.id, true).catch((e) => {
         setData((d) => { const j = { ...(d.joined || {}) }; delete j[ev.id]; return { ...d, joined: j, sessions: (d.sessions || []).filter((x) => x.ref !== ev.id) }; });
-        notify(/full/.test(String(e && e.message)) ? 'Diese Session ist leider schon voll' : 'Keine Verbindung. Bitte versuch es erneut', Info);
+        notify(/full/.test(String(e && e.message)) ? 'Dieses Treffen ist leider schon voll' : 'Keine Verbindung. Bitte versuch es erneut', Info);
       });
     }
     if (!opts.silent) { fx.sync(); notify(`Du bist dabei · ${ev.title}`, CalendarCheck); }
@@ -1133,7 +1133,7 @@ function CadenceApp() {
   const deleteUserEvent = useCallback(async (id) => {
     try { setEvents(await ds.deleteEvent(id)); } catch (e) { onStoreError(e); }
     setData((d) => { const j = { ...(d.joined || {}) }; delete j[id]; return { ...d, joined: j, sessions: (d.sessions || []).filter((s) => s.ref !== id) }; });
-    notify('Session gelöscht', Trash2);
+    notify('Treffen gelöscht', Trash2);
   }, [notify, onStoreError, setData]);
 
   /* ── Chat ────────────────────────────────────────────────────────────── */
@@ -1214,7 +1214,7 @@ function CadenceApp() {
   /** Freund:in mit 1 Tap zu einer Session einladen (als Session-Vorschlag im Chat). */
   const inviteToSession = useCallback((fid, s) => {
     sendProposal(fid, { id: newId('p_'), sport: s.sport, title: s.title, short: /km/.test(s.dist || '') ? s.dist : s.title, start: s.start, dur: s.dur || 60, lat: s.lat, lng: s.lng, place: s.place || '', pace: s.pace || '', ...(s.ev ? { ev: s.ev } : {}) });
-    const p = byId(fid); fx.tick(); notify(`Einladung an ${p ? p.name : 'deine Freund:in'} gesendet`, Send);
+    const p = byId(fid); fx.tick(); notify(`Einladung an ${p ? p.name : 'dein Freund'} gesendet`, Send);
   }, [sendProposal, notify]);
 
 
@@ -1227,7 +1227,7 @@ function CadenceApp() {
     const id = uidRef.current; if (!id) return;
     setData((d) => { const f = { ...(d.friends || {}) }; if (accept) f[pid] = { ...(f[pid] || {}), status: 'accepted', dir: 'in', at: Date.now() }; else delete f[pid]; return { ...d, friends: f }; });
     const p = byId(pid);
-    if (accept) { fx.sync(); notify(`Du und ${p ? p.name : 'deine Freund:in'} seid jetzt befreundet`, UserCheck); Analytics.track(EV.FRIEND_REQUEST_ACCEPTED); }
+    if (accept) { fx.sync(); notify(`Du und ${p ? p.name : 'dein Freund'} seid jetzt befreundet`, UserCheck); Analytics.track(EV.FRIEND_REQUEST_ACCEPTED); }
     if (CLOUD) { try { await ds.respondFriend(id, pid, accept); } catch { notify('Keine Verbindung. Bitte versuch es erneut', Info); socialLoad.current(false); } }
   }, [notify, setData]);
   const requestFriend = useCallback(async (p) => {
@@ -1308,7 +1308,7 @@ function CadenceApp() {
       const p = byId(peer); if (!p) return;
       if (m.type === 'accept') { fx.sync(); notify(`${p.name} hat zugesagt`, CalendarCheck); return; }
       if (m.type === 'antwort') { const x = ((dataRef.current.chats || {})[peer] || []).find((y) => y.id === m.id); notify(m.art === 'ja' ? `${p.name} macht mit` : m.art === 'nein' ? `${p.name} kann nicht` : x && x.zu ? `${p.name} hat abgesagt` : `${p.name} hat den Vorschlag zurückgezogen`, Info); return; }
-      if (!(chatRef.current.open && chatRef.current.id === peer)) notify(roh(`${p.name}: ${m.type === 'proposal' ? t('Session-Vorschlag') : m.text}`), m.type === 'proposal' ? CalendarPlus : Send);
+      if (!(chatRef.current.open && chatRef.current.id === peer)) notify(roh(`${p.name}: ${m.type === 'proposal' ? t('Workout-Vorschlag') : m.text}`), m.type === 'proposal' ? CalendarPlus : Send);
     };
     if (byId(peer)) show(); else ds.fetchPeers([peer], profileRef.current).then(() => { setPeersVer((v) => v + 1); show(); }).catch(() => {});
   };
@@ -1527,6 +1527,8 @@ function CadenceApp() {
   const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 5 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = useMemo(() => TABS.map((t) => (t.id === 'date' && !dateAn ? { ...t, label: 'Freunde', icon: Handshake } : t)).filter((t) => t.id !== 'date' || dateAn || finden.da), [dateAn, finden.da]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
+  // Die anderen Ansichten bauen sich nach dem Start im Hintergrund auf, eine nach der anderen. So öffnet sich jede sofort und ohne Ruckeln.
+  const steht = phase === 'app' && !!data; useEffect(() => { if (!steht) return undefined; const l = tabIds.map((t, i) => setTimeout(() => peekTabs([t]), 1500 + i * 700)); return () => l.forEach(clearTimeout); }, [steht, tabIds, peekTabs]);
   // Wochenrückblick: Sonntag ab 17 Uhr bis Dienstag, wenn es in der Woche ein Workout gab
   const rbW = fenster(now); const rbVon = rbW === null ? 0 : wocheVon(rbW);
   const rueckblick = useMemo(() => { if (rbW === null || !data) return null; const bis = montag(rbVon, 1); return alleEinheiten(data).some((x) => x.start >= rbVon && x.start < bis) ? { w: rbW, von: rbVon, neu: rbGesehen.lies() !== rbVon } : null; }, [rbW, rbVon, data && data.activities, data && data.stunden, rbWoche]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1549,7 +1551,7 @@ function CadenceApp() {
   };
   const ctx = useStabil({
     lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin,
-    tab, setTab, openChat, markRead, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet(true),
+    tab, setTab, openChat, markRead, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet('uhr'), openNachtragen: () => setWatchSheet('eintragen'),
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, antworte, nochmal, unblockUser, removeActivity,
     signOut, switchTo,
     peersVer, friendIds, friendReqs, openFriends: (q = '') => setFriendsSheet({ open: true, q }), requestFriend, respondFriend,
@@ -1558,19 +1560,16 @@ function CadenceApp() {
   });
 
   const depth = stack.length;
-  // Offenes Blatt: Der Hintergrund tritt wie auf dem iPhone auf 0,96 zurück, bekommt runde Ecken, wird dunkler und folgt beim Ziehen dem Finger
-  const sunk = depth > 0;
-  // Auf und zu läuft als CSS-Übergang auf dem Grafikchip. Nur solange der Finger das Blatt zieht, folgt die Bühne ihm direkt.
-  const buehne = useRef(null); const dimm = useRef(null); const eckig = compact ? 0 : 28;
+  // Offenes Blatt: Die Seite dahinter bleibt stehen und wird nach unten hin dunkler. Oben an der Uhr bleibt sie hell, dort gibt es darum nie eine harte Kante.
+  const sunk = depth > 0; const dimm = useRef(null); useTastatur();
   useEffect(() => {
-    const b = buehne.current; const d = dimm.current; if (!b || !d) return undefined; let zieht = false; let t = 0;
-    const lage = (v) => { b.style.transform = v > 0.004 ? `translate3d(0, calc(var(--top) * ${v.toFixed(4)}), 0) scale(${(1 - 0.04 * v).toFixed(5)})` : 'translate3d(0, 0px, 0) scale(1)'; d.style.opacity = (0.22 * v).toFixed(4); };
-    const weich = (an) => { b.style.transition = an ? 'transform .42s var(--gleit)' : 'none'; d.style.transition = an ? 'opacity .42s var(--gleit)' : 'none'; };
-    weich(true); lage(sunk ? 1 : 0); if (sunk) b.style.borderRadius = '38px'; else t = setTimeout(() => { b.style.borderRadius = `${eckig}px`; b.style.transform = 'none'; b.style.transition = 'none'; }, 440);
-    const los = sheetPull.on('change', (p) => { if (!sunk) return; const z = p > 0.001; if (z !== zieht) { zieht = z; if (z) weich(false); else { lage(1); void b.offsetWidth; weich(true); } } if (z) lage(1 - p); });
-    return () => { clearTimeout(t); los(); };
-  }, [sunk, eckig, phase]); useDunklerRand(sunk && compact);
-  const introDone = (patch) => { ds.setDevice({ introSeen: true, ...patch }); setPhase('auth'); };
+    const d = dimm.current; if (!d) return undefined; let zieht = false; const weich = (an) => { d.style.transition = an ? `opacity ${sunk ? '.42s' : '.28s'} var(--gleit)` : 'none'; };
+    weich(true); d.style.opacity = sunk ? '1' : '0'; if (!sunk) sheetPull.set(0);
+    // Solange der Finger das Blatt zieht, folgt die Abdunklung ihm direkt
+    const los = sheetPull.on('change', (p) => { if (!sunk) return; const z = p > 0.001; if (z !== zieht) { zieht = z; weich(!z); } d.style.opacity = (1 - p).toFixed(3); });
+    return los;
+  }, [sunk]);
+  const authAb = useRef('start'); const introDone = (patch, ab = 'start') => { authAb.current = ab; ds.setDevice({ introSeen: true, ...patch }); setPhase('auth'); };
   useLayoutEffect(() => { startBereit(); }, []); // Der erste Bildschirm steht: Der Orca darf auf seinen Platz gleiten
   const showStatus = !compact;
   return (
@@ -1580,20 +1579,20 @@ function CadenceApp() {
       <SheetCtx.Provider value={sheetCtx}>
         <LayerCtx.Provider value={layer}>
           <AppCtx.Provider value={ctx}>
-            <div ref={buehne} data-buehne="" className={`absolute inset-0 overflow-hidden ${sunk ? 'tief' : ''}`} style={{ borderRadius: eckig, transformOrigin: '50% 0%' }}>
+            <div data-buehne="" className={`fest absolute inset-0 ${sunk ? 'tief' : ''}`}>
               <AnimatePresence mode="wait" initial={false}>
                 {phase === 'intro' && (
-                  <motion.div key="intro" className="absolute inset-0" exit={{ opacity: 0, scale: 1.06, transition: { duration: 0.55, ease: EASE } }}>
-                    <TaktStart onLogin={() => introDone()} onDone={(start) => introDone({ start })} />
+                  <motion.div key="intro" className="absolute inset-0" exit={{ opacity: 0, transition: { duration: 0.2 } }}>
+                    <TaktStart onLogin={() => introDone({}, 'login')} onDone={(start) => introDone({ start }, 'register')} />
                   </motion.div>
                 )}
                 {phase === 'auth' && (
-                  <motion.div key="auth" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.45, ease: EASE } }}>
-                    <AuthScreen onAuthed={enter} restoring={restoring} />
+                  <motion.div key="auth" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }}>
+                    <AuthScreen onAuthed={enter} restoring={restoring} ab={authAb.current} />
                   </motion.div>
                 )}
                 {phase === 'wizard' && profile && (
-                  <motion.div key="wizard" className="absolute inset-0" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, scale: 1.08, transition: { duration: 0.55, ease: EASE } }} transition={{ duration: 0.45, ease: EASE }}>
+                  <motion.div key="wizard" className="absolute inset-0" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.24 } }} transition={{ duration: 0.45, ease: EASE }}>
                     <Wizard profile={profile} setProfile={setProfile} onFinish={finishOnboarding} onExit={signOut} notify={notify} />
                   </motion.div>
                 )}
@@ -1615,8 +1614,8 @@ function CadenceApp() {
                   </motion.div>
                 )}
               </AnimatePresence>
-              <div ref={dimm} aria-hidden className="pointer-events-none absolute inset-0 z-[70] bg-black" style={{ opacity: 0 }} />
             </div>
+            <div ref={dimm} aria-hidden data-schleier="" className="schleier pointer-events-none absolute inset-0 z-[980]" style={{ opacity: 0 }} />
             <AnimatePresence>{hCode && phase !== 'wizard' && (
               <motion.div key="haelfte" className="absolute inset-0 z-[990]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
                 <HaelfteSeite key={phase === 'app' ? 'app' : 'gast'} code={hCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? hZu : null} onKonto={hZu} onFertig={() => haelften.lade()} />
@@ -1635,15 +1634,15 @@ function CadenceApp() {
                 <PlannedSheet open={planned} onClose={() => setPlanned(false)} />
                 <TapInSheet open={tapIn} onClose={() => setTapIn(false)} />
                 <RundeEbene id={runde} onClose={() => setRunde(null)} />
-                <Sheet open={watchSheet} onClose={() => setWatchSheet(false)} title="Watch">
+                <Sheet open={!!watchSheet} onClose={() => setWatchSheet(false)} title={watchSheet === 'eintragen' ? 'Workout nachtragen' : 'Uhr verbinden'} subtitle={watchSheet === 'eintragen' ? 'Zählt nur für dich' : undefined}>
                   <div className="px-5 pt-2">
-                    <WatchHub value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify('Apple Health aktiv', Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Apple Health getrennt', Watch); }} />
+                    {watchSheet === 'eintragen' ? <ActivityLogger kopf={false} /> : <><WatchHub bare value={profile.watch} onConnect={(w) => { setProfile({ watch: w }); notify('Apple Health aktiv', Watch); }} onDisconnect={() => { setProfile({ watch: null }); notify('Apple Health getrennt', Watch); }} />
                     {IS_NATIVE && profile.watch && <Press onClick={() => hkSync(true)} className="soft mt-4 flex h-[46px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><RotateCcw size={16} /> Jetzt synchronisieren{hk ? ` · ${timeStr(hk.at)}` : ''}</Press>}
-                    <ActivityLogger />
+                    <ActivityLogger /></>}
                   </div>
                 </Sheet>
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
-                <EinladungSheet duel={duel} onClose={closeDuel} />
+                <EinladungSheet duel={duel} von={offeneEinladung.current && offeneEinladung.current.chat} onClose={closeDuel} />
                 <Rueckblick offen={rbWoche} onClose={() => setRbWoche(null)} />
                 <ErsteEinladung key={ersteWeg} open={!tutorial && !pCode && !duel && !friendIds.length && ersteFaellig(uid)} onClose={() => setErsteWeg((n) => n + 1)} />
                 <NeuesSheet open={neuAuf} onClose={() => setNeuAuf(false)} />

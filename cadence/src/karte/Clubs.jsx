@@ -185,8 +185,8 @@ export function ClubHub() {
         </div>
         <Press scale={0.94} onClick={() => hub.setCreating(true)} aria-label="Club gründen" className="card flex h-[34px] shrink-0 items-center gap-1 rounded-full px-3.5 text-f14 font-semibold"><Plus size={15} /> Club</Press>
       </div>
-      <div className="mb-3 px-4"><Reihe role="group" aria-label="Welche Clubs?">{ARTEN.map((a) => <Chip key={a.id} small active={art === a.id} onClick={() => setArt(a.id)}>{a.label}</Chip>)}</Reihe></div>
-      <div className="flex flex-col gap-3 px-4">
+      <div className="mb-3 px-5"><Reihe role="group" aria-label="Welche Clubs?">{ARTEN.map((a) => <Chip key={a.id} small active={art === a.id} onClick={() => setArt(a.id)}>{a.label}</Chip>)}</Reihe></div>
+      <div className="flex flex-col gap-3 px-5">
         {list.map((c, i) => (i === 0
           ? <GlassTiltCard key={c.id} className="rounded-[28px]" touch="pan-y"><ClubCard breit c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} /></GlassTiltCard>
           : <ClubCard breit key={c.id} c={c} m={hub.mine[c.id]} onOpen={() => hub.open(c.id)} />))}
@@ -205,7 +205,7 @@ export function ClubHub() {
 const clubEinladung = (c) => ({ art: 'club', code: c.code, titel: c.name, text: t(`${c.name} auf ${APP_NAME}, komm mit!`), url: `${appUrl()}?club=${encodeURIComponent(c.code)}` });
 
 const ClubFact = ({ icon: I, label, value, sub, href }) => (
-  <div className="card flex min-h-[96px] min-w-0 flex-col rounded-[20px] p-3.5">
+  <div className="card flex min-h-[74px] min-w-0 flex-col rounded-[20px] p-3.5">
     <span className="flex items-center gap-1.5 text-f12 font-semibold uppercase tracking-[0.04em] text-grau"><I size={13} /> {label}</span>
     <span className="mt-1 line-clamp-3 break-words text-f14 font-semibold leading-snug">{value}</span>
     {sub && <span className="mt-0.5 text-f12 leading-snug text-grau">{sub}</span>}
@@ -266,12 +266,12 @@ export function ClubSheet() {
   const big = 'flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold';
   const state = (icon, text, tone) => <div className={`${big} ${tone}`} role="status">{icon}{text}</div>;
   let primary;
-  if (owner) primary = <Press onClick={() => ladeEin(clubEinladung(c))} disabled={!c.code} className={`ink ${big}`}><Share size={17} /> Freunde einladen</Press>;
+  if (owner) primary = <Press onClick={() => ladeEin(clubEinladung(c))} disabled={!c.code} className={`ink rauch ${big}`}><Share size={17} /> Freunde einladen</Press>;
   else if (isIn) primary = state(<Check size={18} className="bold" />, ext ? 'Du bist dabei' : 'Dabei', 'bg-dunst text-obsidian');
   else if (isPending) primary = state(<Hourglass size={17} />, 'Anfrage gesendet · wartet auf Freigabe', 'soft !text-f16');
-  else if (ext) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Ticket size={17} /> Teilnehmen & Anmelden</>}</Press>;
-  else if (ask) primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><UserPlus size={17} /> Beitritt anfragen</>}</Press>;
-  else primary = <Press onClick={doJoin} disabled={busy} className={`ink ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Users size={17} /> Beitreten</>}</Press>;
+  else if (ext) primary = <Press onClick={doJoin} disabled={busy} className={`ink rauch ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Ticket size={17} /> Teilnehmen & Anmelden</>}</Press>;
+  else if (ask) primary = <Press onClick={doJoin} disabled={busy} className={`ink rauch ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><UserPlus size={17} /> Beitritt anfragen</>}</Press>;
+  else primary = <Press onClick={doJoin} disabled={busy} className={`ink rauch ${big}`}>{busy ? <Loader2 size={18} className="spin" /> : <><Users size={17} /> Beitreten</>}</Press>;
   const link = !ext && (c.ig || c.web) ? (
     <a href={c.ig ? igUrl : c.web} target="_blank" rel="noopener noreferrer" className="soft flex h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 truncate rounded-full px-4 text-f14 font-semibold">
       {c.ig ? <><AtSign size={15} /> {c.ig} auf Instagram ↗</> : 'Website öffnen ↗'}
@@ -280,9 +280,9 @@ export function ClubSheet() {
   const share = !owner && c.code ? <Press scale={0.94} onClick={() => ladeEin(clubEinladung(c))} aria-label="Freunde einladen" className={`soft flex h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-f14 font-semibold ${link ? '' : 'flex-1'}`}><Share size={16} /> Teilen</Press> : null;
   const sub = [c.source === 'auto' ? c.pace : CLUB_CATS[c.cat], c.city, c.away != null ? fmtDist(c.away) : ''].filter(Boolean).join(' · ');
   return (
-    <Sheet open={open} onClose={() => hub.open(null)} label={c.name} title={<span translate="no">{c.name}</span>} subtitle={sub} bodyClass="pb-[190px]"
+    <Sheet open={open} onClose={() => hub.open(null)} label={c.name} title={<span translate="no">{c.name}</span>} subtitle={sub} size="auto"
       footer={(
-        <div className="flex flex-col gap-2 px-4 pt-2">
+        <div className="flex flex-col gap-2 px-5 pt-2">
           {gate && !owner && !isIn && <p className="flex items-center gap-2 rounded-[18px] bg-dunst px-3.5 py-2.5 text-f14 text-graphit"><Lock size={14} className="shrink-0 text-grau" /><span><span className="font-semibold">Türsteher</span> · {gateLabel(gate)}</span></p>}
           {primary}
           {(link || share) && <div className="flex gap-2">{link}{share}</div>}
@@ -293,7 +293,7 @@ export function ClubSheet() {
           ) : null}
         </div>
       )}>
-      <div className="px-4 pb-4">
+      <div className="px-5 pb-4 pt-1.5">
         <div className="relative h-[168px] overflow-hidden rounded-[26px] bg-dunst shadow-[inset_0_0_0_.7px_rgba(17,17,19,.1)]">
           <SportKopf sport={c.sport} wort />
           {c.cat === 'race' && c.date && <span className="chrome absolute left-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold"><Trophy size={13} /> {raceIn(c.date)}</span>}
@@ -309,14 +309,14 @@ export function ClubSheet() {
             </motion.div>
           )}
         </AnimatePresence>
-        {c.desc && <p className="mt-4 px-1 text-f14 leading-relaxed text-graphit" translate="no">{c.desc}</p>}
+        {c.desc && <p className="mt-4 text-f14 leading-relaxed text-graphit" translate="no">{c.desc}</p>}
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <ClubFact icon={CalendarDays} label="Termin" value={wannText(c.schedule || '–')} sub={c.date ? raceIn(c.date) : ''} />
           <ClubFact icon={Route} label={c.cat === 'gym' ? 'Programm' : 'Distanz / Pace'} value={c.pace || 'Alle Level'} />
           <ClubFact icon={Euro} label="Kosten" value={c.price} sub={ext ? 'Richtwert. Finaler Preis beim Veranstalter' : ''} />
           <ClubFact icon={MapPin} label="Treffpunkt" value={c.place || c.city || '–'} href={c.lat != null && c.lng != null ? appleMapsUrl(c.lat, c.lng, c.place || c.name) : ''} />
         </div>
-        <div className="mt-5 flex items-center gap-3 px-1">
+        <div className="mt-5 flex items-center gap-3">
           {accepted.length > 0 && (
             <div className="flex shrink-0 -space-x-2">
               {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-papier" />; })}
@@ -326,7 +326,7 @@ export function ClubSheet() {
         </div>
         {owner && (
           <div className="mt-6">
-            <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Offene Anfragen ({pending.length})</p>
+            <p className="mb-2 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Offene Anfragen ({pending.length})</p>
             {pending.length ? pending.map((x) => {
               const p = who(x.user);
               return (
@@ -337,10 +337,10 @@ export function ClubSheet() {
                     {p.username && <p className="truncate text-f12 text-grau">@{p.username}</p>}
                   </div>
                   <Press scale={0.94} onClick={act(async () => { await hub.reject(c, x.user); notify('Anfrage abgelehnt', X); })} className="soft flex h-[34px] shrink-0 items-center rounded-full px-3 text-f14 font-semibold">Ablehnen</Press>
-                  <Press scale={0.94} onClick={act(async () => { await hub.accept(c, x.user); fx.sync(); notify(`${p.name || 'Neues Mitglied'} ist jetzt dabei`, UserCheck); })} className="ink flex h-[34px] shrink-0 items-center rounded-full px-3 text-f14 font-semibold">Annehmen</Press>
+                  <Press scale={0.94} onClick={act(async () => { await hub.accept(c, x.user); fx.sync(); notify(`${p.name || 'Neues Mitglied'} ist jetzt dabei`, UserCheck); })} className="ink rauch flex h-[34px] shrink-0 items-center rounded-full px-3 text-f14 font-semibold">Annehmen</Press>
                 </div>
               );
-            }) : <p className="px-1 text-f14 text-grau">Keine offenen Anfragen.</p>}
+            }) : <p className="text-f14 text-grau">Keine offenen Anfragen.</p>}
           </div>
         )}
       </div>
@@ -367,7 +367,7 @@ export function CreateClubSheet() {
   const fail = (k, t) => { setErr({ k, t }); setShake((n) => n + 1); };
   const e = (k) => (err && err.k === k ? err.t : null);
   const sh = (k) => (err && err.k === k ? shake : 0);
-  const label = 'mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau';
+  const label = 'mb-2 text-f12 font-semibold uppercase tracking-[0.04em] text-grau';
   const submit = async () => {
     if (busy) return;
     const name = f.name.trim().replace(/\s+/g, ' '); const ig = f.ig.trim().replace(/^@/, '');
@@ -393,9 +393,9 @@ export function CreateClubSheet() {
     } catch { /* Hinweis kam per notify */ } finally { setBusy(false); }
   };
   return (
-    <Sheet open={hub.creating} onClose={() => hub.setCreating(false)} title="Club gründen" subtitle="Offen, auf Anfrage oder privat per Link" bodyClass="pb-[120px]"
-      footer={<div className="px-4 pt-2"><Press onClick={submit} disabled={busy} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Club erstellen</>}</Press></div>}>
-      <div className="flex flex-col gap-4 px-4 pb-4">
+    <Sheet open={hub.creating} onClose={() => hub.setCreating(false)} title="Club gründen" subtitle="Offen, auf Anfrage oder privat per Link"
+      footer={<div className="px-5 pt-2"><Press onClick={submit} disabled={busy} className="ink rauch flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Club erstellen</>}</Press></div>}>
+      <div className="flex flex-col gap-4 px-5 pb-6 pt-2">
         <div>
           <p className={label}>Kategorie</p>
           <div className="flex flex-wrap gap-2">{CLUB_KINDS.map((k) => <Chip key={k.id} small active={f.cat === k.id} onClick={() => set({ cat: k.id })}>{k.label}</Chip>)}</div>

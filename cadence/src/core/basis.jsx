@@ -47,7 +47,7 @@ export const SPORTS = {
   bike: { label: 'Radfahren', short: 'Rad', icon: Bike },
   swim: { label: 'Schwimmen', short: 'Schwimmen', icon: Waves },
   row: { label: 'Rudern & Paddeln', short: 'Rudern', icon: Sailboat },
-  hybrid: { label: 'Hybrid/Hyrox', short: 'Hybrid', icon: Zap },
+  hybrid: { label: 'HYROX', short: 'HYROX', icon: Zap },
   strength: { label: 'Krafttraining', short: 'Kraft', icon: Dumbbell },
   climb: { label: 'Bouldern & Klettern', short: 'Klettern', icon: MountainSnow },
   yoga: { label: 'Yoga & Pilates', short: 'Yoga', icon: Flower2 },
@@ -170,19 +170,6 @@ export function useNow(ms = 30000) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
   return now;
 }
-/* iOS-Tastatur: wie weit verdeckt sie den Bildschirm? */
-export function useKeyboardInset(active) {
-  const [kb, setKb] = useState(0);
-  useEffect(() => {
-    const vv = typeof window !== 'undefined' && window.visualViewport;
-    if (!active || !vv) { setKb(0); return undefined; }
-    const f = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
-    vv.addEventListener('resize', f, { passive: true }); vv.addEventListener('scroll', f, { passive: true }); f();
-    return () => { vv.removeEventListener('resize', f); vv.removeEventListener('scroll', f); };
-  }, [active]);
-  return kb;
-}
-
 /** iCalendar-Datei (RFC 5545) für Apple Kalender & Co. */
 export function buildICS({ id, title, start, dur = 60, place = '', lat, lng, desc = '', tagVorher = false }) {
   const dt = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');

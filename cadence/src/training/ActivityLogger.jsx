@@ -15,7 +15,7 @@ const SPORT = ['run', 'walk', ...SPORT_KEYS.filter((k) => k !== 'run')]; const U
 export const MIT_STRECKE = new Set(['run', 'walk', 'trail', 'hike', 'bike', 'swim', 'row']);
 const zahl = (s) => parseFloat(String(s).replace(',', '.'));
 
-export function ActivityLogger() {
+export function ActivityLogger({ kopf = true }) {
   const { data, addActivities, profile, openWorkout } = useApp(); const acts = (data && data.activities) || [];
   const [sport, setSport] = useState(() => (profile.sports || []).find((x) => SPORT.includes(x)) || 'strength'); const [km, setKm] = useState(''); const [min, setMin] = useState(''); const [rpe, setRpe] = useState(null); const [pr, setPr] = useState({ label: '', w: '', reps: '' });
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(null); const datei = useRef(null); const weit = MIT_STRECKE.has(sport); const gym = sport === 'strength' || sport === 'hybrid';
@@ -45,14 +45,14 @@ export function ActivityLogger() {
   };
   const meldung = (feld) => (err && err.feld === feld ? err.text : undefined);
   return (
-    <section className="mt-9" data-eintragen="">
-      <h3 className="serif text-f24 leading-[1.15]">Aktivität eintragen</h3>
-      <div className="mt-3"><Reihe rand={20} role="group" aria-label="Sportart">{SPORT.map((id) => <Chip key={id} small active={sport === id} icon={sportOf(id).icon} onClick={() => { setSport(id); setErr(null); }}>{sportWort(id)}</Chip>)}</Reihe></div>
+    <section className={kopf ? 'mt-9' : 'pb-2'} data-eintragen="">
+      {kopf && <h3 className="serif pb-3 text-f24 leading-[1.15]">Workout nachtragen</h3>}
+      <div><Reihe rand={20} role="group" aria-label="Sportart">{SPORT.map((id) => <Chip key={id} small active={sport === id} icon={sportOf(id).icon} onClick={() => { setSport(id); setErr(null); }}>{sportWort(id)}</Chip>)}</Reihe></div>
       <div className={`mt-4 grid gap-3 ${weit ? 'grid-cols-2' : ''}`}>
         {weit && <Field label="Kilometer" value={km} inputMode="decimal" placeholder="z. B. 8,5" error={meldung('km')} onChange={frisch((e) => setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7)))} />}
         <Field label="Minuten" value={min} inputMode="numeric" placeholder="z. B. 45" error={meldung('min')} onChange={frisch((e) => setMin(e.target.value.replace(/\D/g, '').slice(0, 4)))} />
       </div>
-      <div className="mt-6" data-nodrag=""><p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Anstrengung (RPE 1–10)</p><Anstrengung value={rpe} onChange={setRpe} /></div>
+      <div className="mt-6" data-nodrag=""><p className="mb-2 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Anstrengung (RPE 1–10)</p><Anstrengung value={rpe} onChange={setRpe} /></div>
       {gym && (
         <div className="mt-6 border-t hair pt-4">
           <p className="flex items-center gap-1.5 text-f14 text-grau"><Medal size={15} /> Bester Satz, wenn du magst</p>
@@ -64,9 +64,9 @@ export function ActivityLogger() {
           </div>
         </div>
       )}
-      {err && (err.feld === 'pr' || !err.feld) && <p role="alert" className="mt-3 px-1 text-f14 font-medium text-rot">{err.text}</p>}
+      {err && (err.feld === 'pr' || !err.feld) && <p role="alert" className="mt-3 text-f14 font-medium text-rot">{err.text}</p>}
       <Press onClick={save} disabled={busy} className="ink rauch mt-6 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Plus size={18} /> Eintragen</>}</Press>
-      <p className="mt-2.5 flex items-center justify-center gap-1.5 text-f12 text-grau"><Info size={13} className="shrink-0" /> Von Hand eingetragen zählt nur für dich</p>
+      {kopf && <p className="mt-2.5 flex items-center justify-center gap-1.5 text-f12 text-grau"><Info size={13} className="shrink-0" /> Von Hand eingetragen zählt nur für dich</p>}
       {/* Nur mit Dateiendung UND Typen öffnet das iPhone „Dateien“ statt Fotos und Kamera */}
       <input ref={datei} type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" className="hidden" onChange={onGpx} aria-hidden="true" tabIndex={-1} />
       <Press onClick={() => datei.current && datei.current.click()} disabled={busy} className="soft mt-5 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><FileUp size={17} /> GPX-Datei importieren</Press>

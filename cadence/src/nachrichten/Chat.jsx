@@ -29,7 +29,7 @@ const antwortText = (m, name) => { const ich = m.from === 'me'; return m.art ===
 export const msgPreview = (m, name) => {
   if (!m) return 'Schreib den ersten Satz.';
   if (m.type === 'antwort') return antwortText(m, name);
-  if (m.type === 'proposal') return `${m.from === 'me' ? 'Du' : name}: Session · ${WD[new Date(m.session.start).getDay()]} ${timeStr(m.session.start)}`;
+  if (m.type === 'proposal') return `${m.from === 'me' ? 'Du' : name}: Workout · ${WD[new Date(m.session.start).getDay()]} ${timeStr(m.session.start)}`;
   if (m.type === 'einladung') return roh(`${m.from === 'me' ? t('Du') : name}: ${m.einladung.art === 'pact' ? `Pact · ${t(m.einladung.titel)}` : t(m.einladung.titel)}`);
   if (m.type === 'system') return m.text;
   return roh(`${m.from === 'me' ? `${t('Du:')} ` : ''}${m.text}`);
@@ -179,7 +179,7 @@ export function ChatSheet({ open, chatId, propose = false, draft = '', onClose }
   useEffect(() => { if (open && id) markRead(id); }, [open, id, data.chats, markRead]);
   if (!p) return <Sheet open={false} onClose={onClose} />;
   return (
-    <Sheet open={open} onClose={onClose} label={`Chat mit ${p.name}`} bodyRef={body} footer={<Composer id={id} draft={draft} onVorschlag={vorschlagen} />}
+    <Sheet open={open} onClose={onClose} label={`Chat mit ${p.name}`} bodyRef={body} fussHart footer={<Composer id={id} draft={draft} onVorschlag={vorschlagen} />}
       header={(
         <div className="flex items-center gap-2 px-3 pb-2">
           <IconBtn label="Zurück zu allen Nachrichten" onClick={onClose} size={36} tone="soft"><ChevronLeft size={19} /></IconBtn>

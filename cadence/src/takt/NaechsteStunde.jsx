@@ -56,7 +56,7 @@ export function NaechsteStunde({ open, onClose, einheiten, start = 0 }) {
       footer={(
         <div className="flex gap-2 px-5 pt-2">
           {!zwei && <Press onClick={() => { const v = merke(); saveToCalendar({ id: v.id, title: SPORTS[sport].label, start: v.start, dur: 60, place: '' }); onClose(); }} disabled={zuFrueh} aria-label="Eintragen und in den Kalender" className="soft flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full disabled:opacity-40"><CalendarPlus size={19} /></Press>}
-          <Press onClick={los} disabled={gesperrt} className="ink flex h-[52px] flex-1 items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : zuFrueh ? 'Liegt schon hinter dir' : zwei ? (kreis === 'link' ? 'Jemanden einladen' : 'Platz öffnen') : 'Eintragen'}</Press>
+          <Press onClick={los} disabled={gesperrt} className="ink rauch flex h-[52px] flex-1 items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : zuFrueh ? 'Liegt schon hinter dir' : zwei ? (kreis === 'link' ? 'Jemanden einladen' : 'Platz öffnen') : 'Eintragen'}</Press>
         </div>
       )}>
       <div className="px-5 pb-4 pt-1">

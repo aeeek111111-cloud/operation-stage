@@ -30,7 +30,7 @@ export function RivalenSheet({ open, onClose }) {
   const wer = r.name || 'Dein Rivale'; const kopf = rivaleKopf(r.seit, r.bis, now); const frage = r.ice || (r.ich.sealed ? r.frage : '');
   return (
     <Sheet open={open} onClose={onClose} title={kopf.titel} subtitle={r.name ? <><span translate="no">{r.name}</span> und du</> : 'Anonym bis zum Reveal'}>
-      <div className="px-6 pb-6 pt-3" data-rivalen-blatt="">
+      <div className="px-5 pb-6 pt-3" data-rivalen-blatt="">
         <p className="mb-4 text-center text-f14 text-grau">Reveal in</p>
         <Countdown ende={r.bis} label="Zeit bis zum Reveal" />
         <div className="mt-9"><Vergleich ich={r.ich} er={r.andere} name={r.name} /></div>
@@ -73,8 +73,8 @@ export function RevealSheet({ open, onClose }) {
   if (!l) return <Sheet open={false} onClose={onClose} />;
   const weg = async () => { onClose(); setTimeout(() => zweiter.weglegen(l.id), 320); };
   return (
-    <Sheet open={open} onClose={onClose} title={l.offen ? 'Reveal' : 'Kein Reveal'} >
-      <div className="flex min-h-full flex-col px-5 pb-4">
+    <Sheet open={open} onClose={onClose} size="auto" title={l.offen ? 'Reveal' : 'Kein Reveal'}>
+      <div className="px-5 pb-3">
         <div className={`mx-auto w-[74%] ${l.offen ? 'mt-[24%]' : 'mt-6'}`}><Umschlag offen={l.offen && auf} siegel={l.offen ? 2 : 1}>{l.offen && <span className="serif text-f24 leading-none">{l.name}</span>}</Umschlag></div>
         {l.offen ? (
           <motion.div className="mt-7" initial={false} animate={{ opacity: auf ? 1 : 0, y: auf ? 0 : 14 }} transition={{ duration: 0.7, delay: auf ? 1.1 : 0, ease: EASE }} aria-hidden={!auf}>
@@ -83,11 +83,11 @@ export function RevealSheet({ open, onClose }) {
             {l.antwort && <p className="mt-6 rounded-[18px] bg-dunst px-4 py-3 text-f14 leading-snug text-graphit [overflow-wrap:anywhere]"><span className="text-grau">Du: </span><span translate="no">{l.antwort}</span></p>}
           </motion.div>
         ) : <><p className="serif mt-8 text-center text-f24 leading-[1.1]">{l.gehalten ? 'Du hast dein Ziel geschafft.' : 'Diese Woche hat es nicht ganz gereicht.'}</p><p className="mt-3 text-center text-f14 leading-snug text-grau">{l.gehalten ? 'Es müssen beide wollen und ihr Ziel schaffen. Neue Woche, neuer Rivale.' : 'Neue Woche, neuer Rivale.'}</p></>}
-        <div className="mt-auto pt-8">
+        <div className="pt-8">
           {l.offen && (l.peer ? <Press onClick={() => { onClose(); setTimeout(() => openChat(l.peer), 320); }} className="ink rauch h-[54px] w-full rounded-full text-f16 font-semibold">{l.name} schreiben</Press>
             : <Press disabled={busy || l.gefragt} onClick={async () => { setBusy(true); await zweiter.kontakt(l.id); setBusy(false); }} className="ink rauch flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : l.gefragt ? `Wartet auf ${l.name}` : 'In Kontakt bleiben'}</Press>)}
           {l.offen && !l.peer && <p className="mt-2 text-center text-f12 text-grau">{l.name} erfährt es erst, wenn ihr beide wollt. Nach 7 Tagen wird alles gelöscht.</p>}
-          <button type="button" onClick={weg} className="tap mt-1 h-[48px] w-full text-f16 font-medium text-grau">Weglegen</button>
+          {l.offen ? <button type="button" onClick={weg} className="tap mt-1.5 h-[48px] w-full text-f14 font-medium text-grau">Weglegen</button> : <Press onClick={weg} className="ink rauch mb-2 h-[54px] w-full rounded-full text-f16 font-semibold">Weglegen</Press>}
         </div>
       </div>
     </Sheet>

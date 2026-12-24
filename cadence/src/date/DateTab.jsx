@@ -26,8 +26,8 @@ function Angaben({ onFertig, alt = null }) {
       <p className="mb-2 mt-5 text-f14 font-medium text-graphit">Was suchst du? <span className="font-normal text-grau">(freiwillig)</span></p><div className="flex flex-wrap gap-2" role="group" aria-label="Was suchst du?">{SUCHT.map(([k, t]) => <Chip key={k} active={sucht === k} aria-pressed={sucht === k} onClick={() => setSucht((x) => (x === k ? '' : k))}>{t}</Chip>)}</div>
       <label className="mt-5 block"><span className="mb-2 block text-f14 font-medium text-graphit">{DATE_FRAGE} <span className="font-normal text-grau">(freiwillig)</span></span><textarea value={satz} onChange={(e) => setSatz(e.target.value.slice(0, 140))} rows={2} placeholder="z. B. Pommes am Kanal, in Laufschuhen" className="field" /></label>
       <p className="mt-4 text-f12 leading-snug text-grau">Wen du suchst, sieht niemand. Dass du hier bist, sieht nur, wer auch hier ist.</p>
-      {foto ? <Press disabled={busy || !g || !(einmal || seeks).length} onClick={async () => { if (!einmal && !sicher) { setSicher(true); return; } setBusy(true); const ok = await (alt ? dates.aendere : dates.rein)({ gender: g, seeks: einmal || seeks, satz, sucht }); setBusy(false); if (ok) { fx.sync(); if (onFertig) onFertig(); } }} className="ink mt-4 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : sicher && !einmal ? 'Ja, für immer so' : alt ? 'Speichern' : 'Los geht’s'}</Press>
-        : <Press onClick={() => openProfil('ich')} className="ink mt-4 h-[54px] w-full rounded-full text-f16 font-semibold">Zuerst ein Foto hinzufügen</Press>}
+      {foto ? <Press disabled={busy || !g || !(einmal || seeks).length} onClick={async () => { if (!einmal && !sicher) { setSicher(true); return; } setBusy(true); const ok = await (alt ? dates.aendere : dates.rein)({ gender: g, seeks: einmal || seeks, satz, sucht }); setBusy(false); if (ok) { fx.sync(); if (onFertig) onFertig(); } }} className="ink rauch mt-4 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : sicher && !einmal ? 'Ja, für immer so' : alt ? 'Speichern' : 'Los geht’s'}</Press>
+        : <Press onClick={() => openProfil('ich')} className="ink rauch mt-4 h-[54px] w-full rounded-full text-f16 font-semibold">Zuerst ein Foto hinzufügen</Press>}
     </div>
   );
 }
@@ -38,18 +38,18 @@ function Angebot({ v }) {
   return (
     <div className="card rim rounded-[26px] p-4">
       <div className="flex items-center gap-4"><Bild src={m.photos[0]} name={m.name} className="h-[76px] w-[62px] shrink-0 rounded-[16px]" /><span className="min-w-0 flex-1"><span className="block text-f16 font-semibold">{m.name}{v.vonMir ? '' : ' will ein Workout-Date'}</span><span className="tnum mt-0.5 block text-f16">{wannDate(v.at)}</span><span className="block text-f12 text-grau">{v.vonMir ? 'Wartet auf Antwort' : 'Jeder in seinem Gym, zur selben Zeit'}</span></span></div>
-      {!v.vonMir && !zeit && <><div className="mt-4 grid grid-cols-2 gap-2"><Press disabled={busy} onClick={() => antworte(true)} className="ink h-[48px] rounded-full text-f16 font-semibold">Ich bin dabei</Press><Press disabled={busy} onClick={() => setZeit(true)} className="soft h-[48px] rounded-full text-f16 font-semibold">Andere Zeit</Press></div><button type="button" onClick={() => antworte(false)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Passt nicht</button></>}
+      {!v.vonMir && !zeit && <><div className="mt-4 grid grid-cols-2 gap-2"><Press disabled={busy} onClick={() => antworte(true)} className="ink rauch h-[48px] rounded-full text-f16 font-semibold">Ich bin dabei</Press><Press disabled={busy} onClick={() => setZeit(true)} className="soft h-[48px] rounded-full text-f16 font-semibold">Andere Zeit</Press></div><button type="button" onClick={() => antworte(false)} className="tap mt-1 h-[44px] w-full text-f14 font-medium text-grau">Passt nicht</button></>}
       {zeit && <div className="mt-4"><StundeAnbieten m={m} alt={v.at + 86400000} text="Neue Zeit senden" onFertig={() => { setZeit(false); notify('Neue Zeit vorgeschlagen'); }} /><button type="button" onClick={() => setZeit(false)} className="tap h-[44px] w-full text-f14 font-medium text-grau">Zurück</button></div>}
       {v.vonMir && <button type="button" onClick={() => dates.beende(v.id)} className="tap mt-1 h-[40px] w-full text-f14 font-medium text-grau">Zurückziehen</button>}
     </div>
   );
 }
 
-const STAND = { vorher: 'Verabredet', tuer: 'Jetzt einchecken', da: 'Ihr trefft euch gerade', laeuft: 'Eure Stunde läuft', warten: 'Fast fertig', rueckblick: 'Euer Rückblick ist da', vorbei: 'Neue Zeit finden' };
+const STAND = { vorher: 'Verabredet', tuer: 'Jetzt einchecken', da: 'Du bist eingecheckt', laeuft: 'Euer Workout läuft', warten: 'Fast fertig', rueckblick: 'Euer Rückblick ist da', vorbei: 'Neue Zeit finden' };
 /** Mit Date gibt es hier zwei Bereiche, ohne Date nur Freunde. Dann steht nirgends ein Wort über Date. */
 export function DateTab() {
   const { dateAn, finden } = useApp(); const [teil, setTeil] = useState('date'); if (!dateAn) return <FreundeFinden />;
-  const oben = finden.da ? <div className="px-5 pb-1 pt-1.5"><Segmented value={teil} onChange={setTeil} label="Bereich" options={[{ value: 'date', label: 'Date' }, { value: 'freunde', label: 'Freunde' }]} /></div> : null;
+  const oben = finden.da ? <div className="px-5 pb-1 pt-3"><Segmented value={teil} onChange={setTeil} label="Bereich" options={[{ value: 'date', label: 'Date' }, { value: 'freunde', label: 'Freunde' }]} /></div> : null;
   return teil === 'freunde' && finden.da ? <FreundeFinden oben={oben} /> : <DateAnsicht oben={oben} />;
 }
 function DateAnsicht({ oben }) {
@@ -60,7 +60,7 @@ function DateAnsicht({ oben }) {
       <Kopf titel="Date">{dates.drin && <IconBtn label="Date einstellen" onClick={() => setSheet(true)}><SlidersHorizontal size={18} /></IconBtn>}</Kopf>
       {oben}
       {!dates.bereit ? <div className="flex h-[50vh] items-center justify-center text-grau"><Loader2 size={22} className="spin" /></div> : !dates.drin ? (
-        <div className={`px-6 ${dates.stufe ? 'pt-12' : 'pt-[clamp(8px,calc(26vh-150px),84px)]'}`}>
+        <div className={`px-5 ${dates.stufe ? 'pt-12' : 'pt-[clamp(8px,calc(26vh-150px),84px)]'}`}>
           <Schloss stufe={dates.stufe ? 1 : 0} className="w-[104px]" />
           <h2 className={`serif text-center text-f28 leading-[1.05] ${dates.stufe ? 'mt-7' : 'mt-[clamp(20px,calc(18vh-104px),56px)]'}`}>{dates.stufe ? 'Date ist offen.' : dates.vorschau ? `${dates.vorschau} Menschen sind schon da.` : 'Ein Workout öffnet Date.'}</h2>
           <p className="mx-auto mt-3.5 max-w-[310px] text-center text-f16 leading-snug text-grau">{dates.stufe ? 'Zwei Angaben, dann siehst du alle.' : 'Hier ist nur, wer wirklich trainiert.'}</p>

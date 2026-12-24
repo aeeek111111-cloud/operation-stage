@@ -1,7 +1,7 @@
 /* Kleine Szenen und die Wahl Kaffee oder Matcha */
 
 
-const DRINKS = { coffee: { label: 'Coffee', de: 'Kaffee' }, matcha: { label: 'Matcha', de: 'Matcha' } };
+const DRINKS = { coffee: { label: 'Kaffee', de: 'Kaffee' }, matcha: { label: 'Matcha', de: 'Matcha' } };
 export function DrinkToggle({ value, onChange, text = '', className = '' }) {
   return (
     <span role="radiogroup" aria-label="Danach: Kaffee oder Matcha" className={`flex shrink-0 rounded-full bg-dunst p-[3px] ${className}`}>

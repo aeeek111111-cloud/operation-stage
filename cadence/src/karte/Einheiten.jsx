@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Plus, Check, X, MapPin, CalendarPlus, Coffee, Leaf, Trash2, Navigation, Minus, CircleCheck } from 'lucide-react';
 import {
   EASE, spring, SPORTS, SPORT_KEYS, WD, clamp, de, pad2, paceStr, timeStr, dayDiff, fullWhen, shortWhen, longWhen, 
-  countdown, toRad, haversine, fmtDist, useNow, appleMapsUrl, tagNr } from '../core/basis.jsx';
+  countdown, toRad, haversine, fmtDist, useNow, appleMapsUrl, tagNr, mitTag } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { SANDBOXED, Geo } from '../core/geo.js';
 import { byId } from '../core/backend.js';
@@ -26,7 +26,7 @@ const wer = (id) => { const p = byId(id); return { src: p ? p.photos[0] : null, 
 const withNames = (ids = []) => ids.map((id) => wer(id).name).filter(Boolean);
 export const liveLabel = (s) => {
   const d = new Date(s.start); const names = withNames(s.with);
-  return `${WD[d.getDay()]} ${timeStr(d)} · ${s.short || s.title}${s.kind === 'chat' && names[0] ? ` mit ${names[0]}` : ''}`;
+  return `${WD[d.getDay()]} ${timeStr(d)} · ${s.title || s.short}${s.kind === 'chat' && names[0] ? ` mit ${names[0]}` : ''}`;
 };
 
 /** Was du mit einem Termin tun kannst: Kalender, Karte (nur mit Ort) und absagen */
@@ -73,7 +73,7 @@ export function LiveActivity({ s }) {
   const running = s.start <= now;
   return (
     <motion.div layout initial={{ opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ layout: { duration: 0.45, ease: EASE }, default: spring }}
-      className="relative mx-4 mt-4 overflow-hidden bg-obsidian text-white shadow-[0_18px_36px_-18px_rgba(17,17,19,.7)]" style={{ borderRadius: 28 }}>
+      className="relative mx-5 mt-4 overflow-hidden bg-obsidian text-white shadow-[0_18px_36px_-18px_rgba(17,17,19,.7)]" style={{ borderRadius: 28 }}>
       <motion.button layout="position" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2.5 py-2.5 pl-2.5 pr-3.5 text-left">
         <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-white/[0.12]"><S.icon size={16} /></span>
         <span className="min-w-0 flex-1 truncate text-f14 font-semibold">{liveLabel(s)}</span>
@@ -106,11 +106,13 @@ export function LiveActivity({ s }) {
 const BEARING_ADJ = { Norden: 'nördlich', Nordosten: 'nordöstlich', Osten: 'östlich', 'Südosten': 'südöstlich', 'Süden': 'südlich', 'Südwesten': 'südwestlich', Westen: 'westlich', Nordwesten: 'nordwestlich' };
 export const placeOf = (ev, origin) => ev.place || `Treffpunkt ${fmtDist(haversine(origin, ev))} ${BEARING_ADJ[bearingName(origin, ev)]}`;
 
+/** Gesichter der Teilnehmer. Dich selbst kennt nur dein Profil, nicht die Liste der anderen. */
 export function PeopleStack({ ids, size = 28, max = 4 }) {
+  const { uid, profile } = useApp();
   const extra = Math.max(0, ids.length - max);
   return (
     <span className="flex items-center">
-      <span className="flex -space-x-2">{ids.slice(0, max).map((id) => <Avatar key={id} {...wer(id)} size={size} ring />)}</span>
+      <span className="flex -space-x-2">{ids.slice(0, max).map((id) => <Avatar key={id} {...(id === uid ? { src: profile.photos[0], name: profile.name } : wer(id))} size={size} ring />)}</span>
       {extra > 0 && <span className="tnum ml-1.5 text-f12 font-semibold text-grau">+{extra}</span>}
     </span>
   );
@@ -132,18 +134,19 @@ export function EventSheet({ ev, onClose }) {
   const joined = !!(data.joined || {})[e.id];
   const mine = e.host === uid;
   const going = (e.going || 1) - (e.joined && !mine ? 1 : 0) + (joined && !mine ? 1 : 0);
+  const dabei = [...new Set([e.host, ...e.people, ...(joined ? [uid] : [])].filter(Boolean))].filter((id) => joined || id !== uid); const frei = friendIds.filter((id) => !dabei.includes(id));
   const session = sessions.find((s) => s.ref === e.id);
   const place = street ? `Treffpunkt: ${street}` : placeOf(e, origin.pos || home);
   const asSession = session || { id: `pre-${e.id}`, title: e.title, sport: e.sport, start: e.start, dur: e.dur, lat: e.lat, lng: e.lng, place, pace: e.pace, with: e.people.slice(0, 3) };
   const host = mine ? { name: profile.name, src: profile.photos[0] } : e.hostName ? { name: e.hostName, src: e.hostPhoto } : wer(e.host);
   return (
-    <Sheet open={!!ev} onClose={onClose} label={e.title} header={
-      <div className="flex items-center justify-between px-4 pb-1 pt-0.5">
-        <span className="flex items-center gap-1.5 text-f14 font-semibold text-grau"><S.icon size={14} /> {S.label}{mine ? ' · Deine Session' : ''}</span>
+    <Sheet open={!!ev} onClose={onClose} size="auto" label={e.title} header={
+      <div className="flex items-center justify-between px-5 pb-1 pt-0.5">
+        <span className="flex items-center gap-1.5 text-f14 font-semibold text-grau"><S.icon size={14} /> {S.label}{mine ? ' · Dein Treffen' : ''}</span>
         <IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn>
       </div>
     }>
-      <div className="px-4">
+      <div className="px-5">
         <div className="relative h-[180px] overflow-hidden rounded-[26px] bg-dunst shadow-[inset_0_0_0_.7px_rgba(17,17,19,.1)]">
           <SportKopf sport={e.sport} />
           <div className="absolute bottom-3 left-4 right-4">
@@ -160,36 +163,36 @@ export function EventSheet({ ev, onClose }) {
         </div>
         <div className="card mt-3 flex items-center gap-3 rounded-[20px] p-3">
           <Avatar src={host.src} name={host.name} size={40} />
-          <div className="min-w-0 flex-1"><p className="text-f12 text-grau">Host</p><p className="truncate text-f16 font-semibold">{host.name}</p></div>
+          <div className="min-w-0 flex-1"><p className="text-f12 text-grau">Organisiert von</p><p className="truncate text-f16 font-semibold">{host.name}</p></div>
           {e.away != null && <span className="flex items-center gap-1 text-f12 text-grau"><MapPin size={13} /> {fmtDist(e.away)}</span>}
         </div>
-        <p className="mt-3 px-1 text-f14 leading-relaxed text-graphit">{e.desc}</p>
-        <p className="mt-2 flex items-center gap-1.5 px-1 text-f14 text-grau"><Navigation size={13} /> {place}</p>
-        {e.coffee && <p className="mt-1.5 flex items-center gap-1.5 px-1 text-f14 text-obsidian">{e.drink === 'matcha' ? <Leaf size={13} /> : <Coffee size={13} />} Danach gemeinsam {e.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</p>}
-        <div className="mt-4 flex items-center justify-between px-1">
-          <PeopleStack ids={e.people} size={32} max={5} />
+        {e.desc && !/, angelegt von /.test(e.desc) && <p className="mt-3 text-f14 leading-relaxed text-graphit">{e.desc}</p>}{/* „angelegt von …“ steht schon darüber */}
+        <p className="mt-3 flex items-center gap-1.5 text-f14 text-grau"><Navigation size={13} /> {place}</p>
+        {e.coffee && <p className="mt-1.5 flex items-center gap-1.5 text-f14 text-obsidian">{e.drink === 'matcha' ? <Leaf size={13} /> : <Coffee size={13} />} Danach gemeinsam {e.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</p>}
+        <div className="mt-4 flex items-center justify-between">
+          <PeopleStack ids={dabei} size={32} max={5} />
           <span className="tnum text-f14 font-medium text-grau">{going} von {e.max} dabei</span>
         </div>
         <div className="mt-4">
           {joined ? (
             <div className="flex gap-2">
-              <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-dunst text-f16 font-semibold text-obsidian"><CircleCheck size={18} /> {mine ? 'Du bist Host' : 'Du bist dabei'}</span>
+              <span className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-dunst text-f16 font-semibold text-obsidian"><CircleCheck size={18} /> {mine ? 'Dein Treffen' : 'Du bist dabei'}</span>
               {!mine && <Press onClick={() => leaveEvent(e.id)} className="card flex h-[52px] items-center rounded-full px-5 text-f14 font-semibold text-rot">Absagen</Press>}
             </div>
           ) : (
-            <Press data-ticket="Dabei" onClick={() => joinEvent({ ...e, place })} className="ink flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Check size={18} className="bold" /> Dabei sein</Press>
+            <Press data-ticket="Dabei" onClick={() => joinEvent({ ...e, place })} className="ink rauch flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Check size={18} className="bold" /> Dabei sein</Press>
           )}
         </div>
         <div className="mt-3"><EventActions s={{ ...asSession, ref: '' }} /></div>
-        {friendIds.length > 0 && e.start > Date.now() && (
+        {frei.length > 0 && e.start > Date.now() && (
           <div className="mt-5">
-            <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Freund:innen einladen</p>
-            <div className="noscroll -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-              {friendIds.map((fid) => {
+            <p className="mb-2 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Freunde einladen</p>
+            <div className="noscroll -mx-5 flex gap-3 overflow-x-auto px-5 pb-1">
+              {frei.map((fid) => {
                 const p = byId(fid); if (!p) return null; const sent = invited.includes(fid);
                 return (
                   <button key={fid} type="button" disabled={sent} onClick={() => { inviteToSession(fid, { ...asSession, place, ev: e.cloud ? e.id : undefined }); setInvited((x) => [...x, fid]); }}
-                    className="tap flex w-[60px] shrink-0 flex-col items-center gap-1" aria-label={sent ? `${p.name} eingeladen` : `${p.name} zur Session einladen`}>
+                    className="tap flex w-[60px] shrink-0 flex-col items-center gap-1" aria-label={sent ? `${p.name} eingeladen` : `${p.name} zum Treffen einladen`}>
                     <span className="relative"><Avatar src={p.photos[0]} name={p.name} size={46} />
                       <span className={`absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full border-2 border-white ${sent ? 'bg-obsidian text-white' : 'bg-obsidian text-white'}`}>{sent ? <Check size={10} strokeWidth={3.5} /> : <Plus size={11} strokeWidth={3} />}</span>
                     </span>
@@ -200,43 +203,45 @@ export function EventSheet({ ev, onClose }) {
             </div>
           </div>
         )}
-        {mine && <button type="button" onClick={() => { if (!loesch) { setLoesch(true); return; } deleteUserEvent(e.id); onClose(); }} className="tap mx-auto mt-4 flex items-center gap-1.5 px-4 py-2 text-f14 font-medium text-rot"><Trash2 size={15} /> {loesch ? 'Wirklich löschen? Alle sind dann raus' : 'Session löschen'}</button>}
+        {mine && <button type="button" onClick={() => { if (!loesch) { setLoesch(true); return; } deleteUserEvent(e.id); onClose(); }} className="tap mx-auto mt-4 flex items-center gap-1.5 px-4 py-2 text-f14 font-medium text-rot"><Trash2 size={15} /> {loesch ? 'Wirklich löschen? Alle sind dann raus' : 'Treffen löschen'}</button>}
       </div>
     </Sheet>
   );
 }
 
-/** „+ Session erstellen“: Pin setzen, dann Titel, Sport, Pace und Zeit */
+/** Der Ort in Worten statt als Koordinaten */
+const ortNahe = (at) => { const c = Geo.nearestCity(at.lat, at.lng); return c && c.d < 25 ? c.name : 'deiner Nähe'; };
+/** „Treffen anlegen“: Pin setzen, dann Titel, Sport, Pace und Zeit */
 export function CreateEventSheet({ at, onClose, onCreate }) {
   const { profile } = useApp();
   const first = profile.sports[0] || 'run';
   const mk = () => {
     const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 2);
-    return { sport: first, title: first === 'run' ? 'Feierabendlauf' : `${SPORTS[first].short}-Session`, pace: profile.pace || 330, day: dayDiff(d), time: `${pad2(d.getHours())}:00`, dist: first === 'run' ? '8 km' : '60 min', max: 10, coffee: true, place: '' };
+    return { sport: first, title: first === 'run' ? 'Feierabendlauf' : 'Zusammen trainieren', pace: profile.pace || 330, day: dayDiff(d), time: `${pad2(d.getHours())}:00`, dist: first === 'run' ? '8 km' : '60 min', max: 10, coffee: true, place: '' };
   };
   const [f, setF] = useState(mk);
   const [err, setErr] = useState(null); const [shake, setShake] = useState(0);
   const lock = useRef(false);
   useEffect(() => { lock.current = false; if (at) { setF(mk()); setErr(null); } }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p) => { setF((x) => ({ ...x, ...p })); setErr(null); };
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return { i, label: i === 0 ? 'Heute' : i === 1 ? 'Morgen' : `${WD[d.getDay()]} ${tagNr(d)}` }; });
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return { i, label: i === 0 ? 'Heute' : i === 1 ? 'Morgen' : mitTag(d, tagNr(d)) }; });
   const paceBased = f.sport === 'run' || f.sport === 'trail';
   const submit = () => {
     if (lock.current) return;
     const [hh, mm] = f.time.split(':').map(Number);
     const d = new Date(); d.setDate(d.getDate() + f.day); d.setHours(hh || 0, mm || 0, 0, 0);
-    if (f.title.trim().length < 3) { setErr('Gib deiner Session einen Titel.'); setShake((s) => s + 1); return; }
+    if (f.title.trim().length < 3) { setErr('Gib deinem Treffen einen Titel.'); setShake((s) => s + 1); return; }
     if (d.getTime() < Date.now() + 5 * 60000) { setErr('Wähle eine Startzeit in der Zukunft.'); setShake((s) => s + 1); return; }
     lock.current = true;
     onCreate({ ...f, title: f.title.trim(), start: d.getTime(), paceLabel: paceBased ? `${paceStr(f.pace - 10)}–${paceStr(f.pace + 10)} /km` : f.sport === 'bike' ? '28–30 km/h' : 'Alle Level' });
   };
   return (
-    <Sheet open={!!at} onClose={onClose} bodyClass="pb-[120px]" title="Session erstellen" subtitle={at ? `Treffpunkt: ${de(at.lat, 4)}, ${de(at.lng, 4)}` : ''}
-      footer={<div className="px-4 pt-2"><Press onClick={submit} className="ink flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><MapPin size={18} /> Session veröffentlichen</Press></div>}>
-      <div className="flex flex-col gap-4 px-4 pb-4">
+    <Sheet open={!!at} onClose={onClose} title="Treffen anlegen" subtitle={at ? `Treffpunkt in ${ortNahe(at)}` : ''}
+      footer={<div className="px-5 pt-2"><Press onClick={submit} className="ink rauch flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><MapPin size={18} /> Treffen veröffentlichen</Press></div>}>
+      <div className="flex flex-col gap-4 px-5 pb-6 pt-2">
         <Field label="Titel" value={f.title} onChange={(e) => set({ title: e.target.value.slice(0, 40) })} error={err && err.includes('Titel') ? err : null} shake={shake} placeholder="z. B. Sunrise Run" />
         <div>
-          <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Sport</p>
+          <p className="mb-2 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Sport</p>
           <div className="flex flex-wrap gap-2">{SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k, dist: k === 'run' || k === 'trail' ? '8 km' : k === 'bike' ? '40 km' : '60 min' })}>{SPORTS[k].short}</Chip>)}</div>
         </div>
         {paceBased && (
@@ -246,8 +251,8 @@ export function CreateEventSheet({ at, onClose, onCreate }) {
           </div>
         )}
         <div>
-          <p className="mb-2 px-1 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Wann</p>
-          <div className="noscroll -mx-4 flex gap-2 overflow-x-auto px-4">{days.map((d) => <Chip key={d.i} small active={f.day === d.i} onClick={() => set({ day: d.i })}>{d.label}</Chip>)}</div>
+          <p className="mb-2 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Wann</p>
+          <div className="noscroll -mx-5 flex gap-2 overflow-x-auto px-5">{days.map((d) => <Chip key={d.i} small active={f.day === d.i} onClick={() => set({ day: d.i })}>{d.label}</Chip>)}</div>
           <div className="mt-3 flex gap-3">
             <Field className="flex-1" label="Uhrzeit" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} error={err && !err.includes('Titel') ? err : null} shake={err && !err.includes('Titel') ? shake : 0} />
             <Field className="flex-1" label={paceBased || f.sport === 'bike' ? 'Distanz' : 'Dauer'} value={f.dist} onChange={(e) => set({ dist: e.target.value.slice(0, 16) })} />
@@ -264,9 +269,9 @@ export function CreateEventSheet({ at, onClose, onCreate }) {
         </div>
         <div className="card flex items-center justify-between rounded-[20px] px-4 py-3">
           <span className="flex items-center gap-2.5">{f.drink === 'matcha' ? <Leaf size={18} /> : <Coffee size={18} />}<span><span className="block text-f16 font-semibold">Danach: Kaffee oder Matcha</span><span className="text-f12 text-grau">Danach gemeinsam {f.drink === 'matcha' ? 'Matcha' : 'Kaffee'}</span></span></span>
-          <Switch on={f.coffee} onChange={(v) => { set({ coffee: v }); if (v) Scenes.play({ type: 'drink', kind: f.drink === 'matcha' ? 'matcha' : 'coffee', text: 'Nach dem Event' }); }} label="Post-Run-Drink" />
+          <Switch on={f.coffee} onChange={(v) => { set({ coffee: v }); if (v) Scenes.play({ type: 'drink', kind: f.drink === 'matcha' ? 'matcha' : 'coffee', text: 'Nach dem Training' }); }} label="Danach etwas trinken" />
         </div>
-        {f.coffee && <div className="-mt-1 flex justify-end px-1"><DrinkToggle value={f.drink === 'matcha' ? 'matcha' : 'coffee'} onChange={(k) => set({ drink: k })} text="Nach dem Event" /></div>}
+        {f.coffee && <div className="-mt-1 flex justify-end"><DrinkToggle value={f.drink === 'matcha' ? 'matcha' : 'coffee'} onChange={(k) => set({ drink: k })} text="Nach dem Training" /></div>}
       </div>
     </Sheet>
   );
@@ -282,7 +287,7 @@ export function EventListRow({ ev, onOpen }) {
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-f12 font-semibold text-grau"><S.icon size={12} /> {shortWhen(ev.start)}</span>
           <span className="block truncate text-f16 font-semibold tracking-[-0.01em]" translate="no">{ev.title}</span>
-          <span className="block truncate text-f12 text-grau">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? (ev.drink === 'matcha' ? ' · Matcha' : ' · Coffee') : ''}</span>
+          <span className="block truncate text-f12 text-grau">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? (ev.drink === 'matcha' ? ' · danach Matcha' : ' · danach Kaffee') : ''}</span>
         </span>
       </button>
       <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} aria-label={ev.joined ? 'Zugesagt' : `Bei ${ev.title} dabei sein`}

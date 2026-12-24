@@ -44,7 +44,7 @@ function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu })
   return (
     <div className="flex h-full flex-col justify-center" style={{ gap: clamp((H - 372) * 0.34, 0, 34) }}>
       <Titel unter={fertig ? <>Letzte Woche · <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span></> : pactZeile(p, now)}>{fertig ? laedtEin(e) : <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span>}</Titel>
-      <PactBogen key={p.id} ref={griff} p={p} laeuft={laeuft || fertig} k={k} W={W} aktiv={aktiv} onAuf={onAuf} />
+      <PactBogen key={p.id} ref={griff} p={p} laeuft={laeuft} vorbei={fertig} k={k} W={W} aktiv={aktiv} onAuf={onAuf} />
     </div>
   );
 }

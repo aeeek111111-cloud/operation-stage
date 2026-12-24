@@ -23,12 +23,12 @@ export function PerformanceChart({ tr }) {
         <div><p className="text-f16 font-semibold">Leistung</p><p className="text-f12 text-grau">Distanz pro Tag · {range === 'week' ? 'letzte 7 Tage' : 'letzte 30 Tage'}</p></div>
         <Segmented small value={range} onChange={setRange} label="Zeitraum" options={[{ value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }]} className="w-[138px] shrink-0" />
       </div>
-      <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-f24 font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-f14 text-grau">km an {active} {active === 1 ? 'Tag' : 'Tagen'} · <span className="inline-flex items-center gap-1"><svg width="14" height="2" aria-hidden="true"><line x1="0" x2="14" y1="1" y2="1" stroke="#111113" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></span></div>
+      {!total ? <p className="mt-3 text-f16 leading-[30px] text-grau">Noch keine Strecke.</p> : <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-f24 font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-f14 text-grau">km an {active} {active === 1 ? 'Tag' : 'Tagen'} · <svg width="14" height="2" aria-hidden="true" className="mb-[4px] mr-1 inline-block align-baseline"><line x1="0" x2="14" y1="1" y2="1" stroke="#111113" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></div>}
       <div ref={ref} className="relative mt-1 w-full" style={{ height: h }}>
         {w > 0 && (
           <svg width={w} height={h} className="absolute inset-0 touch-none" onPointerDown={pick} onPointerMove={(e) => e.buttons && pick(e)} role="img" aria-label={`Distanz pro Tag, insgesamt ${de(total)} Kilometer`}>
             <line x1="0" x2={w} y1={base + 0.5} y2={base + 0.5} stroke="#111113" strokeOpacity=".12" />
-            <line x1="0" x2={w} y1={yOf(avg)} y2={yOf(avg)} stroke="#111113" strokeOpacity=".35" strokeDasharray="3 4" />
+            {total > 0 && <line x1="0" x2={w} y1={yOf(avg)} y2={yOf(avg)} stroke="#111113" strokeOpacity=".35" strokeDasharray="3 4" />}
             {data.map((v, i) => {
               const x = i * (bw + gap); const y = v > 0 ? yOf(v) : base - 2; const bh = base - y; const on = sel === i; const today = i === n - 1;
               const fill = on || (sel == null && today) ? '#111113' : v > 0 ? '#E4E4E9' : '#E4E4E9';

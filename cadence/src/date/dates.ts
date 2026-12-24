@@ -1,5 +1,6 @@
 /* Date: Tür in drei Stufen, Angebote statt Likes, die erste Stunde. Diese Datei formt nur, was der Server freigibt. */
 import { WDL, pad2 } from '../core/basis.jsx';
+import { satzText } from '../stunde/stunden.ts';
 
 export interface Mensch { id: string; name: string; age: number; city: string; photos: string[]; sports: string[]; prompts: { q: string; a: string }[]; minutes: number; min7: number; units7: number; kept: number; von: number; offen: boolean; buergen: number; satz: string; sucht: string; nah: number | null }
 export interface Stunde { minutes: number; effort: number | null; sport: string; laeuft: boolean; start: number }
@@ -17,7 +18,7 @@ export const SUCHT: [string, string][] = [['fest', 'Etwas Festes'], ['locker', '
 export const suchtText = (k: string) => (SUCHT.find(([x]) => x === k) || ['', ''])[1];
 export const menschAus = (r: Roh): Mensch => ({
   id: s(r?.id), name: s(r?.name, 24) || 'Jemand', age: n(r?.age), city: s(r?.city, 40), photos: l(r?.photos).filter((x): x is string => typeof x === 'string' && /^https:/.test(x)), sports: l(r?.sports).filter((x): x is string => typeof x === 'string'),
-  prompts: l(r?.prompts).map((x) => ({ q: s((x as Roh)?.q, 120), a: s((x as Roh)?.a, 300) })).filter((x) => x.q && x.a), minutes: n(r?.minutes), min7: n(r?.min7), units7: n(r?.units7), kept: n((r?.word as Roh)?.kept), von: n((r?.word as Roh)?.of), offen: r?.offen === true, buergen: n(r?.buergen), satz: s(r?.satz, 160), sucht: SUCHT.some(([k]) => k === r?.sucht) ? s(r?.sucht, 10) : '', nah: r?.nah == null ? null : n(r?.nah),
+  prompts: l(r?.prompts).map((x) => ({ q: s((x as Roh)?.q, 120), a: s((x as Roh)?.a, 300) })).filter((x) => x.q && x.a), minutes: n(r?.minutes), min7: n(r?.min7), units7: n(r?.units7), kept: n((r?.word as Roh)?.kept), von: n((r?.word as Roh)?.of), offen: r?.offen === true, buergen: n(r?.buergen), satz: satzText(s(r?.satz, 160)), sucht: SUCHT.some(([k]) => k === r?.sucht) ? s(r?.sucht, 10) : '', nah: r?.nah == null ? null : n(r?.nah),
 });
 const stundeAus = (r: Roh): Stunde | null => (r ? { minutes: n(r.minutes), effort: r.effort == null ? null : n(r.effort), sport: s(r.sport, 24), laeuft: r.laeuft === true, start: Date.parse(s(r.start)) } : null);
 export function standAus(r: Roh, menschen: unknown): DateStand {
@@ -52,6 +53,6 @@ export function dateFehler(e: unknown): string {
   const c = String((e as { code?: string } | null)?.code || ''); const m = String((e as Error | null)?.message || '');
   if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.'; if (c === '42501' || /row-level/.test(m)) return 'Date öffnet sich nach deinem ersten Workout.';
   if (/door closed/.test(m)) return 'Dafür brauchst du drei Tage mit Workout.'; if (/too many offers/.test(m)) return 'Drei offene Angebote sind genug. Warte auf eine Antwort.'; if (/already dated/.test(m)) return 'Ihr seid schon verabredet.'; if (/not possible/.test(m)) return 'Das geht mit dieser Person gerade nicht.';
-  if (/offer gone/.test(m)) return 'Dieses Angebot ist abgelaufen.'; if (/bad time/.test(m)) return 'Wähl eine Zeit in den nächsten 14 Tagen.'; if (/not now/.test(m)) return 'Einchecken geht ab 30 Minuten vor eurer Stunde.';
+  if (/offer gone/.test(m)) return 'Dieses Angebot ist abgelaufen.'; if (/bad time/.test(m)) return 'Wähl eine Zeit in den nächsten 14 Tagen.'; if (/not now/.test(m)) return 'Einchecken geht ab 30 Minuten vor eurem Workout-Date.';
   return 'Das hat gerade nicht geklappt.';
 }

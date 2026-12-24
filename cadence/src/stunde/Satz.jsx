@@ -31,7 +31,7 @@ export function SatzFuss({ nurGetragen = false }) {
         <span className="serif block text-f16 leading-snug text-obsidian">{s.body}</span>
       </button>}
       <Sheet open={auf} onClose={() => setAuf(false)} title="Dein Satz" subtitle={neu ? 'Behalten oder wegwerfen' : 'Das steckt dahinter'} size="auto"
-        footer={neu ? <div className="grid grid-cols-2 gap-2 px-5 pt-2"><Press onClick={() => waehle(true)} className="ink h-[52px] rounded-full text-f16 font-semibold">Behalten</Press><Press onClick={() => waehle(false)} className="soft h-[52px] rounded-full text-f16 font-semibold">Wegwerfen</Press></div> : undefined}>
+        footer={neu ? <div className="grid grid-cols-2 gap-2 px-5 pt-2"><Press onClick={() => waehle(true)} className="ink rauch h-[52px] rounded-full text-f16 font-semibold">Behalten</Press><Press onClick={() => waehle(false)} className="soft h-[52px] rounded-full text-f16 font-semibold">Wegwerfen</Press></div> : undefined}>
         <div className="px-5 pb-3">
           <p className="serif text-f24 leading-[1.1]">{zeig.body}</p>
           <p className="mt-5 text-f12 text-grau">Diese Workouts</p>

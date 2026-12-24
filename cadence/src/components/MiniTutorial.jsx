@@ -72,13 +72,13 @@ export function MiniTutorial({ onZu }) {
   const rollt = (e) => { const el = e.currentTarget; if (!el.clientWidth) return; x.set(el.scrollLeft); const k = Math.max(0, Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth))); if (k !== jetzt.current) { jetzt.current = k; Haptics.tap(); setI(k); } };
   const geh = (k) => { const el = box.current; const z = Math.max(0, Math.min(n - 1, k)); if (el) el.scrollTo({ left: z * el.clientWidth, behavior: still ? 'auto' : 'smooth' }); };
   return (
-    <motion.div className="absolute inset-0 z-[1010] flex flex-col bg-papier outline-none" role="dialog" aria-modal="true" aria-label="Kurze Einführung" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.28 } }} style={{ paddingTop: 'calc(var(--top) + 8px)', paddingBottom: 'calc(var(--bot) + 14px)' }}
+    <motion.div className="absolute inset-0 z-[1010] flex flex-col bg-papier outline-none" role="dialog" aria-modal="true" aria-label="Kurze Einführung" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={still ? { opacity: 0, transition: { duration: 0.2 } } : { x: '-100%', transition: { duration: 0.42, ease: [0.32, 0.72, 0, 1] } }} style={{ paddingTop: 'calc(var(--top) + 8px)', paddingBottom: 'calc(var(--bot) + 14px)' }}
       onKeyDown={(e) => { if (e.key === 'ArrowRight') geh(i + 1); if (e.key === 'ArrowLeft') geh(i - 1); if (e.key === 'Escape') onZu(); }}>
       <div className="flex h-[44px] shrink-0 items-center justify-between px-5"><SprachWahl /><button type="button" onClick={onZu} className="tap h-[44px] pl-4 text-f14 font-medium text-grau">Überspringen</button></div>
       <div ref={box} tabIndex={-1} onScroll={rollt} className="noscroll flex min-h-0 w-full flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none" data-noswipe="">
         {KARTEN.map((k, j) => <Karte key={j} k={k} i={j} x={x} w={w} aktiv={j === i} />)}
       </div>
-      <div className="shrink-0 px-6 pt-3">
+      <div className="shrink-0 px-5 pt-3">
         <div className="flex justify-center gap-2 pb-5" role="group" aria-label={`Karte ${i + 1} von ${n}`}>{KARTEN.map((_, j) => <button key={j} type="button" aria-label={`Karte ${j + 1}`} onClick={() => geh(j)} className="tap grid h-[20px] place-items-center"><motion.span className="block h-[6px] rounded-full" initial={false} animate={{ width: j === i ? 22 : 6, backgroundColor: j === i ? 'rgba(17,17,19,1)' : 'rgba(17,17,19,.2)' }} transition={FEDER} /></button>)}</div>
         <Press onClick={() => (i === n - 1 ? onZu() : geh(i + 1))} className="ink rauch flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">{i === n - 1 ? 'Los geht’s' : 'Weiter'}</Press>
       </div>

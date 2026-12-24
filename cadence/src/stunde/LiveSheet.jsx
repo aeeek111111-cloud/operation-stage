@@ -14,7 +14,7 @@ import { kiAn } from '../lib/kiCoach.js';
 import { bewerte, coachFuer, hefte, pruefeKI, telemetrie } from '../lib/workoutCoach.js';
 import { karteAct } from '../lib/shareCard.js';
 import { CoachBefund, CoachFuss, kopfZeile } from '../components/CoachBreakdownSheet.jsx';
-import { FxBoundary, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
+import { Aufklapp, FxBoundary, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
 import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
 import { NO_STRIDE, curveFromTrack, curveStore, strideM, mitWerten } from '../training/analyse.js';
@@ -44,7 +44,7 @@ export function Anstrengung({ value, onChange }) {
   return (
     <div onPointerUp={() => { if (da.current == null) onChange(5); }}>
       <p className="flex items-baseline justify-between"><span className="serif tnum text-f34 leading-none">{value || '–'}</span><span className="text-f14 text-grau">{value ? RPE[value - 1] : 'Schieb den Regler'}</span></p>
-      <div className="-mx-3 mt-3"><Slider value={value || 5} leer={!value} min={1} max={10} onChange={(v) => { da.current = v; onChange(v); }} label="Anstrengung" valueText={value ? `${value} von 10` : 'keine Angabe'} /></div>
+      <div className="mt-3"><Slider value={value || 5} leer={!value} min={1} max={10} onChange={(v) => { da.current = v; onChange(v); }} label="Anstrengung" valueText={value ? `${value} von 10` : 'keine Angabe'} /></div>
     </div>
   );
 }
@@ -187,8 +187,21 @@ export function LiveSessionSheet({ open, onClose }) {
       className={`flex h-[50px] items-center gap-2 rounded-full pl-4 pr-5 text-f16 font-semibold ${sport === x.id ? 'ink rauch' : 'soft'}`}><x.icon size={18} /> <span>{x.label}</span></Press>
   );
   return (
-    <Sheet open={open} onClose={() => (phase === 'live' ? beende() : phase === 'fertig' ? zu() : onClose())} title={titel} subtitle={unter} right={phase === 'live' ? null : undefined}
-      footer={phase === 'fertig' && ergebnis ? <CoachFuss karte={karte} gesperrt={ergebnis.laedt} onFertig={() => zu()} /> : undefined}>
+    <Sheet open={open} onClose={() => (phase === 'live' ? beende() : phase === 'fertig' ? zu() : onClose())} size={phase === 'live' || phase === 'fertig' ? 'large' : 'auto'} title={titel} subtitle={unter} right={phase === 'live' ? null : undefined}
+      footer={phase === 'fertig' && ergebnis ? <CoachFuss karte={karte} gesperrt={ergebnis.laedt} onFertig={() => zu()} /> : phase === 'live' && !stop ? (
+        <div className="pb-1 pt-3" data-steuerung="">
+          <div className="flex items-start justify-center gap-7">
+            {[[paused ? 'Weiter' : 'Pause', togglePause, 'soft', paused ? <Play size={28} /> : <Pause size={28} />], ['Beenden', beende, 'ink rauch', <Square key="s" size={24} fill="currentColor" />]].map(([wort, tu, art, bild]) => (
+              <span key={wort === 'Beenden' ? 'b' : 'p'} className="flex w-[84px] flex-col items-center gap-2"><Press scale={0.92} onClick={tu} aria-label={wort} className={`${art} flex h-[80px] w-[80px] items-center justify-center rounded-full`}>{bild}</Press><span aria-hidden className="text-f12 text-grau">{wort}</span></span>
+            ))}
+          </div>
+        </div>
+      ) : phase === 'pick' ? (
+        <div className="px-5 pt-1">
+          <p className="mb-4 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : SATZSPORT.has(sport) ? 'Zähl deine Sätze mit' : 'Mit Stoppuhr'}</p>
+          <Press onClick={() => start()} className="ink rauch flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
+        </div>
+      ) : undefined}>
       {phase === 'recover' && saved && (
         <div className="px-5 pt-2" data-recover="1">
           <div className="card rim rounded-[24px] p-4">
@@ -196,7 +209,7 @@ export function LiveSessionSheet({ open, onClose }) {
             <p className="tnum mt-1 text-f34 font-semibold leading-none tracking-[-0.03em]">{clockStr(saved.state.active / 1000)}</p>
             {saved.state.dist > 10 && <p className="tnum mt-1 text-f14 text-grau">{de(saved.state.dist / 1000, 2)} km aufgezeichnet</p>}
           </div>
-          <Press onClick={() => start(saved)} className="ink mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={18} /> Weiter trainieren</Press>
+          <Press onClick={() => start(saved)} className="ink rauch mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={18} /> Weiter trainieren</Press>
           <Press onClick={saveOld} disabled={busy} className="soft mt-2 flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> So speichern</>}</Press>
           <Press onClick={verwirf} className="mt-1 flex h-[44px] w-full items-center justify-center rounded-full text-f14 font-semibold text-rot">Verwerfen</Press>
         </div>
@@ -205,20 +218,18 @@ export function LiveSessionSheet({ open, onClose }) {
         <div className="px-5 pt-2">
           <div role="radiogroup" aria-label="Sportart">
             <div className="flex flex-wrap gap-2.5" data-lieblinge="">{lieb.map(wahlPille)}{!mehr && !lieb.some((x) => x.id === sport) && wahlPille(ALLE.find((x) => x.id === sport))}</div>
-            {mehr && <div className="mt-6 border-t hair pt-6"><div className="flex flex-wrap gap-2.5">{rest.map(wahlPille)}</div></div>}
+            <Aufklapp auf={mehr} className="-mx-5 px-5"><div className="mt-6 border-t hair pb-3 pt-6"><div className="flex flex-wrap gap-2.5">{rest.map(wahlPille)}</div></div></Aufklapp>
           </div>
-          <button type="button" onClick={() => setMehr((x) => !x)} aria-expanded={mehr} className="tap mt-3 flex h-[44px] items-center gap-1 px-1 text-f14 font-medium text-grau">{mehr ? 'Weniger zeigen' : 'Andere Sportart'} <ChevronDown size={15} className={`transition-transform duration-300 ${mehr ? 'rotate-180' : ''}`} /></button>
-          <p className="mt-3 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : SATZSPORT.has(sport) ? 'Zähl deine Sätze mit' : 'Mit Stoppuhr'}</p>
+          <button type="button" onClick={() => setMehr((x) => !x)} aria-expanded={mehr} className="tap mt-3 flex h-[44px] items-center gap-1 text-f14 font-medium text-grau">{mehr ? 'Weniger zeigen' : 'Andere Sportart'} <ChevronDown size={15} className={`transition-transform duration-300 ${mehr ? 'rotate-180' : ''}`} /></button>
           {stunden.fehlt && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Datenbank-Update fehlt: Deine Zeit wird nur in deinem Log gespeichert.</p>}
-          <Press onClick={() => start()} className="ink rauch mt-5 flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
         </div>
       )}
       {phase === 'live' && s && (
         <div className="relative px-5 pt-1">
           {strecke && <FxBoundary><PaceHorizon pace={!bike && cur > 0.5 && 1000 / cur < 1200 ? 1000 / cur : 0} target={num0(profile.pace)} paused={paused} spm={!bike && secs > 20 ? liveSteps(s) / (secs / 60) : 0} /></FxBoundary>}
-          <div className={strecke ? '' : 'pb-4 pt-14 text-center'}>
-            <p className="serif tnum text-f48 leading-none" aria-live="off">{clockStr(secs)}</p>
-            <p className={`mt-1.5 flex items-center gap-1.5 text-f12 text-grau ${strecke ? '' : 'justify-center'}`}>{paused ? <><Pause size={12} /> {s.auto ? 'Auto-Pause' : 'Pausiert'}</> : <><LiveDot size={6} /> Aktive Zeit</>}{ruhe >= 5 && <span className="tnum"> · Pause {clockStr(ruhe)}</span>}</p>
+          <div className={`text-center ${strecke ? (stop ? 'pb-1 pt-1' : 'pb-3 pt-8') : 'pb-6 pt-14'}`}>
+            <p className={`serif tnum leading-none ${stop && strecke ? 'text-f48' : 'text-f72'}`} aria-live="off">{clockStr(secs)}</p>
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-f12 text-grau">{paused ? <><Pause size={12} /> {s.auto ? 'Auto-Pause' : 'Pausiert'}{ruhe >= 5 && <span className="tnum">{clockStr(ruhe)}</span>}</> : <><span className="mr-0.5 flex"><LiveDot size={6} /></span> Aktive Zeit{ruhe >= 5 && <span className="tnum"> · Pause {clockStr(ruhe)}</span>}</>}</p>
           </div>
           {!strecke && zaehler && !stop && (
             <div className="flex items-center justify-center gap-3">
@@ -238,15 +249,6 @@ export function LiveSessionSheet({ open, onClose }) {
             </div>
           )}
           {gps === 'denied' && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Ohne Standort läuft nur die Zeit. Das reicht.</p>}
-          {!stop && (
-            <>
-              <div className="mt-7 flex items-center justify-center gap-5">
-                <Press scale={0.92} onClick={togglePause} aria-label={paused ? 'Weiter' : 'Pause'} className="soft flex h-[76px] w-[76px] items-center justify-center rounded-full">{paused ? <Play size={28} /> : <Pause size={28} />}</Press>
-                <Press scale={0.92} onClick={beende} aria-label="Beenden" className="ink flex h-[76px] w-[76px] items-center justify-center rounded-full"><Square size={24} fill="currentColor" /></Press>
-              </div>
-              <p className="mt-2 text-center text-f12 text-grau">{paused ? 'Weiter' : 'Pause'} · Beenden</p>
-            </>
-          )}
           <AnimatePresence>
             {stop && (
               <motion.div key="stop" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ duration: 0.28, ease: EASE }} className="card rim mt-6 rounded-[26px] p-4">

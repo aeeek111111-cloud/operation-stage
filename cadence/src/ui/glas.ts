@@ -68,7 +68,7 @@ export const GLAS_CSS = `
 .regler:active{cursor:grabbing}
 .regler .bahn{position:absolute;left:0;right:0;top:19px;height:6px;border-radius:6px;background:rgba(118,118,128,.2);overflow:hidden}
 .regler .bahn i{position:absolute;inset:0;border-radius:6px;background:#111113;transform-origin:0 50%}
-.regler .linse{position:absolute;left:-19px;top:10px;width:38px;height:24px;border-radius:24px;will-change:transform;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 .5px 4px rgba(0,0,0,.12),0 6px 13px rgba(0,0,0,.12)}
+.regler .linse{position:absolute;left:0;top:10px;width:38px;height:24px;border-radius:24px;will-change:transform;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 .5px 4px rgba(0,0,0,.12),0 6px 13px rgba(0,0,0,.12)}
 .regler .linse.fliesst{opacity:0}
 .regler:focus-visible .linse{outline:2px solid rgba(17,17,19,.6);outline-offset:2px}
 @media (prefers-reduced-transparency:reduce){.chrome::before,.glass-nav::before{background:${KOERPER},rgba(255,255,255,.97);-webkit-backdrop-filter:none;backdrop-filter:none}}

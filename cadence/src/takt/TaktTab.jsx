@@ -56,7 +56,7 @@ export function TaktTab({ termin = null }) {
           <Press onClick={openLive} className="ink rauch flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{stunden.offen ? 'Zum Workout' : wahl('Workout starten', 'Start workout', 'Démarrer')}</span></Press>
           <Press onClick={openTapIn} aria-label="Tap-In" className="soft klar flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-f16 font-medium"><ScanText size={18} strokeWidth={1.7} /> <span className="max-[359px]:hidden">Tap-In</span></Press>
         </div>
-        {fragen.length > 0 && <div className="mt-5 px-4">{fragen.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}
+        {fragen.length > 0 && <div className="mt-5 px-5">{fragen.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}
       </div>
       <StageDetailSheets blatt={blatt} onBlatt={setBlatt} />
     </div>

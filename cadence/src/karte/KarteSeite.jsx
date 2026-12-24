@@ -17,6 +17,7 @@ export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
   const [q, setQ] = useState(''); const [suche, setSuche] = useState(false); const [results, setResults] = useState(null); const [searching, setSearching] = useState(false); const api = useRef(null); const fl = useRef(filter); fl.current = filter;
   // Standort einmalig anfragen; sonst Wohnort (nach spätestens 4 s)
   const locate = useCallback(async (fly) => {
+    if (fly) { setQ(''); setResults(null); } // sonst steht oben noch die gesuchte Stadt
     try { const pos = await Geo.locate(4000); setOrigin({ pos: { lat: pos.lat, lng: pos.lng }, approx: false, asked: true }); if (api.current) api.current.flyTo(pos, 14); } catch {
       setOrigin((o) => ({ ...o, approx: !o.pos || o.approx, asked: true })); if (fly && api.current) { api.current.flyTo(home, 13); notify(`Kein Standortzugriff. Zeige ${home.city || 'Wohnort'}`, MapPin); }
     }

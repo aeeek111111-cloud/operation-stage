@@ -1,7 +1,7 @@
 /* Waagerechte Reihe zum Wischen. Am Rand löst sie sich auf, statt ein Wort abzuschneiden. */
 import { useEffect, useRef } from 'react';
 
-export function Reihe({ children, rand = 16, className = '', ...rest }) {
+export function Reihe({ children, rand = 20, className = '', ...rest }) {
   const el = useRef(null); const l = useRef(null); const r = useRef(null);
   const pruefe = () => { const e = el.current; if (!e || !l.current || !r.current) return; l.current.style.opacity = e.scrollLeft > 3 ? 1 : 0; r.current.style.opacity = e.scrollLeft < e.scrollWidth - e.clientWidth - 3 ? 1 : 0; };
   useEffect(() => { pruefe(); if (typeof ResizeObserver === 'undefined' || !el.current) return undefined; const o = new ResizeObserver(pruefe); o.observe(el.current); return () => o.disconnect(); });

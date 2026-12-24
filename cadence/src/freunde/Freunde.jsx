@@ -18,7 +18,7 @@ function PersonRow({ p, children, onProfil, onOpen, zeile = null, live = false }
       <button type="button" onClick={onOpen || onProfil} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 truncate serif text-f18 leading-tight">{p.name}</span>
-          <span className="tnum block truncate text-f14 text-grau">{zeile || `${p.username ? `@${p.username}` : ''}${p.city ? `${p.username ? ' · ' : ''}${p.city}` : ''}`}</span>
+          <span className="tnum block truncate text-f14 text-grau">{zeile || (p.username ? `@${p.username}` : p.city)}</span>{!zeile && p.username && p.city && <span className="block truncate text-f12 text-grau">{p.city}</span>}
         </span>
       </button>
       {children}
@@ -55,15 +55,15 @@ export function FriendsSheet({ open, query = '', onClose }) {
   const action = (p) => {
     const f = friends[p.id];
     if (f && f.status === 'accepted') return <Press onClick={() => chatWith(p.id)} className="card flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><Send size={14} /> Chat</Press>;
-    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>;
+    if (f && f.dir === 'in') return <Press onClick={() => respondFriend(p.id, true)} className="ink rauch flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>;
     if (f) return <span className="flex h-[34px] items-center gap-1 rounded-full bg-[rgba(17,17,19,.06)] px-3.5 text-f14 font-semibold text-grau"><Clock size={13} /> Angefragt</span>;
-    return <Press onClick={() => requestFriend(p)} className="ink flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><UserPlus size={14} /> Hinzufügen</Press>;
+    return <Press onClick={() => requestFriend(p)} className="ink rauch flex h-[34px] items-center gap-1.5 rounded-full px-3.5 text-f14 font-semibold"><UserPlus size={14} /> Hinzufügen</Press>;
   };
   const more = (p) => <IconBtn label={`Optionen für ${p.name}`} onClick={() => openUserActions(p)} size={32} tone="soft"><Ellipsis size={17} /></IconBtn>;
   const list = (res || []).filter((p) => !blocked[p.id]);
   return (
     <Sheet open={open} onClose={onClose} title="Freunde">
-      <div className="px-4">
+      <div className="px-5">
         <div className="soft searchbox flex h-[46px] items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
           <Search size={17} className="shrink-0 text-grau" />
           <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="@benutzername oder Name" aria-label="Personen suchen" enterKeyHint="search"
@@ -72,7 +72,7 @@ export function FriendsSheet({ open, query = '', onClose }) {
         </div>
       </div>
       {res !== null ? (
-        <div className="card mx-4 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
+        <div className="card mx-5 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
           {list.map((p) => <PersonRow key={p.id} p={p} onProfil={() => openPerson(p.id)}>{action(p)}{more(p)}</PersonRow>)}
           {!list.length && !busy && <p className="px-4 py-6 text-center text-f14 text-grau">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
           {!list.length && busy && <div className="flex items-center gap-3 px-4 py-3"><Skeleton className="h-[46px] w-[46px] rounded-full" /><Skeleton className="h-[14px] w-[50%] rounded-full" /></div>}
@@ -82,12 +82,12 @@ export function FriendsSheet({ open, query = '', onClose }) {
           {incoming.length > 0 && (
             <section className="mt-5">
               <p className="mb-2 flex items-center gap-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Anfragen <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-bold text-white">{incoming.length}</span></p>
-              <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
+              <div className="card mx-5 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
                 {incoming.map((id) => {
                   const p = byId(id);
                   return (
                     <PersonRow key={id} p={p} onProfil={() => openPerson(id)}>
-                      <Press onClick={() => respondFriend(id, true)} className="ink flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>
+                      <Press onClick={() => respondFriend(id, true)} className="ink rauch flex h-[34px] items-center rounded-full px-3.5 text-f14 font-semibold">Annehmen</Press>
                       <Press onClick={() => respondFriend(id, false)} aria-label={`Anfrage von ${p.name} ablehnen`} className="flex h-[34px] items-center rounded-full px-2.5 text-f14 font-semibold text-grau">Ablehnen</Press>
                     </PersonRow>
                   );
@@ -96,8 +96,8 @@ export function FriendsSheet({ open, query = '', onClose }) {
             </section>
           )}
           <section className="mt-5">
-            <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Deine Freund:innen{accepted.length ? ` · ${accepted.length}` : ''}</p>
-            <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
+            <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Deine Freunde{accepted.length ? ` · ${accepted.length}` : ''}</p>
+            <div className="card mx-5 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
               {accepted.map((id) => { const p = byId(id); const live = stunden.live.some((x) => x.uid === id); return <PersonRow key={id} p={p} onProfil={() => openPerson(id)} live={live} zeile={praesenz(kreis.von(id), live)} onOpen={() => chatWith(id)}>{more(p)}</PersonRow>; })}
               {!accepted.length && <p className="px-4 py-5 text-f14 leading-snug text-grau">Noch niemand. Such einen @Namen oder teil deinen Pass.</p>}
             </div>
@@ -105,10 +105,10 @@ export function FriendsSheet({ open, query = '', onClose }) {
           {frueher.some((id) => byId(id) && !friends[id] && !blocked[id]) && (
             <section className="mt-5">
               <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Zuletzt entfernt</p>
-              <div className="card mx-4 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">{frueher.filter((id) => byId(id) && !friends[id] && !blocked[id]).map((id) => <PersonRow key={id} p={byId(id)} onProfil={() => openPerson(id)}>{action(byId(id))}</PersonRow>)}</div>
+              <div className="card mx-5 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">{frueher.filter((id) => byId(id) && !friends[id] && !blocked[id]).map((id) => <PersonRow key={id} p={byId(id)} onProfil={() => openPerson(id)}>{action(byId(id))}</PersonRow>)}</div>
             </section>
           )}
-          <section className="mt-5 px-4">
+          <section className="mt-5 px-5">
             {profile.username ? (
               <>
                 <div className="flex gap-2.5">
@@ -119,7 +119,7 @@ export function FriendsSheet({ open, query = '', onClose }) {
                   {pass && <motion.div key="pass" className="mt-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35, ease: EASE }}><AddPass profile={profile} /></motion.div>}
                 </AnimatePresence>
               </>
-            ) : <p className="px-1 text-f14 text-grau">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
+            ) : <p className="text-f14 text-grau">Lege in deinem Profil einen @Benutzernamen fest, damit andere dich finden.</p>}
           </section>
         </>
       )}
@@ -135,7 +135,7 @@ const REPORT_REASONS = [
 ];
 /** iOS-Aktionsmenü „•••“ für fremde Profile: Melden (→ reports) und Blockieren (→ blocks). */
 export function UserActionsSheet({ target, onClose }) {
-  const { data, reportUser, blockUser, trenne, openPerson, kreis } = useApp();
+  const { data, reportUser, blockUser, trenne, openPerson, kreis, dateAn } = useApp();
   const last = useRef(target); if (target) last.current = target; const p = target || last.current;
   const [view, setView] = useState('menu');
   const [busy, setBusy] = useState(false);
@@ -148,7 +148,7 @@ export function UserActionsSheet({ target, onClose }) {
   return (
     <Sheet open={!!target} onClose={onClose} size="auto" title={title} subtitle={view === 'menu' && p.username ? `@${p.username}` : undefined}
       left={<Avatar src={p.photos[0]} name={p.name} size={32} />}>
-      <div className="px-4">
+      <div className="px-5">
         {view === 'menu' && (
           <>
             <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
@@ -156,21 +156,21 @@ export function UserActionsSheet({ target, onClose }) {
               {k && k.n > 0 && <SettingRow icon={ShieldCheck} title={k.buerge ? `Du bürgst für ${p.name}` : `Für ${p.name} bürgen`} sub={k.buerge ? 'Tippen zum stillen Widerrufen' : praesenz(k)} onClick={() => kreis.buerge(p.id, !k.buerge)} />}
               {verbunden(data, p.id) && <SettingRow icon={UserMinus} title="Freundschaft auflösen" sub="Ohne zu blockieren oder zu melden" onClick={() => setView('trennen')} />}
               <SettingRow icon={Flag} title="Nutzer melden" sub="Fake-Profil, Spam oder unangemessenes Verhalten" onClick={() => setView('report')} />
-              <SettingRow icon={Ban} title="Nutzer blockieren" sub="Verschwindet überall: Suche, Events, Date und Chat" danger onClick={() => setView('block')} />
+              <SettingRow icon={Ban} title="Nutzer blockieren" sub={dateAn ? 'Verschwindet überall: Suche, Events, Date und Chat' : 'Verschwindet überall: Suche, Events und Chat'} danger onClick={() => setView('block')} />
             </div>
             <Press onClick={onClose} className="card mt-3 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
           </>
         )}
         {view === 'trennen' && (
           <>
-            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">Ihr seid dann nicht mehr verbunden, und der Chat verschwindet bei euch beiden. {p.name} bekommt keine Meldung. Ihr könnt euch später wieder hinzufügen. Ein laufender Pact geht weiter.</p>
+            <p className="mb-4 text-f14 leading-relaxed text-graphit">Ihr seid dann nicht mehr verbunden, und der Chat verschwindet bei euch beiden. {p.name} bekommt keine Meldung. Ihr könnt euch später wieder hinzufügen. Ein laufender Pact geht weiter.</p>
             <Press onClick={loese} disabled={busy} className="ink rauch flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={17} className="spin" /> : 'Auflösen'}</Press>
             <Press onClick={() => setView('menu')} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
           </>
         )}
         {view === 'report' && (
           <>
-            <p className="mb-3 px-1 text-f14 leading-snug text-grau">Warum meldest du dieses Profil? Meldungen sind anonym und werden innerhalb von 24 Stunden geprüft.</p>
+            <p className="mb-3 text-f14 leading-snug text-grau">Warum meldest du dieses Profil? Meldungen sind anonym und werden innerhalb von 24 Stunden geprüft.</p>
             <div className="card overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
               {REPORT_REASONS.map((r) => <SettingRow key={r.id} icon={r.icon} title={r.label} sub={r.sub} onClick={busy ? undefined : () => report(r.id)} />)}
             </div>
@@ -179,14 +179,14 @@ export function UserActionsSheet({ target, onClose }) {
         )}
         {view === 'reported' && (
           <>
-            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">Wir prüfen die Meldung innerhalb von 24 Stunden und entfernen Inhalte, die gegen unsere Richtlinien verstoßen. Möchtest du {p.name} zusätzlich blockieren?</p>
+            <p className="mb-4 text-f14 leading-relaxed text-graphit">Wir prüfen die Meldung innerhalb von 24 Stunden und entfernen Inhalte, die gegen unsere Richtlinien verstoßen. Möchtest du {p.name} zusätzlich blockieren?</p>
             <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Auch blockieren</>}</Press>
             <Press onClick={onClose} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Fertig</Press>
           </>
         )}
         {view === 'block' && (
           <>
-            <p className="mb-4 px-1 text-f14 leading-relaxed text-graphit">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Suche, Events, Date und Chats. Die Person wird nicht benachrichtigt. Freigeben kannst du sie später in den Einstellungen.</p>
+            <p className="mb-4 text-f14 leading-relaxed text-graphit">{p.name} kann dich nicht mehr finden oder anschreiben. Ihr verschwindet gegenseitig aus Suche, Events und Chats. Die Person wird nicht benachrichtigt. Freigeben kannst du sie später in den Einstellungen.</p>
             <Press onClick={block} disabled={busy} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white">{busy ? <Loader2 size={17} className="spin" /> : <><Ban size={17} /> Blockieren</>}</Press>
             <Press onClick={() => setView('menu')} className="card mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
           </>

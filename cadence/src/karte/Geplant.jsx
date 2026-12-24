@@ -31,9 +31,9 @@ export function PlannedSheet({ open, onClose }) {
   const zeit = (x) => (x.ganz ? wannText(x.start).split(',').slice(0, -1).join(',') : wannText(x.start)); const dann = (tu) => { onClose(); setTimeout(tu, 320); };
   return (
     <>
-      <Sheet open={open} onClose={onClose} title="Geplant" subtitle={l.length ? (l.length === 1 ? 'Ein Termin' : `${l.length} Termine`) : undefined}
+      <Sheet open={open} onClose={onClose} size="auto" title="Geplant" subtitle={l.length ? (l.length === 1 ? 'Ein Termin' : `${l.length} Termine`) : undefined}
         footer={l.length ? <div className="px-5 pt-2"><Press onClick={() => setPlan(true)} className="soft klar flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Plus size={18} /> Workout planen</Press></div> : undefined}>
-        <div className="px-6 pb-6 pt-1" data-geplant-liste={l.length}>
+        <div className="px-5 pb-6 pt-1" data-geplant-liste={l.length}>
           {l.length > 0 && <ul className="-mt-px">{l.map((x) => (x.art === 'eigen' ? (
             <Zeile key={x.id} sport={x.sport} titel={sportWort(x.sport)} unter={zeit(x)} onClick={() => setPlan(true)} label={`${sportWort(x.sport)} ändern`}>
               <IconBtn label="In den Kalender" size={40} tone="flach" onClick={() => saveToCalendar({ id: x.id, title: sportOf(x.sport).label, start: x.start, dur: 60, place: '' })}><CalendarPlus size={18} /></IconBtn>
@@ -43,7 +43,7 @@ export function PlannedSheet({ open, onClose }) {
             : x.art === 'runde' ? <Zeile key={x.id} sport={x.sport} titel={x.r.title} eigen unter={<>{zeit(x)} · Gruppe</>} onClick={() => dann(() => openRunde(x.id))} />
               : <li key={x.id} className="border-t hair py-3"><SessionRow s={x.s} /></li>))}</ul>}
           {!l.length && (
-            <div className="flex flex-col items-center py-12 text-center">
+            <div className="flex flex-col items-center pb-2 pt-9 text-center">
               <p className="serif text-f28 leading-[1.14]">Noch nichts geplant.</p><p className="mt-2 max-w-[280px] text-f16 leading-snug text-grau">Trag dein nächstes Workout ein oder sag bei einem Event zu.</p>
               <Press onClick={() => setPlan(true)} className="ink rauch mt-7 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Plus size={18} /> Workout planen</Press>
               <Press onClick={() => dann(() => setTab('runden'))} className="soft klar mt-2 flex h-[52px] w-full items-center justify-center rounded-full text-f16 font-semibold">Events ansehen</Press>

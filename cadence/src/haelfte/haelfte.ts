@@ -23,7 +23,7 @@ export const zeitText = (ms: number) => { const d = new Date(ms); const h = `${d
 export const datumText = (ms: number) => new Date(ms).toLocaleDateString(loc(), { day: 'numeric', month: 'long' });
 export const KREISE: { id: Kreis; label: string; text: string }[] = [
   { id: 'link', label: 'Wer den Link hat', text: 'Auch ohne App und ohne Konto.' },
-  { id: 'circle', label: 'Nur Freunde', text: 'Erscheint bei deinen bestätigten Freund:innen.' },
+  { id: 'circle', label: 'Nur Freunde', text: 'Erscheint bei deinen Freunden.' },
   { id: 'women', label: 'Nur Frauen', text: 'Nur Konten, die sich als Frau eingetragen haben. Das beruht auf ihrer eigenen Angabe.' },
   { id: 'city', label: 'Meine Stadt', text: 'Menschen in deiner Nähe mit mindestens einem Workout.' },
 ];

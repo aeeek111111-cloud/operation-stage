@@ -12,7 +12,7 @@ import { ART, artVon, chatIds, chatSince, isUnread, lastMsg, msgPreview } from '
 export const Marke = ({ art }) => <span className={`inline-flex h-[20px] shrink-0 items-center rounded-full px-2 text-f12 font-medium ${art === 'date' ? 'bg-silber text-obsidian' : 'bg-dunst text-graphit'}`}>{ART[art]}</span>;
 
 export function NachrichtenTab() {
-  const { data, dates, kreis, stunden, friendReqs, openChat, openFriends, openPerson, setTab } = useApp();
+  const { data, dateAn, dates, kreis, stunden, friendReqs, openChat, openFriends, openPerson, setTab } = useApp();
   const ids = chatIds(data).sort((a, b) => { const x = lastMsg(data.chats[a]); const y = lastMsg(data.chats[b]); return (y ? y.ts : chatSince(data, b)) - (x ? x.ts : chatSince(data, a)); });
   const zu = dates.liste.filter((v) => v.ja && !v.chat);
   return (
@@ -31,9 +31,10 @@ export function NachrichtenTab() {
           return (
             <div key={id} className="flex items-center gap-3 px-2">
               <button type="button" onClick={() => openPerson(id)} aria-label={`Profil von ${p.name} ansehen`} className="tap relative shrink-0"><Avatar src={p.photos[0]} name={p.name} size={52} hell />{live && <span className="absolute bottom-0 right-0 h-[13px] w-[13px] rounded-full border-2 border-white bg-obsidian" />}</button>
-            <button type="button" onClick={() => openChat(id)} className="tap flex min-w-0 flex-1 items-center gap-3 py-3 text-left" aria-label={`${p.name}, ${ART[artVon(data, id)]}${neu ? ', ungelesen' : ''}`}>
-              <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className={`truncate text-f16 ${neu ? 'font-bold' : 'font-semibold'}`}>{p.name}</span><Marke art={artVon(data, id)} /><span className="ml-auto shrink-0 text-f12 text-grau">{chatTime(m ? m.ts : chatSince(data, id))}</span></span><span className={`mt-0.5 block truncate text-f14 ${neu ? 'font-medium text-obsidian' : 'text-grau'}`}>{zeig ? msgPreview(m, p.name) : da || msgPreview(null, p.name)}</span>{zeig && da && <span className="tnum mt-0.5 block truncate text-f12 text-grau">{da}</span>}</span>
-              {neu && <span className="h-[10px] w-[10px] shrink-0 rounded-full bg-obsidian" />}
+            <button type="button" onClick={() => openChat(id)} className="tap min-w-0 flex-1 py-3 text-left" aria-label={`${p.name}, ${ART[artVon(data, id)]}${neu ? ', ungelesen' : ''}`}>
+              <span className="flex items-center gap-2"><span className={`truncate text-f16 ${neu ? 'font-bold' : 'font-semibold'}`}>{p.name}</span><Marke art={artVon(data, id)} /><span className="ml-auto shrink-0 text-f12 text-grau">{chatTime(m ? m.ts : chatSince(data, id))}</span></span>
+              <span className="mt-0.5 flex items-center gap-3"><span className={`min-w-0 flex-1 truncate text-f14 ${neu ? 'font-medium text-obsidian' : 'text-grau'}`}>{zeig ? msgPreview(m, p.name) : da || msgPreview(null, p.name)}</span>{neu && <span className="mr-0.5 h-[10px] w-[10px] shrink-0 rounded-full bg-obsidian" />}</span>
+              {zeig && da && <span className="tnum mt-0.5 block truncate text-f12 text-grau">{da}</span>}
             </button>
             </div>
           );
@@ -41,8 +42,8 @@ export function NachrichtenTab() {
         {!ids.length && !zu.length && (
           <div className="px-5 pt-[14vh] text-center">
             <p className="serif text-f24 leading-[1.08]">Noch schreibt dir niemand.</p>
-            <p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">Chats entstehen mit Freunden, Matches und nach Workout-Dates.</p>
-            <Press onClick={() => openFriends()} className="ink mx-auto mt-6 flex h-[50px] items-center gap-2 rounded-full px-6 text-f16 font-semibold"><UserPlus size={17} /> Freunde finden</Press>
+            <p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">{dateAn ? 'Chats entstehen mit Freunden, Matches und nach Workout-Dates.' : 'Sobald du Freunde hast, stehen eure Chats hier.'}</p>
+            <Press onClick={() => openFriends()} className="ink rauch mx-auto mt-6 flex h-[50px] items-center gap-2 rounded-full px-6 text-f16 font-semibold"><UserPlus size={17} /> Freunde finden</Press>
           </div>
         )}
       </div>
