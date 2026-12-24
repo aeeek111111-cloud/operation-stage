@@ -1,5 +1,5 @@
 /* Ein Startknopf für jeden Sport. Anfang und Ende stempelt der Server; GPS läuft nur dort mit, wo es eine Strecke gibt. */
-import { loc, sprache } from '../lib/i18n.js';
+import { loc, roh, sprache, wahl } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, Info, Loader2, Minus, Pause, Play, Plus, QrCode, Square } from 'lucide-react';
@@ -13,8 +13,9 @@ import { kalorien } from '../lib/kalorien.js';
 import { kiAn } from '../lib/kiCoach.js';
 import { bewerte, coachFuer, hefte, pruefeKI, telemetrie } from '../lib/workoutCoach.js';
 import { karteAct } from '../lib/shareCard.js';
+import { einWort, zaehlWort } from '../lib/zaehlwort.js';
 import { CoachBefund, CoachFuss, kopfZeile } from '../components/CoachBreakdownSheet.jsx';
-import { Aufklapp, FxBoundary, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
+import { Aufklapp, FxBoundary, IconBtn, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
 import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
 import { NO_STRIDE, curveFromTrack, curveStore, strideM, mitWerten } from '../training/analyse.js';
@@ -50,7 +51,6 @@ export function Anstrengung({ value, onChange }) {
 }
 const RPE = ['sehr leicht', 'leicht', 'locker', 'spürbar', 'fordernd', 'anstrengend', 'hart', 'sehr hart', 'fast alles', 'alles gegeben'];
 const SATZSPORT = new Set(['strength', 'hybrid', 'climb']);
-const ZAEHLER = { strength: 'Satz', hybrid: 'Station', climb: 'Route', martial: 'Runde', tennis: 'Satz', yoga: null, swim: 'Bahn' };
 
 export function LiveSessionSheet({ open, onClose }) {
   const { uid, profile, data: appData, addActivities, notify, stunden, openTapIn, coachKI } = useApp();
@@ -68,6 +68,8 @@ export function LiveSessionSheet({ open, onClose }) {
     wakeLock.off(lock);
   }, []);
   useEffect(() => stopSensors, [stopSensors]);
+  // Verkleinert läuft alles weiter. Meldet sich dabei jemand ab, bleibt das Workout auf diesem Handy für sein Konto liegen.
+  useEffect(() => () => { const x = S.current; if (!x) return; saveLive(uid, { ...x, x: extra(x) }); stopSensors(); S.current = null; setPhase('pick'); setStop(false); }, [uid, stopSensors]);
   useEffect(() => {
     if (phase !== 'live') return undefined;
     let n = 0;
@@ -169,7 +171,7 @@ export function LiveSessionSheet({ open, onClose }) {
   const zu = () => { onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); }, 340); };
 
   const s = S.current; const now = Date.now(); const lauft = s ? s.sport : sport; const strecke = !!STRECKE[lauft]; const paused = !!s && !s.runFrom;
-  const secs = s ? aktivMs(s, now) / 1000 : 0; const km = s ? s.dist / 1000 : 0; const ruhe = s ? pauseMs(s, now) / 1000 : 0; const zaehler = ZAEHLER[lauft];
+  const secs = s ? aktivMs(s, now) / 1000 : 0; const km = s ? s.dist / 1000 : 0; const ruhe = s ? pauseMs(s, now) / 1000 : 0; const zaehler = einWort(lauft);
   const cur = s ? tempo(s, now) : 0; const bike = lauft === 'bike' || lauft === 'row'; const split = s && s.splits.length ? s.splits[s.splits.length - 1] : 0;
   const tiles = s && strecke ? [
     { k: 'Kilometer', v: de(km, 2), u: 'km' },
@@ -187,7 +189,7 @@ export function LiveSessionSheet({ open, onClose }) {
       className={`flex h-[50px] items-center gap-2 rounded-full pl-4 pr-5 text-f16 font-semibold ${sport === x.id ? 'ink rauch' : 'soft'}`}><x.icon size={18} /> <span>{x.label}</span></Press>
   );
   return (
-    <Sheet open={open} onClose={() => (phase === 'live' ? beende() : phase === 'fertig' ? zu() : onClose())} size={phase === 'live' || phase === 'fertig' ? 'large' : 'auto'} title={titel} subtitle={unter} right={phase === 'live' ? null : undefined}
+    <Sheet open={open} onClose={() => (phase === 'fertig' ? zu() : onClose())} size={phase === 'live' || phase === 'fertig' ? 'large' : 'auto'} title={titel} subtitle={unter} right={phase === 'live' ? <IconBtn label="Verkleinern, das Workout läuft weiter" onClick={onClose} size={34} tone="soft"><ChevronDown size={18} /></IconBtn> : undefined}
       footer={phase === 'fertig' && ergebnis ? <CoachFuss karte={karte} gesperrt={ergebnis.laedt} onFertig={() => zu()} /> : phase === 'live' && !stop ? (
         <div className="pb-1 pt-3" data-steuerung="">
           <div className="flex items-start justify-center gap-7">
@@ -198,7 +200,7 @@ export function LiveSessionSheet({ open, onClose }) {
         </div>
       ) : phase === 'pick' ? (
         <div className="px-5 pt-1">
-          <p className="mb-4 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : SATZSPORT.has(sport) ? 'Zähl deine Sätze mit' : 'Mit Stoppuhr'}</p>
+          <p className="mb-4 text-center text-f14 text-grau">{strecke ? 'Mit GPS' : SATZSPORT.has(sport) ? roh(wahl(`Zähl deine ${zaehlWort(sport)} mit`, `Count your ${zaehlWort(sport)}`, `Compte tes ${zaehlWort(sport)}`)) : 'Mit Stoppuhr'}</p>
           <Press onClick={() => start()} className="ink rauch flex h-[58px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><Play size={19} /> Start</Press>
         </div>
       ) : undefined}>
@@ -255,7 +257,7 @@ export function LiveSessionSheet({ open, onClose }) {
                 <p className="text-f16 font-semibold">Wie hart war es?</p>
                 <div className="mt-3"><Anstrengung value={effort} onChange={setEffort} /></div>
                 {fehltBeleg.current && <div className="mt-4 border-t hair pt-4" data-saetze="">
-                  <div className="flex items-center justify-between gap-3"><p className="text-f16 font-semibold">{lauft === 'climb' ? 'Wie viele Routen?' : lauft === 'hybrid' ? 'Wie viele Stationen?' : 'Wie viele Sätze?'}</p><span className="flex items-center gap-2"><Press scale={0.94} onClick={() => zaehle(-1)} disabled={!s.saetze} aria-label="Weniger" className="soft grid h-[42px] w-[42px] place-items-center rounded-full disabled:opacity-40"><Minus size={17} /></Press><span className="serif tnum w-9 text-center text-f24 leading-none">{s.saetze}</span><Press scale={0.94} onClick={() => zaehle(1)} aria-label="Mehr" className="soft grid h-[42px] w-[42px] place-items-center rounded-full"><Plus size={17} /></Press></span></div>
+                  <div className="flex items-center justify-between gap-3"><p className="text-f16 font-semibold">{roh(wahl(`Wie viele ${zaehlWort(lauft)}?`, `How many ${zaehlWort(lauft)}?`, `Combien d${/^[aeiou]/.test(zaehlWort(lauft)) ? '’' : 'e '}${zaehlWort(lauft)} ?`))}</p><span className="flex items-center gap-2"><Press scale={0.94} onClick={() => zaehle(-1)} disabled={!s.saetze} aria-label="Weniger" className="soft grid h-[42px] w-[42px] place-items-center rounded-full disabled:opacity-40"><Minus size={17} /></Press><span className="serif tnum w-9 text-center text-f24 leading-none">{s.saetze}</span><Press scale={0.94} onClick={() => zaehle(1)} aria-label="Mehr" className="soft grid h-[42px] w-[42px] place-items-center rounded-full"><Plus size={17} /></Press></span></div>
                   <p className="mt-1.5 text-f12 leading-snug text-grau">{s.saetze ? 'Danke, so zählt es.' : 'Dein Handy hat keine Bewegung gemerkt. Ohne Angabe zählt es nicht für Pact und Rivale.'}</p>
                 </div>}
                 <Press onClick={finish} disabled={busy} className="ink rauch mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : <><Check size={18} /> Speichern</>}</Press>
@@ -272,7 +274,7 @@ export function LiveSessionSheet({ open, onClose }) {
         <div className="pb-8 pt-2" data-analyse="1">
           <CoachBefund c={befund} act={ergebnis.act} kopf={kopfZeile(ergebnis.act)} laedt={ergebnis.laedt} hinweis={(
             <div className="mt-6 flex flex-col items-center">
-              <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{gezaehlt ? `Zählt, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Nur für dich gespeichert. ${ergebnis.grund || (ergebnis.act.min < 5 ? 'Das war zu kurz.' : unbelegt(ergebnis.act) ? 'Es fehlen Sätze.' : 'Der Start kam nicht beim Server an.')}`}</span></p>
+              <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{gezaehlt ? `Zählt, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Nur für dich gespeichert. ${ergebnis.grund || (ergebnis.act.min < 5 ? 'Das war zu kurz.' : unbelegt(ergebnis.act) ? wahl(`Es fehlen ${zaehlWort(ergebnis.act.sport)}.`, `Your ${zaehlWort(ergebnis.act.sport)} are missing.`, `Il manque tes ${zaehlWort(ergebnis.act.sport)}.`) : 'Der Start kam nicht beim Server an.')}`}</span></p>
               {gezaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-4 flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-f14 font-semibold"><QrCode size={17} /> Zusammen trainiert? Tap-In</Press>}
             </div>
           )} />

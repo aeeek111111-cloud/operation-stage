@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import { de, useNow } from '../core/basis.jsx';
 import { Haptics, fx } from '../core/fx.js';
 import { sprache } from '../lib/i18n.js';
-import { EINSAETZE, besserNaechste, ergebnis, laedtEin, pactZeile } from '../lib/pacts.js';
+import { EINSAETZE, besserNaechste, eigeneWorkouts, ergebnis, laedtEin, pactZeile } from '../lib/pacts.js';
 import { Z, binde, schiedsrichter } from '../lib/gestureArbitrator.js';
 import { FEDERN, clamp, feder, reducedMotion, rubberBand, zielSeite } from '../lib/springPhysics.js';
 import { actCal } from '../training/analyse.js';
@@ -31,7 +31,12 @@ export const wochenText = (b) => (b.n ? <><span className="tnum">{zeitText(b.min
 
 const Titel = ({ children, unter }) => <div className="px-8 text-center"><h2 className="serif line-clamp-2 -mb-[3px] -mt-1 pb-[3px] pt-1 text-f24 leading-[1.2] [overflow-wrap:anywhere]">{children}</h2><p className="tnum mt-1 text-f14 leading-[1.35] text-grau">{unter}</p></div>;
 
-function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu }) {
+/** „1 Workout zählt nicht“: nur, wenn die eigene Woche mehr Workouts hat als der Pact, und nur mit Grund */
+function useNichtGezaehlt(p) {
+  const { data } = useApp(); const now = useNow(60000); const acts = data.activities || [];
+  return useMemo(() => { const ich = p && p.beginn <= now && p.ende > now && p.leute.find((x) => x.ich); if (!ich) return 0; const l = eigeneWorkouts(acts, p, (a) => noteVon(a, acts)); const mit = l.filter((x) => x.grund).length; const alt = l.filter((x) => now - x.start - x.min * 60000 > 600000).length; return Math.max(mit, alt - ich.n); }, [acts, p, now]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu, nicht = 0, onNicht }) {
   const now = useNow(30000); sprache();
   if (!p) return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-4 text-center">
@@ -42,9 +47,10 @@ function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu })
   );
   const e = fertig ? ergebnis(p) : null; const luft = Math.round(clamp((H - 372) * 0.34, 0, 34)); const rest = Math.max(0, Math.round((H - 58 - luft - 300 * k) / 2));
   return (
-    <div className="flex h-full flex-col justify-center" style={{ gap: luft }}>
+    <div className="relative flex h-full flex-col justify-center" style={{ gap: luft, paddingBottom: nicht ? 34 : 0 }}>
       <Titel unter={fertig ? <>Letzte Woche · <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span></> : pactZeile(p, now)}>{fertig ? laedtEin(e) : <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span>}</Titel>
       <PactBogen key={p.id} ref={griff} p={p} laeuft={laeuft} vorbei={fertig} k={k} W={W} hoch={luft - 2} tief={rest} aktiv={aktiv} onAuf={onAuf} />
+      {nicht > 0 && <button type="button" onClick={onNicht} data-nicht={nicht} className="tap absolute inset-x-6 bottom-0 flex h-[36px] items-center justify-center gap-1 text-f14 text-grau"><span className="truncate">{nicht === 1 ? '1 Workout zählt nicht' : `${nicht} Workouts zählen nicht`}</span><span aria-hidden>·</span><span className="shrink-0 font-medium text-graphit">Grund ansehen</span></button>}
     </div>
   );
 }
@@ -79,7 +85,7 @@ function WochenAnsicht({ bild, k, W, H, aktiv, griff, onAuf, onNote }) {
 
 export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNote, onNeu, onAnsicht }) {
   const { pacts, zweiter, profile, notify, ladeEin } = useApp(); const still = reducedMotion(); const box = useRef(null); const bahn = useRef(null); const [mass, setMass] = useState({ W: 393, H: 414 }); const { W } = mass; const hoehe = mass.H - 22; const [wahl, setWahl] = useState(buehne.lies); const [ansicht, setAnsicht] = useState(null); const [wackel, setWackel] = useState(false); const [gesehen, setGesehen] = useState(() => new Set());
-  const p = pacts.letzte || pacts.da || pacts.bald; const fertig = !!pacts.letzte; const r = zweiter.jetzt; const l = zweiter.letzte;
+  const p = pacts.letzte || pacts.da || pacts.bald; const fertig = !!pacts.letzte; const nicht = useNichtGezaehlt(fertig ? null : p); const unten = nicht ? 34 : 0; const r = zweiter.jetzt; const l = zweiter.letzte;
   // Bis der Server geantwortet hat, gilt, was beim letzten Mal vorn war. So springt nichts.
   const bereit = pacts.bereit && zweiter.bereit; const merk = useRef(buehne.zuletzt()); const reihung = ordneBuehne({ pact: bereit ? !!p : merk.current === 'pact', rivale: bereit ? !!(r || l) : merk.current === 'rivale', rivaleDa: zweiter.an !== false, wahl }); const { reihe } = reihung;
   const jetzt = ansicht && reihe.includes(ansicht) ? ansicht : reihe[0]; const i = reihe.indexOf(jetzt);
@@ -117,8 +123,8 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
     const los = binde(el, a, was); el.addEventListener('pointermove', licht, { passive: true }); el.addEventListener('pointerleave', ruhe); el.addEventListener('pointerup', ruhe);
     return () => { los(); cancelAnimationFrame(raf); el.removeEventListener('pointermove', licht); el.removeEventListener('pointerleave', ruhe); el.removeEventListener('pointerup', ruhe); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const k = clamp(Math.min((hoehe - 64) / 304, W / 378), 0.7, 1.08); const an = (x) => aktiv && !wackel && x === jetzt;
-  const inhalt = (x) => (x === 'pact' ? <PactAnsicht p={p} fertig={fertig} laeuft={!!pacts.da} k={k} W={W} H={hoehe} aktiv={an('pact')} griff={griffe.pact} onAuf={() => onPact(p, fertig)} onNeu={onNeu} />
+  const an = (x) => aktiv && !wackel && x === jetzt;
+  const inhalt = (x) => (x === 'pact' ? <PactAnsicht p={p} fertig={fertig} laeuft={!!pacts.da} k={clamp(Math.min((hoehe - unten - 64) / 304, W / 378), 0.62, 1.08)} W={W} H={hoehe - unten} nicht={nicht} onNicht={() => onPact(p, false, true)} aktiv={an('pact')} griff={griffe.pact} onAuf={() => onPact(p, fertig)} onNeu={onNeu} />
     : x === 'rivale' ? <RivalenAnsicht r={r} letzte={l} grund={zweiter.grund} k={1} W={W} H={hoehe} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onIch={() => onWoche(null, 'woche')} onFinde={() => bringeMit(profile, notify, ladeEin)} />
       : <WochenAnsicht bild={bild} k={clamp((hoehe - 130) / 322, 0.5, 1.06)} W={W} H={hoehe} aktiv={an('woche')} griff={griffe.woche} onAuf={onWoche} onNote={onNote} />);
   const name = { pact: 'Pact', rivale: 'Rivale', woche: 'Tag & Woche' };

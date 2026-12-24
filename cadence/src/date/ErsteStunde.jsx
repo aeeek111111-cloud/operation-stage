@@ -1,6 +1,6 @@
 /* Die erste Stunde: gemeinsam einchecken, Handy weg, jeder für sich, gemeinsamer Rückblick. */
 import { t } from '../lib/i18n.js';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarPlus, Check, Loader2, X } from 'lucide-react';
@@ -19,9 +19,9 @@ export function ErsteStunde({ v, onClose }) {
   useEffect(() => { if (v) { setStop(false); setEffort(null); setWeg(false); } }, [v && v.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const phase = x ? phaseVon(x, now) : 'vorher'; const warDa = useRef(false);
   useEffect(() => { if (x && x.ichDa && x.andereDa && !warDa.current) { warDa.current = true; SoundEngine.matchPulse(); Haptics.success(); } }, [x]);
+  const rolle = useRef(null); useEffect(() => { if (stop && rolle.current) rolle.current.scrollTo({ top: 9999, behavior: 'smooth' }); }, [stop]); // auf kleinen iPhones liegt der Knopf sonst unter dem Rand
   if (!layer) return null; const name = x ? x.mensch.name : ''; const tu = async (f) => { setBusy(true); await f(); setBusy(false); };
   const lauf = x && x.meine && x.meine.laeuft ? Math.max(0, now + stunden.versatz - x.meine.start) / 1000 : 0; const beide = x && x.ichDa && x.andereDa;
-  const rolle = useRef(null); useEffect(() => { if (stop && rolle.current) rolle.current.scrollTo({ top: 9999, behavior: 'smooth' }); }, [stop]); // auf kleinen iPhones liegt der Knopf sonst unter dem Rand
   const fertig = () => tu(async () => { const r = await stunden.ende({ effort }); if (r && r.zaehlt) fx.sync(); setStop(false); await dates.lade(false); });
   const Kopf = { vorher: 'Euer Workout-Date', tuer: 'Gleich geht es los', da: beide ? 'Ihr seid beide da.' : 'Du bist da.', laeuft: 'Handy weg.', warten: 'Du bist fertig.', rueckblick: 'Ihr habt es beide durchgezogen.', vorbei: 'Eure Zeit ist vorbei.' }[phase];
   return createPortal(

@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { WD, de, hm, paceStr, sportOf, sportWort } from '../../core/basis.jsx';
 import { fx } from '../../core/fx.js';
-import { loc, wahl } from '../../lib/i18n.js';
+import { loc } from '../../lib/i18n.js';
 import { alleEinheiten, montag, nachSport } from '../../lib/wochenBild.js';
 import { noteVon } from '../../lib/workoutCoach.js';
+import { zaehlWort } from '../../lib/zaehlwort.js';
 import { wortVon } from '../../takt/einheiten.ts';
 import { Press, Segmented, Sheet, useApp } from '../../ui/kit.jsx';
 import { WortWahl } from '../../ui/WortWahl.jsx';
@@ -52,7 +53,7 @@ function Tag({ bild, tag, onTag, onCoach, onLos }) {
 }
 /** Eine Sportart: Zeitanteil, Zeit, Kalorien, Schnitte. Kilometer und Pace nur bei Ausdauer, Sätze nur, wo es welche gibt. */
 function Sportart({ s }) {
-  const S = sportOf(s.sport); const fuss = ['run', 'trail', 'walk', 'hike'].includes(s.sport); const satz = { strength: wahl('Sätze', 'sets', 'séries'), hybrid: wahl('Stationen', 'stations', 'ateliers'), climb: wahl('Routen', 'routes', 'voies'), martial: wahl('Runden', 'rounds', 'rounds'), tennis: wahl('Sätze', 'sets', 'sets'), swim: wahl('Bahnen', 'laps', 'longueurs') }[s.sport];
+  const S = sportOf(s.sport); const fuss = ['run', 'trail', 'walk', 'hike'].includes(s.sport); const satz = zaehlWort(s.sport);
   const eigen = [s.km > 0 && `${de(s.km)} km`, s.pace && fuss && `${paceStr(s.pace)} /km`, s.pace && (s.sport === 'bike' || s.sport === 'row') && `${de(3600 / s.pace)} km/h`, s.saetze > 0 && satz && `${s.saetze} ${satz}`].filter(Boolean);
   return (
     <li className="border-t hair py-3.5" data-sportart={s.sport}>

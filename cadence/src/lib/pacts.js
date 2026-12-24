@@ -1,6 +1,7 @@
 /* Pacts: eine verbindliche Woche mit Freunden. Was zählt, entscheidet der Server (supabase/migrations/pacts_and_polish.sql). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { roh, t, wahl } from './i18n.js';
+import { zaehlWort } from './zaehlwort.js';
 import { CLOUD, WD, appUrl } from '../core/basis.jsx';
 import { ds } from '../core/backend.js';
 import { ausAdresse } from '../runden/runden.ts';
@@ -9,7 +10,21 @@ import { ausAdresse } from '../runden/runden.ts';
 export const zaehltNicht = (note) => (note < 2 ? 'nur die Uhr lief' : null); export const EINSAETZE = ['Kaffee', 'Matcha', 'Abendessen'];
 const BELEG = new Set(['strength', 'hybrid', 'climb']); const AB = Date.parse('2026-12-24T00:00:00+01:00');
 export const unbelegt = (a) => { const x = (a && a.tele) || {}; return !!a && a.source === 'gps' && BELEG.has(a.sport) && a.start >= AB && !(a.km >= 0.3) && !(x.saetze >= 1) && !(x.bew >= 0.02); };
-export const regelKurz = () => 'Jedes getrackte Workout zählt'; export const regel = () => 'Es zählt jedes Workout, das du live trackst oder das von deiner Uhr kommt.';
+export const regelKurz = () => 'Zählt ab 5 Min., live oder per Uhr. Kraft braucht Sätze oder Bewegung.'; export const regel = () => 'Es zählt jedes Workout ab 5 Minuten, das du live trackst oder das von deiner Uhr kommt.';
+/** Warum ein eigenes Workout nicht zählt. Dieselben Regeln wie private.echt() auf dem Server. null = es zählt */
+export function warumNicht(a, note) {
+  if (a.min < 5) return 'zu kurz'; if (a.source === 'health') return null; if (a.source === 'gpx') return 'GPX-Datei'; if (a.source !== 'gps') return 'von Hand eingetragen';
+  return unbelegt(a) ? roh(wahl(`${zaehlWort(a.sport)} fehlen`, `${zaehlWort(a.sport)} missing`, `${zaehlWort(a.sport)} manquants`)) : zaehltNicht(note);
+}
+/** Deine Workouts in der Woche des Pacts, jedes mit seinem Grund. server = gezählte Einheiten vom Server (oder null): Was dort nach 10 Minuten fehlt, kam nicht an. */
+export function eigeneWorkouts(acts, p, noteVon, server = null, jetzt = Date.now()) {
+  const offen = server ? [...server] : null; const tag = (x) => new Date(x).toDateString();
+  return (acts || []).filter((a) => a && a.start >= p.beginn && a.start < p.ende && a.min >= 1).sort((a, b) => a.start - b.start).map((a) => {
+    const note = noteVon(a); let grund = warumNicht(a, note);
+    if (!grund && offen) { const i = offen.findIndex((u) => u.sport === a.sport && tag(u.start) === tag(a.start) && Math.abs(u.min - a.min) <= 3); if (i >= 0) offen.splice(i, 1); else if (jetzt - a.start - a.min * 60000 > 600000) grund = 'kam nicht beim Server an'; }
+    return { id: a.id, act: a, start: a.start, sport: a.sport, min: a.min, km: a.km || 0, note, grund };
+  });
+}
 const TAG = 86400000; const s = (v, k = 40) => (typeof v === 'string' ? v.slice(0, k) : ''); const z = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const person = (r) => ({ id: s(r.id), ich: r.ich === true, name: s(r.name, 24) || 'Jemand', foto: /^https:/.test(s(r.foto, 500)) ? s(r.foto, 500) : '', n: z(r.n), gestupst: r.gestupst === true });
 export const pactAus = (r) => ({ id: s(r.id), code: s(r.code, 12), einsatz: s(r.einsatz), ziel: Math.max(1, z(r.ziel)), beginn: Date.parse(r.beginn), ende: Date.parse(r.ende), meins: r.meins === true, dabei: r.dabei === true, voll: r.voll === true, von: s(r.von, 24), leute: (r.leute || []).map(person) });

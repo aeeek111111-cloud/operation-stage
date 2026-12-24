@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { ChevronDown, Hand, Loader2, UserPlus } from 'lucide-react';
 import { Haptics, SoundEngine, fx } from '../../core/fx.js';
 import { sprache } from '../../lib/i18n.js';
-import { EINSAETZE, regelKurz, zaehltNicht, besserNaechste, ergebnis, laedtEin, letzterTag, pactWoche, pactZeile, rangliste, pactEinladung, unbelegt } from '../../lib/pacts.js';
+import { EINSAETZE, eigeneWorkouts, regelKurz, besserNaechste, ergebnis, laedtEin, letzterTag, pactWoche, pactZeile, rangliste, pactEinladung } from '../../lib/pacts.js';
 import { noteVon } from '../../lib/workoutCoach.js';
 import { Avatar, Chip, Field, Press, Segmented, Sheet, useApp } from '../../ui/kit.jsx';
 import { WortWahl } from '../../ui/WortWahl.jsx';
@@ -13,12 +13,8 @@ import { Countdown, EinheitZeile, Punkte } from './teile.jsx';
 const Einsatz = ({ children }) => <span translate={EINSAETZE.includes(children) ? undefined : 'no'}>{children}</span>;
 const Regel = () => <p className="border-y hair py-3 text-center text-f14 text-grau [text-wrap:balance]" data-regel="">{regelKurz()}</p>;
 
-/** Eigene Workouts dieser Woche: was zählt, und warum der Rest nicht zählt */
-function eigene(acts, p) {
-  return acts.filter((a) => a.start >= p.beginn && a.start < p.ende && a.min >= 1).sort((a, b) => a.start - b.start).map((a) => { const note = noteVon(a, acts); const grund = a.source === 'health' ? null : a.source !== 'gps' ? 'von Hand eingetragen' : a.min < 5 ? 'zu kurz' : unbelegt(a) ? 'Sätze fehlen' : zaehltNicht(note); return { id: a.id, act: a, start: a.start, sport: a.sport, min: a.min, km: a.km || 0, note, grund }; });
-}
-function Mitglied({ x, platz, p, laeuft, laedt = false, liste, onCoach }) {
-  const { pacts } = useApp(); const [auf, setAuf] = useState(false); const [busy, setBusy] = useState(false); const da = Math.min(x.n, p.ziel); const zeigbar = liste && liste.length > 0; const zustand = x.fertig ? 'Geschafft' : laeuft && x.fuehrt ? 'Führt' : laeuft && x.zahlt ? 'Zahlt gerade' : laedt ? 'Lädt ein' : null;
+function Mitglied({ x, platz, p, laeuft, laedt = false, liste, offen = false, onCoach }) {
+  const { pacts } = useApp(); const [auf, setAuf] = useState(offen); useEffect(() => { if (offen) setAuf(true); }, [offen]); const [busy, setBusy] = useState(false); const da = Math.min(x.n, p.ziel); const zeigbar = liste && liste.length > 0; const zustand = x.fertig ? 'Geschafft' : laeuft && x.fuehrt ? 'Führt' : laeuft && x.zahlt ? 'Zahlt gerade' : laedt ? 'Lädt ein' : null;
   const stups = async () => { setBusy(true); const ok = await pacts.stups(p.id, x.id); setBusy(false); if (ok) { SoundEngine.impact(); Haptics.impact(); } };
   return (
     <li className="border-t hair" data-mitglied={x.ich ? 'ich' : x.name}>
@@ -41,11 +37,12 @@ function Mitglied({ x, platz, p, laeuft, laedt = false, liste, onCoach }) {
 function useGezaehltes(p, open) {
   const { pacts, data } = useApp(); const [fern, setFern] = useState(null); const key = p ? `${p.id}|${p.leute.map((x) => x.n).join()}` : '';
   useEffect(() => { if (!open || !p) return undefined; let da = true; pacts.einheiten(p.id).then((r) => { if (da) setFern({ id: p.id, r }); }); return () => { da = false; }; }, [open, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mein = useMemo(() => (p ? eigene(data.activities || [], p) : []), [data.activities, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mein = useMemo(() => { const acts = data.activities || []; const ich = p && p.leute.find((x) => x.ich); return p ? eigeneWorkouts(acts, p, (a) => noteVon(a, acts), ich && fern && fern.id === p.id && fern.r ? fern.r.filter((u) => u.wer === ich.id) : null) : []; }, [data.activities, key, fern]); // eslint-disable-line react-hooks/exhaustive-deps
   return (x) => (x.ich ? mein : fern && p && fern.id === p.id && fern.r ? fern.r.filter((u) => u.wer === x.id) : null);
 }
 
-export function PactSheet({ open, p: jetzt, onClose, onCoach }) {
+/** zeigMich = gleich mit den eigenen Workouts aufgeklappt */
+export function PactSheet({ open, p: jetzt, zeigMich = false, onClose, onCoach }) {
   const { pacts, ladeEin } = useApp(); const letzte = useRef(jetzt); if (jetzt) letzte.current = jetzt; const p = jetzt || letzte.current; const [frag, setFrag] = useState(false); const [busy, setBusy] = useState(false); const liste = useGezaehltes(p, open);
   useEffect(() => { if (open) setFrag(false); }, [open]); if (!p) return <Sheet open={false} onClose={onClose} />;
   const laeuft = p.beginn <= Date.now(); const allein = p.leute.length < 2;
@@ -57,7 +54,7 @@ export function PactSheet({ open, p: jetzt, onClose, onCoach }) {
         <Countdown ende={laeuft ? p.ende : p.beginn} label={laeuft ? 'Zeit bis zum Ende' : 'Zeit bis zum Start'} />
         <div className="mt-7"><Regel /></div>
         <p className="mt-6 pb-3 text-f16 leading-snug text-graphit">{p.ziel === 1 ? 'Wer kein Workout schafft, lädt ein.' : `Wer keine ${p.ziel} Workouts schafft, lädt ein.`}</p>
-        <ol>{rangliste(p).map((x) => <Mitglied key={x.id} x={x} platz={x.platz} p={p} laeuft={laeuft} liste={liste(x)} onCoach={onCoach} />)}</ol>
+        <ol>{rangliste(p).map((x) => <Mitglied key={x.id} x={x} platz={x.platz} p={p} laeuft={laeuft} liste={liste(x)} offen={zeigMich && x.ich} onCoach={onCoach} />)}</ol>
         {p.leute.length < 6 && <Press onClick={() => ladeEin(pactEinladung(p))} className={`${allein ? 'ink rauch' : 'soft klar'} mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}><UserPlus size={18} /> Freunde einladen</Press>}
         {!frag ? <button type="button" onClick={() => { setFrag(true); Haptics.micro(); }} className="tap mt-1.5 h-[48px] w-full text-f14 font-medium text-grau">Aussteigen</button> : (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-5 border-t hair pt-5 text-center" role="alertdialog" aria-label="Aussteigen bestätigen">

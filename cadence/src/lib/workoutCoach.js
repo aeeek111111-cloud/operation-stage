@@ -1,6 +1,7 @@
 /* Der Coach: Note von 0,0 (nichts gemacht) bis 10,0 (Triathleten-Niveau), nur aus gemessenen Daten, mit offener Rechnung. Eine einzige Stelle für alle Workouts: live, alt, von Hand, GPX, Health.
    Läuft komplett auf dem Handy. Antwortet die KI, darf sie nur innerhalb derselben Grenzen benoten (pruefeKI). */
 import { satz, stufe, urteil } from './coachTexte.js';
+import { zaehlWort } from './zaehlwort.js';
 
 const klemm = (v, a, b) => Math.min(b, Math.max(a, v));
 const rund = (v) => Math.round(v * 10) / 10;
@@ -115,9 +116,9 @@ export function bewerte(t, lang = 'de') {
     else { P.tempo -= linie([[0.02, 0.1], [0.06, 0.6], [0.1, 1.1], [0.2, 2]], d) * f; if (d > 0.1 && !huegel) max(5.9, 'o_ein'); con.push([1 + d * 12, sp.ab ? ['c_ein', sp.ab, p] : ['c_lang', p], ['f_start', t.pace + 10]]); diag.push([1 + d * 12, sp.ab ? ['g_ein', sp.ab] : ['g_lang', p], 1]); zeile('tempo', ['v_pace', t.pace], d > 0.1 ? ['t_t4'] : d > 0.05 ? ['t_t7', p] : ['t_t3']); }
     if (sp.streu > 0.1 && !huegel && Math.abs(d) < 0.06) { P.tempo -= 0.4; con.push([0.8, ['c_schwank', Math.min(...t.splits), Math.max(...t.splits)], ['f_gleich', t.pace]]); diag.push([0.8, ['g_schwank'], 1]); }
   } else if (sek) {
-    art = 'dichte'; const n = t.saetze; const proMin = n ? min / n : 0; zeile('dichte', n ? ['v_saetze', n] : ['v_unb'], [n ? (min >= 25 && n >= 12 && proMin <= 4 ? 't_s1' : min >= 25 && proMin > 6 ? 't_s2' : 't_s3') : hand ? 't_hand' : 't_s4']);
-    if (n && min >= 25) { if (n >= 12 && proMin <= 4) { P.tempo += 0.3; if (rpe >= 8) beweis('dicht'); pro.push([0.7, ['p_dicht', n, t.aktiv]]); diag.push([0.6, ['g_dicht', n, t.aktiv], 0]); } else if (proMin > 6) { P.tempo -= 0.8; con.push([1.3, ['c_wenigs', n, t.aktiv], ['f_saetze', Math.ceil(min / 4)]]); diag.push([1.3, ['g_wenigs', n, t.aktiv], 1]); } }
-    if (!n && !hand && min >= 10) con.push([0.35, ['c_ohnes'], ['f_zaehl']]);
+    art = 'dichte'; const n = t.saetze; const proMin = n ? min / n : 0; zeile('dichte', n ? ['v_saetze', n, t.sport] : ['v_unb'], [n ? (min >= 25 && n >= 12 && proMin <= 4 ? 't_s1' : min >= 25 && proMin > 6 ? 't_s2' : 't_s3') : hand ? 't_hand' : 't_s4', t.sport]);
+    if (n && min >= 25) { if (n >= 12 && proMin <= 4) { P.tempo += 0.3; if (rpe >= 8) beweis('dicht'); pro.push([0.7, ['p_dicht', n, t.aktiv, t.sport]]); diag.push([0.6, ['g_dicht', n, t.aktiv, t.sport], 0]); } else if (proMin > 6) { P.tempo -= 0.8; con.push([1.3, ['c_wenigs', n, t.aktiv, t.sport], ['f_saetze', Math.ceil(min / 4), t.sport]]); diag.push([1.3, ['g_wenigs', n, t.aktiv, t.sport], 1]); } }
+    if (!n && !hand && min >= 10) con.push([0.35, ['c_ohnes', t.sport], ['f_zaehl', t.sport]]);
   } else if (STRECKE.has(t.sport)) zeile('tempo', mitWeg ? (t.sport === 'bike' || t.sport === 'row' ? ['v_unb'] : ['v_pace', t.pace]) : ['v_unb'], [mitWeg ? (t.splits.length ? 't_t5' : 't_t9') : 't_t6']);
   else { art = 'beweg'; zeile('beweg', t.bewegung != null ? ['v_proz', Math.round(t.bewegung * 100)] : ['v_unb'], [t.bewegung != null ? 't_b1' : hand ? 't_hand' : 't_b2']); }
   if (STRECKE.has(t.sport) && !mitWeg && min >= 5) { max(6.9, 'o_gps'); if (!hand) con.push([0.6, ['c_ohnegps'], ['f_gps']]); diag.push([0.6, ['g_ohnegps'], 1]); }
@@ -143,10 +144,11 @@ export function bewerte(t, lang = 'de') {
 
   // 5) Glaubwürdigkeit
   let falsch = false; const starr = t.bewegung != null && t.bewegung < 0.02 && !mitWeg && !t.saetze;
+  const zaehlt = !!zaehlWort(t.sport, 'de'); const handy = zaehlt ? ['f_handy', t.sport] : ['f_handy2'];
   const nurUhr = starr && !t.rpe; // Uhr lief, Handy lag still, keine Sätze, keine Anstrengung: Da war nichts
-  if (nurUhr) { max(0, 'o_starr'); con.push([5, ['c_starr'], ['f_handy']]); diag.push([5, ['g_starr'], 1]); if (art === 'dichte') zeile('dichte', ['v_unb'], ['t_b0']); else if (art === 'beweg') zeile('beweg', ['v_proz', 0], ['t_b0']); }
+  if (nurUhr) { max(0, 'o_starr'); con.push([5, ['c_starr'], handy]); diag.push([5, ['g_starr'], 1]); if (art === 'dichte') zeile('dichte', ['v_unb'], ['t_b0']); else if (art === 'beweg') zeile('beweg', ['v_proz', 0], ['t_b0']); }
   // Beim Boxen, Schwimmen oder im Gym liegt das Handy eben im Spind. Das kostet nichts, nur nach oben ist ohne Beleg Schluss.
-  else if (starr) { max(7, 'o_spind'); con.push([0.45, ['c_spind'], ['f_handy']]); zeile(art === 'dichte' ? 'dichte' : art === 'beweg' ? 'beweg' : 'tempo', ['v_unb'], ['t_b3']); }
+  else if (starr) { max(7, zaehlt ? 'o_spind' : 'o_spind2'); con.push([0.45, ['c_spind'], handy]); zeile(art === 'dichte' ? 'dichte' : art === 'beweg' ? 'beweg' : 'tempo', ['v_unb'], ['t_b3']); }
   if (lauf && t.km >= 1 && t.pace < 170) { falsch = true; max(3.9, 'o_fake'); con.push([6, ['c_auto', t.pace], ['f_stopp']]); diag.push([6, ['g_auto', t.pace], 1]); zeile('tempo', ['v_pace', t.pace], ['t_t8']); } else if ((t.sport === 'walk' || t.sport === 'hike') && t.kmh > 11) { falsch = true; max(3.9, 'o_fake'); con.push([6, ['c_geh', t.kmh], ['f_sport']]); diag.push([6, ['g_geh', t.kmh], 1]); zeile('tempo', ['v_pace', t.pace], ['t_t8']); }
   if (hand) { con.push([0.75, ['c_hand'], ['f_live']]); diag.push([0.3, ['g_hand'], 1]); }
 
@@ -182,7 +184,7 @@ export function bewerte(t, lang = 'de') {
 
   // Rechnung: vier bis sechs Zeilen, dazu die Obergrenze, wenn sie gegriffen hat
   const r = [...(nv && !nichts ? ['niveau'] : []), 'dauer', 'rpe', 'pause', art, 'vgl'].map((k) => [k, Z[k][0], rund(P[k === 'dichte' || k === 'beweg' ? 'tempo' : k]), Z[k][1]]); const summe = r.reduce((s, x) => s + x[2], 0);
-  if (warum && summe - note >= 0.05) r.push(['grenze', ['v_max', rund(deckel)], rund(note - summe), [warum]]); else { const rest = rund(note - summe); if (Math.abs(rest) >= 0.05) r[0][2] = rund(r[0][2] + rest); }
+  if (warum && summe - note >= 0.05) r.push(['grenze', ['v_max', rund(deckel)], rund(note - summe), [warum, t.sport]]); else { const rest = rund(note - summe); if (Math.abs(rest) >= 0.05) r[0][2] = rund(r[0][2] + rest); }
   return { ...sprich({ z, r, p, c: kritik.map((x) => x[1]), f }, note, lang), c: { v: 3, z, r, p, c: kritik.map((x) => x[1]), f }, rahmen: [boden, rund(deckel)], von: 'regel' };
 }
 /** Kennungen → Worte in der gewünschten Sprache */

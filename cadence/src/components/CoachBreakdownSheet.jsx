@@ -9,6 +9,7 @@ import { loc, sprache, t, wahl } from '../lib/i18n.js';
 import { KG_STANDARD } from '../lib/kalorien.js';
 import { bereiteBild, karteAct, karteWoche, teileNote } from '../lib/shareCard.js';
 import { coachFuer, coachWoche } from '../lib/workoutCoach.js';
+import { zaehlTitel } from '../lib/zaehlwort.js';
 import { actCal, curveStore, e1rm, kgStr, prBoard, schritte } from '../training/analyse.js';
 import { Press, Sheet, useApp } from '../ui/kit.jsx';
 import { Verlauf } from './coach/Verlauf.jsx';
@@ -27,7 +28,7 @@ function Zahlen({ act, kg }) {
   const x = act.tele || {}; const aktiv = x.aktiv > 0 ? x.aktiv : act.min * 60; const km = num0(act.km); const s = schritte(act); const pace = km >= 0.2 ? aktiv / km : 0; const n = loc();
   const z = [
     km > 0 && ['Distanz', `${de(km, 2)} km`], ['Aktive Zeit', aktiv < 60 ? `${Math.round(aktiv)} s` : hm(aktiv / 60)], pace > 0 && mitTempo(act.sport) && pace < 1800 && ['Pace', `${paceStr(pace)} /km`], km >= 0.2 && !mitTempo(act.sport) && ['Tempo', `${de((km / aktiv) * 3600)} km/h`],
-    ['Kalorien', `~${actCal(act, { weight_kg: kg }).toLocaleString(n)} kcal`], x.saetze > 0 && ['Sätze', String(x.saetze)], num0(x.hoehe) > 0 && ['Höhenmeter', `${x.hoehe} m`], x.pause >= 60 && ['Pause', hm(x.pause / 60)], num0(act.hr) > 0 && ['Ø-Puls', `${act.hr} bpm`], num0(act.maxKmh) > 0 && !mitTempo(act.sport) && ['Top-Speed', `${de(act.maxKmh)} km/h`], s > 0 && ['Schritte', s.toLocaleString(n)],
+    ['Kalorien', `~${actCal(act, { weight_kg: kg }).toLocaleString(n)} kcal`], x.saetze > 0 && [zaehlTitel(act.sport), String(x.saetze)], num0(x.hoehe) > 0 && ['Höhenmeter', `${x.hoehe} m`], x.pause >= 60 && ['Pause', hm(x.pause / 60)], num0(act.hr) > 0 && ['Ø-Puls', `${act.hr} bpm`], num0(act.maxKmh) > 0 && !mitTempo(act.sport) && ['Top-Speed', `${de(act.maxKmh)} km/h`], s > 0 && ['Schritte', s.toLocaleString(n)],
   ].filter(Boolean);
   return <dl className="grid grid-cols-2 gap-x-6">{z.map(([k, v]) => <div key={k} className="min-w-0 border-t hair py-3"><dt className="text-f12 text-grau">{k}</dt><dd className="tnum mt-0.5 truncate text-f18">{v}</dd></div>)}</dl>;
 }

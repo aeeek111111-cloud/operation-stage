@@ -12,7 +12,7 @@ export function legeSchilder(perlen, { W, mx, k, R, hoch = 1e3, tief = 1e3 }) {
   return perlen.map((p) => {
     const h = p.sub ? 38 : 22; const links = -mx + 14; const rechts = W - mx - 14; const lage = [];
     const r = { art: 'r', x: p.x + R + 9, y: p.y - 11, b: Math.min(p.b, Math.max(56, rechts - (p.x + R + 9))), h }; const o = { art: 'o', x: clamp(p.x - p.b / 2, links, rechts - p.b), y: p.y - R - 7 - h, b: p.b, h }; const l = { art: 'l', x: p.x - R - 9 - p.b, y: p.y - 11, b: p.b, h }; const u = { art: 'u', x: clamp(p.x - p.b / 2, links, rechts - p.b), y: p.y + R + 6, b: p.b, h };
-    (p.grad < 66 ? [r, o, l, u] : p.grad < 116 ? [o, u, r, l] : [r, l, o, u]).forEach((s, i) => [0, -18, 18, -34, 34].forEach((dy, j) => lage.push({ ...s, y: s.y + dy, preis: i * 14 + j * 9 })));
+    (p.grad < 66 ? [r, o, l, u] : p.grad < 116 ? [o, u, r, l] : [r, l, o, u]).forEach((s, i) => [0, -18, 18, -34, 34].forEach((dy, j) => (s.art === 'r' ? [0, 14, 28] : [0]).forEach((dx, m) => lage.push({ ...s, x: s.x + dx, y: s.y + dy, preis: i * 14 + j * 9 + m * 5 }))));
     let best = null; lage.forEach((s) => { let c = s.preis; perlen.forEach((q) => { const nx = clamp(q.x, s.x, s.x + s.b); const ny = clamp(q.y, s.y, s.y + s.h); const d = Math.hypot(nx - q.x, ny - q.y); if (d < R + 3) c += 60 + (R - d); }); rohr.forEach(([x, y]) => { const d = Math.hypot(clamp(x, s.x, s.x + s.b) - x, clamp(y, s.y, s.y + s.h) - y); if (d < 13.5 * k) c += 16; }); da.forEach((q) => { if (ueber(s, q, 3)) c += 220; }); if (s.x < links - 1 || s.x + s.b > rechts + 1) c += 90; if (s.y < -150 * k - hoch || s.y + s.h > 150 * k + tief) c += 300; if (!best || c < best.c) best = { ...s, c }; });
     da.push(best); return best;
   });

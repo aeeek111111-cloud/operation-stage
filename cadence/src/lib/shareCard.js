@@ -4,6 +4,7 @@ import { BRAND } from '../../brand.js';
 import { APP_NAME, de, hm, num0, sportWort } from '../core/basis.jsx';
 import orca from '../orca/orca-klein.webp';
 import { loc, sprache, t } from './i18n.js';
+import { zaehlTitel } from './zaehlwort.js';
 
 const W = 1080; const H = 1920; const SERIF = 'Newsreader, Georgia, serif'; const SANS = '-apple-system, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif';
 const TINTE = '#111113'; const GRAU = '#66666C'; const NEBEL = '#96969C';
@@ -13,7 +14,7 @@ export function karteAct(act, c) {
   const x = act.tele || {}; const cal = num0(act.cal) || num0(act.kcal);
   return {
     key: `${act.id}|${c.score}|${c.summary}|${sprache()}`, note: de(c.score), wort: c.wort, satz: c.summary, sport: t(sportWort(act.sport)), tag: new Date(act.start).toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' }),
-    zahlen: [[t('Aktive Zeit'), uhr(x.aktiv || act.min * 60)], act.km >= 0.2 && [t('Strecke'), `${de(act.km, 2)} km`], x.saetze > 0 && !(act.km >= 0.2) && [t('Sätze'), String(x.saetze)], cal > 0 && [t('Kalorien'), `~${cal.toLocaleString(loc())}`]].filter(Boolean),
+    zahlen: [[t('Aktive Zeit'), uhr(x.aktiv || act.min * 60)], act.km >= 0.2 && [t('Strecke'), `${de(act.km, 2)} km`], x.saetze > 0 && !(act.km >= 0.2) && [zaehlTitel(act.sport), String(x.saetze)], cal > 0 && [t('Kalorien'), `~${cal.toLocaleString(loc())}`]].filter(Boolean),
   };
 }
 export function karteWoche(b, c) {

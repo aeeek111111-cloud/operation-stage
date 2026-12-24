@@ -1,12 +1,15 @@
 /* Die Worte des Coachs in drei Sprachen. Gespeichert werden nur Kennungen mit Zahlen, darum lässt sich jedes Workout in jeder Sprache lesen.
    Ton: knapp, datengenau, hart zur Leistung, nie zum Menschen. */
+import { zaehlWem, zaehlWort } from './zaehlwort.js';
+
 const uhr = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const D = {
   de: { zeit: (s) => (s < 90 ? `${Math.round(s)} Sekunden` : `${Math.round(s / 60)} Minuten`), std: (h) => `${h} Stunden`, z: (v) => String(v).replace('.', ',') },
   en: { zeit: (s) => (s < 90 ? `${Math.round(s)} seconds` : `${Math.round(s / 60)} minutes`), std: (h) => `${h} hours`, z: (v) => String(v) },
   fr: { zeit: (s) => (s < 90 ? `${Math.round(s)} secondes` : `${Math.round(s / 60)} minutes`), std: (h) => `${h} heures`, z: (v) => String(v).replace('.', ',') },
 };
-/* {0} Zahl · {0t} Zeitspanne · {0h} Zeitspanne in Stunden · {0p} Tempo · {0v} mit Vorzeichen */
+/* {0w} „Sätze“, „Stationen“ … je Sportart · {0d} dasselbe im dritten Fall
+   {0} Zahl · {0t} Zeitspanne · {0h} Zeitspanne in Stunden · {0p} Tempo · {0v} mit Vorzeichen */
 const S = {
   // Urteil, streng nach Note
   w1: ['Nichts gemacht', 'Nothing done', 'Rien fait'], w2: ['Alibi-Einheit', 'Token session', 'Séance alibi'], w4: ['Ausbaufähig', 'Room to improve', 'Perfectible'], w6: ['Solide', 'Solid', 'Solide'],
@@ -30,7 +33,8 @@ const S = {
   c_nivr: ['{0} km/h im Schnitt. Das Tempo hält die Note unten.', '{0} km/h on average. Your speed holds the score down.', '{0} km/h de moyenne. La vitesse limite ta note.'],
   f_niv: ['Nächste Stufe: 10 km in {0p}.', 'Next level: 10K in {0p}.', 'Prochain palier : 10 km en {0p}.'], f_nivr: ['Nächste Stufe: {0} km/h im Schnitt.', 'Next level: {0} km/h on average.', 'Prochain palier : {0} km/h de moyenne.'],
   o_top: ['Mehr gibt es nur mit Anstrengung 8 oder höher.', 'More takes effort 8 or higher.', 'Pour plus, il faut un effort de 8 ou plus.'],
-  o_spind: ['Handy lag still. Mehr gibt es mit gezählten Sätzen oder Handy am Körper.', 'Phone lay still. More with counted sets or the phone on you.', 'Téléphone immobile. Plus avec des séries comptées ou le téléphone sur toi.'],
+  o_spind: ['Handy lag still. Mehr gibt es mit gezählten {0d} oder Handy am Körper.', 'Phone lay still. More with counted {0w} or the phone on you.', 'Téléphone immobile. Pour plus, compte tes {0w} ou garde ton téléphone sur toi.'],
+  o_spind2: ['Handy lag still. Mehr gibt es mit dem Handy am Körper.', 'Phone lay still. More with the phone on you.', 'Téléphone immobile. Pour plus, garde-le sur toi.'],
   c_spind: ['Dein Handy lag still, darum ist bei 7 Schluss.', 'Your phone lay still, so it stops at 7.', 'Ton téléphone n’a pas bougé, donc ça s’arrête à 7.'],
   t_b3: ['Handy lag still. Das kostet dich nichts.', 'Phone lay still. That costs you nothing.', 'Téléphone immobile. Ça ne te coûte rien.'],
   // Diagnose, erster Satz
@@ -64,8 +68,8 @@ const S = {
   g_langsam: ['Langsamer als sonst, obwohl es sich hart anfühlte.', 'Slower than usual, even though it felt hard.', 'Plus lent que d’habitude, même si c’était dur.'],
   g_pb: ['Deine schnellste Zeit über diese Distanz.', 'Your fastest time over this distance.', 'Ton meilleur temps sur cette distance.'],
   g_weit: ['Mit {0} km deine bisher weiteste Strecke.', 'Your longest distance so far: {0} km.', 'Ta plus longue distance à ce jour : {0} km.'],
-  g_dicht: ['{0} Sätze in {1t} sind dicht.', '{0} sets in {1t} is solid density.', '{0} séries en {1t}, c’est dense.'],
-  g_wenigs: ['Nur {0} Sätze in {1t}.', 'Only {0} sets in {1t}.', 'Seulement {0} séries en {1t}.'],
+  g_dicht: ['{0} {2w} in {1t} sind dicht.', '{0} {2w} in {1t} is solid density.', '{0} {2w} en {1t}, c’est dense.'],
+  g_wenigs: ['Nur {0} {2w} in {1t}.', 'Only {0} {2w} in {1t}.', 'Seulement {0} {2w} en {1t}.'],
   g_starr: ['Dein Handy lag die ganze Zeit still, ich sehe keine Bewegung.', 'Your phone never moved, so I see no activity.', 'Ton téléphone n’a pas bougé, je ne vois aucune activité.'],
   g_auto: ['{0p} pro Kilometer passt nicht zu Fuß.', '{0p} per km is not on foot.', '{0p} au km, ce n’est pas à pied.'],
   g_geh: ['{0} km/h ist kein Gehen.', '{0} km/h is not walking.', '{0} km/h, ce n’est pas de la marche.'],
@@ -74,7 +78,7 @@ const S = {
   r_dauer: ['Dauer', 'Duration', 'Durée'], r_rpe: ['Intensität', 'Intensity', 'Intensité'], r_pause: ['Pausen', 'Rest', 'Pauses'], r_tempo: ['Tempo', 'Pacing', 'Allure'], r_dichte: ['Dichte', 'Density', 'Densité'], r_beweg: ['Bewegung', 'Movement', 'Mouvement'],
   r_vgl: ['14 Tage', '14 days', '14 jours'], r_grenze: ['Obergrenze', 'Cap', 'Plafond'],
   v_zeit: ['{0t}', '{0t}', '{0t}'], v_rpe: ['{0} von 10', '{0} of 10', '{0} sur 10'], v_leer: ['keine Angabe', 'not rated', 'non noté'], v_unb: ['nicht gemessen', 'not measured', 'non mesuré'], v_proz: ['{0} %', '{0}%', '{0} %'], v_plus: ['{0v} %', '{0v}%', '{0v} %'],
-  v_pace: ['{0p} /km', '{0p} /km', '{0p} /km'], v_saetze: ['{0} Sätze', '{0} sets', '{0} séries'], v_neu: ['noch offen', 'still open', 'pas encore'], v_max: ['höchstens {0}', '{0} at most', '{0} au maximum'],
+  v_pace: ['{0p} /km', '{0p} /km', '{0p} /km'], v_saetze: ['{0} {1w}', '{0} {1w}', '{0} {1w}'], v_neu: ['noch offen', 'still open', 'pas encore'], v_max: ['höchstens {0}', '{0} at most', '{0} au maximum'],
   t_d0: ['Zu kurz für irgendeinen Reiz.', 'Too short for any training effect.', 'Trop court pour le moindre effet.'],
   t_d1: ['Kurz. Der Körper merkt davon wenig.', 'Short. Your body barely notices.', 'Court. Ton corps le sent à peine.'],
   t_d2: ['Knapp. Ab 30 Minuten wird es ein volles Workout.', 'Borderline. It’s a full workout from 30 minutes.', 'Juste. Une vraie séance commence à 30 minutes.'],
@@ -101,8 +105,8 @@ const S = {
   t_t7: ['Hinten {0} % langsamer.', '{0}% slower at the end.', '{0} % plus lent à la fin.'],
   t_t8: ['Das passt nicht zu dieser Sportart.', 'That doesn’t fit this sport.', 'Ça ne colle pas avec ce sport.'],
   t_t9: ['Solange nur ein Schnitt da ist, zählt er nicht.', 'An average alone doesn’t count.', 'Une moyenne seule ne compte pas.'],
-  t_s1: ['Hohe Dichte.', 'High density.', 'Bonne densité.'], t_s2: ['Zu viel Leerlauf zwischen den Sätzen.', 'Too much idle time between sets.', 'Trop de temps mort entre les séries.'], t_s3: ['Ordentliche Dichte.', 'Decent density.', 'Densité correcte.'],
-  t_s4: ['Keine Sätze gezählt.', 'No sets counted.', 'Aucune série comptée.'],
+  t_s1: ['Hohe Dichte.', 'High density.', 'Bonne densité.'], t_s2: ['Zu viel Leerlauf zwischen den {0d}.', 'Too much idle time between {0w}.', 'Trop de temps mort entre les {0w}.'], t_s3: ['Ordentliche Dichte.', 'Decent density.', 'Densité correcte.'],
+  t_s4: ['Keine {0w} gezählt.', 'No {0w} counted.', 'Tu n’as pas compté tes {0w}.'],
   t_b0: ['Dein Handy lag still.', 'Your phone lay still.', 'Ton téléphone n’a pas bougé.'], t_b1: ['So oft hat dein Handy Bewegung gespürt.', 'How often your phone felt you move.', 'La part du temps où ton téléphone a senti du mouvement.'], t_b2: ['Hier zählen nur Zeit und Anstrengung.', 'Only time and effort count here.', 'Ici, seuls le temps et l’effort comptent.'],
   t_v0: ['Ab drei gleichen Workouts in 14 Tagen vergleiche ich.', 'I compare from three similar workouts in 14 days.', 'Je compare à partir de trois séances du même sport en 14 jours.'],
   t_v1: ['Länger als sonst.', 'Longer than usual.', 'Plus long que d’habitude.'], t_v2: ['Auf deinem normalen Niveau.', 'At your normal level.', 'À ton niveau habituel.'], t_v3: ['Deutlich weniger als sonst.', 'Clearly less than usual.', 'Nettement moins que d’habitude.'],
@@ -126,7 +130,7 @@ const S = {
   p_pause: ['Nur {0} % Pause, du bist drangeblieben.', 'Only {0}% rest, you stayed on it.', 'Seulement {0} % de pause, tu es resté dedans.'], p_durch: ['Durchgezogen ohne eine einzige Pause.', 'Pushed through without a single break.', 'Tenu sans une seule pause.'],
   p_neg: ['Zweite Hälfte schneller: {0p} statt {1p} pro Kilometer.', 'Faster second half: {0p} instead of {1p} per km.', 'Deuxième moitié plus rapide : {0p} au lieu de {1p} au km.'],
   p_konst: ['Tempo bis zum Schluss stabil bei {0p} pro Kilometer.', 'Pace steady at {0p} per km to the end.', 'Allure stable à {0p} au km jusqu’au bout.'],
-  p_dicht: ['{0} Sätze in {1t}, hohe Dichte.', '{0} sets in {1t}, high density.', '{0} séries en {1t}, bonne densité.'],
+  p_dicht: ['{0} {2w} in {1t}, hohe Dichte.', '{0} {2w} in {1t}, high density.', '{0} {2w} en {1t}, bonne densité.'],
   p_mehr: ['{0} % länger als dein Schnitt der letzten 14 Tage.', '{0}% longer than your 14-day average.', '{0} % de plus que ta moyenne sur 14 jours.'],
   p_schnell: ['{0} Sekunden pro Kilometer schneller als dein Schnitt.', '{0} seconds per km faster than your average.', '{0} secondes au km de mieux que ta moyenne.'],
   p_pb: ['Deine schnellste Zeit über diese Distanz.', 'Your fastest time over this distance.', 'Ton meilleur temps sur cette distance.'], p_weit: ['{0} km, deine bisher weiteste Strecke.', '{0} km, your longest distance so far.', '{0} km, ta plus longue distance à ce jour.'],
@@ -147,8 +151,8 @@ const S = {
   c_ohnegps: ['Keine gemessene Strecke. Dein Tempo bleibt unbewiesen.', 'No measured distance. Your pace stays unproven.', 'Pas de distance mesurée. Ton allure reste à prouver.'],
   c_weniger: ['{0} % kürzer als dein Schnitt der letzten 14 Tage.', '{0}% shorter than your 14-day average.', '{0} % de moins que ta moyenne sur 14 jours.'],
   c_langsam: ['{0} Sekunden pro Kilometer langsamer als dein Schnitt, trotz Anstrengung {1}.', '{0} seconds per km slower than your average, despite effort {1}.', '{0} secondes au km de plus que ta moyenne, malgré un effort de {1}.'],
-  c_wenigs: ['Nur {0} Sätze in {1t}. Dazwischen stehst du zu lange.', 'Only {0} sets in {1t}. You stand around too long in between.', 'Seulement {0} séries en {1t}. Tu restes trop longtemps à l’arrêt.'],
-  c_ohnes: ['Keine Sätze gezählt. Wie dicht du trainiert hast, bleibt offen.', 'No sets counted, so your density stays unknown.', 'Aucune série comptée, ta densité reste inconnue.'],
+  c_wenigs: ['Nur {0} {2w} in {1t}. Dazwischen stehst du zu lange.', 'Only {0} {2w} in {1t}. You stand around too long in between.', 'Seulement {0} {2w} en {1t}. Tu restes trop longtemps à l’arrêt.'],
+  c_ohnes: ['Keine {0w} gezählt. Wie dicht du trainiert hast, bleibt offen.', 'No {0w} counted, so your density stays unknown.', 'Sans compter tes {0w}, ta densité reste inconnue.'],
   c_starr: ['Dein Handy lag still. Ich sehe keine einzige Bewegung.', 'Your phone lay still. I see no movement at all.', 'Ton téléphone n’a pas bougé. Je ne vois aucun mouvement.'],
   c_auto: ['{0p} pro Kilometer läuft niemand. Das war eine Fahrt.', 'Nobody runs {0p} per km. That was a drive.', 'Personne ne court à {0p} au km. C’était un trajet en voiture.'], c_geh: ['{0} km/h ist kein Gehen.', '{0} km/h is not walking.', '{0} km/h, ce n’est pas de la marche.'],
   c_hand: ['Von Hand eingetragen. Nichts davon ist gemessen.', 'Entered by hand. None of it was measured.', 'Saisi à la main. Rien n’a été mesuré.'],
@@ -174,9 +178,9 @@ const S = {
   f_gps: ['Lass nächstes Mal das GPS an.', 'Keep GPS on next time.', 'Laisse le GPS activé la prochaine fois.'],
   f_mass: ['Dein Maßstab sind {0} Minuten. Mindestens so lang.', 'Your benchmark is {0} minutes. At least that long.', 'Ton repère : {0} minutes. Au moins aussi long.'],
   f_locker: ['Mach vorher einen lockeren Tag.', 'Take an easy day beforehand.', 'Prends un jour facile avant.'],
-  f_saetze: ['Schaff {0} Sätze in derselben Zeit.', 'Get {0} sets done in the same time.', 'Fais {0} séries dans le même temps.'],
-  f_zaehl: ['Tippe jeden Satz mit, dann kann ich deine Dichte bewerten.', 'Tap in every set, then I can score your density.', 'Compte chaque série, je pourrai noter ta densité.'],
-  f_handy: ['Trag das Handy bei dir oder tippe deine Sätze mit.', 'Carry your phone or tap in your sets.', 'Garde ton téléphone sur toi ou compte tes séries.'],
+  f_saetze: ['Schaff {0} {1w} in derselben Zeit.', 'Get {0} {1w} done in the same time.', 'Fais {0} {1w} dans le même temps.'],
+  f_zaehl: ['Tippe deine {0w} mit, dann kann ich deine Dichte bewerten.', 'Tap in your {0w}, then I can score your density.', 'Compte tes {0w}, je pourrai noter ta densité.'],
+  f_handy: ['Trag das Handy bei dir oder tippe deine {0w} mit.', 'Carry your phone or tap in your {0w}.', 'Garde ton téléphone sur toi ou compte tes {0w}.'], f_handy2: ['Trag das Handy bei dir.', 'Carry your phone on you.', 'Garde ton téléphone sur toi.'],
   f_stopp: ['Stoppe die Aufnahme, bevor du fährst.', 'Stop recording before you drive.', 'Arrête l’enregistrement avant de rouler.'],
   f_sport: ['Wähle die passende Sportart.', 'Pick the right sport.', 'Choisis le bon sport.'],
   f_live: ['Starte das nächste Workout live, dann zählt jede Minute.', 'Start your next workout live, then every minute counts.', 'Lance ta prochaine séance en direct, chaque minute comptera.'],
@@ -201,7 +205,7 @@ const nr = { de: 0, en: 1, fr: 2 };
 /** [Kennung, Zahl, Zahl] → Satz */
 export function satz(c, lang = 'de') {
   const l = S[c && c[0]]; if (!l) return ''; const d = D[lang] || D.de;
-  const s = l[nr[lang] || 0].replace(/\{(\d)([thpv])?\}/g, (_, i, art) => { const v = c[+i + 1]; return v == null ? '' : art === 't' ? d.zeit(v) : art === 'h' ? (v < 5400 ? d.zeit(v) : d.std(d.z(Math.round(v / 360) / 10))) : art === 'p' ? uhr(v) : art === 'v' ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${d.z(Math.abs(v))}` : d.z(v); });
+  const s = l[nr[lang] || 0].replace(/\{(\d)([thpvwd])?\}/g, (_, i, art) => { const v = c[+i + 1]; if (art === 'w' || art === 'd') return (art === 'w' ? zaehlWort : zaehlWem)(zaehlWort(v) ? v : 'strength', D[lang] ? lang : 'de'); return v == null ? '' : art === 't' ? d.zeit(v) : art === 'h' ? (v < 5400 ? d.zeit(v) : d.std(d.z(Math.round(v / 360) / 10))) : art === 'p' ? uhr(v) : art === 'v' ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${d.z(Math.abs(v))}` : d.z(v); });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 /** Das Urteil hängt allein an der Note. Freundliche Zonen-Namen gibt es nicht. */

@@ -21,7 +21,7 @@ export function EinheitZeile({ x, onClick, tag = true, uhr = true, grund = null 
   return (
     <li className="border-t hair"><button type="button" onClick={onClick} data-einheit={x.id} aria-label={`${sportWort(x.sport)}, Note ${x.note == null ? '–' : de(x.note)}. Coach-Analyse öffnen`} className="tap flex min-h-[58px] w-full items-center gap-3 text-left">
       <S.icon size={18} strokeWidth={1.7} className="shrink-0 text-grau" />
-      <span className="min-w-0 flex-1"><span className="block truncate text-f16">{wann}{sportWort(x.sport)}</span><span className="tnum block truncate text-f12 text-grau">{uhr && <>{timeStr(x.start)} · </>}{hm(x.min)}{x.km > 0 && ` · ${de(x.km)} km`}{grund && <> · {grund}</>}</span></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-f16">{wann}{sportWort(x.sport)}</span><span className="tnum block truncate text-f12 text-grau">{uhr && <>{timeStr(x.start)} · </>}{hm(x.min)}{grund ? <> · {grund}</> : x.km > 0 && ` · ${de(x.km)} km`}</span></span>
       <span className="serif tnum text-f18">{x.note == null ? '–' : de(x.note)}</span><ChevronRight size={16} className="shrink-0 text-nebel" />
     </button></li>
   );

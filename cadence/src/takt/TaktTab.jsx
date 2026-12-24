@@ -56,7 +56,7 @@ export function TaktTab({ termin = null }) {
         {termin}
         <Gerade />
         <HomeStage bild={bild} aktiv={tab === 'takt' && stack.length === 0} onAnsicht={setAnsicht} onNote={() => openWorkout({ woche: bild })}
-          onPact={(p, fertig) => setBlatt({ art: fertig ? 'ergebnis' : 'pact', p })} onNeu={(was) => setBlatt({ art: 'neu', was })} onRivale={() => setBlatt({ art: 'rivale' })} onWoche={(t, teil) => setBlatt({ art: 'woche', teil: teil || 'tag', tag: t })} />
+          onPact={(p, fertig, ich) => setBlatt({ art: fertig ? 'ergebnis' : 'pact', p, ich })} onNeu={(was) => setBlatt({ art: 'neu', was })} onRivale={() => setBlatt({ art: 'rivale' })} onWoche={(t, teil) => setBlatt({ art: 'woche', teil: teil || 'tag', tag: t })} />
         <div className="mx-[38px] mt-4 flex gap-[14px] max-[389px]:mx-5 max-[389px]:gap-2.5">
           <Press onClick={openLive} className="ink rauch flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{stunden.offen ? 'Zum Workout' : wahl('Workout starten', 'Start workout', 'Démarrer')}</span></Press>
           <Press onClick={openTapIn} aria-label="Tap-In" className="soft klar flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-f16 font-medium"><ScanText size={18} strokeWidth={1.7} /> <span className="max-[359px]:hidden">Tap-In</span></Press>
