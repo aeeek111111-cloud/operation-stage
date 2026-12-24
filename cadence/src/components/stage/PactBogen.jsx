@@ -8,14 +8,19 @@ let messer = null; const breite = (s, fett = 450, px = 14) => { try { if (!messe
 const ueber = (a, b, l = 0) => a.x < b.x + b.b + l && a.x + a.b + l > b.x && a.y < b.y + b.h + l && a.y + a.h + l > b.y;
 /** Schilder so setzen, dass sie weder Perlen, Glas, Rand noch einander berühren. mx = Mitte des Bogens in der Bühne (Breite W), hoch und tief = wie weit sie über den Bogen hinausdürfen, ohne in Titel oder Punkte zu laufen */
 export function legeSchilder(perlen, { W, mx, k, R, hoch = 1e3, tief = 1e3 }) {
-  const rohr = []; for (let g = 178; g > -106; g -= 7) rohr.push(bogenPunkt(g).map((v) => v * k)); const da = [];
-  return perlen.map((p) => {
+  const rohr = []; for (let g = 178; g > -106; g -= 7) rohr.push(bogenPunkt(g).map((v) => v * k));
+  // Wer zuerst dran ist, nimmt sich den besten Platz. Darum drei Reihenfolgen probieren und die nehmen, bei der am wenigsten im Weg ist.
+  const alle = perlen.map((_, i) => i); const lege = (folge) => { const da = []; const ort = []; let summe = 0; folge.forEach((nr) => {
+    const p0 = perlen[nr];
+    const p = { ...p0, b: Math.min(p0.b, W * 0.34) }; // sehr lange Namen werden gekürzt, statt über das Glas zu laufen
     const h = p.sub ? 38 : 22; const links = -mx + 14; const rechts = W - mx - 14; const lage = [];
     const r = { art: 'r', x: p.x + R + 9, y: p.y - 11, b: Math.min(p.b, Math.max(56, rechts - (p.x + R + 9))), h }; const o = { art: 'o', x: clamp(p.x - p.b / 2, links, rechts - p.b), y: p.y - R - 7 - h, b: p.b, h }; const l = { art: 'l', x: p.x - R - 9 - p.b, y: p.y - 11, b: p.b, h }; const u = { art: 'u', x: clamp(p.x - p.b / 2, links, rechts - p.b), y: p.y + R + 6, b: p.b, h };
-    (p.grad < 66 ? [r, o, l, u] : p.grad < 116 ? [o, u, r, l] : [r, l, o, u]).forEach((s, i) => [0, -18, 18, -34, 34].forEach((dy, j) => (s.art === 'r' ? [0, 14, 28] : [0]).forEach((dx, m) => lage.push({ ...s, x: s.x + dx, y: s.y + dy, preis: i * 14 + j * 9 + m * 5 }))));
+    (p.grad < 66 ? [r, o, l, u] : p.grad < 116 ? [o, u, r, l] : [r, l, o, u]).forEach((s, i) => [0, -18, 18, -34, 34].forEach((dy, j) => (s.art === 'r' ? [0, 14, 28] : [0]).forEach((dx, m) => lage.push({ ...s, x: s.x + dx, b: dx ? Math.max(56, Math.min(s.b, rechts - s.x - dx)) : s.b, y: s.y + dy, preis: i * 14 + j * 9 + m * 5 }))));
+    if (p.b > 96) [...lage].forEach((z) => { if (z.art === 'l') [0, 18].forEach((dx) => lage.push({ ...z, x: z.x + z.b - 92 + dx, b: 92, preis: z.preis + 12 })); else if (z.b > 92) (z.art === 'r' ? [0] : [0, z.b - 92]).forEach((dx) => lage.push({ ...z, x: z.x + dx, b: 92, preis: z.preis + 12 })); }); // enger gekürzt, wenn es sonst über Glas oder andere Namen liefe
     let best = null; lage.forEach((s) => { let c = s.preis; perlen.forEach((q) => { const nx = clamp(q.x, s.x, s.x + s.b); const ny = clamp(q.y, s.y, s.y + s.h); const d = Math.hypot(nx - q.x, ny - q.y); if (d < R + 3) c += 60 + (R - d); }); rohr.forEach(([x, y]) => { const d = Math.hypot(clamp(x, s.x, s.x + s.b) - x, clamp(y, s.y, s.y + s.h) - y); if (d < 13.5 * k) c += 16; }); da.forEach((q) => { if (ueber(s, q, 3)) c += 220; }); if (s.x < links - 1 || s.x + s.b > rechts + 1) c += 90; if (s.y < -150 * k - hoch || s.y + s.h > 150 * k + tief) c += 300; if (!best || c < best.c) best = { ...s, c }; });
-    da.push(best); return best;
-  });
+    da.push(best); ort[nr] = best; summe += best.c;
+  }); return { ort, summe }; };
+  return [alle, [...alle].reverse(), [...alle].sort((a, b) => perlen[a].y - perlen[b].y)].map(lege).reduce((a, b) => (b.summe < a.summe - 1 ? b : a)).ort;
 }
 
 export const PactBogen = forwardRef(function PactBogen({ p, laeuft, vorbei = false, k = 1, W = 393, hoch, tief, aktiv = true, onAuf }, ref) {

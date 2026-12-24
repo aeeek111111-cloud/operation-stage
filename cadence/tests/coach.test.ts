@@ -9,7 +9,8 @@ import { aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, intervalle, messw
 const T = 1_800_000_000_000; const TAG = 864e5; const M = 1 / 111195;
 type Tele = { rpe?: number; splits?: number[]; pause?: number; saetze?: number; bew?: number; gps?: boolean };
 const akt = (sport: string, min: number, km: number, tele: Tele = {}, vor = 0) => ({ id: `a${vor}`, sport, start: T - vor * TAG, min, km, source: 'gps', tele: { aktiv: min * 60, pause: 0, gps: km > 0, ...tele } });
-const note = (sport: string, min: number, km: number, tele: Tele = {}, acts: unknown[] = []) => bewerte(telemetrie(akt(sport, min, km, tele), acts));
+const glatt = <A,>(x: A): A => JSON.parse(JSON.stringify(x).replace(/\u00A0/g, ' ')) as A; // feste Leerzeichen stören nur beim Vergleichen
+const note = (sport: string, min: number, km: number, tele: Tele = {}, acts: unknown[] = []) => glatt(bewerte(telemetrie(akt(sport, min, km, tele), acts)));
 const frueher = (sport: string, min: number, km: number) => [1, 3, 5, 7, 9, 11].map((v) => akt(sport, min, km, { rpe: 6 }, v));
 
 test('fast nichts gemacht: unter 2', () => {

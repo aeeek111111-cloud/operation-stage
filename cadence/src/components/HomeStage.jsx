@@ -29,7 +29,8 @@ export function useWoche(woche = 0) {
 /** „4,2 Std. · Ø 8,1“ oder ein ruhiger Satz */
 export const wochenText = (b) => (b.n ? <><span className="tnum">{zeitText(b.min)}</span>{b.note > 0 && <span className="tnum"> · Ø {de(b.note)}</span>}</> : 'Woche · noch leer');
 
-const Titel = ({ children, unter }) => <div className="px-8 text-center"><h2 className="serif line-clamp-2 -mb-[3px] -mt-1 pb-[3px] pt-1 text-f24 leading-[1.2] [overflow-wrap:anywhere]">{children}</h2><p className="tnum mt-1 text-f14 leading-[1.35] text-grau">{unter}</p></div>;
+/** lang = eigener Einsatz mit vielen Buchstaben: kleiner, damit er in eine Zeile passt und die Skulptur ihren Platz behält */
+const Titel = ({ children, unter, lang = false }) => <div className={`${lang ? 'px-5' : 'px-8'} text-center`}><h2 className={`serif line-clamp-2 -mb-[3px] -mt-1 pb-[3px] pt-1 leading-[1.2] [overflow-wrap:anywhere] ${lang ? 'text-f18' : 'text-f24'}`}>{children}</h2><p className="tnum mt-1 text-f14 leading-[1.35] text-grau">{unter}</p></div>;
 
 /** „1 Workout zählt nicht“: nur, wenn die eigene Woche mehr Workouts hat als der Pact, und nur mit Grund */
 function useNichtGezaehlt(p) {
@@ -48,7 +49,7 @@ function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu, n
   const e = fertig ? ergebnis(p) : null; const luft = Math.round(clamp((H - 372) * 0.34, 0, 34)); const rest = Math.max(0, Math.round((H - 58 - luft - 300 * k) / 2));
   return (
     <div className="relative flex h-full flex-col justify-center" style={{ gap: luft, paddingBottom: nicht ? 34 : 0 }}>
-      <Titel unter={fertig ? <>Letzte Woche · <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span></> : pactZeile(p, now)}>{fertig ? laedtEin(e) : <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span>}</Titel>
+      <Titel lang={!fertig && p.einsatz.length > 26} unter={fertig ? <>Letzte Woche · <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span></> : pactZeile(p, now)}>{fertig ? laedtEin(e) : <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span>}</Titel>
       <PactBogen key={p.id} ref={griff} p={p} laeuft={laeuft} vorbei={fertig} k={k} W={W} hoch={luft - 2} tief={rest} aktiv={aktiv} onAuf={onAuf} />
       {nicht > 0 && <button type="button" onClick={onNicht} data-nicht={nicht} className="tap absolute inset-x-6 bottom-0 flex h-[36px] items-center justify-center gap-1 text-f14 text-grau"><span className="truncate">{nicht === 1 ? '1 Workout zählt nicht' : `${nicht} Workouts zählen nicht`}</span><span aria-hidden>·</span><span className="shrink-0 font-medium text-graphit">Grund ansehen</span></button>}
     </div>

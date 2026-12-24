@@ -300,7 +300,7 @@ const nr = { de: 0, en: 1, fr: 2 };
 export function satz(c, lang = 'de') {
   const l = S[c && c[0]]; if (!l) return ''; const d = D[lang] || D.de;
   const s = l[nr[lang] || 0].replace(/\{(\d)([thpvwden])?\}/g, (_, i, art) => { const v = c[+i + 1]; const L = D[lang] ? lang : 'de'; if (art === 'w' || art === 'd' || art === 'e') return (art === 'w' ? zaehlWort : art === 'd' ? zaehlWem : einWort)(zaehlWort(v) ? v : 'strength', L); if (art === 'n') return L === sprache() ? t(String(v ?? '')) : String(v ?? ''); return v == null ? '' : art === 't' ? d.zeit(v) : art === 'h' ? (v < 5400 ? d.zeit(v) : d.std(d.z(Math.round(v / 360) / 10))) : art === 'p' ? uhr(v) : art === 'v' ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${d.z(Math.abs(v))}` : d.z(v); });
-  return (s.charAt(0).toUpperCase() + s.slice(1)).replace(/ × (?=\d)/g, '\u00A0×\u00A0'); // „3 × 8“ bleibt in einer Zeile
+  return (s.charAt(0).toUpperCase() + s.slice(1)).replace(/ × (?=\d)/g, '\u00A0×\u00A0').replace(/(\d) (?=(?:kg|km|%)(?![\p{L}]))/gu, '$1\u00A0'); // „3 × 8“ und „82,5 kg“ bleiben in einer Zeile
 }
 /** Das Urteil hängt allein an der Note. Freundliche Zonen-Namen gibt es nicht. */
 export const stufe = (n) => (n < 1 ? 'w1' : n < 4 ? 'w2' : n < 6 ? 'w4' : n < 7.5 ? 'w6' : n < 8.5 ? 'w8' : n < 9.5 ? 'w9' : 'w10');
