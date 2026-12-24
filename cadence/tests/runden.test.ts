@@ -10,7 +10,7 @@ const b = await build({ entryPoints: [path.join(import.meta.dirname, '../src/run
 const { buergText, quote, ruf, rundeAus, standText, stdText } = await import(`data:text/javascript;base64,${Buffer.from(b.outputFiles[0].text).toString('base64')}`);
 
 test('Ruf: Quote erst ab drei Zusagen', () => {
-  assert.equal(stdText(840), '14 Std.'); assert.equal(stdText(95), '1,5 Std.'); assert.equal(quote(2, 2), null);
+  assert.equal(stdText(840), '14 Std.'); assert.equal(stdText(95), '1,5 Std.'); assert.equal(stdText(45), '45 Min.'); assert.equal(stdText(5), '5 Min.'); assert.equal(stdText(0), '0 Std.'); assert.equal(quote(2, 2), null);
   assert.equal(ruf(840, 9, 10), '14 Std. · 90 % verlässlich'); assert.equal(ruf(840, 1, 1), '14 Std.'); assert.equal(ruf(0, 0, 0), 'Neu dabei');
   assert.equal(buergText(0), ''); assert.equal(buergText(1), 'Verbürgt von 1 Trainingspartner'); assert.equal(buergText(3), 'Verbürgt von 3 Trainingspartnern');
 });

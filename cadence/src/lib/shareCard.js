@@ -7,7 +7,7 @@ import { loc, sprache, t } from './i18n.js';
 
 const W = 1080; const H = 1920; const SERIF = 'Newsreader, Georgia, serif'; const SANS = '-apple-system, "SF Pro Display", Inter, "Helvetica Neue", Arial, sans-serif';
 const TINTE = '#111113'; const GRAU = '#66666C'; const NEBEL = '#96969C';
-const uhr = (s) => { const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : `${m}:${String(Math.round(s % 60)).padStart(2, '0')}`; };
+const uhr = (x) => { const s = Math.round(x); const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : `${m}:${String(s % 60).padStart(2, '0')}`; };
 /** Was auf der Karte steht. c = Ergebnis des Coachs */
 export function karteAct(act, c) {
   const x = act.tele || {}; const cal = num0(act.cal) || num0(act.kcal);

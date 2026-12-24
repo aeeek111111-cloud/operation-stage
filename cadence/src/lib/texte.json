@@ -2120,5 +2120,6 @@
 ["Worum geht’s nächste Woche?","What’s at stake next week?","Quel est l’enjeu la semaine prochaine ?"],
 ["und dein Wochenrückblick ist da","and your week in review is here","et ton bilan de la semaine est là"],
 ["Noch 1 Workout bis Mitternacht","1 more workout by midnight","Encore 1 séance avant minuit"],
-["Noch {0} Workouts bis Mitternacht","{0} more workouts by midnight","Encore {0} séances avant minuit"]
+["Noch {0} Workouts bis Mitternacht","{0} more workouts by midnight","Encore {0} séances avant minuit"],
+["{0} Min. trainiert","{0} min trained","{0} min d’entraînement"]
 ]

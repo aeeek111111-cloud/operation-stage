@@ -59,7 +59,7 @@ export function trainingFrom(profile, acts, hk) {
   const p14 = paces.slice(-14).flat();
   const avgPace = p14.length ? Math.round(mean(p14)) : profile.pace || 330;
   const minutes = Math.round(mins.slice(-7).reduce((s, v) => s + v, 0));
-  const fmtT = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(Math.round(s % 60))}` : `${Math.floor(s / 60)}:${pad2(Math.round(s % 60))}`);
+  const fmtT = (x) => { const s = Math.round(x); return s >= 3600 ? `${Math.floor(s / 3600)}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}` : `${Math.floor(s / 60)}:${pad2(s % 60)}`; };
   const ago = (ts) => { const dd = 29 - dayIdx(ts); return dd <= 0 ? 'heute' : dd === 1 ? 'gestern' : dd < 14 ? `vor ${dd} Tagen` : `vor ${Math.round(dd / 7)} Wochen`; };
   const fresh = (ts) => now - ts < 7 * 86400000;
   const runs = list.filter(isRun);

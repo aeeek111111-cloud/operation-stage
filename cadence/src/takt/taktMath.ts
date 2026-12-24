@@ -46,7 +46,7 @@ export function taktAus(list: readonly Einheit[] | null | undefined, jetzt = Dat
 export const wortNadel = (wort: number): Nadel => nadelVon(wort, wort);
 
 /** „1.204 Std.“ */
-export const stundenText = (h: number) => { const x = Math.max(0, gut(h)); return `${(x < 10 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString(loc())} Std.`; };
+export const stundenText = (h: number) => { const x = Math.max(0, gut(h)); if (x > 0 && x < 1) return `${Math.max(1, Math.round(x * 60))} Min.`; return `${(x < 10 ? Math.floor(x * 10 + 1e-6) / 10 : Math.floor(x)).toLocaleString(loc())} Std.`; };
 /** „3,5 Std.“ für die laufende Woche */
 export const wocheText = (h: number) => `${(Math.floor(Math.max(0, gut(h)) * 10 + 1e-6) / 10).toLocaleString(loc())} Std.`;
 

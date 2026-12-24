@@ -25,7 +25,7 @@ export const uhrVon = (r: { start: number; ganz: boolean }) => (r.ganz ? '' : uh
 export const wannRunde = (r: { start: number; ganz: boolean }, jetzt = Date.now()) => `${tagText(r.start, jetzt)}${r.ganz ? '' : `, ${uhrText(r.start)}`}`;
 export const LEVEL = ['', 'Einstieg', 'Regelmäßig', 'Ambitioniert'];
 /** „14 Std. · 90 % verlässlich“. Eine Quote gibt es erst ab drei Zusagen, vorher sagt sie nichts aus. */
-export const stdText = (min: number) => { const h = Math.max(0, z(min)) / 60; return `${(h < 10 ? Math.floor(h * 10) / 10 : Math.floor(h)).toLocaleString(loc())} Std.`; };
+export const stdText = (min: number) => { const h = Math.max(0, z(min)) / 60; if (h > 0 && h < 1) return `${Math.max(1, Math.round(h * 60))} Min.`; return `${(h < 10 ? Math.floor(h * 10 + 1e-6) / 10 : Math.floor(h)).toLocaleString(loc())} Std.`; };
 export const quote = (kept: number, von: number) => (von >= 3 ? Math.round((kept / von) * 100) : null);
 export const ruf = (min: number, kept: number, von: number) => { const q = quote(kept, von); return min < 5 && !von ? 'Neu dabei' : `${stdText(min)}${q == null ? '' : ` · ${q} % verlässlich`}`; };
 /** Dieselbe Zeile für Karten und Profile, wo sonst niemand weiß, was die Stunden bedeuten */

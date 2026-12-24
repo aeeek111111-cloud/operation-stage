@@ -113,7 +113,7 @@ export const de = (n, dec = 1) => Number(n).toLocaleString(loc(), { minimumFract
 export const int = (n) => Math.round(n).toLocaleString(loc());
 export const pad2 = (n) => String(n).padStart(2, '0');
 export const paceStr = (s) => { const r = Math.round(s); return `${Math.floor(r / 60)}:${pad2(r % 60)}`; };
-export const hm = (min) => (min >= 60 ? `${Math.floor(min / 60)}:${pad2(Math.round(min % 60))} h` : `${Math.round(min)} min`);
+export const hm = (min) => { const m = Math.round(min); return m >= 60 ? `${Math.floor(m / 60)}:${pad2(m % 60)} h` : `${m} min`; }; // erst runden, sonst steht da „1:60 h“
 export const timeStr = (d) => { const x = new Date(d); return `${pad2(x.getHours())}:${pad2(x.getMinutes())}`; };
 export const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 export const dayDiff = (d, ref = Date.now()) => Math.round((startOfDay(d) - startOfDay(ref)) / 86400000);
@@ -146,7 +146,7 @@ export function haversine(a, b) {
   const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(s)));
 }
-export const fmtDist = (km) => (km < 1 ? `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m` : `${de(km, km < 10 ? 1 : 0)} km`);
+export const fmtDist = (km) => (km < 0.975 ? `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m` : `${de(km, km < 9.95 ? 1 : 0)} km`);
 /* Live-Training, Workout-Analyse & Monats-Rivalität: deterministische Engine direkt im Code (keine API, keine erfundenen Werte). */
 const WALK_SPORT = { label: 'Gehen', short: 'Gehen', icon: PersonStanding };
 const MEHR_SPORT = { walk: WALK_SPORT, tri: { label: 'Triathlon', short: 'Triathlon', icon: Medal } }; // nicht wählbar im Profil, aber bei Events
