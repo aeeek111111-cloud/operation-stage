@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } } # der erste freie Mac reicht
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } } # der erste freie Mac reicht, neu angestoßen 24.12. morgens
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults: { run: { working-directory: cadence } }
