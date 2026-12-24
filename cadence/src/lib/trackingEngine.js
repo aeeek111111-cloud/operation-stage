@@ -1,6 +1,8 @@
 /* Messen ohne Sportuhr: GPS-Filter, Auto-Pause, Tempo, Kilometer-Zeiten, Höhenmeter, Bewegungs-Check.
    Reine Rechnung ohne Oberfläche. Eine Einheit ist ein einfaches Objekt, das jede Funktion fortschreibt. */
 
+import { leseSaetze, packeSaetze, tonnage } from './kraft.js';
+
 /** Höchstes glaubwürdiges Tempo in m/s. Nur diese Sportarten haben eine Strecke. */
 export const STRECKE = { run: 12, trail: 12, walk: 7, hike: 7, bike: 28, row: 8 };
 export const MAX_UNGENAU = 25; // Meter
@@ -21,7 +23,7 @@ export const neueEinheit = (sport, t0 = Date.now(), active = 0, jetzt = Date.now
   sport, vmax: STRECKE[sport] || 12, t0, active, runFrom: jetzt, dist: 0, last: null, rej: 0, hist: [], cur: 0, top: 0, lastMove: 0, distSteps: 0, trk: [],
   m: { n: 0, avg: 9.81, armed: true, last: 0, on: false },
   hand: false, auto: false, autoAus: false, pauseVon: null, pausiert: 0, roh: null, fen: [], splits: [], letzterSplit: 0,
-  hoch: { h: null, tief: null, t: 0, n: 0, auf: 0 }, saetze: 0, mot: { sek: 0, akt: 0, nr: -1, spitze: 0 }, tritt: [], punkte: 0,
+  hoch: { h: null, tief: null, t: 0, n: 0, auf: 0 }, saetze: 0, stempel: [], satzLog: [], mot: { sek: 0, akt: 0, nr: -1, spitze: 0 }, tritt: [], punkte: 0,
 });
 
 /* ── Zeit ─────────────────────────────────────────────────────────────── */
@@ -35,6 +37,19 @@ export function pausiere(s, jetzt = Date.now()) { halt(s, jetzt); s.hand = true;
 export function weiter(s, jetzt = Date.now()) { if (s.auto) s.autoAus = true; lauf(s, jetzt); s.hand = false; s.auto = false; s.last = null; s.fen = []; s.roh = null; }
 /** Beim Beenden bleibt die Uhr stehen. Die Zeit im Beenden-Fenster ist weder Training noch Pause. */
 export function friere(s, jetzt = Date.now()) { if (s.runFrom) halt(s, jetzt); s.pausiert = pauseMs(s, jetzt); s.pauseVon = null; s.hand = true; s.auto = false; }
+
+/* ── Zählen ───────────────────────────────────────────────────────────── */
+/** Ein Satz, eine Station, eine Runde mehr (d = 1) oder zurück (d = -1). Jeder Tipp merkt sich die aktive Zeit, daraus liest der Coach die Pausen. satz = { label, w, reps } oder null.
+    zeit = false: nachträglich gezählt (am Ende), dann gibt es keinen Zeitpunkt. */
+export function zaehleSatz(s, d, satz = null, jetzt = Date.now(), zeit = true) {
+  if (d > 0) {
+    s.saetze += 1; if (!zeit) return; const t = Math.round(aktivMs(s, jetzt) / 1000); s.stempel.push(t); if (s.stempel.length > 500) s.stempel.shift();
+    if (satz) { s.satzLog.push({ label: satz.label, w: satz.w, reps: satz.reps, t }); if (s.satzLog.length > 60) s.satzLog.shift(); } return;
+  }
+  if (!s.saetze) return; s.saetze -= 1; if (s.stempel.length <= s.saetze) return; const t = s.stempel.pop(); const l = s.satzLog[s.satzLog.length - 1]; if (l && l.t === t) s.satzLog.pop();
+}
+/** Sekunden von Tipp zu Tipp, höchstens 80. Doppelte Tipper (unter 5 Sekunden) zählen nicht als Pause. */
+export const intervalle = (s) => s.stempel.slice(1).map((x, i) => x - s.stempel[i]).filter((x) => x >= 5).slice(0, 80);
 
 /* ── Strecke ──────────────────────────────────────────────────────────── */
 const merke = (s, p, t) => { if (s.trk.length >= 20000) return; const l = s.trk.length ? s.trk[s.trk.length - 1][3] : 0; s.trk.push([p.lat, p.lng, s.dist, Math.max(l, aktivMs(s, t))]); };
@@ -120,20 +135,25 @@ export function bewegung(s, e, jetzt = Date.now()) {
 }
 
 /* ── Ergebnis und Sicherung ───────────────────────────────────────────── */
+/** Nur was wirklich da ist: Zeiten zwischen den Tipps, geloggte Sätze, gemessene Schritte pro Minute */
+function zusatz(s, aktiv) {
+  const iv = intervalle(s); const log = packeSaetze(s.satzLog); const spm = s.m.on && aktiv >= 600 && s.mot.sek >= aktiv * 0.8 ? Math.round(s.m.n / (aktiv / 60)) : 0;
+  return { ...(iv.length ? { intervalle: iv } : {}), ...(log ? { satzLog: log, tonnage: tonnage(s.satzLog) } : {}), ...(spm >= 60 ? { spm } : {}) };
+}
 /** Alles, was am Ende gemessen wurde. bew = Anteil der Sekunden mit Bewegung (null = kein Sensor). */
 export function messwerte(s, jetzt = Date.now()) {
   const aktiv = Math.round(aktivMs(s, jetzt) / 1000);
   return {
     v: 1, aktiv, pause: Math.round(pauseMs(s, jetzt) / 1000), splits: s.splits.slice(0, 100), hoehe: s.hoch.n >= 30 && s.dist > 200 ? Math.round(s.hoch.auf) : null,
-    saetze: s.saetze, bew: s.mot.sek >= Math.max(20, aktiv * 0.5) ? Math.round((s.mot.akt / s.mot.sek) * 100) / 100 : null, gps: s.punkte > 5,
+    saetze: s.saetze, ...zusatz(s, aktiv), bew: s.mot.sek >= Math.max(20, aktiv * 0.5) ? Math.round((s.mot.akt / s.mot.sek) * 100) / 100 : null, gps: s.punkte > 5,
   };
 }
-export const extra = (s, jetzt = Date.now()) => ({ p: Math.round(pauseMs(s, jetzt)), sp: s.splits, ls: s.letzterSplit, auf: s.hoch.auf, hn: s.hoch.n, sz: s.saetze, ms: s.mot.sek, ma: s.mot.akt, pk: s.punkte, aa: s.autoAus });
+export const extra = (s, jetzt = Date.now()) => ({ p: Math.round(pauseMs(s, jetzt)), sp: s.splits, ls: s.letzterSplit, auf: s.hoch.auf, hn: s.hoch.n, sz: s.saetze, ms: s.mot.sek, ma: s.mot.akt, pk: s.punkte, aa: s.autoAus, st: s.stempel, sl: packeSaetze(s.satzLog) });
 export function ausExtra(x) {
   if (!x || typeof x !== 'object') return {};
   const n = (v, max = 1e9) => Math.min(max, Math.max(0, zahl(v)));
   return {
-    pausiert: n(x.p, 432e5), splits: (Array.isArray(x.sp) ? x.sp : []).map((v) => n(v, 86400)).filter((v) => v > 0).slice(0, 500), letzterSplit: n(x.ls), saetze: Math.round(n(x.sz, 500)), punkte: n(x.pk), autoAus: !!x.aa,
+    pausiert: n(x.p, 432e5), splits: (Array.isArray(x.sp) ? x.sp : []).map((v) => n(v, 86400)).filter((v) => v > 0).slice(0, 500), letzterSplit: n(x.ls), saetze: Math.round(n(x.sz, 500)), stempel: (Array.isArray(x.st) ? x.st : []).map((v) => Math.round(n(v, 172800))).slice(-500), satzLog: leseSaetze(x.sl), punkte: n(x.pk), autoAus: !!x.aa,
     hoch: { h: null, tief: null, t: 0, n: n(x.hn), auf: n(x.auf, 20000) }, mot: { sek: n(x.ms), akt: n(x.ma), nr: -1, spitze: 0 },
   };
 }

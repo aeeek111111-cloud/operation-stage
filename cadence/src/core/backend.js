@@ -1,5 +1,6 @@
 /* Datenzugriff: lokaler Speicher und Supabase hinter derselben Schnittstelle */
 import { sprache } from '../lib/i18n.js';
+import { schlank } from '../lib/kraft.js';
 import { MapPin, Activity, Target } from 'lucide-react';
 import {
   SUPABASE_URL, SUPABASE_ANON_KEY, APP_NAME, CLOUD, SUPABASE_ESM, safeUrl, SPORTS, clamp, de, paceStr, dayKey, newId, hashStr, 
@@ -331,7 +332,7 @@ const coachAus = (r) => (r.coach_score == null ? {} : {
 });
 const coachEin = (x) => ({
   coach_score: x.score >= 1 && x.score <= 10 ? Math.round(x.score * 10) / 10 : null, coach_word: x.score ? String(x.wort || '').slice(0, 40) : null, coach_text: x.score ? String(x.coach || '').slice(0, 600) : null,
-  coach_by: x.score ? (x.von === 'ki' ? 'ki' : 'regel') : null, telemetry: x.score && x.tele ? x.tele : null,
+  coach_by: x.score ? (x.von === 'ki' ? 'ki' : 'regel') : null, telemetry: x.score && x.tele ? schlank(x.tele) : null,
 });
 const roundCoord = (v) => Math.round(v * 100) / 100; // ~1 km: kein exakter Wohnort in der Cloud
 const profileToRow = (uid, p) => ({

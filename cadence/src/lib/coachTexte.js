@@ -1,6 +1,7 @@
 /* Die Worte des Coachs in drei Sprachen. Gespeichert werden nur Kennungen mit Zahlen, darum lässt sich jedes Workout in jeder Sprache lesen.
    Ton: knapp, datengenau, hart zur Leistung, nie zum Menschen. */
-import { zaehlWem, zaehlWort } from './zaehlwort.js';
+import { sprache, t } from './i18n.js';
+import { einWort, zaehlWem, zaehlWort } from './zaehlwort.js';
 
 const uhr = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const D = {
@@ -8,11 +9,11 @@ const D = {
   en: { zeit: (s) => (s < 90 ? `${Math.round(s)} seconds` : `${Math.round(s / 60)} minutes`), std: (h) => `${h} hours`, z: (v) => String(v) },
   fr: { zeit: (s) => (s < 90 ? `${Math.round(s)} secondes` : `${Math.round(s / 60)} minutes`), std: (h) => `${h} heures`, z: (v) => String(v).replace('.', ',') },
 };
-/* {0w} „Sätze“, „Stationen“ … je Sportart · {0d} dasselbe im dritten Fall
+/* {0w} „Sätze“, „Stationen“ … je Sportart · {0d} dasselbe im dritten Fall · {0e} Einzahl · {0n} Name einer Übung
    {0} Zahl · {0t} Zeitspanne · {0h} Zeitspanne in Stunden · {0p} Tempo · {0v} mit Vorzeichen */
 const S = {
   // Urteil, streng nach Note
-  w1: ['Nichts gemacht', 'Nothing done', 'Rien fait'], w2: ['Alibi-Einheit', 'Token session', 'Séance alibi'], w4: ['Ausbaufähig', 'Room to improve', 'Perfectible'], w6: ['Solide', 'Solid', 'Solide'],
+  w1: ['Nichts gemacht', 'Nothing done', 'Rien fait'], w2: ['Zu wenig', 'Not enough', 'Pas assez'], w4: ['Ausbaufähig', 'Room to improve', 'Perfectible'], w6: ['Solide', 'Solid', 'Solide'],
   w8: ['Stark', 'Strong', 'Costaud'], w9: ['Sehr stark', 'Very strong', 'Très fort'], w10: ['Ausnahmeleistung', 'Outstanding', 'Exceptionnel'],
   // Niveau: Laufen und Rad
   r_niveau: ['Niveau', 'Level', 'Niveau'], v_zehn: ['10 km in {0p}', '10K in {0p}', '10 km en {0p}'], v_kmh: ['{0} km/h', '{0} km/h', '{0} km/h'],
@@ -22,20 +23,12 @@ const S = {
   t_n3: ['Starkes Hobby-Niveau.', 'Strong amateur level.', 'Très bon niveau amateur.'],
   t_n4: ['Sehr starkes Hobby-Niveau, davor sind nur wenige.', 'Top amateur level, few are ahead.', 'Excellent niveau amateur, peu font mieux.'],
   t_n5: ['Triathleten-Niveau.', 'Triathlete level.', 'Niveau triathlète.'],
-  g_n0: ['Dein Tempo ist noch auf Einstiegs-Niveau.', 'Your pace is still at entry level.', 'Ton allure est encore au niveau débutant.'],
-  g_n1: ['Dein Tempo ist noch im Aufbau.', 'Your pace is still building.', 'Ton allure est encore en construction.'],
-  g_n2: ['Das ist solides Hobby-Tempo.', 'That’s a solid amateur pace.', 'C’est une bonne allure d’amateur.'],
-  g_n3: ['Damit lässt du die meisten Hobby-Sportler hinter dir.', 'That puts you ahead of most amateurs.', 'Tu devances la plupart des amateurs.'],
-  g_n4: ['So schnell sind nur sehr gute Hobby-Sportler.', 'Only very good amateurs are this fast.', 'Seuls les très bons amateurs vont aussi vite.'],
-  g_n5: ['Das ist Triathleten-Tempo.', 'That’s triathlete pace.', 'C’est une allure de triathlète.'],
-  p_niv: ['Hochgerechnet 10 km in {0p}.', 'Equivalent to 10K in {0p}.', 'Équivaut à 10 km en {0p}.'], p_nivr: ['{0} km/h im Schnitt.', '{0} km/h on average.', '{0} km/h de moyenne.'],
-  c_niv: ['Hochgerechnet 10 km in {0p}. Das Tempo hält die Note unten.', 'Equivalent to 10K in {0p}. Your pace holds the score down.', 'Équivaut à 10 km en {0p}. L’allure limite ta note.'],
-  c_nivr: ['{0} km/h im Schnitt. Das Tempo hält die Note unten.', '{0} km/h on average. Your speed holds the score down.', '{0} km/h de moyenne. La vitesse limite ta note.'],
+
   f_niv: ['Nächste Stufe: 10 km in {0p}.', 'Next level: 10K in {0p}.', 'Prochain palier : 10 km en {0p}.'], f_nivr: ['Nächste Stufe: {0} km/h im Schnitt.', 'Next level: {0} km/h on average.', 'Prochain palier : {0} km/h de moyenne.'],
-  o_top: ['Mehr gibt es nur mit Anstrengung 8 oder höher.', 'More takes effort 8 or higher.', 'Pour plus, il faut un effort de 8 ou plus.'],
+
   o_spind: ['Handy lag still. Mehr gibt es mit gezählten {0d} oder Handy am Körper.', 'Phone lay still. More with counted {0w} or the phone on you.', 'Téléphone immobile. Pour plus, compte tes {0w} ou garde ton téléphone sur toi.'],
   o_spind2: ['Handy lag still. Mehr gibt es mit dem Handy am Körper.', 'Phone lay still. More with the phone on you.', 'Téléphone immobile. Pour plus, garde-le sur toi.'],
-  c_spind: ['Dein Handy lag still, darum ist bei 7 Schluss.', 'Your phone lay still, so it stops at 7.', 'Ton téléphone n’a pas bougé, donc ça s’arrête à 7.'],
+
   t_b3: ['Handy lag still. Das kostet dich nichts.', 'Phone lay still. That costs you nothing.', 'Téléphone immobile. Ça ne te coûte rien.'],
   // Diagnose, erster Satz
   u_still: ['Der Timer lief, sonst nichts.', 'The timer ran. That was it.', 'Le chrono a tourné, rien d’autre.'],
@@ -44,11 +37,11 @@ const S = {
   u_pause: ['So entsteht kein Trainingsreiz.', 'That won’t move you forward.', 'Comme ça, aucun effet d’entraînement.'],
   u3: ['Das zählt kaum als Training.', 'That barely counts as training.', 'Ça compte à peine comme un entraînement.'],
   u4: ['Das reicht nicht für Fortschritt.', 'Not enough to make progress.', 'Pas assez pour progresser.'],
-  u5: ['Unter dem, was du brauchst, um besser zu werden.', 'Below what you need to get better.', 'En dessous de ce qu’il te faut pour progresser.'],
-  u6: ['Ordentlich, aber nichts Besonderes.', 'Decent, but nothing special.', 'Correct, mais rien de spécial.'],
+  u5: ['Da war mehr drin.', 'There was more in it.', 'Tu pouvais faire mieux.'],
+  u6: ['Ordentliches Workout.', 'A decent workout.', 'Une séance correcte.'],
   u7: ['Etwas besser als Durchschnitt.', 'Slightly better than average.', 'Un peu mieux que la moyenne.'],
   u8: ['Das war klar besser als Durchschnitt.', 'Clearly better than average.', 'Nettement mieux que la moyenne.'],
-  u9: ['Das war überragend.', 'That was excellent.', 'C’était remarquable.'],
+  u9: ['Das war richtig stark.', 'That was really strong.', 'C’était vraiment fort.'],
   u10: ['Besser geht es kaum.', 'It hardly gets better.', 'Difficile de faire mieux.'],
   // Diagnose, zweiter Satz
   g_kurz: ['Nur {0t} aktive Zeit.', 'Only {0t} of active time.', 'Seulement {0t} de temps actif.'],
@@ -73,10 +66,10 @@ const S = {
   g_starr: ['Dein Handy lag die ganze Zeit still, ich sehe keine Bewegung.', 'Your phone never moved, so I see no activity.', 'Ton téléphone n’a pas bougé, je ne vois aucune activité.'],
   g_auto: ['{0p} pro Kilometer passt nicht zu Fuß.', '{0p} per km is not on foot.', '{0p} au km, ce n’est pas à pied.'],
   g_geh: ['{0} km/h ist kein Gehen.', '{0} km/h is not walking.', '{0} km/h, ce n’est pas de la marche.'],
-  g_hand: ['Von Hand eingetragen, nichts davon ist gemessen.', 'Entered by hand, none of it was measured.', 'Saisi à la main, rien n’a été mesuré.'],
+
   // Warum diese Note: Zeilen
   r_dauer: ['Dauer', 'Duration', 'Durée'], r_rpe: ['Intensität', 'Intensity', 'Intensité'], r_pause: ['Pausen', 'Rest', 'Pauses'], r_tempo: ['Tempo', 'Pacing', 'Allure'], r_dichte: ['Dichte', 'Density', 'Densité'], r_beweg: ['Bewegung', 'Movement', 'Mouvement'],
-  r_vgl: ['14 Tage', '14 days', '14 jours'], r_grenze: ['Obergrenze', 'Cap', 'Plafond'],
+  r_vgl: ['Fortschritt', 'Progress', 'Progrès'], r_grenze: ['Obergrenze', 'Cap', 'Plafond'],
   v_zeit: ['{0t}', '{0t}', '{0t}'], v_rpe: ['{0} von 10', '{0} of 10', '{0} sur 10'], v_leer: ['keine Angabe', 'not rated', 'non noté'], v_unb: ['nicht gemessen', 'not measured', 'non mesuré'], v_proz: ['{0} %', '{0}%', '{0} %'], v_plus: ['{0v} %', '{0v}%', '{0v} %'],
   v_pace: ['{0p} /km', '{0p} /km', '{0p} /km'], v_saetze: ['{0} {1w}', '{0} {1w}', '{0} {1w}'], v_neu: ['noch offen', 'still open', 'pas encore'], v_max: ['höchstens {0}', '{0} at most', '{0} au maximum'],
   t_d0: ['Zu kurz für irgendeinen Reiz.', 'Too short for any training effect.', 'Trop court pour le moindre effet.'],
@@ -111,18 +104,18 @@ const S = {
   t_v0: ['Ab drei gleichen Workouts in 14 Tagen vergleiche ich.', 'I compare from three similar workouts in 14 days.', 'Je compare à partir de trois séances du même sport en 14 jours.'],
   t_v1: ['Länger als sonst.', 'Longer than usual.', 'Plus long que d’habitude.'], t_v2: ['Auf deinem normalen Niveau.', 'At your normal level.', 'À ton niveau habituel.'], t_v3: ['Deutlich weniger als sonst.', 'Clearly less than usual.', 'Nettement moins que d’habitude.'],
   t_v4: ['Schneller als dein Schnitt.', 'Faster than your average.', 'Plus rapide que ta moyenne.'], t_v5: ['Langsamer als dein Schnitt.', 'Slower than your average.', 'Plus lent que ta moyenne.'], t_v6: ['Persönlicher Rekord.', 'Personal best.', 'Record personnel.'],
-  t_v7: ['Dazu {0} Sekunden pro Kilometer schneller.', 'Plus {0} seconds per km faster.', 'Et {0} secondes au km de mieux.'],
+
   o_kurz: ['Zu kurz für mehr.', 'Too short for more.', 'Trop court pour plus.'], o_rpe: ['Ohne Anstrengung gibt es nicht mehr.', 'No more without an effort rating.', 'Pas plus sans effort noté.'], o_leicht: ['Zu leicht für mehr.', 'Too easy for more.', 'Trop facile pour plus.'],
   o_pause: ['Zu viel Pause für mehr.', 'Too much rest for more.', 'Trop de pauses pour plus.'], o_ein: ['Ein Einbruch deckelt die Note.', 'Fading caps the score.', 'Craquer plafonne la note.'], o_gps: ['Ohne Strecke gibt es nicht mehr.', 'No more without distance.', 'Pas plus sans distance.'],
   o_starr: ['Ohne Bewegung gibt es nicht mehr.', 'No more without movement.', 'Pas plus sans mouvement.'], o_fake: ['Die Daten passen nicht zusammen.', 'The data doesn’t add up.', 'Les données ne collent pas.'], o_hand: ['Nicht gemessen, darum gibt es nicht mehr.', 'Not measured, so no more than that.', 'Non mesuré, donc pas plus.'],
-  o_b1: ['Mehr gibt es nur mit Beweis: Anstrengung 8, gehaltenes Tempo oder mehr als sonst.', 'More takes proof: effort 8, a held pace or more than usual.', 'Pour plus, il faut une preuve : effort 8, allure tenue ou plus que d’habitude.'],
-  o_b2: ['Mehr gibt es nur mit zwei Beweisen und voller Länge.', 'More takes two proofs and full length.', 'Pour plus, il faut deux preuves et la durée complète.'], o_b3: ['Mehr gibt es nur, wenn alles passt: hart, dicht, lang und mehr als sonst.', 'More only when it all comes together: hard, dense, long and more than usual.', 'Pour plus, il faut tout réunir : dur, dense, long et plus que d’habitude.'],
+
+ o_b3: ['Mehr gibt es nur, wenn alles passt: hart, dicht, lang und mehr als sonst.', 'More only when it all comes together: hard, dense, long and more than usual.', 'Pour plus, il faut tout réunir : dur, dense, long et plus que d’habitude.'],
   // Was stark war
   p_fakt: ['{0t} aufgezeichnet.', '{0t} recorded.', '{0t} enregistrées.'],
   p_kurzhart: ['Anstrengung {0} von 10. Kurz, aber ernst gemeint.', 'Effort {0} out of 10. Short, but you meant it.', 'Effort de {0} sur 10. Court, mais sérieux.'],
   p_serie: ['{0}-mal in 14 Tagen, du bleibst dran.', '{0} times in 14 days, you keep at it.', '{0} fois en 14 jours, tu t’y tiens.'],
-  p_km: ['{0} km, sauber gemessen.', '{0} km, properly measured.', '{0} km, bien mesurés.'], p_live: ['Live getrackt, jede Minute ist belegt.', 'Tracked live, every minute is proven.', 'Suivi en direct, chaque minute est prouvée.'],
-  p_notiert: ['Anstrengung angegeben, damit lässt sich rechnen.', 'Effort logged, that gives me something to work with.', 'Effort noté, ça me donne de quoi calculer.'],
+  p_km: ['{0} km, sauber gemessen.', '{0} km, properly measured.', '{0} km, bien mesurés.'],
+
   p_dauer: ['{0t} aktive Zeit. Das reicht für vollen Reiz.', '{0t} of active time. Enough for a full stimulus.', '{0t} de temps actif. Assez pour un vrai stimulus.'],
   p_dauer30: ['{0t} aktive Zeit, ein volles Workout.', '{0t} of active time, a full workout.', '{0t} de temps actif, une séance complète.'],
   p_rpe8: ['Anstrengung {0} von 10 über {1t}, das ist harte Arbeit.', 'Effort {0} out of 10 for {1t}, that’s hard work.', 'Effort de {0} sur 10 pendant {1t}, c’est du vrai travail.'],
@@ -142,48 +135,40 @@ const S = {
   c_mittel: ['{0t} erhalten deine Form, bauen sie aber nicht aus.', '{0t} maintains your fitness but won’t build it.', '{0t} entretiennent ta forme sans la développer.'],
   c_leicht: ['Anstrengung {0} von 10 fordert dich kaum.', 'Effort {0} out of 10 barely challenges you.', 'Un effort de {0} sur 10 te sollicite à peine.'],
   c_unter: ['Anstrengung {0} liegt weit unter deinem Schnitt von {1}.', 'Effort {0} is far below your average of {1}.', 'Ton effort de {0} est loin de ta moyenne de {1}.'],
-  c_locker: ['Anstrengung {0} von 10 hält dich fit, macht dich aber nicht besser.', 'Effort {0} out of 10 keeps you fit but won’t make you better.', 'Un effort de {0} sur 10 t’entretient sans te faire progresser.'],
-  c_ohnerpe: ['Keine Anstrengung angegeben. Das kostet dich Punkte.', 'No effort rating. That costs you points.', 'Aucun effort noté. Ça te coûte des points.'],
+  c_locker: ['Anstrengung {0} von 10 hält dich fit. Für Fortschritt braucht es ab und zu mehr.', 'Effort {0} out of 10 keeps you fit. Progress takes more now and then.', 'Un effort de {0} sur 10 t’entretient. Pour progresser, il en faut parfois plus.'],
+
   c_pause: ['{0} % Pausenanteil zerstören den Reiz.', '{0}% rest kills the stimulus.', '{0} % de pauses tuent le stimulus.'], c_pausek: ['{0} % Pause. Da geht Intensität verloren.', '{0}% rest. That’s where intensity leaks away.', '{0} % de pauses. L’intensité s’y perd.'],
   c_ein: ['Ab Kilometer {0} eingebrochen, die zweite Hälfte war {1} % langsamer.', 'Faded from km {0}, the second half was {1}% slower.', 'Craqué au km {0}, la deuxième moitié était {1} % plus lente.'],
   c_lang: ['Zweite Hälfte {0} % langsamer. Du bist zu schnell gestartet.', 'Second half {0}% slower. You started too fast.', 'Deuxième moitié {0} % plus lente. Tu es parti trop vite.'],
   c_schwank: ['Dein Tempo schwankte zwischen {0p} und {1p} pro Kilometer.', 'Your pace swung between {0p} and {1p} per km.', 'Ton allure a varié entre {0p} et {1p} au km.'],
-  c_ohnegps: ['Keine gemessene Strecke. Dein Tempo bleibt unbewiesen.', 'No measured distance. Your pace stays unproven.', 'Pas de distance mesurée. Ton allure reste à prouver.'],
+
   c_weniger: ['{0} % kürzer als dein Schnitt der letzten 14 Tage.', '{0}% shorter than your 14-day average.', '{0} % de moins que ta moyenne sur 14 jours.'],
   c_langsam: ['{0} Sekunden pro Kilometer langsamer als dein Schnitt, trotz Anstrengung {1}.', '{0} seconds per km slower than your average, despite effort {1}.', '{0} secondes au km de plus que ta moyenne, malgré un effort de {1}.'],
   c_wenigs: ['Nur {0} {2w} in {1t}. Dazwischen stehst du zu lange.', 'Only {0} {2w} in {1t}. You stand around too long in between.', 'Seulement {0} {2w} en {1t}. Tu restes trop longtemps à l’arrêt.'],
-  c_ohnes: ['Keine {0w} gezählt. Wie dicht du trainiert hast, bleibt offen.', 'No {0w} counted, so your density stays unknown.', 'Sans compter tes {0w}, ta densité reste inconnue.'],
+
   c_starr: ['Dein Handy lag still. Ich sehe keine einzige Bewegung.', 'Your phone lay still. I see no movement at all.', 'Ton téléphone n’a pas bougé. Je ne vois aucun mouvement.'],
   c_auto: ['{0p} pro Kilometer läuft niemand. Das war eine Fahrt.', 'Nobody runs {0p} per km. That was a drive.', 'Personne ne court à {0p} au km. C’était un trajet en voiture.'], c_geh: ['{0} km/h ist kein Gehen.', '{0} km/h is not walking.', '{0} km/h, ce n’est pas de la marche.'],
-  c_hand: ['Von Hand eingetragen. Nichts davon ist gemessen.', 'Entered by hand. None of it was measured.', 'Saisi à la main. Rien n’a été mesuré.'],
+
   c_hart: ['Schon {0} harte Workouts in 3 Tagen. Du trainierst in die Müdigkeit.', 'Already {0} hard sessions in 3 days. You’re training into fatigue.', 'Déjà {0} séances dures en 3 jours. Tu t’entraînes dans la fatigue.'],
-  c_reiz: ['So kurz müsste es härter sein, damit es wirkt.', 'Nothing in the intensity makes up for the short duration.', 'Aucune intensité ne compense cette durée.'], c_nix: ['Kein Tempo, keine Sätze, keine Anstrengung: Es gibt nichts zu bewerten.', 'No pace, no sets, no effort: there is nothing to score.', 'Ni allure, ni séries, ni effort : il n’y a rien à noter.'],
-  c_b1: ['Nichts daran war besser als sonst. Darum ist bei {0} Schluss.', 'Nothing about it beat your usual. That’s why it stops at {0}.', 'Rien n’était mieux que d’habitude. Donc ça s’arrête à {0}.'],
-  c_b2: ['Für mehr als {0} fehlt ein zweiter Beweis.', 'More than {0} needs a second proof.', 'Pour dépasser {0}, il manque une deuxième preuve.'], c_b3: ['Über {0} muss alles passen: hart, dicht, lang und mehr als sonst.', 'Above {0} it all has to fit: hard, dense, long and more than usual.', 'Au-delà de {0}, il faut tout réunir : dur, dense, long et plus que d’habitude.'],
-  c_luft: ['Anstrengung {0} von 10. Da war noch Luft.', 'Effort {0} out of 10. There was room left.', 'Effort de {0} sur 10. Il restait de la marge.'],
-  c_erst: ['Dein erstes gemessenes Workout dieser Art. Einmal beweist noch nichts.', 'Your first tracked workout of this kind. Once proves nothing yet.', 'Ta première séance mesurée de ce type. Une fois ne prouve rien.'],
-  c_lange: ['Das erste dieser Art seit 14 Tagen. Zu selten für Fortschritt.', 'The first of its kind in 14 days. Too rare for progress.', 'La première de ce type en 14 jours. Trop rare pour progresser.'],
-  c_selten: ['Erst {0}-mal in 14 Tagen. Zu selten für Fortschritt.', 'Only {0} times in 14 days. Too rare for progress.', 'Seulement {0} fois en 14 jours. Trop rare pour progresser.'],
-  c_gleich: ['Fast genau dein Schnitt von {0t}. Dein Körper kennt das schon.', 'Almost exactly your average of {0t}. Your body already knows this.', 'Presque pile ta moyenne de {0t}. Ton corps connaît déjà.'],
-  c_mehr: ['{0t} aktive Zeit allein bringen dich nicht weiter.', '{0t} of active time alone won’t move you forward.', '{0t} de temps actif seuls ne te feront pas progresser.'],
+
   c_erhol: ['Das schaffst du keine zweimal in 48 Stunden. Erst Erholung, dann wieder Vollgas.', 'You can’t do that twice in 48 hours. Recover first, then go again.', 'Impossible de refaire ça en 48 heures. D’abord récupérer, ensuite remettre les gaz.'],
   // Fokus fürs nächste Mal: immer messbar
   f_min: ['Bleib nächstes Mal {0} Minuten dran.', 'Stay on it for {0} minutes next time.', 'Tiens {0} minutes la prochaine fois.'],
-  f_rpe: ['Gib am Ende an, wie hart es war.', 'Rate how hard it was at the end.', 'Note ton effort à la fin.'],
+
   f_hart: ['Ziel: Anstrengung {0} von 10 über mindestens 30 Minuten.', 'Target: effort {0} out of 10 for at least 30 minutes.', 'Objectif : effort de {0} sur 10 pendant au moins 30 minutes.'],
-  f_erhol: ['Nach harten Tagen ist das als Erholung in Ordnung.', 'After hard days this is fine as recovery.', 'Après des jours intenses, ça va comme récupération.'],
+
   f_pause: ['Halte die Pausen unter {0} % der Zeit.', 'Keep rest under {0}% of the time.', 'Garde les pauses sous {0} % du temps.'],
-  f_start: ['Lauf den ersten Kilometer in {0p}, dann hältst du das Tempo.', 'Run the first km in {0p} and you’ll hold the pace.', 'Cours le premier km en {0p}, tu tiendras l’allure.'],
+  f_start: ['Starte Kilometer 1 kontrolliert bei {0p} /km.', 'Start km 1 under control at {0p} /km.', 'Pars en contrôle sur le km 1, à {0p} /km.'],
   f_gleich: ['Halte jeden Kilometer bei {0p}, höchstens 5 Sekunden daneben.', 'Keep every km at {0p}, within 5 seconds.', 'Garde chaque km à {0p}, à 5 secondes près.'],
-  f_gps: ['Lass nächstes Mal das GPS an.', 'Keep GPS on next time.', 'Laisse le GPS activé la prochaine fois.'],
+
   f_mass: ['Dein Maßstab sind {0} Minuten. Mindestens so lang.', 'Your benchmark is {0} minutes. At least that long.', 'Ton repère : {0} minutes. Au moins aussi long.'],
   f_locker: ['Mach vorher einen lockeren Tag.', 'Take an easy day beforehand.', 'Prends un jour facile avant.'],
   f_saetze: ['Schaff {0} {1w} in derselben Zeit.', 'Get {0} {1w} done in the same time.', 'Fais {0} {1w} dans le même temps.'],
-  f_zaehl: ['Tippe deine {0w} mit, dann kann ich deine Dichte bewerten.', 'Tap in your {0w}, then I can score your density.', 'Compte tes {0w}, je pourrai noter ta densité.'],
+
   f_handy: ['Trag das Handy bei dir oder tippe deine {0w} mit.', 'Carry your phone or tap in your {0w}.', 'Garde ton téléphone sur toi ou compte tes {0w}.'], f_handy2: ['Trag das Handy bei dir.', 'Carry your phone on you.', 'Garde ton téléphone sur toi.'],
   f_stopp: ['Stoppe die Aufnahme, bevor du fährst.', 'Stop recording before you drive.', 'Arrête l’enregistrement avant de rouler.'],
   f_sport: ['Wähle die passende Sportart.', 'Pick the right sport.', 'Choisis le bon sport.'],
-  f_live: ['Starte das nächste Workout live, dann zählt jede Minute.', 'Start your next workout live, then every minute counts.', 'Lance ta prochaine séance en direct, chaque minute comptera.'],
+
   f_20: ['Beim nächsten Mal ein paar Minuten länger.', 'A few minutes longer next time.', 'Quelques minutes de plus la prochaine fois.'],
   f_ruhe: ['Morgen Pause oder höchstens Anstrengung 3.', 'Rest tomorrow, or effort 3 at most.', 'Demain repos, ou effort de 3 au maximum.'],
   f_strength: ['Bei einer Übung 2,5 Kilo oder eine Wiederholung mehr.', 'Add 2.5 kilos or one rep on one exercise.', 'Ajoute 2,5 kilos ou une répétition sur un exercice.'],
@@ -191,9 +176,118 @@ const S = {
   f_bike: ['Fahr das letzte Viertel 1 km/h schneller als den Rest.', 'Ride the last quarter 1 km/h faster than the rest.', 'Roule le dernier quart 1 km/h plus vite que le reste.'],
   f_yoga: ['Halte die schweren Positionen fünf Atemzüge länger.', 'Hold the hard poses five breaths longer.', 'Tiens les postures difficiles cinq respirations de plus.'],
   f_swim: ['Die letzten vier Bahnen sind die schnellsten.', 'Make the last four laps your fastest.', 'Les quatre dernières longueurs sont les plus rapides.'],
-  f_run: ['Der letzte Kilometer ist der schnellste.', 'Make the last km your fastest.', 'Le dernier km est le plus rapide.'],
+  f_run: ['Lauf den letzten Kilometer am schnellsten.', 'Make the last km your fastest.', 'Cours le dernier km le plus vite.'],
   f_halte: ['Halte das Niveau und plane 48 Stunden Erholung ein.', 'Keep this level and plan 48 hours of recovery.', 'Garde ce niveau et prévois 48 heures de récupération.'],
   f_mehr: ['Eine Stufe mehr Anstrengung oder zehn Minuten länger.', 'One step harder or ten minutes longer.', 'Un cran plus dur ou dix minutes de plus.'],
+  // Art des Workouts, Leistungs-Niveau, Belastung, Datenlage
+  r_last: ['Belastung', 'Load', 'Charge'],
+  b_lauf: ['Lauf-Niveau', 'Running level', 'Niveau course'],
+  b_rad: ['Rad-Niveau', 'Cycling level', 'Niveau vélo'],
+  b_kraft: ['Bestwert heute', 'Best set today', 'Meilleure série du jour'],
+  v_satz: ['{0n} {1} kg × {2}', '{0n} {1} kg × {2}', '{0n} {1} kg × {2}'],
+  v_pr: ['{0n}', '{0n}', '{0n}'],
+  v_wieder: ['nach {0} Tagen', 'after {0} days', 'après {0} jours'],
+  v_hart: ['{0}-mal hart', '{0} hard sessions', '{0} séances dures'],
+  m_base: ['Grundlage · Zone 2', 'Base · Zone 2', 'Base · Zone 2'],
+  m_recovery: ['Erholung', 'Recovery', 'Récupération'],
+  m_comeback: ['Wiedereinstieg', 'Comeback', 'Reprise'],
+  m_quality: ['Intensiv', 'Intense', 'Intensif'],
+  l_ueberlast: ['7-Tage-Belastung: sehr hoch · morgen Pause oder ganz locker', '7-day load: very high · rest or go very easy tomorrow', 'Charge sur 7 jours : très élevée · demain repos ou très facile'],
+  l_aufbau: ['7-Tage-Belastung: im Aufbau · lockere Tage nicht vergessen', '7-day load: building · don’t skip easy days', 'Charge sur 7 jours : en hausse · garde des jours faciles'],
+  l_sweetspot: ['7-Tage-Belastung: im Sweet Spot · bereit für mehr', '7-day load: sweet spot · ready for more', 'Charge sur 7 jours : idéale · prêt pour la suite'],
+  l_niedrig: ['7-Tage-Belastung: niedrig · da ist noch Platz', '7-day load: low · there’s room for more', 'Charge sur 7 jours : faible · il y a de la marge'],
+  u_base: ['Saubere Grundlage.', 'Clean base work.', 'Bon travail de base.'],
+  u_rec: ['Kluge Erholung.', 'Smart recovery.', 'Récupération bien pensée.'],
+  u_com: ['Guter Wiedereinstieg.', 'Good comeback.', 'Bonne reprise.'],
+  g_erhol: ['Nach harten Tagen war Anstrengung {0} von 10 genau richtig.', 'After hard days, effort {0} out of 10 was just right.', 'Après des jours durs, un effort de {0} sur 10 était parfait.'],
+  g_grund: ['Anstrengung {0} von 10 über {1t} baut Ausdauer auf.', 'Effort {0} out of 10 for {1t} builds endurance.', 'Un effort de {0} sur 10 pendant {1t} développe l’endurance.'],
+  g_wieder: ['Nach {0} Tagen Pause vernünftig dosiert.', 'Sensibly paced after {0} days off.', 'Bien dosé après {0} jours de pause.'],
+  g_start0: ['Der erste Kilometer war {0} Sekunden zu schnell.', 'Your first km was {0} seconds too fast.', 'Ton premier km était {0} secondes trop rapide.'],
+  g_stat: ['Ab {1e} {0} wurdest du langsamer.', 'From {1e} {0} you got slower.', 'À partir de {1e} {0}, tu as ralenti.'],
+  g_statgut: ['Die zweite Hälfte deiner {0w} war so schnell wie die erste.', 'The second half of your {0w} was as fast as the first.', 'La deuxième moitié de tes {0w} était aussi rapide que la première.'],
+  g_form: ['Gleiches Tempo mit weniger Anstrengung: Deine Form steigt.', 'Same pace with less effort: your fitness is rising.', 'Même allure avec moins d’effort : ta forme monte.'],
+  g_vorm: ['Langsamer als sonst, aber deine Beine waren noch müde.', 'Slower than usual, but your legs were still tired.', 'Plus lent que d’habitude, mais tes jambes étaient encore fatiguées.'],
+  g_pr: ['{0n}: So stark warst du noch nie.', '{0n}: you’ve never been this strong.', '{0n} : tu n’as jamais été aussi fort.'],
+  g_steig: ['{0n}: mehr als beim letzten Mal.', '{0n}: more than last time.', '{0n} : mieux que la dernière fois.'],
+  t_di: ['Kurz, aber schnell. Das zählt voll.', 'Short but fast. That counts in full.', 'Court mais rapide. Ça compte pleinement.'],
+  t_dr: ['Kurz genug, um dich zu erholen.', 'Short enough to recover.', 'Assez court pour récupérer.'],
+  t_ir: ['Locker, wie es nach harten Tagen sein soll.', 'Easy, as it should be after hard days.', 'Facile, comme il faut après des jours durs.'],
+  t_ib: ['Genau richtig für Grundlage.', 'Just right for base training.', 'Parfait pour travailler la base.'],
+  t_ic: ['Vernünftig nach der Pause.', 'Sensible after the break.', 'Raisonnable après la pause.'],
+  t_s5: ['Im Mittel {0p} Min. von Satz zu Satz.', 'Typically {0p} min from set to set.', 'En général {0p} min d’une série à l’autre.'],
+  t_v8: ['Wieder da. Das ist heute das Wichtigste.', 'You’re back. That matters most today.', 'Te revoilà. C’est le plus important aujourd’hui.'],
+  t_v9: ['Weniger Anstrengung für dasselbe Tempo.', 'Less effort for the same pace.', 'Moins d’effort pour la même allure.'],
+  t_v10: ['Müde Beine, keine schlechtere Form. Kostet nichts.', 'Tired legs, not worse form. Costs nothing.', 'Jambes fatiguées, pas une baisse de forme. Ça ne coûte rien.'],
+  t_v11: ['Neuer persönlicher Bestwert.', 'New personal best.', 'Nouveau record personnel.'],
+  t_v12: ['Mehr als beim letzten Mal.', 'More than last time.', 'Mieux que la dernière fois.'],
+  t_v13: ['Zum ersten Mal gewogen. Ab jetzt vergleiche ich.', 'Logged for the first time. From now on I compare.', 'Première fois notée. À partir de maintenant, je compare.'],
+  t_l1: ['Dein Körper braucht jetzt eher Pause als Reiz.', 'Your body needs rest more than stimulus now.', 'Ton corps a plus besoin de repos que d’effort.'],
+  o_1k: ['Über 7 geht es mit Anstrengung 8, einem neuen Bestwert oder mehr Umfang als sonst.', 'Above 7 takes effort 8, a new best or more volume than usual.', 'Au-delà de 7, il faut un effort de 8, un nouveau record ou plus de volume.'],
+  o_1l: ['Über 7 geht es mit gleichmäßigem Tempo, Anstrengung 8 oder einer neuen Bestzeit.', 'Above 7 takes even pacing, effort 8 or a new best.', 'Au-delà de 7, il faut une allure régulière, un effort de 8 ou un record.'],
+  o_1h: ['Über 7 geht es mit stabilen Stationszeiten, Anstrengung 8 oder mehr Umfang als sonst.', 'Above 7 takes steady station times, effort 8 or more volume than usual.', 'Au-delà de 7, il faut des ateliers réguliers, un effort de 8 ou plus de volume.'],
+  o_1s: ['Über 7 geht es mit Anstrengung 8 oder mehr Umfang als sonst.', 'Above 7 takes effort 8 or more volume than usual.', 'Au-delà de 7, il faut un effort de 8 ou plus de volume que d’habitude.'],
+  o_2k: ['Über 8,4 geht es mit einem neuen Bestwert, höherer Dichte oder mehr Umfang als im Schnitt.', 'Above 8.4 takes a new best, higher density or more volume than average.', 'Au-delà de 8,4, il faut un record, plus de densité ou plus de volume.'],
+  o_2l: ['Über 8,4 geht es mit einer Bestzeit, negativem Split oder mehr Umfang als im Schnitt.', 'Above 8.4 takes a best time, a negative split or more volume than average.', 'Au-delà de 8,4, il faut un record, un negative split ou plus de volume.'],
+  o_2h: ['Über 8,4 geht es mit stabilen Stationszeiten, höherer Dichte oder mehr Umfang als im Schnitt.', 'Above 8.4 takes steady station times, higher density or more volume than average.', 'Au-delà de 8,4, il faut des ateliers réguliers, plus de densité ou plus de volume.'],
+  o_2s: ['Über 8,4 geht es ab 45 Minuten mit Anstrengung 8 und mehr Umfang als im Schnitt.', 'Above 8.4 takes 45 minutes, effort 8 and more volume than average.', 'Au-delà de 8,4, il faut 45 minutes, un effort de 8 et plus de volume.'],
+  o_rec: ['Erholung ist bei 8 am Ziel. Mehr muss sie nicht sein.', 'Recovery peaks at 8. It doesn’t need to be more.', 'La récupération plafonne à 8. Elle n’a pas besoin de plus.'],
+  o_base: ['Grundlage ist bei 8,4 am Ziel. Darüber braucht es Tempo.', 'Base work peaks at 8.4. Beyond that takes speed.', 'Le travail de base plafonne à 8,4. Au-delà, il faut du rythme.'],
+  o_com: ['Der Wiedereinstieg ist bei 8,4 am Ziel.', 'A comeback peaks at 8.4.', 'La reprise plafonne à 8,4.'],
+  p_erhol: ['Anstrengung {0} von 10 nach harten Tagen: So wirst du stärker.', 'Effort {0} out of 10 after hard days: that’s how you get stronger.', 'Effort de {0} sur 10 après des jours durs : c’est comme ça qu’on progresse.'],
+  p_grund: ['{1t} bei Anstrengung {0} gehalten. Das ist Zone 2.', 'Held effort {0} for {1t}. That’s zone 2.', 'Effort de {0} tenu pendant {1t}. C’est la zone 2.'],
+  p_wieder: ['Nach {0} Tagen wieder da und klug dosiert.', 'Back after {0} days and well paced.', 'De retour après {0} jours, et bien dosé.'],
+  p_form: ['{0} Sekunden pro Kilometer schneller als dein Schnitt bei weniger Anstrengung. Deine Form steigt.', '{0} seconds per km faster than your average with less effort. Your fitness is rising.', '{0} secondes au km de mieux que ta moyenne avec moins d’effort. Ta forme monte.'],
+  p_form0: ['Dein normales Tempo bei weniger Anstrengung. Deine Form steigt.', 'Your usual pace with less effort. Your fitness is rising.', 'Ton allure habituelle avec moins d’effort. Ta forme monte.'],
+  p_pausen: ['Satzpausen im Griff: im Mittel {0p} Min. von Satz zu Satz.', 'Rest under control: typically {0p} min from set to set.', 'Pauses maîtrisées : en général {0p} min d’une série à l’autre.'],
+  p_stat: ['Zweite Hälfte deiner {0w} stabil gehalten.', 'Held the second half of your {0w} steady.', 'Deuxième moitié de tes {0w} tenue sans faiblir.'],
+  p_pr: ['{0n}: neuer Bestwert mit {1} kg × {2}, geschätztes Maximum +{3} kg.', '{0n}: new best with {1} kg × {2}, estimated max +{3} kg.', '{0n} : nouveau record à {1} kg × {2}, maximum estimé +{3} kg.'],
+  p_prk: ['{0n}: neuer Bestwert mit {1} Wiederholungen, {2} mehr als je zuvor.', '{0n}: new best with {1} reps, {2} more than ever.', '{0n} : nouveau record avec {1} répétitions, {2} de plus que jamais.'],
+  p_steig: ['{0n}: geschätztes Maximum +{1} kg zum letzten Mal.', '{0n}: estimated max +{1} kg on last time.', '{0n} : maximum estimé +{1} kg depuis la dernière fois.'],
+  p_steigk: ['{0n}: {1} Wiederholungen mehr als beim letzten Mal.', '{0n}: {1} more reps than last time.', '{0n} : {1} répétitions de plus que la dernière fois.'],
+  p_vol: ['{0n}: {1} % mehr Gesamtgewicht als beim letzten Mal.', '{0n}: {1}% more total weight than last time.', '{0n} : {1} % de charge totale en plus.'],
+  c_start0: ['Kilometer 1 war {0} Sekunden zu schnell ({1p} /km). Ab Kilometer {2} bist du eingebrochen.', 'Km 1 was {0} seconds too fast ({1p} /km). You faded from km {2}.', 'Le km 1 était {0} secondes trop rapide ({1p} /km). Tu as craqué au km {2}.'],
+  c_start1: ['Kilometer 1 war {0} Sekunden zu schnell ({1p} /km). Das hat dich hinten Tempo gekostet.', 'Km 1 was {0} seconds too fast ({1p} /km). It cost you speed at the end.', 'Le km 1 était {0} secondes trop rapide ({1p} /km). Ça t’a coûté à la fin.'],
+  c_vorm: ['{0} Sekunden pro Kilometer langsamer. Das waren müde Beine vom letzten harten Workout, keine schlechtere Form.', '{0} seconds per km slower. Tired legs from your last hard workout, not worse form.', '{0} secondes au km de plus. Des jambes fatiguées par ta dernière séance dure, pas une baisse de forme.'],
+  c_psk: ['Nur {0p} Min. von Satz zu Satz. Das ist kurz für schwere Sätze.', 'Only {0p} min from set to set. That’s short for heavy sets.', 'Seulement {0p} min d’une série à l’autre. C’est court pour des séries lourdes.'],
+  c_psl: ['Im Mittel {0p} Min. von Satz zu Satz. Da geht Spannung verloren.', 'Typically {0p} min from set to set. You lose tension there.', 'En général {0p} min d’une série à l’autre. Tu perds en tension.'],
+  c_stat: ['Ab {2e} {0} wurden deine {2w} {1} % länger.', 'From {2e} {0} your {2w} took {1}% longer.', 'À partir de {2e} {0}, tes {2w} ont duré {1} % de plus.'],
+  c_last: ['Deine letzten 7 Tage waren {0} % mehr als sonst.', 'Your last 7 days were {0}% more than usual.', 'Tes 7 derniers jours : {0} % de plus que d’habitude.'],
+  c_zuviel: ['Nach {0} Tagen Pause gleich voll drauf. Das rächt sich oft.', 'Full gas right after {0} days off. That often backfires.', 'À fond juste après {0} jours de pause. Ça se paie souvent.'],
+  c_spm: ['{0} Schritte pro Minute. Kürzere, schnellere Schritte sparen Kraft.', '{0} steps per minute. Shorter, quicker steps save energy.', '{0} pas par minute. Des pas plus courts et plus rapides économisent de l’énergie.'],
+  f_prog0: ['{0n}: eine Wiederholung mehr pro Satz.', '{0n}: one more rep per set.', '{0n} : une répétition de plus par série.'],
+  f_prog1: ['{0n}: {1} kg × {2}, eine Wiederholung mehr.', '{0n}: {1} kg × {2}, one more rep.', '{0n} : {1} kg × {2}, une répétition de plus.'],
+  f_prog: ['{0n}: {1} kg × {2}. Zeit für mehr Gewicht.', '{0n}: {1} kg × {2}. Time to add weight.', '{0n} : {1} kg × {2}. C’est le moment d’ajouter du poids.'],
+  f_psk: ['Mach 2 bis 3 Minuten Pause zwischen schweren Sätzen.', 'Rest 2 to 3 minutes between heavy sets.', 'Prends 2 à 3 minutes de repos entre les séries lourdes.'],
+  f_psl: ['Bleib unter 3 Minuten von Satz zu Satz.', 'Stay under 3 minutes from set to set.', 'Reste sous 3 minutes d’une série à l’autre.'],
+  f_stat: ['Geh die ersten zwei {0w} mit etwas Reserve an.', 'Hold a little back on your first two {0w}.', 'Garde un peu de réserve sur tes deux premiers {0w}.'],
+  f_spm: ['Mach kürzere, schnellere Schritte.', 'Take shorter, quicker steps.', 'Fais des pas plus courts et plus rapides.'],
+  f_zlocker: ['Lauf das nächste Mal locker, um {0p} /km.', 'Run easy next time, around {0p} /km.', 'Cours tranquille la prochaine fois, vers {0p} /km.'],
+  f_ztempo: ['Bau ein Tempostück ein: 3 × 8 Minuten bei {0p} /km.', 'Add a tempo block: 3 × 8 minutes at {0p} /km.', 'Ajoute un bloc rapide : 3 × 8 minutes à {0p} /km.'],
+  f_nachrec: ['Morgen darf es wieder richtig hart werden.', 'Tomorrow you can go hard again.', 'Demain, tu peux y retourner à fond.'],
+  f_com: ['In zwei bis drei Tagen noch einmal, gleiche Länge.', 'Again in two to three days, same length.', 'Recommence dans deux ou trois jours, même durée.'],
+  f_einstieg: ['Fang nach einer Pause mit 30 Minuten bei Anstrengung 6 an.', 'After a break, start with 30 minutes at effort 6.', 'Après une pause, reprends avec 30 minutes à un effort de 6.'],
+  d_hand: ['Von Hand eingetragen. Starte das nächste Workout live, dann kann ich mehr sagen.', 'Entered by hand. Start your next workout live and I can tell you more.', 'Saisi à la main. Lance ta prochaine séance en direct, je pourrai t’en dire plus.'],
+  d_rpe: ['Gib am Ende an, wie hart es war. Dann wird die Note genauer.', 'Rate how hard it was at the end. That makes your score more accurate.', 'Note ton effort à la fin. Ta note sera plus précise.'],
+  d_gps: ['Lass das GPS an, dann sehe ich dein Tempo.', 'Keep GPS on and I’ll see your pace.', 'Laisse le GPS activé, je verrai ton allure.'],
+  d_saetze: ['Tippe deine {0w} mit, dann sehe ich Pausen und Dichte.', 'Tap in your {0w} and I’ll see rest and density.', 'Compte tes {0w}, je verrai les pauses et la densité.'],
+  d_gewicht: ['Schreib bei einer Übung das Gewicht mit, dann sage ich dir dein nächstes Ziel.', 'Log the weight for one exercise and I’ll give you your next target.', 'Note le poids sur un exercice, je te donnerai ton prochain objectif.'],
+  d_spind: ['Dein Handy lag still. Trag es bei dir oder tippe deine {0w} mit.', 'Your phone lay still. Carry it or tap in your {0w}.', 'Ton téléphone n’a pas bougé. Garde-le sur toi ou compte tes {0w}.'],
+  d_spind2: ['Dein Handy lag still. Trag es bei dir, dann sehe ich mehr.', 'Your phone lay still. Carry it and I’ll see more.', 'Ton téléphone n’a pas bougé. Garde-le sur toi, je verrai mieux.'],
+  wo_hart: ['Alles hart, nichts locker.', 'All hard, nothing easy.', 'Que du dur, rien de facile.'],
+  wo_locker: ['Alles locker, kein harter Reiz.', 'All easy, no hard stimulus.', 'Que du facile, aucun effort intense.'],
+  wp_misch: ['{0}-mal locker, {1}-mal hart: gute Mischung.', '{0} easy, {1} hard: a good mix.', '{0} faciles, {1} dures : bon équilibre.'],
+  wp_verteilt: ['Auf {0} Tage verteilt, mit Pausen dazwischen.', 'Spread over {0} days with rest in between.', 'Réparti sur {0} jours, avec des pauses entre.'],
+  wc_vollgas: ['{0} harte Workouts und kein lockeres. So steigt das Risiko, dich zu überlasten.', '{0} hard workouts and no easy one. That raises your risk of overdoing it.', '{0} séances dures et aucune facile. Le risque de surcharge augmente.'],
+  wc_komfort: ['{0} Workouts, alle in der Komfortzone. Ohne harten Reiz kommst du nicht weiter.', '{0} workouts, all in the comfort zone. Without a hard one you won’t progress.', '{0} séances, toutes en zone de confort. Sans effort intense, tu stagnes.'],
+  wc_block: ['{0} Trainingstage am Stück, ohne Pause dazwischen.', '{0} training days in a row without a break.', '{0} jours d’entraînement d’affilée, sans pause.'],
+  wf_ruhe: ['Pause oder 30 Minuten ganz locker.', 'Rest, or 30 very easy minutes.', 'Repos, ou 30 minutes très faciles.'],
+  wf_basis: ['40 Minuten locker, Anstrengung 5.', '40 easy minutes, effort 5.', '40 minutes faciles, effort de 5.'],
+  wf_hart: ['30 Minuten mit Anstrengung 8.', '30 minutes at effort 8.', '30 minutes à un effort de 8.'],
+  wf_mehr: ['Eine Stufe mehr als beim letzten Mal.', 'One step up from last time.', 'Un cran de plus que la dernière fois.'],
+  t_iy: ['Ruhig, wie es zu Yoga passt.', 'Calm, as yoga should be.', 'Calme, comme il faut au yoga.'],
+  p_ruhig: ['{1t} ruhig und konzentriert, Anstrengung {0} von 10.', '{1t}, calm and focused, effort {0} out of 10.', '{1t}, calme et concentré, effort de {0} sur 10.'],
+  t_v14: ['Viel auf einmal nach der Pause.', 'A lot at once after the break.', 'Beaucoup d’un coup après la pause.'],
+  c_last2: ['Deine letzten 7 Tage waren mehr als doppelt so viel wie sonst.', 'Your last 7 days were more than twice your usual.', 'Tes 7 derniers jours : plus du double de d’habitude.'],
   // Die Woche als Ganzes
   wo_1: ['Ein Workout, {0h} aktiv.', 'One workout, {0h} active.', 'Une séance, {0h} d’activité.'], wo_n: ['{0} Workouts, {1h} aktiv.', '{0} workouts, {1h} active.', '{0} séances, {1h} d’activité.'],
   wo_spanne: ['Das beste war eine {0}, das schwächste eine {1}.', 'Best score {0}, weakest {1}.', 'La meilleure : {0}, la plus faible : {1}.'], wo_gleich: ['Alle Noten liegen nah beieinander.', 'All scores are close together.', 'Toutes les notes sont proches.'],
@@ -205,8 +299,8 @@ const nr = { de: 0, en: 1, fr: 2 };
 /** [Kennung, Zahl, Zahl] → Satz */
 export function satz(c, lang = 'de') {
   const l = S[c && c[0]]; if (!l) return ''; const d = D[lang] || D.de;
-  const s = l[nr[lang] || 0].replace(/\{(\d)([thpvwd])?\}/g, (_, i, art) => { const v = c[+i + 1]; if (art === 'w' || art === 'd') return (art === 'w' ? zaehlWort : zaehlWem)(zaehlWort(v) ? v : 'strength', D[lang] ? lang : 'de'); return v == null ? '' : art === 't' ? d.zeit(v) : art === 'h' ? (v < 5400 ? d.zeit(v) : d.std(d.z(Math.round(v / 360) / 10))) : art === 'p' ? uhr(v) : art === 'v' ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${d.z(Math.abs(v))}` : d.z(v); });
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  const s = l[nr[lang] || 0].replace(/\{(\d)([thpvwden])?\}/g, (_, i, art) => { const v = c[+i + 1]; const L = D[lang] ? lang : 'de'; if (art === 'w' || art === 'd' || art === 'e') return (art === 'w' ? zaehlWort : art === 'd' ? zaehlWem : einWort)(zaehlWort(v) ? v : 'strength', L); if (art === 'n') return L === sprache() ? t(String(v ?? '')) : String(v ?? ''); return v == null ? '' : art === 't' ? d.zeit(v) : art === 'h' ? (v < 5400 ? d.zeit(v) : d.std(d.z(Math.round(v / 360) / 10))) : art === 'p' ? uhr(v) : art === 'v' ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${d.z(Math.abs(v))}` : d.z(v); });
+  return (s.charAt(0).toUpperCase() + s.slice(1)).replace(/ × (?=\d)/g, '\u00A0×\u00A0'); // „3 × 8“ bleibt in einer Zeile
 }
 /** Das Urteil hängt allein an der Note. Freundliche Zonen-Namen gibt es nicht. */
 export const stufe = (n) => (n < 1 ? 'w1' : n < 4 ? 'w2' : n < 6 ? 'w4' : n < 7.5 ? 'w6' : n < 8.5 ? 'w8' : n < 9.5 ? 'w9' : 'w10');

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { ChevronRight, FileUp, Info, Loader2, Medal, Plus } from 'lucide-react';
 import { CLOUD, SPORT_KEYS, de, hm, newId, sportOf, sportWort } from '../core/basis.jsx';
 import { leseGpx } from '../lib/gpx.js';
+import { UEBUNGEN } from '../lib/kraft.js';
 import { loc, sprache } from '../lib/i18n.js';
 import { benote, noteVon } from '../lib/workoutCoach.js';
 import { Anstrengung } from '../stunde/LiveSheet.jsx';
@@ -10,7 +11,7 @@ import { Chip, Field, Press, useApp } from '../ui/kit.jsx';
 import { Reihe } from '../ui/Reihe.jsx';
 import { mitWerten } from './analyse.js';
 
-const SPORT = ['run', 'walk', ...SPORT_KEYS.filter((k) => k !== 'run')]; const UEBUNGEN = ['Bankdrücken', 'Kniebeuge', 'Kreuzheben', 'Schulterdrücken', 'Klimmzüge', 'Rudern'];
+const SPORT = ['run', 'walk', ...SPORT_KEYS.filter((k) => k !== 'run')];
 /** Nur hier ergibt eine Strecke Sinn. Alles andere fragt nach der Anstrengung. */
 export const MIT_STRECKE = new Set(['run', 'walk', 'trail', 'hike', 'bike', 'swim', 'row']);
 const zahl = (s) => parseFloat(String(s).replace(',', '.'));

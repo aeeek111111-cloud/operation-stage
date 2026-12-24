@@ -8,9 +8,10 @@ import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen,
 import { capPlugin, fx } from '../core/fx.js';
 import { Slider } from '../ui/Regler.jsx';
 import { unbelegt, warumNicht } from '../lib/pacts.js';
-import { STRECKE, aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, tempo, weiter } from '../lib/trackingEngine.js';
+import { STRECKE, aktivMs, ausExtra, bewegung, extra, friere, gpsPunkt, messwerte, neueEinheit, pauseMs, pausiere, tempo, weiter, zaehleSatz } from '../lib/trackingEngine.js';
 import { kalorien } from '../lib/kalorien.js';
 import { kiAn } from '../lib/kiCoach.js';
+import { besterSatz } from '../lib/kraft.js';
 import { bewerte, coachFuer, hefte, pruefeKI, telemetrie } from '../lib/workoutCoach.js';
 import { karteAct } from '../lib/shareCard.js';
 import { einWort, zaehlWort } from '../lib/zaehlwort.js';
@@ -20,6 +21,7 @@ import { Aufklapp, FxBoundary, IconBtn, LiveDot, Press, RollingNumber, Sheet, us
 import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
 import { NO_STRIDE, curveFromTrack, curveStore, strideM, mitWerten } from '../training/analyse.js';
+import { SatzEingabe } from './SatzEingabe.jsx';
 import { STUFEN } from './stunden.ts';
 
 const ALLE = [...SPORT_KEYS, 'walk'].map((id) => ({ id, label: sportWort(id), icon: sportOf(id).icon }));
@@ -59,7 +61,7 @@ export function LiveSessionSheet({ open, onClose }) {
   const [sport, setSport] = useState(meine[0]); const [mehr, setMehr] = useState(false);
   const [phase, setPhase] = useState('pick'); // pick · recover · live · fertig
   const [gps, setGps] = useState('idle'); const [stop, setStop] = useState(false); const [effort, setEffort] = useState(null);
-  const [busy, setBusy] = useState(false); const [, setTick] = useState(0); const [saved, setSaved] = useState(null); const [ergebnis, setErgebnis] = useState(null);
+  const [busy, setBusy] = useState(false); const [, setTick] = useState(0); const [saved, setSaved] = useState(null); const [ergebnis, setErgebnis] = useState(null); const [satz, setSatz] = useState(null); // gewählte Übung mit Gewicht und Wiederholungen, freiwillig
   const S = useRef(null); const watchId = useRef(null); const nativ = useRef(null); const lock = useRef(null); const motionFn = useRef(null); const starting = useRef(false);
   const stopSensors = useCallback(() => {
     if (nativ.current) { const b = capPlugin('BackgroundGeolocation'); nativ.current.then((id) => b && id && b.removeWatcher({ id })).catch(() => {}); nativ.current = null; }
@@ -100,6 +102,7 @@ export function LiveSessionSheet({ open, onClose }) {
       } catch { motionOk = false; }
     }
     S.current = neueEinheit(sportId); if (from) Object.assign(S.current, from.state, ausExtra(from.state.x), { runFrom: Date.now() });
+    const vorhin = S.current.satzLog[S.current.satzLog.length - 1]; setSatz(vorhin ? { label: vorhin.label, w: vorhin.w, reps: vorhin.reps } : null);
     if (motionOk) {
       const fn = (e) => { if (S.current) bewegung(S.current, e); };
       window.addEventListener('devicemotion', fn); motionFn.current = fn;
@@ -136,7 +139,7 @@ export function LiveSessionSheet({ open, onClose }) {
   const fehltBeleg = useRef(false); // ohne Bewegung und Sätze fragen wir am Ende kurz nach
   const beende = () => { const s = S.current; if (s) { friere(s); fehltBeleg.current = SATZSPORT.has(s.sport) && !s.saetze && !(messwerte(s).bew >= 0.02); } setStop(true); };
   const dochWeiter = () => { if (S.current) weiter(S.current); setStop(false); };
-  const zaehle = (d) => { const s = S.current; if (!s) return; s.saetze = Math.max(0, s.saetze + d); fx.tick(); setTick((x) => x + 1); };
+  const zaehle = (d) => { const s = S.current; if (!s) return; zaehleSatz(s, d, s.sport === 'strength' && satz && satz.label.trim() ? { ...satz, label: satz.label.trim() } : null, Date.now(), !stop); fx.tick(); setTick((x) => x + 1); };
   const reset = (p = 'pick') => { stopSensors(); clearLive(uid); S.current = null; setSaved(null); setPhase(p); setStop(false); setGps('idle'); };
   const verwirf = () => { stunden.verwirf(); reset(); onClose(); };
   /** Gefundenes Training ohne Weitermachen abschließen */
@@ -148,9 +151,10 @@ export function LiveSessionSheet({ open, onClose }) {
     setBusy(true);
     const strecke = !!STRECKE[s.sport];
     const kg = num0((profile.body || {}).weight_kg); const kcal = kalorien({ sport: s.sport, km, sek: secs, auf: mw.hoehe || 0, rpe: effort, kg });
+    const best = besterSatz(s.satzLog);
     const act = mitWerten({
       id: newId('g_'), sport: s.sport, start: s.t0, km, min: clamp(Math.round(secs / 60), 1, 2880), kcal: null, cal: kcal.kcal, source: 'gps', ...(effort ? { rpe: effort } : {}),
-      steps: strecke ? liveSteps(s) : 0, maxKmh: strecke ? Math.round(s.top * 36) / 10 : 0, hr: null, tele: { ...mw, rpe: effort, ...(kcal.standard ? { kg0: 1 } : {}) },
+      steps: strecke ? liveSteps(s) : 0, maxKmh: strecke ? Math.round(s.top * 36) / 10 : 0, hr: null, tele: { ...mw, rpe: effort, ...(kcal.standard ? { kg0: 1 } : {}) }, ...(best ? { prLabel: best.label, prWeight: best.w, prReps: best.reps } : {}),
     }, profile);
     const t = telemetrie(act, (appData && appData.activities) || []); const regel = bewerte(t, sprache());
     const fertig = hefte(act, regel, sprache());
@@ -164,7 +168,7 @@ export function LiveSessionSheet({ open, onClose }) {
     const fragKi = kiAn();
     setErgebnis({ ...h, act: fertig, gps: strecke && km >= 0.5, laedt: fragKi, pactVor }); reset('fertig');
     if (!fragKi) return;
-    const ki = pruefeKI(await coachKI({ ...t, regel: { score: regel.score, rahmen: regel.rahmen } }).catch(() => null), regel, sprache()); const ende = ki ? hefte(act, ki, sprache()) : fertig;
+    const ki = pruefeKI(await coachKI({ ...t, regel: { score: regel.score, rahmen: regel.rahmen, modus: regel.modus, loadStatus: regel.loadStatus, benchmark: regel.benchmark, prDelta: regel.prDelta, medPauseSek: regel.medPauseSek } }).catch(() => null), regel, sprache()); const ende = ki ? hefte(act, ki, sprache()) : fertig;
     if (ki) addActivities([ende], { silent: true });
     setErgebnis((e) => (e && e.act.id === act.id ? { ...e, act: ende, laedt: false } : e));
   };
@@ -231,10 +235,11 @@ export function LiveSessionSheet({ open, onClose }) {
       {phase === 'live' && s && (
         <div className="relative px-5 pt-1">
           {strecke && <FxBoundary><PaceHorizon pace={!bike && cur > 0.5 && 1000 / cur < 1200 ? 1000 / cur : 0} target={num0(profile.pace)} paused={paused} spm={!bike && secs > 20 ? liveSteps(s) / (secs / 60) : 0} /></FxBoundary>}
-          <div className={`text-center ${strecke ? (stop ? 'pb-1 pt-1' : 'pb-3 pt-8') : 'pb-6 pt-14'}`}>
+          <div className={`text-center ${strecke ? (stop ? 'pb-1 pt-1' : 'pb-3 pt-8') : satz ? 'pb-2 pt-4' : lauft === 'strength' ? 'pb-2 pt-12' : 'pb-6 pt-14'}`}>
             <p className={`serif tnum leading-none ${stop && strecke ? 'text-f48' : 'text-f72'}`} aria-live="off">{clockStr(secs)}</p>
             <p className="mt-2.5 flex items-center justify-center gap-1.5 text-f12 text-grau">{paused ? <><Pause size={12} /> {s.auto ? 'Auto-Pause' : 'Pausiert'}{ruhe >= 5 && <span className="tnum">{clockStr(ruhe)}</span>}</> : <><span className="mr-0.5 flex"><LiveDot size={6} /></span> Aktive Zeit{ruhe >= 5 && <span className="tnum"> · Pause {clockStr(ruhe)}</span>}</>}</p>
           </div>
+          {lauft === 'strength' && !stop && <SatzEingabe acts={(appData && appData.activities) || []} log={s.satzLog} satz={satz} onSatz={setSatz} />}
           {!strecke && zaehler && !stop && (
             <div className="flex items-center justify-center gap-3">
               <Press scale={0.94} onClick={() => zaehle(-1)} disabled={!s.saetze} aria-label={`${zaehler} zurücknehmen`} className="soft flex h-[44px] w-[44px] items-center justify-center rounded-full disabled:opacity-40"><Minus size={18} /></Press>
@@ -273,7 +278,7 @@ export function LiveSessionSheet({ open, onClose }) {
         </div>
       )}
       {phase === 'fertig' && ergebnis && (
-        <div className="pb-8 pt-2" data-analyse="1">
+        <div className="pb-16 pt-2" data-analyse="1">
           <CoachBefund c={befund} act={ergebnis.act} kopf={kopfZeile(ergebnis.act)} laedt={ergebnis.laedt} hinweis={(
             <div className="mt-6 flex flex-col items-center">
               <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{gezaehlt ? `Zählt, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Nur für dich gespeichert. ${ergebnis.grund || (ergebnis.act.min < 5 ? 'Das war zu kurz.' : unbelegt(ergebnis.act) ? wahl(`Es fehlen ${zaehlWort(ergebnis.act.sport)}.`, `Your ${zaehlWort(ergebnis.act.sport)} are missing.`, `Il manque tes ${zaehlWort(ergebnis.act.sport)}.`) : 'Der Start kam nicht beim Server an.')}`}</span></p>

@@ -3,6 +3,7 @@
 import { Timer, Route, Medal } from 'lucide-react';
 import { clamp, de, pad2, num0 } from '../core/basis.jsx';
 import { kalorien } from '../lib/kalorien.js';
+import { e1rm, jeUebung, saetzeVon } from '../lib/kraft.js';
 
 /* Trainingswerte ausschließlich aus echten Aktivitäten (Apple Health, .GPX-Import, manuell eingetragen) – keine erfundenen Werte. */
 const RUN_SPORTS = new Set(['run', 'trail']);
@@ -111,15 +112,13 @@ export const curveStore = {
   },
 };
 export const kgStr = (v) => `${String(Math.round(num0(v) * 10) / 10).replace('.', ',')} kg`;
-export const e1rm = (w, reps) => { const W = num0(w); const R = clamp(Math.round(num0(reps)) || 1, 1, 30); return W > 0 ? (R === 1 ? W : W * (1 + R / 30)) : 0; };
+export { e1rm };
 export function prBoard(acts) {
   const best = new Map();
-  (acts || []).forEach((a) => {
-    if (!a || !a.prLabel || !(num0(a.prWeight) > 0)) return;
-    const k = String(a.prLabel).trim().slice(0, 40); const v = e1rm(a.prWeight, a.prReps);
-    const cur = best.get(k.toLowerCase());
-    if (!cur || v > cur.v) best.set(k.toLowerCase(), { label: k, v, w: num0(a.prWeight), reps: Math.round(num0(a.prReps)) || 1, at: a.start, id: a.id });
-  });
+  (acts || []).forEach((a) => jeUebung(saetzeVon(a)).forEach(({ label, best: b }) => {
+    if (!(b.w > 0)) return; const k = label.toLowerCase(); const v = e1rm(b.w, b.reps); const cur = best.get(k);
+    if (!cur || v > cur.v) best.set(k, { label, v, w: b.w, reps: b.reps, at: a.start, id: a.id });
+  }));
   return [...best.values()].sort((a, b) => b.v - a.v);
 }
 
