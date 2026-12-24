@@ -1,5 +1,5 @@
 /* Ansicht 1 · Heute: das Datum, eine Skulptur aus Glas, zwei Knöpfe. Alles andere liegt eine Berührung tiefer. */
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Play, ScanText } from 'lucide-react';
 import { firstName, sportOf, useNow } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
@@ -13,8 +13,13 @@ import { OrcaBild } from '../orca/Orca.jsx';
 import { ProfilKnopf } from '../ui/Kopf.jsx';
 import { Avatar, Press, SheetCtx, useApp } from '../ui/kit.jsx';
 
-/** „Mittwoch, 23. Dez.“, auf Handys „Mi., 23. Dez.“ */
-const heuteText = (d = new Date()) => { const x = d.toLocaleDateString(loc(), { weekday: typeof window !== 'undefined' && window.innerWidth < 430 ? 'short' : 'long', day: 'numeric', month: 'short' }); return x.charAt(0).toUpperCase() + x.slice(1); };
+const heuteText = (weekday) => { const x = new Date().toLocaleDateString(loc(), { weekday, day: 'numeric', month: 'short' }); return x.charAt(0).toUpperCase() + x.slice(1); };
+/** „Donnerstag, 24. Dez.“ Passt der lange Wochentag neben die Knöpfe nicht hin, steht da „Do., 24. Dez.“ statt eines abgeschnittenen Datums */
+function Datum({ hoch }) {
+  const mass = useRef(null); const lang = heuteText('long'); const [passt, setPasst] = useState(() => window.innerWidth >= 430);
+  useLayoutEffect(() => { let da = true; const miss = () => { const m = mass.current; if (da && m) setPasst(m.offsetWidth <= m.parentElement.clientWidth); }; miss(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(miss); window.addEventListener('resize', miss); return () => { da = false; window.removeEventListener('resize', miss); }; }, [lang]);
+  return <h1 className="serif relative truncate pt-1 text-f24 leading-[1.25] transition-transform duration-500" style={{ transform: hoch ? 'translate3d(0,8px,0)' : 'none', transitionTimingFunction: 'var(--feder)' }}><span ref={mass} aria-hidden="true" className="invisible absolute left-0 top-0 whitespace-nowrap">{lang}</span>{passt ? lang : heuteText('short')}</h1>;
+}
 
 /** Freund:innen, deren Stunde gerade wirklich läuft */
 function Gerade() {
@@ -30,7 +35,7 @@ function Gerade() {
 
 export function TaktTab({ termin = null }) {
   const { data, sessions, haelften, runden, stunden, tab, openPlanned, openLive, openTapIn, openRunde, openWorkout } = useApp(); const now = useNow(60000); const { stack } = useContext(SheetCtx);
-  const bild = useWoche(0); const [ansicht, setAnsicht] = useState(''); const [blatt, setBlatt] = useState(null); const welle = ansicht === 'woche'; const tag = heuteText();
+  const bild = useWoche(0); const [ansicht, setAnsicht] = useState(''); const [blatt, setBlatt] = useState(null); const welle = ansicht === 'woche';
   const geplant = useMemo(() => geplantes({ data, sessions, haelften: haelften.liste, runden: runden.meine }, now).length, [data, sessions, haelften.liste, runden.meine, now]);
   const fragen = wichtig(runden.meine, now).filter((r) => r.fragen || r.stand === 'vorbei').slice(0, 1); // nur was eine Antwort von dir braucht
   return (
@@ -40,7 +45,7 @@ export function TaktTab({ termin = null }) {
           <span aria-hidden className="mr-2 grid h-[52px] w-[28px] shrink-0 place-items-center"><OrcaBild size={28} ziel className="orca-leise" /></span>
           <div className="min-w-0 flex-1">
             {/* Über der Welle steht schon die Woche. Dann tritt die kleine Zeile zurück und das Datum rückt in die Mitte. */}
-            <h1 className="serif truncate pt-1 text-f24 leading-[1.25] transition-transform duration-500" style={{ transform: welle ? 'translate3d(0,8px,0)' : 'none', transitionTimingFunction: 'var(--feder)' }}>{tag}</h1>
+            <Datum hoch={welle} />
             <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f14 leading-[1.4] text-grau transition-opacity duration-300" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild)}</button>
           </div>
           <button type="button" onClick={openPlanned} aria-label={geplant ? `Geplant: ${geplant}` : 'Geplant'} className="tap relative grid h-[50px] w-[44px] shrink-0 place-items-center text-graphit"><CalendarDays size={21} strokeWidth={1.6} />{geplant > 0 && <span data-geplant={geplant} className="tnum absolute right-[3px] top-[6px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-semibold leading-none text-white">{geplant}</span>}</button>

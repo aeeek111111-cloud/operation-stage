@@ -158,7 +158,7 @@ export function EventSheet({ ev, onClose }) {
           {[[/km/.test(e.dist || '') ? 'Distanz' : 'Dauer', e.dist || `${e.dur || 60} min`],
             e.sport === 'run' || e.sport === 'trail' ? ['Pace', e.pace || 'Offen'] : e.sport === 'bike' ? ['Tempo', e.pace || 'Offen'] : ['Freie Plätze', String(Math.max(0, (e.max || 0) - going))],
             ['Level', e.level]].map(([k, v]) => (
-            <div key={k} className="card rounded-[18px] px-2 py-2.5"><span className="block text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{k}</span><span className="mt-0.5 block truncate text-f14 font-semibold">{v}</span></div>
+            <div key={k} className="card rounded-[18px] px-1 py-2.5"><span className="block text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{k}</span><span className="mt-0.5 block truncate text-f14 font-semibold">{v}</span></div>
           ))}
         </div>
         <div className="card mt-3 flex items-center gap-3 rounded-[20px] p-3">
@@ -287,7 +287,7 @@ export function EventListRow({ ev, onOpen }) {
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-f12 font-semibold text-grau"><S.icon size={12} /> {shortWhen(ev.start)}</span>
           <span className="block truncate text-f16 font-semibold tracking-[-0.01em]" translate="no">{ev.title}</span>
-          <span className="block truncate text-f12 text-grau">{fmtDist(ev.away)} entfernt · {ev.pace}{ev.coffee ? (ev.drink === 'matcha' ? ' · danach Matcha' : ' · danach Kaffee') : ''}</span>
+          <span className="line-clamp-2 text-f12 text-grau">{fmtDist(ev.away)} entfernt · {(ev.pace || '').replace(' /', '\u00A0/').replace('–', '\u2060–\u2060')}{ev.coffee ? (ev.drink === 'matcha' ? ' · danach Matcha' : ' · danach Kaffee') : ''}</span>
         </span>
       </button>
       <Press data-ticket="Dabei" onClick={() => joinEvent(ev)} disabled={ev.joined} aria-label={ev.joined ? 'Zugesagt' : `Bei ${ev.title} dabei sein`}

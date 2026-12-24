@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import { de, useNow } from '../core/basis.jsx';
 import { Haptics, fx } from '../core/fx.js';
 import { sprache } from '../lib/i18n.js';
-import { EINSAETZE, ergebnis, laedtEin, pactZeile } from '../lib/pacts.js';
+import { EINSAETZE, besserNaechste, ergebnis, laedtEin, pactZeile } from '../lib/pacts.js';
 import { Z, binde, schiedsrichter } from '../lib/gestureArbitrator.js';
 import { FEDERN, clamp, feder, reducedMotion, rubberBand, zielSeite } from '../lib/springPhysics.js';
 import { actCal } from '../training/analyse.js';
@@ -27,7 +27,7 @@ export function useWoche(woche = 0) {
   return useMemo(() => wochenBild(data, { woche, note: (a) => noteVon(a, acts), kcal: (a) => actCal(a, profile.body) }), [data.activities, data.stunden, profile.body, tag, woche]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 /** „4,2 Std. · Ø 8,1“ oder ein ruhiger Satz */
-export const wochenText = (b) => (b.n ? <><span className="tnum">{zeitText(b.min)}</span>{b.note > 0 && <span className="tnum"> · Ø {de(b.note)}</span>}</> : 'Noch kein Workout diese Woche');
+export const wochenText = (b) => (b.n ? <><span className="tnum">{zeitText(b.min)}</span>{b.note > 0 && <span className="tnum"> · Ø {de(b.note)}</span>}</> : 'Woche · noch leer');
 
 const Titel = ({ children, unter }) => <div className="px-8 text-center"><h2 className="serif line-clamp-2 -mb-[3px] -mt-1 pb-[3px] pt-1 text-f24 leading-[1.2] [overflow-wrap:anywhere]">{children}</h2><p className="tnum mt-1 text-f14 leading-[1.35] text-grau">{unter}</p></div>;
 
@@ -35,7 +35,7 @@ function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu })
   const now = useNow(30000); sprache();
   if (!p) return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-4 text-center">
-      <h2 className="serif text-f28 leading-[1.12]">Worum geht’s diese Woche?</h2><p className="mt-2 text-f14 text-grau">Wer das Ziel verfehlt, lädt ein.</p>
+      <h2 className="serif text-f28 leading-[1.12]">{besserNaechste() ? 'Worum geht’s nächste Woche?' : 'Worum geht’s diese Woche?'}</h2><p className="mt-2 text-f14 text-grau">Wer das Ziel verfehlt, lädt ein.</p>
       <div className="mt-8 flex flex-wrap justify-center gap-2.5" role="group" aria-label="Einsatz wählen">{EINSAETZE.map((x) => <Press key={x} onClick={() => onNeu(x)} className="soft klar flex h-[48px] items-center rounded-full px-6 text-f16 font-semibold">{x}</Press>)}</div>
       <Press onClick={() => onNeu('eigen')} className="mt-3 flex h-[44px] items-center gap-1.5 rounded-full px-5 text-f16 font-medium text-grau"><Plus size={16} /> Eigenes Ziel</Press>
     </div>

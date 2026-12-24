@@ -13,8 +13,7 @@ export function EventZeile({ e, onOpen }) {
   return (
     <button type="button" onClick={() => onOpen(e)} className="tap flex w-full items-center gap-4 border-t hair py-3.5 text-left first:border-t-0">
       <span className="w-[44px] shrink-0 text-center">{e.spot ? <MapPin size={21} className="mx-auto text-graphit" /> : <><span className="serif tnum block text-f24 leading-none">{e.tbc ? '–' : d.tag}</span><span className="mt-0.5 block text-f12 text-grau">{d.monat}</span></>}</span>
-      <span className="min-w-0 flex-1"><span className="serif block truncate text-f18 leading-tight" translate="no">{e.title}</span><span className="mt-0.5 flex items-center gap-1.5 text-f14 text-grau"><S.icon size={13} className="shrink-0" /><span className="truncate">{e.weg != null && e.weg < 400 ? `${t(e.stadt)} · ${fmtDist(e.weg)}` : ort(e)}</span></span></span>
-      {e.dabei ? <span className="flex shrink-0 items-center gap-1 text-f12 font-semibold text-obsidian"><Check size={14} /> Dabei</span> : e.n > 0 && <span className="tnum shrink-0 text-f12 text-grau">{e.n} dabei</span>}
+      <span className="min-w-0 flex-1"><span className="serif line-clamp-2 text-f18 leading-tight" translate="no">{e.title}</span><span className="mt-0.5 flex items-center gap-1.5 text-f14 text-grau"><S.icon size={13} className="shrink-0" /><span className="truncate">{e.weg != null && e.weg < 400 ? `${t(e.stadt)} · ${fmtDist(e.weg)}` : ort(e)}</span>{(e.dabei || e.n > 0) && <span aria-hidden="true" className="shrink-0">·</span>}{e.dabei ? <span className="flex shrink-0 items-center gap-1 font-semibold text-obsidian"><Check size={14} /> Dabei</span> : e.n > 0 && <span className="tnum shrink-0">{e.n} dabei</span>}</span></span>
     </button>
   );
 }

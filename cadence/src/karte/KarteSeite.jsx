@@ -68,7 +68,7 @@ export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
         </div>
         <AnimatePresence>
           {suche && (
-            <motion.div key="res" className="chrome gross pointer-events-auto mt-2 overflow-hidden rounded-[22px]" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease: EASE }}>
+            <motion.div key="res" className="chrome gross pointer-events-auto mt-2 overflow-hidden rounded-[22px]" style={{ background: 'rgba(255,255,255,.96)' }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease: EASE }}>
               <button type="button" onClick={() => { setSuche(false); locate(true); }} className="tap flex w-full items-center gap-3 px-4 py-3 text-left"><span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-obsidian text-white"><Navigation size={15} /></span><span className="text-f16 font-medium">Mein Standort</span></button>
               {(results || Geo.suggest(q)).map((r) => (
                 <button key={`${r.name}${r.lat}`} type="button" onClick={() => goTo(r)} className="tap flex w-full items-center gap-3 border-t hair px-4 py-3 text-left"><span className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-dunst"><MapPin size={15} /></span><span className="min-w-0"><span className="block truncate text-f16 font-medium">{r.name}</span><span className="block truncate text-f12 text-grau">{r.detail}</span></span></button>

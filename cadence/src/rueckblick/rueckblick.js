@@ -18,7 +18,7 @@ function satz(b, vor, ziel) {
   if (beste && beste.note >= 6) return wahl(`Beste Note: ${de(beste.note)}.`, `Best score: ${de(beste.note)}.`, `Meilleure note : ${de(beste.note)}.`);
   return b.konstanz > 1 ? wahl(`An ${b.konstanz} Tagen trainiert.`, `Trained on ${b.konstanz} days.`, `${b.konstanz} jours d’entraînement.`) : wahl('Der Anfang ist gemacht.', 'It’s a start.', 'C’est un début.');
 }
-const zeitraum = (von, bis) => { const a = new Date(von); const e = new Date(bis - 1); const gleich = a.getMonth() === e.getMonth(); const f = (d, m) => d.toLocaleDateString(loc(), m ? { day: 'numeric', month: 'long' } : { day: 'numeric' }); return `${f(a, !gleich)}${gleich && loc().startsWith('de') ? '.' : ''}–${f(e, true)}`; };
+const zeitraum = (von, bis) => { const a = new Date(von); const e = new Date(bis - 1); const gleich = a.getMonth() === e.getMonth(); const f = (d, m) => d.toLocaleDateString(loc(), m ? { day: 'numeric', month: 'long' } : { day: 'numeric' }); return gleich ? `${f(a)}${loc().startsWith('de') ? '.' : ''}–${f(e, true)}` : `${f(a, true)} – ${f(e, true)}`; };
 /** bild und vor kommen aus wochenBild(). Alles fertig übersetzt, der Film kennt keine Sprache. */
 export function filmDaten(bild, vor, ziel) {
   const gross = (x) => x.charAt(0).toUpperCase() + x.slice(1); const kcal = Math.round(bild.kcal);

@@ -224,7 +224,7 @@
 ["z. B. Pommes am Kanal, in Laufschuhen","e.g. fries by the canal, in running shoes","p. ex. des frites au bord du canal, en baskets"],
 ["Wen du suchst, sieht niemand. Dass du hier bist, sieht nur, wer auch hier ist.","Nobody sees who you’re looking for. Only people who are here too can see you.","Personne ne voit qui tu cherches. Seules les personnes présentes ici te voient."],
 ["Zuerst ein Foto hinzufügen","Add a photo first","Ajoute d’abord une photo"],
-["Verabredet: {0}","Meeting: {0}","Rendez-vous : {0}"],
+["Verabredet: {0}","It’s a date: {0}","Rendez-vous pris : {0}"],
 ["will ein Workout-Date","wants a workout date","propose un date sportif"],
 ["Wartet auf Antwort","Waiting for a reply","En attente de réponse"],
 ["Jeder in seinem Gym, zur selben Zeit","Each in your own gym, at the same time","Chacun dans sa salle, à la même heure"],
@@ -260,7 +260,7 @@
 ["Workout-Date mit {0}","Workout date with {0}","Date sportif avec {0}"],
 ["Zwei Metronome im selben Takt: du und {0}","Two metronomes in the same beat: you and {0}","Deux métronomes au même rythme : toi et {0}"],
 ["in {0}","in {0}","dans {0}"],
-["Jeder in seinem Gym. Ab 30 Minuten vorher checkt ihr hier ein.","Each in your own gym. Check in here from 30 minutes before.","Chacun dans sa salle. Check-in ici dès 30 minutes avant."],
+["Jeder in seinem Gym. Ab 30 Minuten vorher checkt ihr hier ein.","Each in your own gym. Check in here from 30 minutes before.","Chacun dans sa salle. Check-⁠in ici dès 30 minutes avant."],
 ["{0} ist schon da und wartet auf dich.","{0} is already here and waiting for you.","{0} est déjà là et t’attend."],
 ["Tippe, wenn du bereit zum Trainieren bist. {0} macht dasselbe.","Tap when you’re ready to train. {0} does the same.","Touche quand tu es prêt. {0} fait pareil."],
 ["Startet zusammen, dann Handy weg.","Start together, then phones away.","Commencez ensemble, puis rangez vos téléphones."],
@@ -2116,5 +2116,9 @@
 ["{0} Workouts in vier Wochen, {1}.","{0} workouts in four weeks, {1}.","{0} séances en quatre semaines, {1}."],
 ["Dein Workout: {0}, {1} Uhr, {2} Minuten {3}.","Your workout: {0}, {1}, {2} minutes of {3h}.","Ta séance : {0l}, {1}, {2} minutes de {3l}."],
 ["Steht auch auf deiner Date-Karte.","Also on your date card.","Aussi sur ta carte Date."],
-["Siehst nur du.","Only you can see this.","Visible par toi uniquement."]
+["Siehst nur du.","Only you can see this.","Visible par toi uniquement."],
+["Worum geht’s nächste Woche?","What’s at stake next week?","Quel est l’enjeu la semaine prochaine ?"],
+["und dein Wochenrückblick ist da","and your week in review is here","et ton bilan de la semaine est là"],
+["Noch 1 Workout bis Mitternacht","1 more workout by midnight","Encore 1 séance avant minuit"],
+["Noch {0} Workouts bis Mitternacht","{0} more workouts by midnight","Encore {0} séances avant minuit"]
 ]

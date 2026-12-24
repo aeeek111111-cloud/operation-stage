@@ -21,12 +21,13 @@ export function ErsteStunde({ v, onClose }) {
   useEffect(() => { if (x && x.ichDa && x.andereDa && !warDa.current) { warDa.current = true; SoundEngine.matchPulse(); Haptics.success(); } }, [x]);
   if (!layer) return null; const name = x ? x.mensch.name : ''; const tu = async (f) => { setBusy(true); await f(); setBusy(false); };
   const lauf = x && x.meine && x.meine.laeuft ? Math.max(0, now + stunden.versatz - x.meine.start) / 1000 : 0; const beide = x && x.ichDa && x.andereDa;
+  const rolle = useRef(null); useEffect(() => { if (stop && rolle.current) rolle.current.scrollTo({ top: 9999, behavior: 'smooth' }); }, [stop]); // auf kleinen iPhones liegt der Knopf sonst unter dem Rand
   const fertig = () => tu(async () => { const r = await stunden.ende({ effort }); if (r && r.zaehlt) fx.sync(); setStop(false); await dates.lade(false); });
   const Kopf = { vorher: 'Euer Workout-Date', tuer: 'Gleich geht es los', da: beide ? 'Ihr seid beide da.' : 'Du bist da.', laeuft: 'Handy weg.', warten: 'Du bist fertig.', rueckblick: 'Ihr habt es beide durchgezogen.', vorbei: 'Eure Zeit ist vorbei.' }[phase];
   return createPortal(
     <AnimatePresence>
       {v && x && (
-        <motion.div key="es" role="dialog" aria-modal="true" aria-label={`Workout-Date mit ${name}`} className="pointer-events-auto absolute inset-0 z-[60] flex flex-col overflow-y-auto bg-obsidian text-papier" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ duration: 0.4, ease: EASE }} style={{ paddingTop: 'calc(var(--top) + 8px)', paddingBottom: 'calc(var(--bot) + 18px)' }}>
+        <motion.div key="es" ref={rolle} role="dialog" aria-modal="true" aria-label={`Workout-Date mit ${name}`} className="pointer-events-auto absolute inset-0 z-[60] flex flex-col overflow-y-auto bg-obsidian text-papier" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ duration: 0.4, ease: EASE }} style={{ paddingTop: 'calc(var(--top) + 8px)', paddingBottom: 'calc(var(--bot) + 18px)' }}>
           <div className="flex h-[40px] shrink-0 items-center justify-between px-5"><span className="text-f14 text-nebel">{wannDate(x.at)}</span>{phase !== 'laeuft' && <IconBtn label="Schließen" onClick={onClose} size={36} tone="soft" className="!bg-graphit !text-papier"><X size={17} /></IconBtn>}</div>
           <div className="mx-5 mt-2 shrink-0 overflow-hidden rounded-[30px]" style={{ background: 'radial-gradient(90% 80% at 50% 40%, #FBFBFC, #E4E4E9)' }}><div role="img" aria-label={t(`Zwei Orcas nebeneinander: du und ${name}`)} className="flex items-center justify-center" style={{ height: 'min(34vh, 290px)' }}><OrcaBild size={150} className="orca-wiegt" /><OrcaBild size={150} className="orca-wiegt zwei -ml-3" /></div></div>
           <div className="flex flex-1 flex-col px-5 pt-7 text-center">
