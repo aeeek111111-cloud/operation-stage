@@ -58,7 +58,7 @@ export function MenschSheet({ m, onClose, nurSehen = false, fuss = null }) {
             {m.satz && <p className="serif mt-6 text-center text-f18 leading-snug text-obsidian">{m.satz}</p>}
             <div className="mt-6 border-y hair py-4 text-center"><p className="serif text-f24 leading-tight">{rufLang(m.minutes, m.kept, m.von)}</p>{m.buergen > 0 && <p className="mt-1 flex items-center justify-center gap-1.5 text-f14 text-graphit"><ShieldCheck size={15} /> {buergText(m.buergen)}</p>}</div>
             {m.sucht && <p className="mt-4 text-f16 text-graphit">Sucht: <span className="font-medium text-obsidian">{suchtText(m.sucht)}</span></p>}
-            <p className="mt-4 text-f16 font-medium">{rhythmus(ich, m)}</p>
+            {!nurSehen && <p className="mt-4 text-f16 font-medium">{rhythmus(ich, m)}</p>}
             <div className="mt-3 flex flex-wrap gap-2">{m.sports.map((x) => { const S = sportOf(x); return <span key={x} className="flex h-[34px] items-center gap-1.5 rounded-full bg-dunst px-3 text-f14"><S.icon size={14} /> {S.short}</span>; })}</div>
             {m.prompts.map((x) => <div key={x.q} className="mt-6"><p className="text-f14 text-grau">{x.q}</p><p className="serif mt-1 text-f24 leading-[1.12] [overflow-wrap:anywhere]" translate="no">{x.a}</p></div>)}
             {m.photos.slice(1, 3).map((x) => <Bild key={x} src={x} name={m.name} className="mt-6 aspect-[4/5] w-full rounded-[26px]" />)}

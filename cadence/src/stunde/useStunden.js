@@ -4,7 +4,8 @@ import { CLOUD } from '../core/basis.jsx';
 import { ds } from '../core/backend.js';
 import { fehlerText, satzText, stundeAus, uhrVersatz } from './stunden.ts';
 
-const schoen = (x) => (x && x.body ? { ...x, body: satzText(x.body) } : x);
+/** „Dein erstes Workout“ stimmt nur, wenn davor wirklich keins war. Ganz kurze zählt der Server hier nicht mit. */
+const schoen = (x, list) => { if (!x || !x.body) return x; const h = list.find((y) => y.id === (x.hours || [])[0]); const b = satzText(x.body); return { ...x, roh: x.body, body: h && list.some((y) => y.ende && y.start < h.start) ? b.replace(/^Dein erstes Workout:/, 'Dein Workout:') : b }; };
 const LEER = { bereit: false, fehlt: false, offen: null, versatz: 0, summe: null, satz: null, live: [], prefs: {} };
 const ENDE = (uid) => `cadence.v2.stunde.ende.${uid}`;
 const merk = { lies: (uid) => { try { return JSON.parse(localStorage.getItem(ENDE(uid)) || 'null'); } catch { return null; } }, setze: (uid, v) => { try { if (v) localStorage.setItem(ENDE(uid), JSON.stringify(v)); else localStorage.removeItem(ENDE(uid)); } catch { /* privater Modus */ } } };
@@ -33,7 +34,7 @@ export function useStunden({ uid, active, setData, notify, dateAlt = false }) {
       ]);
       if (uidRef.current !== id) return;
       const list = rows.map(stundeAus); const offen = list.find((x) => !x.ende && x.start > Date.now() - 6 * 3600000) || null;
-      setData((d) => ({ ...d, stunden: list })); patch({ bereit: true, fehlt: false, offen, summe, satz: satz ? { ...satz, neu: schoen(satz.neu), getragen: schoen(satz.getragen) } : satz, ...(stand === prefsNr.current ? { prefs: { ...PREFS, ...prefs } } : {}) });   // Was du inzwischen umgestellt hast, gilt
+      setData((d) => ({ ...d, stunden: list })); patch({ bereit: true, fehlt: false, offen, summe, satz: satz ? { ...satz, neu: schoen(satz.neu, list), getragen: schoen(satz.getragen, list) } : satz, ...(stand === prefsNr.current ? { prefs: { ...PREFS, ...prefs } } : {}) });   // Was du inzwischen umgestellt hast, gilt
       // Früher stand der Date-Schalter nur auf dem Handy. Einmal zum Server bringen.
       if (prefs.date_on === false && altDate.current && !ds.s.get(ALT(id), false)) { ds.s.set(ALT(id), true); ds.rpc('set_takt_prefs', { p: { date_on: true } }).then((r) => patch({ prefs: { ...PREFS, ...r } })).catch(() => {}); } else if (prefs.date_on != null) ds.s.set(ALT(id), true);
     } catch (e) { patch({ bereit: true, fehlt: e.code === 'update' }); }

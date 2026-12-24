@@ -52,7 +52,7 @@ function suche(s, tief) {
     let x = m.re.exec(s); let rest = ''; if (!x && ende) { x = m.re.exec(kurz); rest = ende; } if (!x) continue;
     if (m.n < 8 && x.slice(1).some((a) => /(^|\s)[a-zäöüß]{2,}/.test(a) && kern(a, tief + 1) === a)) continue; // … nur zwischen Namen, Zahlen und Bekanntem
     // {0} Wert · {0l} mitten im Satz klein (Französisch immer, Englisch nur Today und Co.) · {0h} immer klein
-    return m.aus[i].replace(/\{(\d)([lh])?\}/g, (_, n, art) => { const a = x[m.nr.indexOf(+n) + 1]; if (!a) return ''; const u = tief < 5 ? kern(a, tief + 1) : a; return !/^\p{Lu}{2}/u.test(u) && (art === 'h' || (art === 'l' && (i || /^(Today|Tomorrow|Yesterday)\b/.test(u)))) ? u.charAt(0).toLowerCase() + u.slice(1) : u; }) + rest; // Wörter in Großbuchstaben wie HYROX bleiben, wie sie sind
+    return m.aus[i].replace(/\{(\d)([lh])?\}/g, (_, n, art) => { const a = x[m.nr.indexOf(+n) + 1]; if (!a) return ''; let u = tief < 5 ? kern(a, tief + 1) : a; if (!i && /^\d+,\d{1,2}$/.test(u)) u = u.replace(',', '.'); return !/^\p{Lu}{2}/u.test(u) && (art === 'h' || (art === 'l' && (i || /^(Today|Tomorrow|Yesterday)\b/.test(u)))) ? u.charAt(0).toLowerCase() + u.slice(1) : u; }) + rest; // Wörter in Großbuchstaben wie HYROX bleiben, wie sie sind
   }
   if (!punkt && saetze && tief < 5) { const l = s.match(/[^]+?(?:[A-Za-zäöüß”“)…%][.!?](?= [A-ZÄÖÜ„])|$)/g) || [s]; const u = l.map((x) => (x.trim() ? kern(x, tief + 1) : x)); if (u.some((x, k) => x !== l[k])) return u.join(''); }
   for (const tr of [' · ', ', ', ': ', ' + ']) if (s.includes(tr)) { const l = s.split(tr); const u = l.map((x) => (x.trim() ? kern(x, tief + 1) : x)); if (tief < 5 && u.some((x, k) => x !== l[k])) return u.join(tr); }

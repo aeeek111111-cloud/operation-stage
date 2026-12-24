@@ -8,6 +8,7 @@ import { SprachWahl } from '../ui/SprachWahl.jsx';
 import { DATE_FRAGE } from '../date/dates.ts';
 import { MenschSheet } from '../date/Mensch.jsx';
 import { SatzFuss, StundenZeile } from '../stunde/Satz.jsx';
+import { satzAndere } from '../stunde/stunden.ts';
 import { tage } from '../stunde/stunden.ts';
 import { einheitenAus } from '../takt/einheiten.ts';
 import { stundenText } from '../takt/taktMath.ts';
@@ -81,7 +82,7 @@ export function ProfilSheet({ ansicht, onClose }) {
   const { profile, notify, dates, stunden, takt } = useApp(); const [view, setView] = useState('stunden'); const [sheet, setSheet] = useState(null);
   useEffect(() => { if (ansicht) { setView(ansicht); stunden.lade(); } }, [ansicht]); // eslint-disable-line react-hooks/exhaustive-deps
   const w = (stunden.summe && stunden.summe.word) || {}; const satz = stunden.satz && stunden.satz.getragen;
-  const ich = sheet === 'vorschau' ? { id: 'ich', name: profile.name, age: Number(profile.age) || 0, city: profile.city, photos: (profile.photos || []).filter(Boolean), sports: profile.sports || [], prompts: [...(dates.ich && dates.ich.satz ? [{ q: DATE_FRAGE, a: dates.ich.satz }] : []), ...(profile.prompts || []).filter((x) => x.a)], minutes: stunden.summe ? stunden.summe.minutes : 0, ...takt, kept: w.kept || 0, von: w.of || 0, offen: true, buergen: stunden.summe ? stunden.summe.buergen || 0 : 0, satz: satz ? satz.body : '', nah: null } : null;
+  const ich = sheet === 'vorschau' ? { id: 'ich', name: profile.name, age: Number(profile.age) || 0, city: profile.city, photos: (profile.photos || []).filter(Boolean), sports: profile.sports || [], prompts: [...(dates.ich && dates.ich.satz ? [{ q: DATE_FRAGE, a: dates.ich.satz }] : []), ...(profile.prompts || []).filter((x) => x.a)], minutes: stunden.summe ? stunden.summe.minutes : 0, ...takt, kept: w.kept || 0, von: w.of || 0, offen: true, buergen: stunden.summe ? stunden.summe.buergen || 0 : 0, satz: satz ? satzAndere(satz.roh) : '', sucht: (dates.ich && dates.ich.sucht) || '', nah: null } : null;
   return (
     <Sheet open={!!ansicht} onClose={onClose} title="Dein Profil" right={<><SprachWahl breit={126} /><IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn></>}>
       <div className="flex flex-col items-center px-5 pt-4 text-center">

@@ -21,7 +21,18 @@ export const stundeAus = (r: Zeile): BelegteStunde => ({
 });
 /** Differenz zwischen Server- und Handy-Uhr, damit die laufende Zeit stimmt */
 /** Der Server schreibt seine Sätze noch mit alten Wörtern. Hier bekommen sie die, die überall sonst in der App stehen. */
-export const satzText = (x: string): string => x.replace(/^Dein erster Schlag:/, 'Dein erstes Workout:').replace(/\bHybrid\b/g, 'HYROX');
+const SAETZE: [RegExp, string][] = [
+  [/^Dein erster Schlag:/, 'Dein erstes Workout:'], [/^(\d+) von (\d+) Einheiten in vier Wochen warst du/, 'Bei $1 von $2 Workouts in vier Wochen warst du'], [/^(\d+) von (\d+) Einheiten hast du/, '$1 von $2 Workouts hast du'],
+  [/^Deine längste Einheit:/, 'Dein längstes Workout:'], [/^Eine Einheit in vier Wochen, (\d+) Minuten, belegt\.$/, 'Ein Workout in vier Wochen: $1 Minuten.'], [/^(\d+) Einheiten in vier Wochen, (.+), alle belegt\.$/, '$1 Workouts in vier Wochen, $2.'],
+  [/Uhr: Vor dir war hier niemand\.$/, 'Uhr gehört dir.'], [/\bHybrid\b/g, 'HYROX'],
+];
+export const satzText = (x: string): string => SAETZE.reduce((y, [a, b]) => y.replace(a, b), x);
+/** So lesen ihn andere auf deiner Karte: ohne „du“ und nie mit Tag oder Uhrzeit. '' = dieser Satz bleibt bei dir. Dieselbe Grenze zieht auch der Server (date_card). */
+const ANDERE: [RegExp, string][] = [
+  [/^(\d+) Tage Pause, und du bist wiedergekommen\.$/, '$1 Tage Pause, dann wieder da.'], [/^(\d+) von (\d+) Einheiten in vier Wochen warst du nicht allein\.$/, '$1 von $2 Workouts in vier Wochen mit anderen.'],
+  [/^\d+ Sportarten in vier Wochen: .+$/, '$&'], [/^.+ in dieser Woche, .+ in der davor\.$/, '$&'], [/^(?:Eine|\d+) Einheit(?:en)? in vier Wochen, .+ belegt\.$/, '$&'],
+];
+export const satzAndere = (x: string): string => { const t = ANDERE.find(([a]) => a.test(x)); return t ? satzText(x.replace(t[0], t[1])) : ''; };
 export const uhrVersatz = (r: Zeile, jetzt = Date.now()): number => { const n = r.now ? Date.parse(r.now) : Number.NaN; return Number.isFinite(n) ? n - jetzt : 0; };
 
 /** Verständliche Antwort, wenn der Server nein sagt */

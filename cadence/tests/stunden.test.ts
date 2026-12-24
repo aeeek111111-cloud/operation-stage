@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fehlerText, stundeAus, tage, uhrVersatz } from '../src/stunde/stunden.ts';
+import { fehlerText, satzAndere, satzText, stundeAus, tage, uhrVersatz } from '../src/stunde/stunden.ts';
 
 test('Zeile vom Server wird zur Stunde, unbekannte Stufen werden nie besser als die Uhr', () => {
   const h = stundeAus({ id: 'x', sport: 'run', started_at: '2026-12-22T18:00:00Z', ended_at: null, minutes: 0, verification_level: 'erfunden' });
@@ -17,4 +17,11 @@ test('28 Tage: heute steht rechts, zu alte und künftige Einheiten fallen raus',
 });
 test('Fehler werden verständlich', () => {
   assert.match(fehlerText({ code: 'update' }), /Datenbank-Update/); assert.match(fehlerText(Object.assign(new Error('too many starts'), { code: 'P0001' })), /zwölf/); assert.match(fehlerText(null), /nicht geklappt/);
+});
+test('Der Satz der Woche: überall dieselben Wörter, und andere lesen nie „du“, einen Tag oder eine Uhrzeit', () => {
+  assert.equal(satzText('Dein erster Schlag: Mittwoch, 20:40 Uhr, 55 Minuten Hybrid.'), 'Dein erstes Workout: Mittwoch, 20:40 Uhr, 55 Minuten HYROX.');
+  assert.equal(satzText('5 Einheiten in vier Wochen, 4,5 Stunden, alle belegt.'), '5 Workouts in vier Wochen, 4,5 Stunden.'); assert.equal(satzText('Deine längste Einheit: 2 Stunden am Sonntag.'), 'Dein längstes Workout: 2 Stunden am Sonntag.');
+  assert.equal(satzAndere('12 Tage Pause, und du bist wiedergekommen.'), '12 Tage Pause, dann wieder da.'); assert.equal(satzAndere('3 von 7 Einheiten in vier Wochen warst du nicht allein.'), '3 von 7 Workouts in vier Wochen mit anderen.');
+  assert.equal(satzAndere('3 Sportarten in vier Wochen: Laufen, Kraft und Hybrid.'), '3 Sportarten in vier Wochen: Laufen, Kraft und HYROX.'); assert.equal(satzAndere('Eine Einheit in vier Wochen, 45 Minuten, belegt.'), 'Ein Workout in vier Wochen: 45 Minuten.');
+  for (const x of ['Dein erster Schlag: Mittwoch, 20:40 Uhr, 55 Minuten Laufen.', 'Donnerstag: 9 von 10. Freitag warst du wieder da.', 'Samstag, 17 Uhr gehört dir.', 'Der Mittwoch gehört dir: 3 von 4 Wochen.', 'In vier Wochen hast du 4-mal vor 7 Uhr angefangen.', '5 von 7 Einheiten hast du zwischen 18 und 19 Uhr angefangen.', 'Deine längste Einheit: 2 Stunden am Sonntag.', '']) assert.equal(satzAndere(x), '');
 });
