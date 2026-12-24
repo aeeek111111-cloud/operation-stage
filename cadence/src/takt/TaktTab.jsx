@@ -17,7 +17,7 @@ const heuteText = (weekday) => { const x = new Date().toLocaleDateString(loc(), 
 /** „Donnerstag, 24. Dez.“ Passt der lange Wochentag neben die Knöpfe nicht hin, steht da „Do., 24. Dez.“ statt eines abgeschnittenen Datums */
 function Datum({ hoch }) {
   const mass = useRef(null); const lang = heuteText('long'); const [passt, setPasst] = useState(() => window.innerWidth >= 430);
-  useLayoutEffect(() => { let da = true; const miss = () => { const m = mass.current; if (da && m) setPasst(m.offsetWidth <= m.parentElement.clientWidth); }; miss(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(miss); window.addEventListener('resize', miss); return () => { da = false; window.removeEventListener('resize', miss); }; }, [lang]);
+  useLayoutEffect(() => { let da = true; const miss = () => { const m = mass.current; if (da && m && m.offsetWidth) setPasst(m.offsetWidth <= m.parentElement.clientWidth); }; miss(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(miss); const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(miss) : null; if (ro) ro.observe(mass.current.parentElement); return () => { da = false; if (ro) ro.disconnect(); }; }, [lang]); // der Beobachter misst auch dann neu, wenn der Bereich erst wieder sichtbar wird
   return <h1 className="serif relative truncate pt-1 text-f24 leading-[1.25] transition-transform duration-500" style={{ transform: hoch ? 'translate3d(0,8px,0)' : 'none', transitionTimingFunction: 'var(--feder)' }}><span ref={mass} aria-hidden="true" className="invisible absolute left-0 top-0 whitespace-nowrap">{lang}</span>{passt ? lang : heuteText('short')}</h1>;
 }
 
