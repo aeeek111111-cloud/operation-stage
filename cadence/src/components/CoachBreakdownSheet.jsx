@@ -22,7 +22,7 @@ export const einheitName = (x) => `${WD[new Date(x.start).getDay()].replace('.',
 const quelle = (a) => (a.source === 'manual' ? 'Von Hand' : a.source === 'gpx' ? 'GPX' : a.source === 'health' ? 'Apple Health' : a.km > 0 ? 'Live-GPS' : 'Live');
 
 function Teil({ titel, children, ...rest }) { return <section className="mt-9" {...rest}><h3 className="serif pb-2.5 text-f24 leading-[1.15]">{titel}</h3>{children}</section>; }
-const Liste = ({ l, zeichen }) => <ul>{l.map((x, i) => <li key={i} className="flex gap-3 border-t hair py-3 text-f16 leading-snug"><span aria-hidden className="serif tnum w-4 shrink-0 text-f18 leading-[1.2]">{zeichen || i + 1}</span><span className="min-w-0 flex-1" translate="no">{x}</span></li>)}</ul>;
+const Liste = ({ l, zeichen }) => <ul>{l.map((x, i) => <li key={i} className="flex gap-3 border-t hair py-3 text-f16 leading-snug"><span aria-hidden className={`${zeichen === '+' ? 'text-salbei' : ''} serif tnum w-4 shrink-0 text-f18 leading-[1.2]`}>{zeichen || i + 1}</span><span className="min-w-0 flex-1" translate="no">{x}</span></li>)}</ul>;
 
 /** Was gemessen wurde, je nach Sportart */
 function Zahlen({ act, kg }) {
@@ -41,7 +41,7 @@ function Kilometer({ sp, tempo }) {
 /** Eine Zeile der Rechnung */
 const Faktor = ({ r }) => (
   <li className="border-t hair py-3" translate="no">
-    <p className="flex items-baseline gap-2.5 text-f16"><span className="shrink-0 font-semibold">{r.name}</span><span className="tnum min-w-0 flex-1 truncate text-grau">{r.wert}</span><span className="serif tnum shrink-0 text-f18">{punkte(r.pkt)}</span></p>
+    <p className="flex items-baseline gap-2.5 text-f16"><span className="shrink-0 font-semibold">{r.name}</span><span className="tnum min-w-0 flex-1 truncate text-grau">{r.wert}</span><span className={`serif tnum shrink-0 text-f18 ${r.pkt >= 0.05 ? 'text-salbei' : r.pkt <= -0.05 ? 'text-terra' : 'text-grau'}`}>{punkte(r.pkt)}</span></p>
     <p className="mt-0.5 pr-12 text-f14 leading-snug text-grau">{r.text}</p>
   </li>
 );
@@ -62,7 +62,7 @@ function Saetze({ act, acts }) {
   return (
     <Teil titel="Deine Sätze" data-saetze="">
       <ul>{l.map((u) => { const v = e1rm(u.best.w, u.best.reps); const vor = alt.find((y) => y.label.toLowerCase() === u.label.toLowerCase()); return (
-        <li key={u.label} className="flex items-baseline gap-3 border-t hair py-3"><span className="min-w-0 flex-1"><span className="block truncate text-f16 font-semibold">{u.label}</span><span className="tnum block text-f14 text-grau">{u.n > 1 ? `${u.n} Sätze · bester` : 'Bester Satz'}{v > 0 && vor && v > vor.v * 1.001 ? ' · neue Bestleistung' : ''}</span></span><span className="shrink-0 text-right"><span className="serif tnum block text-f18">{u.best.w > 0 ? `${kgStr(u.best.w)} × ${u.best.reps}` : `${u.best.reps} ×`}</span>{v > 0 && <span className="tnum block text-f12 text-grau">e1RM {kgStr(v)}</span>}</span></li>); })}
+        <li key={u.label} className="flex items-baseline gap-3 border-t hair py-3"><span className="min-w-0 flex-1"><span className="block truncate text-f16 font-semibold">{u.label}</span><span className="tnum block text-f14 text-grau">{u.n > 1 ? `${u.n} Sätze · bester` : 'Bester Satz'}{v > 0 && vor && v > vor.v * 1.001 && <span className="text-salbei"> · <span>neue Bestleistung</span></span>}</span></span><span className="shrink-0 text-right"><span className="serif tnum block text-f18">{u.best.w > 0 ? `${kgStr(u.best.w)} × ${u.best.reps}` : `${u.best.reps} ×`}</span>{v > 0 && <span className="tnum block text-f12 text-grau">e1RM {kgStr(v)}</span>}</span></li>); })}
         {x.tonnage > 0 && <li className="flex justify-between border-t hair py-3 text-f16"><span className="text-grau">Bewegt insgesamt</span><span className="tnum">{Math.round(x.tonnage).toLocaleString(loc())} kg</span></li>}
         {pause && <li className="flex justify-between border-t hair py-3 text-f16"><span className="text-grau">Von Satz zu Satz</span><span className="tnum">{`${paceStr(pause)} Min.`}</span></li>}
       </ul>
@@ -86,7 +86,7 @@ export function CoachBefund({ c, act = null, kopf, hinweis = null, laedt = false
           <p className="mx-auto mt-3 max-w-[330px] text-center text-f16 leading-[1.4] text-graphit [text-wrap:balance]" translate="no" data-diagnose="">{c.summary}</p>
           {c.benchmark && <p className="mx-auto mt-2 max-w-[330px] text-center text-f14 leading-snug text-grau [text-wrap:balance]" translate="no" data-benchmark="">{c.benchmark.label}: <span className="tnum">{c.benchmark.wert}</span></p>}
           {c.next_focus.length > 0 && <section className="card rim mt-6 rounded-[24px] px-5 py-4 text-center" data-fokus="" aria-label="Nächstes Mal"><h3 className="text-f12 font-semibold text-grau">Nächstes Mal</h3><p className="serif mt-1.5 text-f18 leading-[1.3] [text-wrap:balance]" translate="no">{c.next_focus[0]}</p>{c.next_focus[1] && <p className="mt-2 text-f14 leading-snug text-grau [text-wrap:balance]" translate="no">{c.next_focus[1]}</p>}</section>}
-          {c.last && <p className="mx-auto mt-4 max-w-[340px] text-center text-f14 leading-snug text-grau [text-wrap:balance]" translate="no" data-last={c.loadStatus}>{c.last}</p>}
+          {c.last && <p className={`mx-auto mt-4 max-w-[340px] text-center text-f14 leading-snug [text-wrap:balance] ${c.loadStatus === 'ueberlast' ? 'text-terra' : c.loadStatus === 'sweetspot' ? 'text-salbei' : 'text-grau'}`} translate="no" data-last={c.loadStatus}>{c.last}</p>}
           {hinweis}
           {fremd && <p className="mx-auto mt-6 max-w-[310px] text-center text-f14 leading-snug text-grau">{`Mehr als Sportart, Dauer und Note siehst du von ${fremd} nicht.`}</p>}
           {(c.breakdown.length > 0 || c.einheiten) && (

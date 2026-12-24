@@ -72,7 +72,7 @@ export const PactBogen = forwardRef(function PactBogen({ p, laeuft, vorbei = fal
           {plan.map((q, i) => (
             <span key={`s${q.id}`} ref={(e) => { schild.current[i] = e; }} className="absolute left-0 top-0 leading-[22px]" style={{ width: q.schild.b }}>
               <span className="flex items-baseline gap-[6px] text-f14"><span className="truncate font-semibold tracking-[-0.01em]" translate="no">{q.name}</span><span className="tnum shrink-0 text-grau">{q.stand}</span></span>
-              {q.sub && <span className="block whitespace-nowrap text-f12 leading-[14px] text-grau">{vorbei ? 'Lädt ein' : 'Zahlt gerade'}</span>}
+              {q.sub && <span className={`block whitespace-nowrap text-f12 leading-[14px] ${vorbei ? 'text-grau' : 'text-terra'}`}>{vorbei ? 'Lädt ein' : 'Zahlt gerade'}</span>}
             </span>
           ))}
         </span>

@@ -287,15 +287,19 @@ function GlasBanner({ von = 0, className, children, ...rest }) {
   );
 }
 
-/** Meldung oben am Rand. Über einem hohen Blatt steht sie unter dessen Kopfzeile, damit Zurück und Schließen frei bleiben. Den Platz sucht sie sich einmal und bleibt dort, auch wenn das Blatt inzwischen zugeht. */
+/** Meldung unten, direkt über dem, was dort steht: Startknopf, Leiste, Knöpfe eines Blatts oder das Schreibfeld. So bleiben Kopfzeile, Chat-Kopf und Umschalter immer frei. Den Platz sucht sie sich einmal und bleibt dort. */
 function Toast({ toast, depth = 0 }) {
-  const platz = useRef({ id: 0, oben: 12 });
-  if (toast && platz.current.id !== toast.id) { const l = document.querySelectorAll('[data-blatt]'); const b = depth ? l[l.length - 1] : null; platz.current = { id: toast.id, oben: b && b.offsetTop < 130 ? 84 : 12 }; }
+  const platz = useRef({ id: 0, unten: 96 }); const box = useRef(null);
+  if (toast && platz.current.id !== toast.id) {
+    const h = box.current && box.current.offsetParent ? box.current.offsetParent.getBoundingClientRect() : { bottom: window.innerHeight, height: window.innerHeight }; const l = document.querySelectorAll('[data-blatt]'); const b = depth ? l[l.length - 1] : null;
+    const da = [...(b || document).querySelectorAll(b ? '.blattfuss' : 'nav[data-tabs], [data-start]')].map((x) => x.getBoundingClientRect()).filter((x) => x.height > 0 && x.top > h.bottom - h.height * 0.5 && x.top < h.bottom - 20 && x.right > 0 && x.left < window.innerWidth);
+    platz.current = { id: toast.id, unten: Math.round(da.length ? h.bottom - Math.min(...da.map((x) => x.top)) + 12 : 28) };
+  }
   return (
-    <div className="pointer-events-none absolute left-1/2 z-[1300] flex w-[calc(100%_-_112px)] -translate-x-1/2 justify-center" style={{ top: `calc(var(--top) + ${platz.current.oben}px)` }}>
+    <div ref={box} className="pointer-events-none absolute left-1/2 z-[1300] flex w-[calc(100%_-_40px)] -translate-x-1/2 justify-center" data-meldung="" style={{ bottom: platz.current.unten }}>
       <AnimatePresence>
         {toast && (
-          <GlasBanner key={toast.id} role="status" von={-26} className="max-w-full gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-f14 font-semibold">
+          <GlasBanner key={toast.id} role="status" von={26} className="max-w-full gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-f14 font-semibold">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-obsidian text-white">{toast.icon ? <toast.icon size={14} /> : <Check size={14} className="bold" />}</span>
             <span className="line-clamp-2 leading-[1.25]">{toast.text}</span>
           </GlasBanner>

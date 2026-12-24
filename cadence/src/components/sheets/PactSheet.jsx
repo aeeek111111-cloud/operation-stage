@@ -24,7 +24,7 @@ function Mitglied({ x, platz, p, laeuft, laedt = false, liste, offen = false, on
           <Avatar src={x.foto} name={x.name} size={36} hell />
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2 text-f16"><span className="truncate font-semibold" translate={x.ich ? undefined : 'no'}>{x.ich ? 'Du' : x.name}</span><span className="tnum shrink-0 text-grau">{da}/{p.ziel}</span>{zeigbar && <ChevronDown size={14} className={`shrink-0 self-center text-nebel transition-transform duration-300 ${auf ? 'rotate-180' : ''}`} />}</span>
-            <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5"><span className="flex h-[16px] items-center"><Punkte n={da} ziel={p.ziel} /></span>{zustand && <span className="whitespace-nowrap text-f12 leading-[16px] text-grau">{zustand}</span>}</span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5"><span className="flex h-[16px] items-center"><Punkte n={da} ziel={p.ziel} /></span>{zustand && <span className={`whitespace-nowrap text-f12 leading-[16px] ${zustand === 'Geschafft' ? 'text-salbei' : zustand === 'Zahlt gerade' ? 'text-terra' : 'text-grau'}`}>{zustand}</span>}</span>
           </span>
         </button>
         {!x.ich && laeuft && !x.fertig && <Press disabled={busy || x.gestupst} onClick={stups} aria-label={x.gestupst ? `${x.name} ist angestupst` : `${x.name} anstupsen`} className="soft flex h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-f14 font-medium disabled:opacity-50">{busy ? <Loader2 size={14} className="spin" /> : x.gestupst ? 'Gestupst' : <><Hand size={14} /> <span className="max-[359px]:hidden">Anstupsen</span></>}</Press>}

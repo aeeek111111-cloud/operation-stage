@@ -22,6 +22,7 @@ import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
 import { NO_STRIDE, curveFromTrack, curveStore, strideM, mitWerten } from '../training/analyse.js';
 import { SatzEingabe } from './SatzEingabe.jsx';
+import { meldeLive } from './liveStand.js';
 import { STUFEN } from './stunden.ts';
 
 const ALLE = [...SPORT_KEYS, 'walk'].map((id) => ({ id, label: sportWort(id), icon: sportOf(id).icon }));
@@ -83,6 +84,8 @@ export function LiveSessionSheet({ open, onClose }) {
     keep();
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', keep); };
   }, [phase, uid]);
+  // Die Pille auf Heute liest hier mit
+  useEffect(() => { if (phase !== 'live') return undefined; meldeLive(() => { const x = S.current; return x ? { sport: x.sport, sek: aktivMs(x) / 1000, pause: !x.runFrom } : null; }); return () => meldeLive(null); }, [phase]);
   const offen = stunden.offen;
   useEffect(() => { // Training von vorhin gefunden (auf dem Handy oder auf dem Server) → anbieten
     if (!open || phase !== 'pick' || S.current) return;

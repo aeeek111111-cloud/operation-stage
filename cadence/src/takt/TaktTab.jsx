@@ -10,6 +10,8 @@ import { loc, wahl } from '../lib/i18n.js';
 import { MeineRunde, wichtig } from '../runden/RundenTab.jsx';
 import { Glocke, useWartet } from '../neues/Neues.jsx';
 import { OrcaBild } from '../orca/Orca.jsx';
+import { LivePille } from '../stunde/LivePille.jsx';
+import { useLive } from '../stunde/liveStand.js';
 import { ProfilKnopf } from '../ui/Kopf.jsx';
 import { Avatar, Press, SheetCtx, useApp } from '../ui/kit.jsx';
 
@@ -35,7 +37,7 @@ function Gerade({ list }) {
 /** termin = Karte des nächsten Treffens, gleich = es beginnt in den nächsten zwei Stunden */
 export function TaktTab({ termin = null, gleich = false }) {
   const { data, sessions, haelften, runden, stunden, tab, openPlanned, openLive, openRunde, openWorkout } = useApp(); const now = useNow(60000); const { stack } = useContext(SheetCtx);
-  const bild = useWoche(0); const [ansicht, setAnsicht] = useState(''); const [blatt, setBlatt] = useState(null); const welle = ansicht === 'woche';
+  const live = !!useLive(); const bild = useWoche(0); const [ansicht, setAnsicht] = useState(''); const [blatt, setBlatt] = useState(null); const welle = ansicht === 'woche';
   const geplant = useMemo(() => geplantes({ data, sessions, haelften: haelften.liste, runden: runden.meine }, now).length, [data, sessions, haelften.liste, runden.meine, now]);
   // Über der Skulptur steht höchstens eine Zeile: erst der Termin, der gleich beginnt, dann was auf dich wartet, dann wer gerade trainiert
   const wartet = useWartet(); const gerade = stunden.live.map((x) => ({ ...x, p: byId(x.uid) })).filter((x) => x.p); const zeile = termin && gleich ? termin : wartet || termin || (gerade.length > 0 ? <Gerade list={gerade} /> : null);
@@ -57,8 +59,8 @@ export function TaktTab({ termin = null, gleich = false }) {
         {zeile}
         <HomeStage bild={bild} aktiv={tab === 'takt' && stack.length === 0} onAnsicht={setAnsicht} onNote={() => openWorkout({ woche: bild })}
           onPact={(p, fertig, ich) => setBlatt({ art: fertig ? 'ergebnis' : 'pact', p, ich })} onNeu={(was) => setBlatt({ art: 'neu', was })} onRivale={() => setBlatt({ art: 'rivale' })} onWoche={(t, teil) => setBlatt({ art: 'woche', teil: teil || 'tag', tag: t })} />
-        <div className="mx-[38px] mt-4 max-[389px]:mx-5">
-          <Press onClick={openLive} className="ink rauch flex h-[52px] w-full items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{stunden.offen ? 'Zum Workout' : wahl('Workout starten', 'Start workout', 'Démarrer')}</span></Press>
+        <div className="mx-[38px] mt-4 max-[389px]:mx-5" data-start="">
+          {stunden.offen || live ? <LivePille /> : <Press onClick={openLive} className="ink rauch flex h-[52px] w-full items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{wahl('Workout starten', 'Start workout', 'Démarrer')}</span></Press>}
         </div>
         {fragen.length > 0 && <div className="mt-5 px-5">{fragen.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}
       </div>

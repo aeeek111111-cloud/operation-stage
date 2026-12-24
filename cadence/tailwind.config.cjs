@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-// Einzige Quelle für Farben und Schriftgrößen: src/design/tokens.json (11 Farben, 7 Größen).
+// Einzige Quelle für Farben und Schriftgrößen: src/design/tokens.json (12 Farben, 9 Größen).
 const { farben, groessen } = require('./src/design/tokens.json');
 
 module.exports = {

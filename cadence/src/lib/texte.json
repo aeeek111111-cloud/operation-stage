@@ -904,7 +904,6 @@
 ["{0}. Ziel ändern","{0}. Change goal","{0}. Changer l’objectif"],
 ["Weiter, bis es klickt","Keep going until it clicks","Continue jusqu’au déclic"],
 ["{0} insgesamt{1}","{0} in total{1}","{0} au total{1}"],
-["Zum Workout","Go to workout","Voir l’entraînement"],
 ["Nächstes Workout planen","Plan next workout","Planifier le prochain"],
 ["Dein Ziel","Your goal","Ton objectif"],
 ["Dein Workout läuft.","Your workout is running.","Ton entraînement est en cours."],
@@ -2154,5 +2153,6 @@
 ["e1RM ist das Gewicht, das du rechnerisch einmal schaffst.","e1RM is the weight you could lift once, by calculation.","L’e1RM est le poids que tu pourrais soulever une fois, d’après le calcul."],
 ["Aufgezeichnet","Recorded","Enregistré"],
 ["Dein Niveau","Your level","Ton niveau"],
-["Das Niveau vergleicht dich mit anderen. Die Note nicht, sie bewertet nur dieses Workout.","Your level compares you with others. The score doesn’t, it only rates this workout.","Le niveau te compare aux autres. La note, non : elle ne juge que cette séance."]
+["Das Niveau vergleicht dich mit anderen. Die Note nicht, sie bewertet nur dieses Workout.","Your level compares you with others. The score doesn’t, it only rates this workout.","Le niveau te compare aux autres. La note, non : elle ne juge que cette séance."],
+["Laufendes Workout öffnen: {0}","Open running workout: {0}","Ouvrir la séance en cours : {0}"]
 ]
