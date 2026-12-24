@@ -9,8 +9,8 @@ import { Analytics, EV } from '../../analytics.js';
 import { BRAND } from '../../brand.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
-  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, QrCode, Swords,
-  Sparkles, BookOpen, Languages, UserRound, Dumbbell, Flag, Ban,
+  ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
+  Sparkles, BookOpen, Languages, UserRound, Dumbbell, Flag, Ban, Info,
 } from 'lucide-react';
 import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
@@ -23,6 +23,8 @@ import { wortVon } from '../takt/einheiten.ts';
 import { calcPhysiology, BODY_FOCI } from '../training/analyse.js';
 import { fokusWerte } from '../lib/kalorien.js';
 import { LEGAL } from './recht.js';
+import { OrcaBild, OrcaWort } from '../orca/Orca.jsx';
+import { Macher } from '../ui/Macher.jsx';
 
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -48,10 +50,12 @@ export function Geburtstag({ value, onChange, error, shake }) {
   const a = alterAus(value); const max = new Date(); max.setFullYear(max.getFullYear() - 18); const iso = `${max.getFullYear()}-${String(max.getMonth() + 1).padStart(2, '0')}-${String(max.getDate()).padStart(2, '0')}`;
   return <Field label="Geburtstag" type="date" min="1928-01-01" max={iso} value={value} onChange={(e) => onChange(e.target.value)} error={error} shake={shake} autoComplete="bday" hint={a && Number(a) >= 18 ? `Du bist ${a}. Andere sehen nur dein Alter.` : 'Andere sehen nur dein Alter. Nur einmal wählbar.'} />;
 }
+/** Kontakt nur über die Support-Mail aus brand.js. Ist sie noch leer, steht dort auch kein Versprechen. */
+const hilfe = (satz) => (BRAND.SUPPORT_EMAIL ? `${satz} Falsch? Schreib an ${BRAND.SUPPORT_EMAIL}` : satz);
 /** In den Einstellungen: einmal eintragen, danach steht er fest und das Alter zählt von selbst weiter */
 function GeburtstagFest() {
   const { profile, setProfile } = useApp(); const [b, setB] = useState(''); const [ja, setJa] = useState(false); const a = Number(alterAus(b));
-  if (profile.born) return <div><span className="mb-1.5 block text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geburtstag</span><div className="field flex items-center justify-between"><span className="tnum">{tagText(profile.born)}</span><Lock size={15} className="text-grau" /></div><p className="mt-1.5 text-f12 text-grau">{`Einmal festgelegt. Falsch? Schreib @${BRAND.MACHER_IG} auf Instagram`}</p></div>;
+  if (profile.born) return <div><span className="mb-1.5 block text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geburtstag</span><div className="field flex items-center justify-between"><span className="tnum">{tagText(profile.born)}</span><Lock size={15} className="text-grau" /></div><p className="mt-1.5 text-f12 text-grau">{hilfe('Einmal festgelegt.')}</p></div>;
   return <div><Geburtstag value={b} onChange={(v) => { setB(v); setJa(false); }} error={b && !(a >= 18 && a <= 99) ? `${APP_NAME} ist ab 18 Jahren.` : ''} />
     {a >= 18 && a <= 99 && <Press onClick={() => { if (!ja) { setJa(true); return; } fx.sync(); setProfile({ born: b, age: String(a) }); }} className="ink rauch mt-2.5 h-[48px] w-full rounded-full text-f16 font-semibold">{ja ? 'Ja, für immer so' : `${tagText(b)} festlegen`}</Press>}</div>;
 }
@@ -318,8 +322,8 @@ export function AddPass({ profile }) {
         </div>
       </div>
       <div className="flex flex-col items-center px-5 pb-5 pt-4">
-        <QR text={profileLink(profile.username)} size={160} label={`QR-Code, um @${profile.username} auf ${APP_NAME} zu adden`} />
-        <span className="mt-2.5 text-center text-f12 text-grau">Mit der iPhone-Kamera scannen, um dich zu adden</span>
+        <QR text={profileLink(profile.username)} size={160} label={`QR-Code, um @${profile.username} auf ${APP_NAME} hinzuzufügen`} />
+        <span className="mt-2.5 text-center text-f12 text-grau">Mit der iPhone-Kamera scannen, um dich hinzuzufügen</span>
       </div>
     </div>
   );
@@ -371,7 +375,7 @@ function BodyDataForm({ p, set }) {
       </div>
       <p className="text-f14 leading-snug text-graphit">{FOKUS_SATZ[fokus]}</p>
       <div className="border-t hair pt-3 text-f12 leading-relaxed text-grau">
-        {[['Max-Puls', `${ph.hrMax} bpm`], ['Grundumsatz', ph.bmr ? `${zahl(ph.bmr)} kcal` : '–']].map(([k, v]) => <p key={k} className="tnum flex justify-between"><span>{k}</span><span>{v}</span></p>)}
+        {[['Max-Puls', `${ph.hrMax} bpm`], ['Grundumsatz', ph.bmr ? `${zahl(ph.bmr)} kcal` : '– kcal']].map(([k, v]) => <p key={k} className="tnum flex justify-between"><span>{k}</span><span>{v}</span></p>)}
         <p className="mt-1.5 leading-snug">Diese zwei hängen nur von Alter und Körper ab, nicht vom Fokus. Alles sind Schätzwerte.</p>
       </div>
     </div>
@@ -462,7 +466,7 @@ function Geschlecht({ className = '' }) {
     <div className={className}>
       <p className="mb-1.5 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Geschlecht</p>
       {zu ? <p className="field flex items-center justify-between"><span>{NAME[g]}</span><Lock size={15} className="text-nebel" /></p> : <Segmented value={neu || g || ''} onChange={setNeu} label="Geschlecht" options={['w', 'm', 'd'].map((x) => ({ value: x, label: NAME[x] }))} />}
-      {neu && neu !== g && !zu ? <Press onClick={setze} className="ink rauch mt-2 h-[46px] w-full rounded-full text-f14 font-semibold">{NAME[neu]} für immer festlegen</Press> : <p className="mt-1.5 text-f12 text-grau">{zu ? `Einmal festgelegt. Falsch? Schreib @${BRAND.MACHER_IG} auf Instagram` : 'Sieht niemand. Du wählst es nur einmal'}</p>}
+      {neu && neu !== g && !zu ? <Press onClick={setze} className="ink rauch mt-2 h-[46px] w-full rounded-full text-f14 font-semibold">{NAME[neu]} für immer festlegen</Press> : <p className="mt-1.5 text-f12 text-grau">{zu ? hilfe('Einmal festgelegt.') : 'Sieht niemand. Du wählst es nur einmal'}</p>}
     </div>
   );
 }
@@ -491,7 +495,6 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
       </Group>
       <Group title="Menschen">
         <SettingRow icon={Heart} title="Date" sub={dateAn ? 'An. Sieht nur, wer auch hier ist' : 'Aus'} right={dateBusy ? <Loader2 size={20} className="spin text-grau" /> : <Switch on={dateAn} label="Date einschalten" onChange={(v) => { if (!v && dates.drin) setEditing('date'); else date(v); }} />} />
-        <SettingRow icon={QrCode} title="Partner-Scan" sub="Zusammen trainiert? Bestätigt es per QR-Code" onClick={openTapIn} />
         <SettingRow icon={Swords} title="Rivale" sub="Jede Woche ein neuer, erst anonym" right={<Switch on={stunden.prefs.rival_on !== false} disabled={stunden.fehlt} label="Rivale" onChange={(v) => stunden.setPrefs({ rival_on: v })} />} />
         {frau && <SettingRow icon={ShieldCheck} title="Gegner nur unter Frauen" right={<Switch on={!!stunden.prefs.rival_women} disabled={stunden.fehlt || stunden.prefs.rival_on === false} label="Gegner nur unter Frauen" onChange={(v) => stunden.setPrefs({ rival_women: v })} />} />}
         <SettingRow icon={Timer} title="Freunden live zeigen" sub="Wann du trainierst. Nie den Ort" right={<Switch on={stunden.prefs.show_live !== false} disabled={stunden.fehlt} label="Freunden live zeigen, wann du trainierst" onChange={(v) => stunden.setPrefs({ show_live: v })} />} />
@@ -503,6 +506,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
         {ds.cloud && <KiCoachRow />}
         {Analytics.enabled ? <AnalyticsConsentRow /> : null}
         <SettingRow icon={BookOpen} title="Kurze Einführung" sub="Was Orcaloo besonders macht" onClick={openTutorial} />
+        <SettingRow icon={Info} title="Über Orcaloo" onClick={() => setEditing('ueber')} />
       </Group>
       <Group title="Konto">
         {ds.cloud && <SettingRow icon={Lock} title="Passwort ändern" onClick={() => setEditing('passwort')} />}
@@ -534,6 +538,11 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
       <Sheet open={editing === 'ziel'} onClose={() => setEditing(null)} size="auto" title="Wochenziel" subtitle="Workouts pro Woche"><div className="px-5 pb-4 pt-2"><WortWahl ab={2} value={wortVon(profile)} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} /><p className="mt-4 text-f14 leading-snug text-grau">Schaffst du es und dein Rivale auch, könnt ihr euch enthüllen. Ein neues Ziel gilt ab dem nächsten Rivalen.</p></div></Sheet>
       <BlockierteSheet open={editing === 'blockiert'} onClose={() => setEditing(null)} /><PasswortSheet open={editing === 'passwort'} onClose={() => setEditing(null)} />
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
+      <Sheet open={editing === 'ueber'} onClose={() => setEditing(null)} size="auto" title="Über Orcaloo">
+        <div className="flex flex-col items-center px-5 pb-5 pt-2 text-center"><OrcaBild size={120} /><OrcaWort x={22} className="mt-4" /><p className="serif mt-4 text-f18 text-graphit">{BRAND.TAGLINE}</p>
+          {BRAND.SUPPORT_EMAIL && <a href={`mailto:${BRAND.SUPPORT_EMAIL}`} className="soft tap mt-5 flex h-[50px] items-center justify-center rounded-full px-6 text-f16 font-semibold" translate="no">{BRAND.SUPPORT_EMAIL}</a>}
+          <Macher className="mt-3" /></div>
+      </Sheet>
       <Sheet open={editing === 'delete'} onClose={() => { if (!deleting) setEditing(null); }} size="auto" title="Account endgültig löschen?">
         <div className="flex flex-col gap-2.5 px-5">
           <Erklaert>Profil, Fotos, Workouts, Chats, Freunde und Treffen werden sofort und für immer gelöscht.</Erklaert>

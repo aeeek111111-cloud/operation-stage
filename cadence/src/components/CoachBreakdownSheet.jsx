@@ -57,12 +57,13 @@ function Rechnung({ zeilen }) {
 }
 /** Geloggte Übungen: bester Satz, geschätztes Maximum, Zahl der Sätze. Darunter die übliche Zeit von Satz zu Satz. */
 function Saetze({ act, acts }) {
-  const l = jeUebung(saetzeVon(act)); const x = act.tele || {}; const pause = act.sport === 'strength' && (x.intervalle || []).length >= 3 ? median(x.intervalle) : null; if (!l.length && !pause) return null;
+  const l = jeUebung(saetzeVon(act)); const x = act.tele || {}; const ohne = act.sport === 'strength' && l.length ? Math.max(0, num0(x.saetze) - l.reduce((s, u) => s + u.n, 0)) : 0; const pause = act.sport === 'strength' && (x.intervalle || []).length >= 3 ? median(x.intervalle) : null; if (!l.length && !pause) return null;
   const alt = prBoard(acts.filter((y) => y && y.id !== act.id && y.start < act.start));
   return (
     <Teil titel="Deine Sätze" data-saetze="">
       <ul>{l.map((u) => { const v = e1rm(u.best.w, u.best.reps); const vor = alt.find((y) => y.label.toLowerCase() === u.label.toLowerCase()); return (
         <li key={u.label} className="flex items-baseline gap-3 border-t hair py-3"><span className="min-w-0 flex-1"><span className="block truncate text-f16 font-semibold">{u.label}</span><span className="tnum block text-f14 text-grau">{u.n > 1 ? `${u.n} Sätze · bester` : 'Bester Satz'}{v > 0 && vor && v > vor.v * 1.001 && <span className="text-salbei"> · <span>neue Bestleistung</span></span>}</span></span><span className="shrink-0 text-right"><span className="serif tnum block text-f18">{u.best.w > 0 ? `${kgStr(u.best.w)} × ${u.best.reps}` : `${u.best.reps} ×`}</span>{v > 0 && <span className="tnum block text-f12 text-grau">e1RM {kgStr(v)}</span>}</span></li>); })}
+        {ohne > 0 && <li className="flex justify-between border-t hair py-3 text-f16" data-ohne={ohne}><span className="text-grau">Ohne Gewicht gezählt</span><span className="tnum">{ohne === 1 ? '1 Satz' : `${ohne} Sätze`}</span></li>}
         {x.tonnage > 0 && <li className="flex justify-between border-t hair py-3 text-f16"><span className="text-grau">Bewegt insgesamt</span><span className="tnum">{Math.round(x.tonnage).toLocaleString(loc())} kg</span></li>}
         {pause && <li className="flex justify-between border-t hair py-3 text-f16"><span className="text-grau">Von Satz zu Satz</span><span className="tnum">{`${paceStr(pause)} Min.`}</span></li>}
       </ul>
@@ -109,7 +110,7 @@ export function CoachBefund({ c, act = null, kopf, hinweis = null, laedt = false
               <Saetze act={act} acts={acts} />
               <Teil titel="Deine Zahlen"><Zahlen act={act} kg={kg} /></Teil>
               <Kilometer sp={x.splits} tempo={mitTempo(act.sport)} />
-              {kurve && <Teil titel={mitTempo(act.sport) ? 'Pace-Verlauf' : 'Tempo-Verlauf'}><Verlauf curve={kurve} bike={!mitTempo(act.sport)} /></Teil>}
+              {kurve && <Teil titel={mitTempo(act.sport) ? 'Pace-Verlauf' : 'Tempo-Verlauf'}><Verlauf curve={kurve} bike={!mitTempo(act.sport)} schnitt={num0(act.km) >= 0.2 ? (num0(act.km) / (x.aktiv > 0 ? x.aktiv : act.min * 60)) * 3600 : 0} /></Teil>}
               {!(num0(act.hr) > 0) && <p className="mt-4 text-f12 leading-snug text-grau">{wahl('Kalorien ohne Pulsuhr berechnet', 'Calories estimated without HR monitor', 'Calories estimées sans capteur cardiaque')}{x.kg0 || !kg ? wahl(`, mit ${KG_STANDARD} kg. Dein Gewicht im Profil macht es genauer.`, `, using ${KG_STANDARD} kg. Add your weight in your profile for a better estimate.`, `, avec ${KG_STANDARD} kg. Ajoute ton poids dans ton profil pour plus de précision.`) : '.'}</p>}
               {c.von === 'ki' && <p className="mt-1 text-f12 leading-snug text-grau">Die Sätze schreibt eine KI. Grenzen und Rechnung kommen aus festen Regeln.</p>}
             </>

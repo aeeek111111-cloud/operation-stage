@@ -98,19 +98,26 @@ export function pactFehler(e) {
 }
 
 /** marke ändert sich, wenn ein Workout dazukommt. Dann zweimal nachsehen, bis es beim Server ist. */
+const STAND = 'cadence.v2.pactstand';
+/** Der letzte Stand vom Server. Er steht beim Öffnen sofort da, damit nie kurz die leere Frage aufblitzt. */
+const stand = {
+  lies: (id) => { try { const x = JSON.parse(localStorage.getItem(STAND) || 'null'); return x && x.uid === id && Array.isArray(x.l) ? x.l.map(pactAus).filter((p) => p.id && p.ende > Date.now() - 4 * TAG) : []; } catch { return []; } },
+  setz: (id, l) => { try { localStorage.setItem(STAND, JSON.stringify({ uid: id, l })); } catch { /* privater Modus */ } },
+};
 export function usePacts({ uid, active, marke, notify }) {
   const [liste, setListe] = useState([]); const [bereit, setBereit] = useState(false); const [gesehen, setGesehen] = useState(() => { try { return localStorage.getItem(GESEHEN) || ''; } catch { return ''; } }); const wer = useRef(uid); wer.current = uid;
   const lade = useCallback(async () => {
     const id = wer.current; if (!CLOUD || !id) return;
     try {
-      const r = await ds.rpc('my_week_pacts'); if (wer.current !== id || !r) return; setListe((r.pacts || []).map(pactAus)); setBereit(true);
+      const r = await ds.rpc('my_week_pacts'); if (wer.current !== id || !r) return; stand.setz(id, r.pacts || []); setListe((r.pacts || []).map(pactAus)); setBereit(true);
       const st = (r.stupser || []).filter((x) => typeof x === 'string'); if (st.length) notify(st.length === 1 ? `${st[0]} stupst dich an` : `${st.length} Freunde stupsen dich an`);
     } catch { setBereit(true); /* offline oder Update fehlt: die Frage bleibt stehen */ }
   }, [notify]);
-  useEffect(() => { if (!active || !uid) { setListe([]); setBereit(false); return undefined; } lade(); const a = setTimeout(lade, 2500); const b = setTimeout(lade, 9000); return () => { clearTimeout(a); clearTimeout(b); }; }, [active, uid, marke, lade]);
+  useEffect(() => { if (!active || !uid) { setListe([]); setBereit(false); } else setListe((l) => (l.length ? l : stand.lies(uid))); }, [active, uid]);
+  useEffect(() => { if (!active || !uid) return undefined; lade(); const a = setTimeout(lade, 2500); const b = setTimeout(lade, 9000); return () => { clearTimeout(a); clearTimeout(b); }; }, [active, uid, marke, lade]);
   useEffect(() => {
     if (!active || !uid) return undefined; const sicht = () => { if (document.visibilityState === 'visible') lade(); };
-    const iv = setInterval(sicht, 90000); document.addEventListener('visibilitychange', sicht); return () => { clearInterval(iv); document.removeEventListener('visibilitychange', sicht); };
+    const iv = setInterval(sicht, 40000); document.addEventListener('visibilitychange', sicht); return () => { clearInterval(iv); document.removeEventListener('visibilitychange', sicht); };
   }, [active, uid, lade]);
   const tu = useCallback(async (name, args) => { try { const r = await ds.rpc(name, args); await lade(); return r ?? true; } catch (e) { notify(pactFehler(e)); return null; } }, [lade, notify]);
   return {

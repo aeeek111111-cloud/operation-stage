@@ -2,7 +2,7 @@
 import { loc, roh, sprache, wahl } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, Info, Loader2, Minus, Pause, Play, Plus, QrCode, Square } from 'lucide-react';
+import { Check, ChevronDown, Handshake, Info, Loader2, Minus, Pause, Play, Plus, Square } from 'lucide-react';
 import { Analytics, EV, bucket } from '../../analytics.js';
 import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf, sportWort } from '../core/basis.jsx';
 import { capPlugin, fx } from '../core/fx.js';
@@ -260,6 +260,7 @@ export function LiveSessionSheet({ open, onClose }) {
               ))}
             </div>
           )}
+          {!stop && <button type="button" onClick={() => { onClose(); setTimeout(openTapIn, 420); }} className="tap mx-auto mt-4 flex h-[44px] items-center gap-2 px-4 text-f14 font-medium text-grau"><Handshake size={17} /> Partner-Scan</button>}
           {gps === 'denied' && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Ohne Standort läuft nur die Zeit. Das reicht.</p>}
           <AnimatePresence>
             {stop && (
@@ -286,7 +287,7 @@ export function LiveSessionSheet({ open, onClose }) {
             <div className="mt-6 flex flex-col items-center">
               <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{gezaehlt ? `Zählt, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Nur für dich gespeichert. ${ergebnis.grund || (ergebnis.act.min < 5 ? 'Das war zu kurz.' : unbelegt(ergebnis.act) ? wahl(`Es fehlen ${zaehlWort(ergebnis.act.sport)}.`, `Your ${zaehlWort(ergebnis.act.sport)} are missing.`, `Il manque tes ${zaehlWort(ergebnis.act.sport)}.`) : 'Der Start kam nicht beim Server an.')}`}</span></p>
               {gezaehlt && ergebnis.pactVor != null && !warumNicht(ergebnis.act, ergebnis.act.score) && <PactSprung vorher={ergebnis.pactVor} />}
-              {gezaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-4 flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-f14 font-semibold"><QrCode size={17} /> Zusammen trainiert? Partner-Scan</Press>}
+              {gezaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-4 flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-f14 font-semibold"><Handshake size={17} /> Zusammen trainiert? Partner-Scan</Press>}
             </div>
           )} />
         </div>

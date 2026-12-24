@@ -1,10 +1,9 @@
 /* Dein Profil: belegte Stunden, dein Satz, vier Wochen als Taktband, jede Einheit einzeln. Kein Rang, keine Punkte. */
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, ClipboardPen, MapPin, QrCode, Settings, Share, ShieldCheck, TrendingUp, X } from 'lucide-react';
+import { ChevronRight, ClipboardPen, Handshake, MapPin, QrCode, Settings, Share, ShieldCheck, TrendingUp, X } from 'lucide-react';
 import { buergText, quote } from '../runden/runden.ts';
 import { MON } from '../core/basis.jsx';
 import { Avatar, IconBtn, Press, Segmented, Sheet, useApp } from '../ui/kit.jsx';
-import { SprachWahl } from '../ui/SprachWahl.jsx';
 import { DATE_FRAGE } from '../date/dates.ts';
 import { MenschSheet } from '../date/Mensch.jsx';
 import { SatzFuss, StundenZeile } from '../stunde/Satz.jsx';
@@ -52,7 +51,7 @@ function Einheiten() {
       <h2 className="mt-8 serif text-f24">Workouts</h2>
       {list.length ? (
         <div className="mt-1">
-          {zeilen.slice(0, alle ? 200 : 6).map(({ x, a, note }) => { const h = roh.get(x.id) || { sport: x.sport, start: x.start, min: Math.round(x.min) }; const zeile = <StundenZeile h={h} note={note} stufe={x.quelle === 'belegt' ? undefined : 'nur Log'} />;
+          {zeilen.slice(0, alle ? 200 : 6).map(({ x, a, note }) => { const h = { ...(roh.get(x.id) || { sport: x.sport, start: x.start }), min: Math.max(1, Math.round(a.min)) }; const zeile = <StundenZeile h={h} note={note} stufe={x.quelle === 'belegt' ? undefined : 'nur Log'} />;
             return <button key={x.id} type="button" onClick={() => openWorkout(a)} className="tap block w-full border-t hair text-left first:border-t-0">{zeile}</button>; })}
           {!alle && list.length > 6 && <button type="button" onClick={() => setAlle(true)} className="tap h-[48px] w-full text-f14 font-medium text-grau">Alle {list.length} ansehen</button>}
         </div>
@@ -79,12 +78,12 @@ function Einheiten() {
 }
 
 export function ProfilSheet({ ansicht, onClose }) {
-  const { profile, notify, dates, stunden, takt } = useApp(); const [view, setView] = useState('stunden'); const [sheet, setSheet] = useState(null);
+  const { profile, notify, dates, stunden, takt, openTapIn } = useApp(); const [view, setView] = useState('stunden'); const [sheet, setSheet] = useState(null);
   useEffect(() => { if (ansicht) { setView(ansicht); stunden.lade(); } }, [ansicht]); // eslint-disable-line react-hooks/exhaustive-deps
   const w = (stunden.summe && stunden.summe.word) || {}; const satz = stunden.satz && stunden.satz.getragen;
   const ich = sheet === 'vorschau' ? { id: 'ich', name: profile.name, age: Number(profile.age) || 0, city: profile.city, photos: (profile.photos || []).filter(Boolean), sports: profile.sports || [], prompts: [...(dates.ich && dates.ich.satz ? [{ q: DATE_FRAGE, a: dates.ich.satz }] : []), ...(profile.prompts || []).filter((x) => x.a)], minutes: stunden.summe ? stunden.summe.minutes : 0, ...takt, kept: w.kept || 0, von: w.of || 0, offen: true, buergen: stunden.summe ? stunden.summe.buergen || 0 : 0, satz: satz ? satzAndere(satz.roh) : '', sucht: (dates.ich && dates.ich.sucht) || '', nah: null } : null;
   return (
-    <Sheet open={!!ansicht} onClose={onClose} title="Dein Profil" right={<><SprachWahl breit={126} /><IconBtn label="Schließen" onClick={onClose} size={34} tone="soft"><X size={17} /></IconBtn></>}>
+    <Sheet open={!!ansicht} onClose={onClose} title="Dein Profil" >
       <div className="flex flex-col items-center px-5 pt-4 text-center">
         <Avatar src={profile.photos[0]} name={profile.name} size={96} ring />
         <h1 className="serif mt-3 text-f34 leading-[1.1]">{profile.name || 'Dein Profil'}{profile.age ? `, ${profile.age}` : ''}</h1>
@@ -93,6 +92,7 @@ export function ProfilSheet({ ansicht, onClose }) {
             <span className="text-f16 font-semibold text-graphit">@{profile.username}</span>
             <IconBtn label="Profil teilen" onClick={() => shareProfile(profile, notify)} size={32} tone="soft"><Share size={14} /></IconBtn>
             <IconBtn label="Freundes-Pass mit QR-Code" onClick={() => setSheet('pass')} size={32} tone="soft"><QrCode size={14} /></IconBtn>
+            <IconBtn label="Partner-Scan: zusammen trainiert" onClick={openTapIn} size={32} tone="soft"><Handshake size={15} /></IconBtn>
           </div>
         )}
         <p className="mt-1 flex items-center gap-1.5 text-f14 text-grau"><MapPin size={14} /> {profile.city || 'Ort fehlt'}</p>

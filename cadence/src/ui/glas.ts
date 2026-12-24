@@ -18,7 +18,7 @@ export const GLAS_CSS = `
 .cad{--feder:cubic-bezier(.34,1.42,.64,1);--gleit:cubic-bezier(.32,.72,0,1)}
 :where(.ink,.soft,.chrome,.card.rounded-full){position:relative;isolation:isolate}
 .ink,.pin-sel,.cad .cad-cluster.ink{color:#fff;border:0;background:rgba(28,28,30,.96);box-shadow:${TON_KANTE}}
-.ink:disabled{color:#66666C;background:rgba(118,118,128,.14);box-shadow:none}
+.ink:disabled{color:#58585E;background:rgba(118,118,128,.14);box-shadow:none}
 /* Klares Glas: Knöpfe, Chips, Leisten, Kartennadeln */
 .soft,.pin:not(.pin-sel),.cad-cluster:not(.ink),.card.rounded-full,${KNOPF}{border:0;color:#111113;box-shadow:${KANTE},${SCHATTEN}}
 /* Die Hauptknöpfe schweben etwas höher. Mehr unterscheidet sie nicht. */

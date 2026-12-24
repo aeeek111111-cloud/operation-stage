@@ -3,7 +3,7 @@
 import { Lock, UserPlus } from 'lucide-react';
 import { chatTime } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
-import { wannDate } from '../date/dates.ts';
+import { tagUhr } from '../date/dates.ts';
 import { Kopf } from '../ui/Kopf.jsx';
 import { Avatar, IconBtn, Press, useApp } from '../ui/kit.jsx';
 import { praesenz } from '../tapin/useKreis.js';
@@ -21,7 +21,7 @@ export function NachrichtenTab() {
       <div className="mt-3 px-3">
         {zu.map((v) => (
           <button key={v.id} type="button" onClick={() => openMenschen('date')} className="tap flex w-full items-center gap-3 rounded-[20px] px-2 py-3 text-left">
-            <Avatar src={v.mensch.photos[0]} name={v.mensch.name} size={52} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="truncate text-f16 font-semibold">{v.mensch.name}</span><Marke art="date" /></span><span className="mt-0.5 flex items-start gap-1.5 text-f14 leading-snug text-grau"><Lock size={13} className="mt-[3px] shrink-0" /> Öffnet nach eurem Workout-Date, spätestens {wannDate(v.chatAb)}</span></span>
+            <Avatar src={v.mensch.photos[0]} name={v.mensch.name} size={52} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="truncate text-f16 font-semibold">{v.mensch.name}</span><Marke art="date" /></span><span className="mt-0.5 flex items-start gap-1.5 text-f14 leading-snug text-grau"><Lock size={13} className="mt-[3px] shrink-0" /> {`Öffnet nach eurem Workout-Date, spätestens ${tagUhr(v.chatAb)}`}</span></span>
           </button>
         ))}
         {ids.map((id) => {

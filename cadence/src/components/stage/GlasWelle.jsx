@@ -1,6 +1,6 @@
 /* Skulptur 3 · Sieben Tage als Glasband: Jeder trainierte Tag hebt das Band zu einem Berg, egal in welcher Sportart. */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { WD, de, sportWort } from '../../core/basis.jsx';
+import { WD, de, hm, sportWort } from '../../core/basis.jsx';
 import { Haptics } from '../../core/fx.js';
 import { t, wahl } from '../../lib/i18n.js';
 import { clamp } from '../../lib/springPhysics.js';
@@ -9,8 +9,7 @@ import { TEXTUR } from '../LiquidGlassDefs.jsx';
 import { GlasBand, RAND } from './glasBand.js';
 
 const wt = (i) => WD[(i + 1) % 7].replace('.', '');
-export const minText = (m) => (m >= 600 ? wahl(`${Math.floor(m / 60)} Std.`, `${Math.floor(m / 60)} h`, `${Math.floor(m / 60)} h`) : `${Math.round(m)} Min.`);
-export const zeitText = (m) => (m < 60 ? `${Math.round(m)} Min.` : `${(Math.floor((m / 60) * 10 + 1e-6) / 10).toLocaleString(wahl('de-DE', 'en-GB', 'fr-FR'))} Std.`);
+export const minText = hm; export const zeitText = hm;
 let messer = null; const breite = (s) => { try { if (!messer) messer = document.createElement('canvas').getContext('2d'); messer.font = '400 14px -apple-system, BlinkMacSystemFont, Inter, sans-serif'; return messer.measureText(s).width; } catch { return s.length * 7.4; } };
 
 /** Kopf über dem Band: der Tag unter dem Finger, sonst heute */

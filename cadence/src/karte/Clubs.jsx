@@ -8,7 +8,7 @@ import {
   UserPlus, Share, AtSign, UserCheck, Euro } from 'lucide-react';
 import {
   APP_NAME, CLOUD, WD, safeUrl, EASE, SPORTS, SPORT_KEYS, raceIn, clamp, de, int, paceStr, startOfDay, haversine, fmtDist, 
-  appleMapsUrl, appUrl, num0 } from '../core/basis.jsx';
+  appleMapsUrl, appUrl, num0, sportWort } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
 import { byId, CLUB_CATS, CLUB_SEED, clubStr, ds } from '../core/backend.js';
 import { C, useApp, Press, Avatar, Switch, Segmented, Chip, Field, Sheet } from '../ui/kit.jsx';
@@ -214,7 +214,7 @@ const ClubFact = ({ icon: I, label, value, sub, href }) => (
 );
 
 export function ClubSheet() {
-  const { hub, uid, profile, notify, ladeEin, training: tr } = useApp();
+  const { hub, uid, profile, notify, ladeEin, training: tr, reportUser } = useApp();
   const live = hub.openId ? hub.byId(hub.openId) : null;
   const last = useRef(null); if (live) last.current = live;
   const c = live || last.current;
@@ -222,10 +222,10 @@ export function ClubSheet() {
   const [, setPv] = useState(0);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState(false);
-  const [del, setDel] = useState(false);
+  const [del, setDel] = useState(false); const [gemeldet, setGemeldet] = useState(false);
   const open = !!hub.openId && !!c;
   const cid = c ? c.id : '';
-  useEffect(() => { setBanner(false); setDel(false); }, [cid]);
+  useEffect(() => { setBanner(false); setDel(false); setGemeldet(false); }, [cid]);
   useEffect(() => {
     if (!open || !cid) return undefined;
     let off = false;
@@ -291,13 +291,14 @@ export function ClubSheet() {
           ) : (isIn || isPending) ? (
             <button type="button" onClick={doLeave} disabled={busy} className="tap h-[36px] text-f14 font-semibold text-grau">{isPending ? 'Anfrage zurückziehen' : ext ? 'Austragen' : 'Austreten'}</button>
           ) : null}
+          {!owner && c.creator && <button type="button" disabled={gemeldet} onClick={async () => { if (await reportUser({ id: c.creator }, 'abuse', `Club: ${c.name} (${c.id})`)) setGemeldet(true); }} className="tap h-[36px] text-f14 font-medium text-grau">{gemeldet ? 'Gemeldet' : 'Club melden'}</button>}
         </div>
       )}>
       <div className="px-5 pb-4 pt-1.5">
-        <div className="relative h-[168px] overflow-hidden rounded-[26px] bg-dunst shadow-[inset_0_0_0_.7px_rgba(17,17,19,.1)]">
-          <SportKopf sport={c.sport} wort />
-          {c.cat === 'race' && c.date && <span className="chrome absolute left-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold"><Trophy size={13} /> {raceIn(c.date)}</span>}
-          {(c.priv || c.mode === 'request') && <span className="chrome absolute right-3 top-3 flex h-[28px] items-center gap-1.5 rounded-full px-3 text-f12 font-semibold"><Lock size={12} /> {c.priv ? 'Privat' : 'Auf Anfrage'}</span>}
+        <div className="soft klar flex min-h-[72px] items-center gap-3.5 rounded-[26px] px-3.5 py-3" data-clubkopf="">
+          <span className="ink rauch grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full"><S.icon size={21} /></span>
+          <span className="min-w-0 flex-1"><span className="serif block truncate text-f24 leading-[1.15]">{sportWort(c.sport)}</span>{c.cat === 'race' && c.date && <span className="flex items-center gap-1.5 text-f14 text-grau"><Trophy size={13} className="shrink-0" /> <span className="truncate">{raceIn(c.date)}</span></span>}</span>
+          {(c.priv || c.mode === 'request') && <span className="flex h-[30px] shrink-0 items-center gap-1.5 rounded-full bg-dunst px-3 text-f12 font-semibold text-graphit"><Lock size={12} /> {c.priv ? 'Privat' : 'Auf Anfrage'}</span>}
         </div>
         <AnimatePresence initial={false}>
           {ext && (banner || isIn) && (

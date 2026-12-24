@@ -11,14 +11,14 @@ const aus = (r) => ({ id: str(r.id, 40), art: str(r.art, 20), von: str(r.von, 40
 export function neuText(x) {
   const n = x.name;
   switch (x.art) {
-    case 'like': return '+1 Like'; case 'anfrage': return `${n} möchte dein Freund sein`; case 'freund': return `Du und ${n} seid jetzt befreundet`; case 'pact_ja': return `${n} macht bei deinem Pact mit`; case 'duell_ja': return `${n} nimmt dein Duell an`;
+    case 'like': return 'Jemand möchte mit dir trainieren'; case 'anfrage': return `${n} möchte dein Freund sein`; case 'freund': return `Du und ${n} seid jetzt befreundet`; case 'pact_ja': return `${n} macht bei deinem Pact mit`; case 'duell_ja': return `${n} ist jetzt dein Rivale`;
     case 'stups': return `${n} stupst dich an`; case 'training': return `${n} schlägt ein Workout vor`; case 'training_ja': return `${n} hat zugesagt`; case 'absage': return `${n} hat abgesagt`; case 'nachricht': return `${n} hat dir geschrieben`;
     case 'date': return `${n} schlägt dir ein Workout vor`; case 'date_ja': return `${n} ist dabei`; case 'event_ja': return `${n} kommt zu deinem Event`; case 'event_weg': return `${n} hat das Event abgesagt`;
     case 'einladung': { const a = x.was || x.titel.split(' ')[0]; return a === 'pact' ? `${n} lädt dich in einen Pact ein` : a === 'rivale' ? `${n} fordert dich heraus` : a === 'club' ? `${n} lädt dich in einen Club ein` : a === 'event' ? `${n} lädt dich zu einem Event ein` : `${n} möchte mit dir trainieren`; }
     default: return '';
   }
 }
-export const neuUnter = (x) => { if (x.art === 'like') return 'Jemand möchte mit dir trainieren'; const v = x.art === 'einladung' && !x.was ? x.titel.split(' ').slice(1).join(' ') : x.titel; const w = x.art === 'einladung' ? x.was || x.titel.split(' ')[0] : x.art; return w === 'pact' || w === 'pact_ja' ? EINSATZ(v) : w === 'rivale' ? 'Sieben Tage' : v; };
+export const neuUnter = (x) => { if (x.art === 'like') return 'Wer es ist, siehst du nach deinem Ja'; const v = x.art === 'einladung' && !x.was ? x.titel.split(' ').slice(1).join(' ') : x.titel; const w = x.art === 'einladung' ? x.was || x.titel.split(' ')[0] : x.art; return w === 'pact' || w === 'pact_ja' ? EINSATZ(v) : w === 'rivale' ? 'Sieben Tage' : v; };
 
 export function useNeues({ uid, active, data, dates, pacts, notify, marke }) {
   const [st, setSt] = useState({ likes: null, liste: [], da: false }); const wer = useRef(uid); wer.current = uid; const kennt = useRef(null);
@@ -27,7 +27,7 @@ export function useNeues({ uid, active, data, dates, pacts, notify, marke }) {
     try {
       const r = await ds.rpc('my_news'); if (wer.current !== id || !r) return; const liste = (Array.isArray(r.liste) ? r.liste : []).map(aus).filter((x) => x.id && neuText(x));
       // Banner nur für das, was sonst niemand meldet. Nachrichten, Anfragen und Dates haben schon eins.
-      if (kennt.current) { const f = liste.filter((x) => x.neu && ['like', 'pact_ja', 'duell_ja', 'event_ja'].includes(x.art) && kennt.current.get(x.id) !== x.at); const l = f.filter((x) => x.art === 'like').length; if (l > 0) notify(l === 1 ? '+1 Like' : `+${l} Likes`); else if (f[0]) notify(neuText(f[0])); }
+      if (kennt.current) { const f = liste.filter((x) => x.neu && ['like', 'pact_ja', 'duell_ja', 'event_ja'].includes(x.art) && kennt.current.get(x.id) !== x.at); const l = f.filter((x) => x.art === 'like').length; if (l > 0) notify(l === 1 ? 'Jemand möchte mit dir trainieren' : `${l} Leute möchten mit dir trainieren`); else if (f[0]) notify(neuText(f[0])); }
       kennt.current = new Map(liste.map((x) => [x.id, x.at])); setSt({ likes: Number(r.likes) || 0, liste, da: true });
     } catch { /* offline oder Update fehlt: Offenes zeigt die Glocke trotzdem */ }
   }, [notify]);

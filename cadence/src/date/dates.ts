@@ -1,11 +1,12 @@
 /* Date: Tür in drei Stufen, Angebote statt Likes, die erste Stunde. Diese Datei formt nur, was der Server freigibt. */
 import { WDL, pad2 } from '../core/basis.jsx';
+import { wahl } from '../lib/i18n.js';
 import { satzAndere } from '../stunde/stunden.ts';
 
 export interface Mensch { id: string; name: string; age: number; city: string; photos: string[]; sports: string[]; prompts: { q: string; a: string }[]; minutes: number; min7: number; units7: number; kept: number; von: number; offen: boolean; buergen: number; satz: string; sucht: string; nah: number | null }
 export interface Stunde { minutes: number; effort: number | null; sport: string; laeuft: boolean; start: number }
 interface Verabredung { id: string; vonMir: boolean; at: number; ja: boolean; mensch: Mensch; chat: boolean; chatAb: number; ichDa: boolean; andereDa: boolean; meine: Stunde | null; andere: Stunde | null; gesehen: boolean }
-interface DateStand { bereit: boolean; tage: number; stufe: 0 | 1 | 2; drin: boolean; vorschau: number | null; offene: number; ich: { gender: string; seeks: string[]; hidden: boolean; satz: string; sucht: string; fest: boolean } | null; kontakte: { id: string; name: string; at: number }[]; liste: Verabredung[]; menschen: Mensch[] }
+interface DateStand { bereit: boolean; tage: number; stufe: 0 | 1 | 2; drin: boolean; vorschau: number | null; offene: number; ich: { gender: string; seeks: string[]; hidden: boolean; satz: string; sucht: string; fest: boolean; km: number; ab: number; bis: number } | null; kontakte: { id: string; name: string; at: number }[]; liste: Verabredung[]; menschen: Mensch[] }
 
 type Roh = Record<string, unknown> | null | undefined;
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0); const s = (v: unknown, k = 200) => (typeof v === 'string' ? v.slice(0, k) : ''); const l = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -25,7 +26,7 @@ export function standAus(r: Roh, menschen: unknown): DateStand {
   const ich = r?.ich as Roh;
   return {
     bereit: true, tage: n(r?.tage), stufe: (n(r?.stufe) >= 2 ? 2 : n(r?.stufe) >= 1 ? 1 : 0), drin: r?.drin === true, vorschau: r?.vorschau == null ? null : n(r?.vorschau), offene: n(r?.offene),
-    ich: ich ? { gender: s(ich.gender, 1), seeks: l(ich.seeks).filter((x): x is string => typeof x === 'string'), hidden: ich.hidden === true, sucht: s(ich.sucht, 10), fest: ich.fest === true, satz: s((l(ich.prompts)[0] as Roh)?.a, 300) } : null,
+    ich: ich ? { gender: s(ich.gender, 1), seeks: l(ich.seeks).filter((x): x is string => typeof x === 'string'), hidden: ich.hidden === true, sucht: s(ich.sucht, 10), fest: ich.fest === true, km: n(ich.km), ab: n(ich.alter_ab), bis: n(ich.alter_bis), satz: s((l(ich.prompts)[0] as Roh)?.a, 300) } : null,
     kontakte: l(r?.kontakte).map((x) => ({ id: s((x as Roh)?.id), name: s((x as Roh)?.name, 24), at: Date.parse(s((x as Roh)?.at)) })),
     liste: l(r?.liste).map((y) => { const x = y as Roh; return { id: s(x?.id), vonMir: x?.von_mir === true, at: Date.parse(s(x?.at)), ja: x?.status === 'yes', mensch: menschAus(x?.mensch as Roh), chat: x?.chat === true, chatAb: Date.parse(s(x?.chat_ab)), ichDa: x?.ich_da === true, andereDa: x?.andere_da === true, meine: stundeAus(x?.meine_stunde as Roh), andere: stundeAus(x?.andere_stunde as Roh), gesehen: x?.gesehen === true }; }),
     menschen: l(menschen).map((x) => menschAus(x as Roh)),
@@ -41,6 +42,8 @@ export function rhythmus(ich: { units7: number; min7: number }, m: { units7: num
 export const nahText = (m: Mensch) => [m.city, m.nah == null ? '' : m.nah >= 100 ? 'über 60 km' : `unter ${m.nah} km`].filter(Boolean).join(' · ');
 export const wortText = (m: { kept: number; von: number }) => (m.von ? `hält ${m.kept} von ${m.von}` : '');
 export const wannDate = (ms: number) => { const d = new Date(ms); return `${WDL[d.getDay()]}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+/** Im Satz: „Samstag um 14:07 Uhr“ */
+export const tagUhr = (ms: number) => { const d = new Date(ms); const z = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; return `${WDL[d.getDay()]} ${wahl(`um ${z} Uhr`, `at ${z}`, `à ${z}`)}`; };
 type Phase = 'vorher' | 'tuer' | 'da' | 'laeuft' | 'warten' | 'rueckblick' | 'vorbei';
 /** In welchem Moment der ersten Stunde sind wir? */
 export function phaseVon(v: Verabredung, jetzt = Date.now()): Phase {

@@ -1,7 +1,7 @@
 /* Die Bühne auf „Heute“: drei Skulpturen aus Glas, die frei im Weiß stehen. Wischen wechselt, langes Drücken macht daraus Kacheln, die man umsortiert wie auf dem iPhone. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Plus } from 'lucide-react';
+import { Hand, Plus } from 'lucide-react';
 import { de, useNow } from '../core/basis.jsx';
 import { Haptics, fx } from '../core/fx.js';
 import { sprache } from '../lib/i18n.js';
@@ -37,8 +37,11 @@ function useNichtGezaehlt(p) {
   const { data } = useApp(); const now = useNow(60000); const acts = data.activities || [];
   return useMemo(() => { const ich = p && p.beginn <= now && p.ende > now && p.leute.find((x) => x.ich); if (!ich) return 0; const l = eigeneWorkouts(acts, p, (a) => noteVon(a, acts)); const mit = l.filter((x) => x.grund).length; const alt = l.filter((x) => now - x.start - x.min * 60000 > 600000).length; return Math.max(mit, alt - ich.n); }, [acts, p, now]); // eslint-disable-line react-hooks/exhaustive-deps
 }
-function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu, nicht = 0, onNicht }) {
+/** Solange der Server noch nicht geantwortet hat: der Umriss, keine Frage */
+const Geruest = ({ rund = false }) => <div className="flex h-full flex-col items-center justify-center pb-4" data-geruest="" aria-busy="true"><span className="h-[26px] w-[128px] rounded-full bg-dunst" /><span className="mt-3 h-[14px] w-[176px] rounded-full bg-dunst" /><span className={`mt-9 border-[14px] border-dunst ${rund ? 'h-[214px] w-[214px] rounded-full' : 'h-0 w-[260px] rounded-full border-y-[7px]'}`} /></div>;
+function PactAnsicht({ p, bereit, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu, nicht = 0, onNicht }) {
   const now = useNow(30000); sprache();
+  if (!p && !bereit) return <Geruest rund />;
   if (!p) return (
     <div className="flex h-full flex-col items-center justify-center px-6 pb-4 text-center">
       <h2 className="serif text-f28 leading-[1.12]">{besserNaechste() ? 'Worum geht’s nächste Woche?' : 'Worum geht’s diese Woche?'}</h2><p className="mt-2 text-f14 text-grau">Wer das Ziel verfehlt, lädt ein.</p>
@@ -55,10 +58,10 @@ function PactAnsicht({ p, laeuft, fertig, k, W, H, aktiv, griff, onAuf, onNeu, n
     </div>
   );
 }
-function RivalenAnsicht({ r, letzte, k, W, H, aktiv, griff, onAuf, onFinde, onIch, grund }) {
+function RivalenAnsicht({ r, bereit, letzte, k, W, H, aktiv, griff, onAuf, onFinde, onIch, grund }) {
   // Noch kein Rivale? Dann ist dein erster Gegner deine letzte Woche. Echte Zahlen, niemand erfunden.
   const { data, profile } = useApp(); const diese = useWoche(0); const davor = useWoche(-1); const ziel = wortVon(profile); const frueher = Math.max(davor.n, new Set((data.vorab || []).filter((x) => x.start >= davor.von && x.start < davor.bis).map((x) => new Date(x.start).toDateString())).size); const selbst = !r && !letzte && (diese.n > 0 || frueher > 0);
-  const now = useNow(60000); const kopf = selbst ? { titel: 'Du gegen letzte Woche', unter: diese.n > frueher ? 'Du liegst vorn' : diese.n === frueher ? 'Gleichstand' : frueher - diese.n === 1 ? 'Noch 1 Workout bis zum Gleichstand' : `Noch ${frueher - diese.n} Workouts bis zum Gleichstand` } : r ? rivaleKopf(r.seit, r.bis, now) : letzte ? { titel: letzte.offen ? 'Reveal' : 'Kein Reveal', unter: letzte.offen ? 'Dein Umschlag ist offen' : 'Neue Woche, neuer Rivale' } : { titel: 'Dein Rivale', unter: grund === 'erst_trainieren' ? 'Ab deinem ersten Workout' : 'Sieben Tage, ein Unbekannter auf deinem Level' };
+  const now = useNow(60000); if (!r && !letzte && !bereit) return <Geruest />; const kopf = selbst ? { titel: 'Du gegen letzte Woche', unter: diese.n > frueher ? 'Du liegst vorn' : diese.n === frueher ? 'Gleichstand' : frueher - diese.n === 1 ? 'Noch 1 Workout bis zum Gleichstand' : `Noch ${frueher - diese.n} Workouts bis zum Gleichstand` } : r ? rivaleKopf(r.seit, r.bis, now) : letzte ? { titel: letzte.offen ? 'Reveal' : 'Kein Reveal', unter: letzte.offen ? 'Dein Umschlag ist offen' : 'Neue Woche, neuer Rivale' } : { titel: 'Dein Rivale', unter: grund === 'erst_trainieren' ? 'Ab deinem ersten Workout' : 'Sieben Tage, ein Unbekannter auf deinem Level' };
   return (
     <div className="flex h-full flex-col justify-center pb-3" style={{ gap: clamp((H - 250) * 0.42, 6, 40) }}>
       <Titel unter={kopf.unter}>{kopf.titel}</Titel>
@@ -84,6 +87,7 @@ function WochenAnsicht({ bild, k, W, H, aktiv, griff, onAuf, onNote }) {
   );
 }
 
+const SORT = 'cadence.v2.sortierhinweis';
 export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNote, onNeu, onAnsicht }) {
   const { pacts, zweiter, profile, notify, ladeEin } = useApp(); const still = reducedMotion(); const box = useRef(null); const bahn = useRef(null); const [mass, setMass] = useState({ W: 393, H: 414 }); const { W } = mass; const hoehe = mass.H - 22; const [wahl, setWahl] = useState(buehne.lies); const [ansicht, setAnsicht] = useState(null); const [wackel, setWackel] = useState(false); const [gesehen, setGesehen] = useState(() => new Set());
   const p = pacts.letzte || pacts.da || pacts.bald; const fertig = !!pacts.letzte; const nicht = useNichtGezaehlt(fertig ? null : p); const unten = nicht ? 34 : 0; const r = zweiter.jetzt; const l = zweiter.letzte;
@@ -94,6 +98,11 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
   useEffect(() => { setGesehen((s) => (s.has(jetzt) ? s : new Set([...s, jetzt]))); if (onAnsicht) onAnsicht(jetzt); }, [jetzt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setTimeout(() => setGesehen(new Set(reihe)), 1600); return () => clearTimeout(t); }, [reihe.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { const e = box.current; if (!e) return undefined; const m = () => { const b = Math.max(280, e.clientWidth); const h = Math.max(300, e.clientHeight); setMass((x) => (x.W === b && Math.abs(x.H - h) < 1 ? x : { W: b, H: h })); }; m(); const o = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(m) : null; if (o) o.observe(e); return () => o && o.disconnect(); }, []);
+  // Beim zweiten Öffnen einmal verraten, dass sich die drei Ansichten sortieren lassen
+  useEffect(() => {
+    if (!aktiv || !bereit || reihe.length < 2) return undefined; let n = 0; try { n = Number(localStorage.getItem(SORT)) || 0; } catch { return undefined; } if (n >= 2) return undefined;
+    const h = setTimeout(() => { try { localStorage.setItem(SORT, String(n + 1)); } catch { /* privater Modus */ } if (n === 1) notify('Halte gedrückt, um zu sortieren', Hand); }, 5000); return () => clearTimeout(h);
+  }, [aktiv, bereit]); // eslint-disable-line react-hooks/exhaustive-deps
   /* ── Wischen mit Schwung ─ */
   const z = useRef({}); z.current = { reihe, i, W, jetzt, wackel }; const kachel = useRef(null);
   const griffe = { pact: useRef(null), rivale: useRef(null), woche: useRef(null) }; const S = useRef(null); if (!S.current) S.current = { x: feder(0, FEDERN.seite), reihe: '' }; const st = S.current;
@@ -125,8 +134,8 @@ export function HomeStage({ bild, aktiv = true, onPact, onRivale, onWoche, onNot
     return () => { los(); cancelAnimationFrame(raf); el.removeEventListener('pointermove', licht); el.removeEventListener('pointerleave', ruhe); el.removeEventListener('pointerup', ruhe); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const an = (x) => aktiv && !wackel && x === jetzt;
-  const inhalt = (x) => (x === 'pact' ? <PactAnsicht p={p} fertig={fertig} laeuft={!!pacts.da} k={clamp(Math.min((hoehe - unten - 64) / 304, W / 378), 0.62, 1.08)} W={W} H={hoehe - unten} nicht={nicht} onNicht={() => onPact(p, false, true)} aktiv={an('pact')} griff={griffe.pact} onAuf={() => onPact(p, fertig)} onNeu={onNeu} />
-    : x === 'rivale' ? <RivalenAnsicht r={r} letzte={l} grund={zweiter.grund} k={1} W={W} H={hoehe} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onIch={() => onWoche(null, 'woche')} onFinde={() => bringeMit(profile, notify, ladeEin)} />
+  const inhalt = (x) => (x === 'pact' ? <PactAnsicht p={p} bereit={pacts.bereit} fertig={fertig} laeuft={!!pacts.da} k={clamp(Math.min((hoehe - unten - 64) / 304, W / 378), 0.62, 1.08)} W={W} H={hoehe - unten} nicht={nicht} onNicht={() => onPact(p, false, true)} aktiv={an('pact')} griff={griffe.pact} onAuf={() => onPact(p, fertig)} onNeu={onNeu} />
+    : x === 'rivale' ? <RivalenAnsicht r={r} bereit={zweiter.bereit} letzte={l} grund={zweiter.grund} k={1} W={W} H={hoehe} aktiv={an('rivale')} griff={griffe.rivale} onAuf={onRivale} onIch={() => onWoche(null, 'woche')} onFinde={() => bringeMit(profile, notify, ladeEin)} />
       : <WochenAnsicht bild={bild} k={clamp((hoehe - 130) / 322, 0.5, 1.06)} W={W} H={hoehe} aktiv={an('woche')} griff={griffe.woche} onAuf={onWoche} onNote={onNote} />);
   const name = { pact: 'Pact', rivale: 'Rivale', woche: 'Tag & Woche' };
   const fertigSortiert = (neu, aus) => { buehne.merke(neu, aus); setWahl({ reihe: neu, aus }); setAnsicht(null); st.reihe = ''; setWackel(false); fx.tick(); };

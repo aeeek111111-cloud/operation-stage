@@ -4,7 +4,6 @@
 import fs from 'node:fs';
 import { WORT } from './wort.js';
 import { ZEIT } from './zeiten.js';
-import { BRAND } from '../../brand.js';
 
 const hier = new URL('./', import.meta.url); const b64 = (f) => `data:image/webp;base64,${fs.readFileSync(new URL(f, hier)).toString('base64')}`;
 /* .sl ist ein schräges Fenster, das von links nach rechts über den Orca wandert. Die Lichtkarte darin (.sl i) wandert genau entgegen und bleibt so auf dem Orca liegen:
@@ -24,9 +23,7 @@ export const START_CSS = `
 #start .sl img{inset:0;width:100%;height:100%}
 #start .sw{left:0;right:0;top:calc(50% - 30px + var(--o) / 2);text-align:center}
 #start .sw svg{left:50%;top:22px;overflow:visible;animation:st-wort ${ZEIT.wort[1] / 1000}s cubic-bezier(.22,.61,.36,1) ${ZEIT.wort[0] / 1000}s both}
-#start .sw p{left:0;right:0;top:66px;margin:0;font:400 14px/20px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;letter-spacing:.005em;color:#66666C;animation:st-satz ${ZEIT.satz[1] / 1000}s ease-out ${ZEIT.satz[0] / 1000}s both}
-#start .si{left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);margin:0;display:flex;align-items:center;justify-content:center;gap:6px;font:500 14px/20px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;color:#66666C;animation:st-da ${ZEIT.satz[1] / 1000}s ease-out ${ZEIT.wort[0] / 1000}s both}
-#start .si svg{position:static}
+#start .sw p{left:0;right:0;top:66px;margin:0;font:400 14px/20px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;letter-spacing:.005em;color:#58585E;animation:st-satz ${ZEIT.satz[1] / 1000}s ease-out ${ZEIT.satz[0] / 1000}s both}
 @keyframes st-da{0%{opacity:0}100%{opacity:1}}
 @keyframes st-scharf{0%{filter:blur(11px)}100%{filter:blur(0)}}
 @keyframes st-feder{${feder()}}
@@ -44,7 +41,7 @@ export const START_CSS = `
 /** satz = [de, en, fr] */
 export function startHtml(satz) {
   const [x, y, w, h] = WORT.kasten; const hoehe = (17 * h) / WORT.x; const breite = (17 * w) / WORT.x; const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
-  return `<div id="start" aria-hidden="true"><div class="sg"></div><div class="sx"><div class="sy"><div class="ss"><div class="se"><img src="${b64('start-orca.webp')}" alt="" decoding="sync"><div class="sl"><i><img src="${b64('start-glanz.webp')}" alt="" decoding="sync"></i></div></div></div></div></div><div class="sw"><svg width="${breite.toFixed(1)}" height="${hoehe.toFixed(1)}" viewBox="${x} ${y} ${w} ${h}"><defs><linearGradient id="st-v" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#1B1B1F"/><stop offset="1" stop-color="#74747C"/></linearGradient></defs><path d="${WORT.pfad}" fill="url(#st-v)"/></svg></div><p class="si"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></svg>@${BRAND.MACHER_IG}</p></div>
+  return `<div id="start" aria-hidden="true"><div class="sg"></div><div class="sx"><div class="sy"><div class="ss"><div class="se"><img src="${b64('start-orca.webp')}" alt="" decoding="sync"><div class="sl"><i><img src="${b64('start-glanz.webp')}" alt="" decoding="sync"></i></div></div></div></div></div><div class="sw"><svg width="${breite.toFixed(1)}" height="${hoehe.toFixed(1)}" viewBox="${x} ${y} ${w} ${h}"><defs><linearGradient id="st-v" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#1B1B1F"/><stop offset="1" stop-color="#74747C"/></linearGradient></defs><path d="${WORT.pfad}" fill="url(#st-v)"/></svg></div></div>
 <script>(function(){var d=document,e=d.getElementById('start'),h=d.documentElement,neu=1,erst=0;
 try{if(sessionStorage.getItem('orcaloo.start'))neu=0;else sessionStorage.setItem('orcaloo.start','1')}catch(x){}
 if(!neu){e.remove();return}

@@ -29,7 +29,7 @@ export function jeUebung(l) {
   return [...m.values()].map((x) => ({ label: x.label, best: besterSatz(x.l), n: x.l.length, vol: tonnage(x.l), wert: wert(besterSatz(x.l)) }));
 }
 /** Zuletzt benutzte Übungen, die neueste zuerst, danach die üblichen */
-export function letzteUebungen(acts, n = 8) {
+export function letzteUebungen(acts, n = 14) {
   const aus = []; const nimm = (x) => { if (x && !aus.some((y) => kern(y) === kern(x))) aus.push(x); };
   [...(acts || [])].filter(Boolean).sort((a, b) => b.start - a.start).slice(0, 60).forEach((a) => jeUebung(saetzeVon(a)).forEach((x) => nimm(x.label))); UEBUNGEN.forEach(nimm); return aus.slice(0, n);
 }
@@ -37,6 +37,10 @@ export function letzteUebungen(acts, n = 8) {
 export function letzterSatz(acts, label, heute = []) {
   const von = (l) => [...l].reverse().find((x) => kern(x.label) === kern(label)); const h = von(heute); if (h) return h;
   for (const a of [...(acts || [])].filter(Boolean).sort((x, y) => y.start - x.start)) { const x = von(saetzeVon(a)); if (x) return x; } return null;
+}
+/** Der beste Satz dieser Übung aus dem letzten Workout, in dem sie vorkam: der Wert, den es zu schlagen gilt */
+export function letztesMal(acts, label) {
+  for (const a of [...(acts || [])].filter(Boolean).sort((x, y) => y.start - x.start)) { const l = saetzeVon(a).filter((x) => kern(x.label) === kern(label)); if (l.length) return besterSatz(l); } return null;
 }
 /** Vergleich jeder geloggten Übung mit dem letzten Mal und dem Bestwert davor. art = pr · mehr · gleich · weniger · erst. Der wichtigste Eintrag steht vorn. */
 export function kraftStand(a, vorher) {

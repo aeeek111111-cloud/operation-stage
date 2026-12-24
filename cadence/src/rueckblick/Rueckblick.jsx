@@ -15,7 +15,7 @@ import { filmDaten, gesehen, ladeFilm, teile, videoMerk } from './rueckblick.js'
 const OBEN = 222; const UNTEN = 1672; // dazwischen liegt alles Wichtige des Films
 function Buehne({ w, onClose }) {
   const { profile, notify } = useApp(); const bild = useWoche(w); const vor = useWoche(w - 1); const [d] = useState(() => filmDaten(bild, vor, wortVon(profile))); const [von] = useState(bild.von);
-  const c = useRef(null); const film = useRef(null); const [stand, setStand] = useState('laedt'); const [lauf, setLauf] = useState(0); const [video, setVideo] = useState(() => videoMerk.lies(d.key)); const [prozent, setProzent] = useState(null); const [teilt, setTeilt] = useState(false); const sprung = useRef(false); const ruht = useRef(false);
+  const c = useRef(null); const film = useRef(null); const [stand, setStand] = useState('laedt'); const [lauf, setLauf] = useState(0); const [video, setVideo] = useState(() => videoMerk.lies(d.key)); const [prozent, setProzent] = useState(null); const [teilt, setTeilt] = useState(false); const sprung = useRef(false); const ruht = useRef(false); const stopp = useRef(false); const [aus, setAus] = useState(false); // aus = Film abgebrochen, das Bild reicht
   // Film abspielen
   useEffect(() => {
     let aus = false; let id = 0; let alt = 0; let t = 0; let n = 0; let gemeldet = 0; setStand('laedt');
@@ -36,11 +36,11 @@ function Buehne({ w, onClose }) {
   }, [lauf]); // eslint-disable-line react-hooks/exhaustive-deps
   // Steht das Schlussbild, rechnet das Handy den Film als Video. Vorher nicht, sonst würde es ruckeln.
   useEffect(() => {
-    if (stand !== 'steht' || video) return undefined; let aus = false; const h = setTimeout(async () => {
-      try { const F = await ladeFilm(); if (aus || !(await F.videoGeht())) return; ruht.current = true; setProzent(0); const b = await F.zuVideo(d, { fertig: (p) => { if (!aus) setProzent(Math.round(p * 100)); }, halt: () => aus }); if (b) { videoMerk.setze(d.key, b); if (!aus) setVideo(b); } } catch (e) { console.warn('Rückblick-Video', e); } finally { ruht.current = false; if (!aus) setProzent(null); }
+    if (stand !== 'steht' || video || aus) return undefined; let weg = false; stopp.current = false; const h = setTimeout(async () => {
+      try { const F = await ladeFilm(); if (weg || !(await F.videoGeht())) return; ruht.current = true; setProzent(0); const b = await F.zuVideo(d, { fertig: (p) => { if (!weg) setProzent(Math.round(p * 100)); }, halt: () => weg || stopp.current }); if (b) { videoMerk.setze(d.key, b); if (!weg) setVideo(b); } } catch (e) { console.warn('Rückblick-Video', e); } finally { ruht.current = false; if (!weg) setProzent(null); }
     }, 900);
-    return () => { aus = true; ruht.current = false; clearTimeout(h); };
-  }, [stand, video]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { weg = true; ruht.current = false; clearTimeout(h); };
+  }, [stand, video, aus]); // eslint-disable-line react-hooks/exhaustive-deps
   const bildDatei = async () => { const F = await ladeFilm(); const f = film.current; if (!f) throw new Error('film'); const x = document.createElement('canvas'); x.width = F.B; x.height = F.H; const g = x.getContext('2d'); if (f.t < f.poster) f.setze(f.poster); f.zeichne(g); return new Promise((ok, no) => { x.toBlob((b) => (b ? ok(b) : no(new Error('bild'))), 'image/jpeg', 0.95); }); };
   const gib = async (alsVideo) => { if (teilt) return; setTeilt(true); try { const r = alsVideo ? await teile(video, `${BRAND.SLUG}-woche.mp4`, 'video/mp4') : await teile(await bildDatei(), `${BRAND.SLUG}-woche.jpg`, 'image/jpeg'); if (r === 'gesichert') notify('Gesichert. Jetzt in Instagram hochladen.'); } catch { notify('Das hat gerade nicht geklappt.'); } finally { setTeilt(false); } };
   const fertig = stand === 'steht'; const baut = prozent !== null && !video;
@@ -55,8 +55,8 @@ function Buehne({ w, onClose }) {
       <AnimatePresence>{fertig && (
         <motion.div key="teilen" className="absolute inset-x-0 bottom-0 px-6" style={{ paddingBottom: 'calc(var(--bot) + 18px)' }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.5, ease: EASE }}>
           <Press disabled={teilt || baut} onClick={() => gib(!!video)} aria-live="polite" className={`${baut ? 'soft' : 'ink rauch'} flex h-[56px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>{baut ? <span className="tnum">{`Dein Film wird fertig · ${prozent} %`}</span> : <><Share size={18} /> In Story teilen</>}</Press>
-          <div className="mt-1 flex items-center justify-center gap-2 text-f14 font-medium text-grau">{(video || baut) && <button type="button" disabled={teilt} onClick={() => gib(false)} className="tap h-[44px] px-4">Nur als Bild</button>}<button type="button" onClick={() => { setLauf((x) => x + 1); }} className="tap flex h-[44px] items-center gap-1.5 px-4"><RotateCcw size={14} /> Nochmal</button></div>
-          <p className="text-center text-f12 text-grau">Tipp auf Instagram, dann auf Story.</p>
+          <div className="mt-1 flex items-center justify-center gap-2 text-f14 font-medium text-grau">{(video || baut) && <button type="button" disabled={teilt} onClick={() => gib(false)} className="tap h-[44px] px-4">Nur als Bild</button>}{baut && <button type="button" onClick={() => { stopp.current = true; setAus(true); setProzent(null); }} className="tap h-[44px] px-4">Abbrechen</button>}{!baut && <button type="button" onClick={() => { setAus(false); setLauf((x) => x + 1); }} className="tap flex h-[44px] items-center gap-1.5 px-4"><RotateCcw size={14} /> Nochmal</button>}</div>
+          <p className="text-center text-f14 text-graphit">Tipp auf Instagram, dann auf Story.</p>
         </motion.div>)}</AnimatePresence>
     </motion.div>
   );

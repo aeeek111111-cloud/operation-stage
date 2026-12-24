@@ -19,11 +19,11 @@ export function useDates({ uid, active, an, notify, stunden }) {
   const minuten = stunden.summe ? stunden.summe.minutes : 0; const offen = !!stunden.offen;
   useEffect(() => { if (!active || !uid) { setSt(LEER); alt.current = null; leute.current = []; } else lade(an); }, [active, uid, an, minuten, offen, lade]);
   // Während einer Verabredung oft nachsehen, sonst selten
-  const nah = st.liste.some((v) => v.ja && !v.gesehen && Math.abs(Date.now() - v.at) < 4 * 3600000);
+  const nah = st.liste.some((v) => v.ja && !v.gesehen && Math.abs(Date.now() - v.at) < 4 * 3600000); const wartet = st.liste.some((v) => !v.ja);
   useEffect(() => {
-    if (!active || !uid || !an) return undefined; const iv = setInterval(() => { if (document.visibilityState === 'visible') lade(!nah); }, nah ? 6000 : 90000); const vis = () => { if (document.visibilityState === 'visible') lade(); };
+    if (!active || !uid || !an) return undefined; const iv = setInterval(() => { if (document.visibilityState === 'visible') lade(!nah && !wartet); }, nah ? 6000 : wartet ? 15000 : 90000); const vis = () => { if (document.visibilityState === 'visible') lade(); };
     document.addEventListener('visibilitychange', vis); return () => { clearInterval(iv); document.removeEventListener('visibilitychange', vis); };
-  }, [active, uid, an, nah, lade]);
+  }, [active, uid, an, nah, wartet, lade]);
   const tu = useCallback(async (f) => { try { const r = await f(); await lade(); return r ?? true; } catch (e) { notify(dateFehler(e)); return null; } }, [lade, notify]);
   const tabelle = useCallback((art, werte) => tu(async () => {
     const sb = await ds.client(); const t = sb.from('dating_profiles'); const id = wer.current;
@@ -31,7 +31,7 @@ export function useDates({ uid, active, an, notify, stunden }) {
     if (error && error.code === '23505') ({ error } = await sb.from('dating_profiles').update(werte).eq('user_id', id));   // alter Eintrag ohne Angaben
     if (error) throw Object.assign(new Error(error.message), { code: /42P01|PGRST205|42703|PGRST204/.test(error.code || '') ? 'update' : error.code });
   }), [tu]);
-  const zeile = (f) => ({ gender: f.gender, seeks: f.seeks, ...(f.sucht || st.ich && st.ich.sucht ? { sucht: f.sucht || null } : {}), prompts: f.satz && f.satz.trim().length > 2 ? [{ q: DATE_FRAGE, a: f.satz.trim().slice(0, 200) }] : [] });
+  const zeile = (f) => ({ gender: f.gender, seeks: f.seeks, ...(f.sucht || st.ich && st.ich.sucht ? { sucht: f.sucht || null } : {}), ...(f.km ? { km: f.km, alter_ab: f.ab, alter_bis: f.bis } : {}), prompts: f.satz && f.satz.trim().length > 2 ? [{ q: DATE_FRAGE, a: f.satz.trim().slice(0, 200) }] : [] });
   return {
     ...st, lade, rein: useCallback((f) => tabelle('rein', zeile(f)), [tabelle]), aendere: useCallback((f) => tabelle('update', zeile(f)), [tabelle]), raus: useCallback(() => tabelle('raus'), [tabelle]), versteckt: useCallback((v) => tabelle('update', { hidden: v }), [tabelle]),
     biete: useCallback((id, at) => tu(() => ds.rpc('offer_date', { p_to: id, p_at: new Date(at).toISOString() })), [tu]), antworte: useCallback((id, ja) => tu(() => ds.rpc('answer_date', { p_id: id, p_yes: ja })), [tu]), beende: useCallback((id) => tu(() => ds.rpc('leave_date', { p_id: id })), [tu]),

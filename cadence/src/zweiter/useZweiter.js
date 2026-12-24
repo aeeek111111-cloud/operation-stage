@@ -7,7 +7,7 @@ import { standAus, zweiterFehler } from './zweiter.ts';
 const LEER = { an: true, grund: '', neu: false, jetzt: null, letzte: null, bereit: false };
 export function useZweiter({ uid, active, notify, stunden }) {
   const [st, setSt] = useState(LEER); const wer = useRef(uid); wer.current = uid;
-  const lade = useCallback(async () => { const id = wer.current; if (!CLOUD || !id) return; try { const r = standAus(await ds.rpc('my_second')); if (wer.current === id) { setSt({ ...r, bereit: true }); if (r.neu) notify('Dein Rivale war drei Tage still. Du hast einen neuen.'); } } catch { /* offline oder Update fehlt */ } }, [notify]);
+  const lade = useCallback(async () => { const id = wer.current; if (!CLOUD || !id) return; try { const r = standAus(await ds.rpc('my_second')); if (wer.current === id) { setSt({ ...r, bereit: true }); if (r.neu) notify('Dein Rivale war drei Tage still. Du hast einen neuen.'); } } catch { if (wer.current === id) setSt((s) => (s.bereit ? s : { ...s, bereit: true })); /* offline oder Update fehlt */ } }, [notify]);
   useEffect(() => {
     if (!active || !uid) { setSt(LEER); return undefined; }
     lade(); const iv = setInterval(() => { if (document.visibilityState === 'visible') lade(); }, 120000); const vis = () => { if (document.visibilityState === 'visible') lade(); };

@@ -23,7 +23,7 @@ export function PerformanceChart({ tr }) {
         <div><p className="text-f16 font-semibold">Leistung</p><p className="text-f12 text-grau">Distanz pro Tag · {range === 'week' ? 'letzte 7 Tage' : 'letzte 30 Tage'}</p></div>
         <Segmented small value={range} onChange={setRange} label="Zeitraum" options={[{ value: 'week', label: 'Woche' }, { value: 'month', label: 'Monat' }]} className="w-[138px] shrink-0" />
       </div>
-      {!total ? <p className="mt-3 text-f16 leading-[30px] text-grau">Noch keine Strecke.</p> : <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-f24 font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-f14 text-grau">km an {active} {active === 1 ? 'Tag' : 'Tagen'} · <svg width="14" height="2" aria-hidden="true" className="mb-[4px] mr-1 inline-block align-baseline"><line x1="0" x2="14" y1="1" y2="1" stroke="#111113" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km</span></div>}
+      {!total ? <p className="mt-3 text-f16 leading-[30px] text-grau">Noch keine Strecke.</p> : <div className="mt-3 flex items-baseline gap-2"><span className="tnum text-f24 font-semibold tracking-[-0.02em]">{de(total)}</span><span className="text-f14 text-grau">km an {active} {active === 1 ? 'Tag' : 'Tagen'} · <svg width="14" height="2" aria-hidden="true" className="mb-[4px] mr-1 inline-block align-baseline"><line x1="0" x2="14" y1="1" y2="1" stroke="#111113" strokeOpacity=".45" strokeDasharray="3 2" /></svg>Ø {de(avg)} km pro Tag</span></div>}
       <div ref={ref} className="relative mt-1 w-full" style={{ height: h }}>
         {w > 0 && (
           <svg width={w} height={h} className="absolute inset-0 touch-none" onPointerDown={pick} onPointerMove={(e) => e.buttons && pick(e)} role="img" aria-label={`Distanz pro Tag, insgesamt ${de(total)} Kilometer`}>
@@ -36,7 +36,7 @@ export function PerformanceChart({ tr }) {
                 <g key={`${range}-${i}`}>
                   <motion.rect x={x} width={bw} rx={Math.min(4, bw / 2)} fill={fill} fillOpacity={sel != null && !on ? 0.5 : 1} initial={{ y: base, height: 0 }} animate={{ y, height: bh }} transition={{ duration: 0.8, ease: EASE, delay: i * (range === 'week' ? 0.05 : 0.012) }} />
                   {v > 0 && <rect x={x} y={base - Math.min(4, bh)} width={bw} height={Math.min(4, bh)} fill={fill} fillOpacity={sel != null && !on ? 0.5 : 1} />}
-                  {(range === 'week' || (n - 1 - i) % 7 === 0) && <text x={x + bw / 2} y={h - 5} textAnchor="middle" fontSize="12" fill={today ? '#111113' : '#66666C'} fontWeight={today ? 600 : 400}>{label(i)}</text>}
+                  {(range === 'week' || (n - 1 - i) % 7 === 0) && <text x={x + bw / 2} y={h - 5} textAnchor="middle" fontSize="12" fill={today ? '#111113' : '#58585E'} fontWeight={today ? 600 : 400}>{label(i)}</text>}
                 </g>
               );
             })}

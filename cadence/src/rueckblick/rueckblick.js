@@ -9,7 +9,7 @@ export function fenster(jetzt = Date.now()) { const d = new Date(jetzt); const t
 export const gesehen = { lies: () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; } }, setze: (von) => { try { localStorage.setItem(KEY, String(von)); } catch { /* privater Modus */ } } };
 export const wocheVon = (w) => montag(Date.now(), w);
 
-const lang = (m) => { const M = Math.round(m); const st = Math.floor(M / 60); return st ? (M % 60 ? wahl(`${st} Std. ${M % 60} Min.`, `${st} h ${M % 60} min`, `${st} h ${String(M % 60).padStart(2, '0')}`) : wahl(`${st} Std.`, `${st} h`, `${st} h`)) : `${M} ${wahl('Min.', 'min', 'min')}`; };
+const lang = hm;
 /** Der eine Satz unter der Zahl: ehrlich, aber immer das Beste, was die Woche hergibt */
 function satz(b, vor, ziel) {
   const plus = b.min - vor.min; const mehr = vor.min > 0 && plus >= 5 ? wahl(`${lang(plus)} mehr als letzte Woche.`, `${lang(plus)} more than last week.`, `${lang(plus)} de plus que la semaine dernière.`) : '';

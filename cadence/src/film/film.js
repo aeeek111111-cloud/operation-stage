@@ -9,7 +9,7 @@ import band from '../design/glas/band.webp'; import perle from '../design/glas/w
 import { LAENGE, OrcaKoerper, RING, RING_BREITE, haltung, klemm, mix, ringWeg } from './orcaKoerper.js';
 
 export const B = 1080; export const H = 1920;
-const TINTE = '#111113'; const GRAU = '#66666C'; const NEBEL = '#96969C'; const SERIF = 'Heim, Newsreader, Georgia, serif'; const SANS = '-apple-system, "SF Pro Text", Inter, "Helvetica Neue", Arial, sans-serif';
+const TINTE = '#111113'; const GRAU = '#58585E'; const NEBEL = '#96969C'; const SERIF = 'Heim, Newsreader, Georgia, serif'; const SANS = '-apple-system, "SF Pro Text", Inter, "Helvetica Neue", Arial, sans-serif';
 const S0 = Math.sin(0.72257); const C0 = Math.cos(0.72257);
 const weich = (a, b, v) => { const t = klemm((v - a) / (b - a)); return t * t * t * (t * (t * 6 - 15) + 10); };            // Kamera: ohne Ruck an und aus
 const aus = (a, b, v) => { const t = klemm((v - a) / (b - a)); return 1 - (1 - t) ** 4; };                                   // Schrift: kommt schnell, setzt sich sanft

@@ -5,7 +5,7 @@ import { ds } from '../core/backend.js';
 import { menschAus } from '../date/dates.ts';
 
 const KEY = 'cadence.v2.finden'; const merk = { lies: () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } }, setz: (an) => { try { if (an) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch { /* privat */ } } };
-const LEER = { bereit: false, drin: false, gender: '', seeks: [], leute: [], likes: null, offen: true, gesperrt: false, fest: false };
+const LEER = { bereit: false, drin: false, gender: '', seeks: [], leute: [], likes: null, offen: true, gesperrt: false, fest: false, aenderbar: false };
 /** Likes für heute. Wie viele es sind, entscheidet der Server nach den neuen Leuten in deiner Nähe. null = kein Limit bekannt */
 const likesAus = (l) => (l && Number.isFinite(l.rest) ? { max: l.max, rest: Math.max(0, l.rest) } : null);
 export function findenFehler(e) {
@@ -21,7 +21,7 @@ export function useFinden({ uid, active, offen, stadt, notify, onFreund }) {
     try {
       const r = await ds.rpc('friend_deck', { p_km: 60 }); if (wer.current !== id || !r) return;
       // Was du gerade weggewischt hast, darf eine alte Antwort nicht zurückbringen
-      setSt({ bereit: true, offen: r.offen !== false, gesperrt: r.gesperrt === true, fest: r.fest === true, drin: r.drin === true, gender: r.gender || '', seeks: Array.isArray(r.seeks) ? r.seeks : [], likes: likesAus(r.likes), leute: (Array.isArray(r.leute) ? r.leute : []).map(menschAus).filter((m) => m.id && !weg.current.has(m.id)) }); setDa(true); merk.setz(true);
+      setSt({ bereit: true, offen: r.offen !== false, gesperrt: r.gesperrt === true, fest: r.fest === true, aenderbar: 'gewaehlt' in r, drin: r.drin === true, gender: r.gender || '', seeks: Array.isArray(r.seeks) ? r.seeks : [], likes: likesAus(r.likes), leute: (Array.isArray(r.leute) ? r.leute : []).map(menschAus).filter((m) => m.id && !weg.current.has(m.id)) }); setDa(true); merk.setz(true);
     } catch (e) { if (e && e.code === 'update') { setDa(false); merk.setz(false); } /* sonst offline: Stand bleibt */ }
   }, []);
   useEffect(() => { weg.current = new Set(); setLetzter(null); if (active && uid) lade(); else setSt(LEER); }, [active, uid, stadt, lade]);

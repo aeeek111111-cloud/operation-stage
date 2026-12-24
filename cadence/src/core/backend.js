@@ -277,6 +277,12 @@ class DataService {
   async importPost() { return null; }
   async uploadPhoto(uid, dataUrl) { return dataUrl; }
   async removePhoto() { return true; }
+  /** Eigener Kanal: Fehlt die Tabelle noch, laufen Chat und Freunde trotzdem weiter */
+  klopfen(uid, fn) {
+    let ch = null; let sbRef = null; let off = false;
+    this.client().then((sb) => { if (off) return; sbRef = sb; ch = sb.channel(`klopfen-${uid}`).on('postgres_changes', { event: '*', schema: 'public', table: 'pulse', filter: `user_id=eq.${uid}` }, fn); ch.subscribe(); }).catch(() => {});
+    return () => { off = true; if (ch && sbRef) sbRef.removeChannel(ch); };
+  }
   async usernameFree(uid, name) {
     if (POOL.some((p) => p.username === name)) return false;
     return !Object.keys(this._accounts()).some((id) => id !== uid && (this.s.get(`profile.${id}`, {}) || {}).username === name);
@@ -513,10 +519,10 @@ class CloudBackend extends DataService {
     this.client().then((sb) => { if (!off) sub = sb.auth.onAuthStateChange((event) => cb(event)).data.subscription; }).catch(() => {});
     return () => { off = true; if (sub) sub.unsubscribe(); };
   }
-  async register({ email = '', password = '', name = '' }) {
+  async register({ email = '', password = '', name = '', einwilligung = '' }) {
     let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
     const mail = email.trim().toLowerCase();
-    const { data, error } = await sb.auth.signUp({ email: mail, password, options: { emailRedirectTo: appUrl(), data: { name: name.trim() } } });
+    const { data, error } = await sb.auth.signUp({ email: mail, password, options: { emailRedirectTo: appUrl(), data: { name: name.trim(), ...(einwilligung ? { einwilligung_gesundheit: einwilligung } : {}) } } });
     if (error) throw this._err(error);
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new AuthError('exists');
     if (!data.session) throw new AuthError('confirm'); // E-Mail-Bestätigung im Supabase-Projekt aktiv
@@ -622,6 +628,12 @@ class CloudBackend extends DataService {
       on('friendships', `requester_id=eq.${uid}`, () => h.social('friend'));
       ch.subscribe();
     }).catch(() => {});
+    return () => { off = true; if (ch && sbRef) sbRef.removeChannel(ch); };
+  }
+  /** Eigener Kanal: Fehlt die Tabelle noch, laufen Chat und Freunde trotzdem weiter */
+  klopfen(uid, fn) {
+    let ch = null; let sbRef = null; let off = false;
+    this.client().then((sb) => { if (off) return; sbRef = sb; ch = sb.channel(`klopfen-${uid}`).on('postgres_changes', { event: '*', schema: 'public', table: 'pulse', filter: `user_id=eq.${uid}` }, fn); ch.subscribe(); }).catch(() => {});
     return () => { off = true; if (ch && sbRef) sbRef.removeChannel(ch); };
   }
   async usernameFree(uid, name) {

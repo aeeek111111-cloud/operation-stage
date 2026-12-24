@@ -34,7 +34,7 @@ export const ph = (id, tier = 'p') => {
    2 · MARKE & DESIGN-TOKENS
    ──────────────────────────────────────────────────────────────────────────── */
 export const C = {
-  bg: '#FBFBFC', bg2: '#F3F3F6', ink: '#111113', ink2: '#3A3A3F', mute: '#66666C', faint: '#96969C',
+  bg: '#FBFBFC', bg2: '#F3F3F6', ink: '#111113', ink2: '#3A3A3F', mute: '#58585E', faint: '#96969C',
   hair: 'rgba(17,17,19,.08)', green: '#111113', blue: '#3A3A3F',
 };
 
@@ -193,7 +193,7 @@ const CSS = `
 input[type=date].field{-webkit-appearance:none;appearance:none;display:block;min-width:0;text-align:left;line-height:50px}input.field::-webkit-date-and-time-value{text-align:left;line-height:50px}
 .field.leer:not(:focus)::-webkit-datetime-edit{color:transparent}.field.leer:focus~.feldwort{opacity:0}
 textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
-.cad input::placeholder,.cad textarea::placeholder{color:#66666C}
+.cad input::placeholder,.cad textarea::placeholder{color:#58585E}
 .cad select{-webkit-appearance:none;appearance:none}
 .cad .leaflet-container{background:#F3F3F6;font:inherit;outline:0;-webkit-tap-highlight-color:transparent}
 .cad .leaflet-tile-pane{will-change:transform}

@@ -8,7 +8,6 @@
 import { useSprache, roh, t, wahl } from './src/lib/i18n.js';
 import { entfernt } from './src/freunde/entfernt.js';
 import { EinladenSheet } from './src/freunde/Einladen.jsx';
-import { Macher } from './src/ui/Macher.jsx';
 import { MiniTutorial } from './src/components/MiniTutorial.jsx';
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId, useContext, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -233,7 +232,7 @@ const TABS = [
   { id: 'takt', label: 'Heute', icon: TabOrca },
   { id: 'runden', label: 'Events', icon: CalendarDays },
   { id: 'post', label: 'Chat', icon: ChatGlyph },
-  { id: 'date', label: 'Freunde', icon: Users },
+  { id: 'date', label: 'Leute', icon: Users },
 ];
 /** Schwebende Leiste aus klarem Glas, wie in iOS 26.
     Unter dem Finger hebt sich die Auswahl als Tropfen ab, vergrößert, was darunter liegt, und folgt. Loslassen wechselt den Tab. */
@@ -287,19 +286,13 @@ function GlasBanner({ von = 0, className, children, ...rest }) {
   );
 }
 
-/** Meldung unten, direkt über dem, was dort steht: Startknopf, Leiste, Knöpfe eines Blatts oder das Schreibfeld. So bleiben Kopfzeile, Chat-Kopf und Umschalter immer frei. Den Platz sucht sie sich einmal und bleibt dort. */
-function Toast({ toast, depth = 0 }) {
-  const platz = useRef({ id: 0, unten: 96 }); const box = useRef(null);
-  if (toast && platz.current.id !== toast.id) {
-    const h = box.current && box.current.offsetParent ? box.current.offsetParent.getBoundingClientRect() : { bottom: window.innerHeight, height: window.innerHeight }; const l = document.querySelectorAll('[data-blatt]'); const b = depth ? l[l.length - 1] : null;
-    const da = [...(b || document).querySelectorAll(b ? '.blattfuss' : 'nav[data-tabs], [data-start]')].map((x) => x.getBoundingClientRect()).filter((x) => x.height > 0 && x.top > h.bottom - h.height * 0.5 && x.top < h.bottom - 20 && x.right > 0 && x.left < window.innerWidth);
-    platz.current = { id: toast.id, unten: Math.round(da.length ? h.bottom - Math.min(...da.map((x) => x.top)) + 12 : 28) };
-  }
+/** Meldung oben, direkt unter der Statusleiste, in jedem Bereich an derselben Stelle. Dort liegt nie ein Hauptknopf, und ein Tipp geht durch sie hindurch. */
+function Toast({ toast }) {
   return (
-    <div ref={box} className="pointer-events-none absolute left-1/2 z-[1300] flex w-[calc(100%_-_40px)] -translate-x-1/2 justify-center" data-meldung="" style={{ bottom: platz.current.unten }}>
+    <div className="pointer-events-none absolute left-1/2 z-[1300] flex w-[calc(100%_-_40px)] -translate-x-1/2 justify-center" data-meldung="" style={{ top: 'calc(var(--top) + 6px)' }}>
       <AnimatePresence>
         {toast && (
-          <GlasBanner key={toast.id} role="status" von={26} className="max-w-full gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-f14 font-semibold">
+          <GlasBanner key={toast.id} role="status" von={-26} className="max-w-full gap-2.5 rounded-[22px] py-2 pl-2 pr-4 text-f14 font-semibold">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-obsidian text-white">{toast.icon ? <toast.icon size={14} /> : <Check size={14} className="bold" />}</span>
             <span className="line-clamp-2 leading-[1.25]">{toast.text}</span>
           </GlasBanner>
@@ -437,10 +430,12 @@ const AUTH_ERR = {
   network: 'Keine Verbindung zum Server. Prüfe dein Internet.',
   disabled: 'Registrierungen sind gerade deaktiviert.',
   server: 'Der Server hat nicht geantwortet. Bitte versuche es erneut.',
-  agb: 'Bitte akzeptiere AGB und Datenschutzerklärung.',
+  agb: 'Bitte akzeptiere AGB und Datenschutzerklärung.', daten: 'Ohne diese Einwilligung kann Orcaloo dein Training nicht bewerten.', born: 'Bitte wähle deinen Geburtstag.', jung: `${APP_NAME} ist ab 18 Jahren.`,
 };
+/** Der Geburtstag aus der Anmeldung wartet, bis das Konto steht, auch wenn dazwischen eine E-Mail bestätigt werden muss */
+const BORN = 'cadence.v2.born'; const bornMerk = { setz: (b) => { try { localStorage.setItem(BORN, b); } catch { /* privater Modus */ } }, nimm: () => { try { const b = localStorage.getItem(BORN) || ''; localStorage.removeItem(BORN); return Number(alterAus(b)) >= 18 ? b : ''; } catch { return ''; } } };
 /** Pflicht-Checkbox AGB/Datenschutz (Registrierung per E-Mail und Apple). */
-function AgreeRow({ agree, setAgree, onOpen, error, shake = 0 }) {
+function AgreeRow({ agree, setAgree, onOpen, error, shake = 0, daten = false }) {
   const box = useRef(null);
   useEffect(() => { if (shake && error) zeigeFehler(box.current); }, [shake]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -448,7 +443,7 @@ function AgreeRow({ agree, setAgree, onOpen, error, shake = 0 }) {
       <label className="flex cursor-pointer items-start gap-2.5 text-left text-f14 leading-snug text-grau">
         <input ref={box} type="checkbox" checked={agree} aria-invalid={!!error} onChange={(e) => setAgree(e.target.checked)} className="peer sr-only" />
         <span aria-hidden className={`mt-[1px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-obsidian ${agree ? 'border-obsidian bg-obsidian text-white' : error ? 'border-rot bg-white' : 'border-[rgba(17,17,19,.25)] bg-white'}`}>{agree && <Check size={13} strokeWidth={3} />}</span>
-        <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>
+        {daten ? <span>{`Ich willige ein, dass ${APP_NAME} meine Trainings- und Körperdaten für Note, Pact und Rivale verarbeitet. Widerruf jederzeit in den Einstellungen.`}</span> : <span>Ich akzeptiere die <button type="button" onClick={() => onOpen('agb')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">AGB</button> und die <button type="button" onClick={() => onOpen('privacy')} className="font-semibold text-obsidian underline decoration-[rgba(17,17,19,.25)] underline-offset-2">Datenschutzerklärung</button> und bin mindestens 18 Jahre alt.</span>}
       </label>
       {error && <p role="alert" className="mt-1.5 text-f12 font-medium text-rot">{error}</p>}
     </div>
@@ -460,13 +455,14 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
   const [show, setShow] = useState(false);
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [agree, setAgree] = useState(false); const [legal, setLegal] = useState(null);
+  const [agree, setAgree] = useState(false); const [daten, setDaten] = useState(false); const [born, setBorn] = useState(''); const [legal, setLegal] = useState(null);
   const cardCtl = useShake(shake);
   const fail = (e) => { setErr(e); setShake((s) => s + 1); };
   /** Pflichtangabe vor jeder Registrierung */
   const gate = () => {
-    if (!agree) { fail({ agb: AUTH_ERR.agb }); return false; }
-    return true;
+    if (!born) { fail({ born: AUTH_ERR.born }); return false; } const a = Number(alterAus(born)); if (!(a >= 18 && a <= 99)) { fail({ born: AUTH_ERR.jung }); return false; }
+    if (!agree) { fail({ agb: AUTH_ERR.agb }); return false; } if (!daten) { fail({ daten: AUTH_ERR.daten }); return false; }
+    bornMerk.setz(born); return true;
   };
   const startApple = async () => {
     if (!APPLE_LOGIN) return;
@@ -484,7 +480,7 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
     if (view === 'register' && !gate()) return;
     setBusy(true);
     try {
-      const b = view === 'register' ? await ds.register({ email: mail, password: pw }) : await ds.login({ email: mail, password: pw });
+      const b = view === 'register' ? await ds.register({ email: mail, password: pw, einwilligung: new Date().toISOString() }) : await ds.login({ email: mail, password: pw });
       if (b && b.uid) Analytics.identify(b.uid);
       Analytics.track(view === 'register' ? EV.SIGNUP_COMPLETED : EV.LOGIN_COMPLETED, { method: 'email' });
       onAuthed(b);
@@ -500,6 +496,7 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
     }
   };
   const go = (v) => { setView(v); setErr({}); setPw(''); setShow(false); };
+  const angaben = <><div className="mt-3"><Geburtstag value={born} onChange={(b) => { setBorn(b); setErr({}); }} error={err.born} shake={err.born ? shake : 0} /></div><AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} shake={shake} /><AgreeRow daten agree={daten} setAgree={(v) => { setDaten(v); setErr({}); }} onOpen={setLegal} error={err.daten} shake={shake} /></>;
   return (
     <Seite className="px-5" oben={40}>
       <motion.div className="flex flex-col items-center text-center" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
@@ -520,7 +517,7 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
               <Press onClick={() => go('register')} className={`${APPLE_LOGIN ? 'card mt-3' : 'ink rauch mt-4'} flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold`}>
                 <Mail size={18} /> Mit E-Mail registrieren
               </Press>
-              {APPLE_LOGIN && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} shake={shake} />}
+              {APPLE_LOGIN && angaben}
               <button type="button" onClick={() => go('login')} className="tap mx-auto mt-3 block py-1 text-f14 text-grau">Bereits einen Account? <span className="font-semibold text-obsidian">Anmelden</span></button>
             </motion.div>
           ) : view === 'confirm' ? (
@@ -543,7 +540,7 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
               <Field className="mt-3" label="Passwort" type={show ? 'text' : 'password'} autoComplete={view === 'register' ? 'new-password' : 'current-password'} placeholder={view === 'register' ? 'Mindestens 8 Zeichen' : 'Dein Passwort'}
                 value={pw} onChange={(e) => { setPw(e.target.value); setErr({}); }} error={err.pw} hint={view === 'register' ? 'Mindestens 8 Zeichen, davon eine Zahl.' : undefined}
                 right={<button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'} className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full text-grau">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />
-              {view === 'register' && <AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} shake={shake} />}
+              {view === 'register' && angaben}
               <Press type="submit" disabled={busy} className="ink rauch mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy ? <Loader2 size={18} className="spin" /> : view === 'register' ? 'Account erstellen' : 'Anmelden'}
               </Press>
@@ -554,8 +551,7 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
           )}
         </AnimatePresence>
       </motion.div>
-      <Macher className="mx-auto mt-2 shrink-0" />
-      <p className="mt-1 px-4 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
+      <p className="mt-4 px-4 text-center text-f12 leading-snug text-grau">{ds.cloud ? 'Konto, Profil und Chats werden verschlüsselt übertragen und geräteübergreifend synchronisiert.' : 'Demo-Modus: Deine Daten bleiben auf diesem Gerät.'}</p>
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
     </Seite>
   );
@@ -567,7 +563,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const wStep = clamp(profile.step || 1, 1, 5);
   const step = wStep === 3 || wStep === 4 ? 5 : wStep; // Zero-Friction: Name/Stadt → Sport → Modus · Foto & Prompts kommen später
   const pos = [1, 2, 5].indexOf(step) + 1;
-  const [uState, setUState] = useState('idle');
+  const [uState, setUState] = useState('idle'); const [ohneGeb] = useState(!profile.born); // schon bei der Anmeldung angegeben
   const [dir, setDir] = useState(1);
   const [err, setErr] = useState({}); const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -595,7 +591,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         setBusy(false);
         if (c) setProfile({ coords: { lat: c.lat, lng: c.lng } });
       }
-      go(2); return;
+      setProfile({ born: profile.born, age: profile.age }); go(2); return;
     }
     if (step === 2) { if (!profile.sports.length) { fail({ sports: 'Wähle mindestens eine Sportart.' }); return; } go(5); return; }
     onFinish();
@@ -627,7 +623,7 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
               <div className="flex flex-col gap-4">
                 <Field label="Vorname" value={profile.name} onChange={(e) => set({ name: e.target.value.slice(0, 24) })} error={err.name} shake={err.name ? shake : 0} autoComplete="given-name" placeholder="Dein Vorname" />
                 <UsernameField value={profile.username || ''} uid={uid} onChange={(v) => set({ username: v })} onStatus={setUState} error={err.username} shake={err.username ? shake : 0} />
-                <Geburtstag value={profile.born || ''} onChange={(born) => set({ born, age: alterAus(born) })} error={err.age} shake={err.age ? shake : 0} />
+                {ohneGeb && <Geburtstag value={profile.born || ''} onChange={(born) => set({ born, age: alterAus(born) })} error={err.age} shake={err.age ? shake : 0} />}
                 <CityField city={profile.city} error={err.city} shake={err.city ? shake : 0} notify={notify} onPick={(v) => set(v)} />
               </div>
             )}
@@ -656,8 +652,8 @@ function HomeTab() {
 }
 const FILL = {
   coffee: { title: 'Kaffee', sub: 'Frisch gebrüht' },
-  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F3F3F6', bot: '#96969C', foam: '#FFFFFF', straw: '#66666C', ice: true },
-  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#E4E4E9', bot: '#66666C', foam: '#FFFFFF', straw: '#3A3A3F', ice: false },
+  matcha: { title: 'Matcha', sub: 'Frisch aufgeschäumt', top: '#F3F3F6', bot: '#96969C', foam: '#FFFFFF', straw: '#58585E', ice: true },
+  smoothie: { title: 'Smoothie', sub: 'Frisch gemixt', top: '#E4E4E9', bot: '#58585E', foam: '#FFFFFF', straw: '#3A3A3F', ice: false },
   breakfast: { title: 'Frühstück', sub: 'Frisch aus dem Ofen' },
   route: { title: 'Route', sub: 'Gewinner:in wählt die Strecke' },
 };
@@ -877,8 +873,8 @@ class ErrorBoundary extends React.Component {
     return (
       <div role="alert" style={{ position: 'fixed', inset: 0, background: C.bg, color: C.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 28px', textAlign: 'center', fontFamily: '-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif' }}>
         <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: '-0.02em', margin: 0 }}>Kurz gestolpert.</p>
-        <p style={{ fontSize: 14, color: '#66666C', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
-        <p style={{ fontSize: 12, color: '#66666C', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
+        <p style={{ fontSize: 14, color: '#58585E', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
+        <p style={{ fontSize: 12, color: '#58585E', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
         <div style={{ marginTop: 22, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button type="button" onClick={() => location.reload()} style={{ ...btn, background: C.ink, color: '#fff' }}>Neu laden</button>
           <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(17,17,19,.06)', color: C.ink }}>Lokalen Cache zurücksetzen</button>
@@ -950,9 +946,11 @@ function CadenceApp() {
 
   const notify = useCallback((text, icon) => {
     clearTimeout(toastT.current);
-    setToast({ id: Date.now() + Math.random(), text, icon });
+    setToast({ id: Date.now() + Math.random(), at: Date.now(), text, icon });
     toastT.current = setTimeout(() => setToast(null), 2800);
   }, []);
+  // Geht ein neues Blatt auf, nimmt es die alte Meldung nicht mit
+  const tiefe = useRef(0); useEffect(() => { if (stack.length > tiefe.current) setToast((x) => (x && Date.now() - x.at > 250 ? null : x)); tiefe.current = stack.length; }, [stack.length]);
   const onStoreError = useCallback((e) => {
     if (!e) return;
     if (e.code === 'quota') notify('Speicher voll. Entferne ein Foto', Camera);
@@ -1031,7 +1029,7 @@ function CadenceApp() {
   }, []);
   const enter = useCallback((b) => {
     clearSim(); PEERS.clear(); allesZu();
-    uidRef.current = b.uid; profileRef.current = b.profile; dataRef.current = b.data;
+    const geb = bornMerk.nimm(); if (geb && !b.profile.born && !b.profile.onboarded) b.profile = { ...b.profile, born: geb, age: alterAus(geb) }; uidRef.current = b.uid; profileRef.current = b.profile; dataRef.current = b.data;
     setUid(b.uid); setProfileState(b.profile); setDataState(b.data);
     setEvents(ds.snapshot().events);
     setTabState('takt'); setVisited(new Set(['takt'])); setOriginState({ pos: null, approx: true, asked: false });
@@ -1259,8 +1257,8 @@ function CadenceApp() {
       fx.match(); notify(`${p.name} hat deine Anfrage angenommen`, UserCheck);
     }, 3200);
   }, [later, notify, respondFriend, setData]);
-  const reportUser = useCallback(async (p, reason) => {
-    try { await ds.report(uidRef.current, p.id, reason); notify('Meldung gesendet · danke!', Flag); return true; }
+  const reportUser = useCallback(async (p, reason, details = '') => {
+    try { await ds.report(uidRef.current, p.id, reason, details); notify('Meldung gesendet · danke!', Flag); return true; }
     catch { notify('Meldung nicht gesendet. Keine Verbindung', Flag); return false; }
   }, [notify]);
   const blockUser = useCallback(async (p) => {
@@ -1543,6 +1541,9 @@ function CadenceApp() {
   const neues = useNeues({ uid, active: phase === 'app', data, dates, pacts, notify, marke: `${unread}.${friendReqs}.${friendIds.length}` });
   const punkte = { post: unread + friendReqs, date: dates.liste.filter((v) => !v.ja && !v.vonMir).length, takt: 0, runden: runden.meine.filter((r) => r.fragen || (r.stand === 'vorbei' && r.dabei && r.leute.some((p) => !p.ich && !p.gast) && !r.leute.some((p) => p.wahl || p.treffer))).length };
   const zweiter = useZweiter({ uid, active: phase === 'app', notify, stunden });
+  // Der Server klopft an, sobald sich bei Pact, Rivale, Date oder Glocke etwas tut. Mehrere Klopfer kurz hintereinander laden nur einmal.
+  const frisch = useRef(() => {}); frisch.current = () => { pacts.lade(); zweiter.lade(); neues.lade(); if (dateAn) dates.lade(false); };
+  useEffect(() => { if (!CLOUD || !uid || phase !== 'app' || !ds.klopfen) return undefined; let t = 0; const stop = ds.klopfen(uid, () => { clearTimeout(t); t = setTimeout(() => frisch.current(), 600); }); return () => { clearTimeout(t); stop(); }; }, [uid, phase]);
 
   /** Freundschaft, Match und alle anderen Verbindungen lösen, ohne zu blockieren */
   const trenne = async (p) => {
@@ -1651,7 +1652,7 @@ function CadenceApp() {
                 <FriendsSheet open={friendsSheet.open} query={friendsSheet.q} onClose={() => setFriendsSheet((f) => ({ ...f, open: false }))} />
                 <EinladungSheet duel={duel} von={offeneEinladung.current && offeneEinladung.current.chat} onClose={closeDuel} />
                 <Rueckblick offen={rbWoche} onClose={() => setRbWoche(null)} />
-                <ErsteEinladung key={ersteWeg} open={!tutorial && !pCode && !duel && !friendIds.length && ersteFaellig(uid)} onClose={() => setErsteWeg((n) => n + 1)} />
+                <ErsteEinladung key={ersteWeg} open={!tutorial && !pCode && !duel && !liveOpen && !workout && !friendIds.length && (data.activities || []).some((a) => a.source === 'gps' || a.source === 'health') && ersteFaellig(uid)} onClose={() => setErsteWeg((n) => n + 1)} />
                 <NeuesSheet open={neuAuf} onClose={() => setNeuAuf(false)} />
                 <EinladenSheet e={einladen} onClose={() => setEinladen(null)} />
                 <PersonSheet id={person} chatOffen={chat.open && chat.id === person} onClose={() => setPerson(null)} />
@@ -1663,7 +1664,7 @@ function CadenceApp() {
                 <SceneHost />
               </>
             )}
-            <Toast toast={toast} depth={depth} />
+            <Toast toast={toast} />
           </AppCtx.Provider>
         </LayerCtx.Provider>
       </SheetCtx.Provider>

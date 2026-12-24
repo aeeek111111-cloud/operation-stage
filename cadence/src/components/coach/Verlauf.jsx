@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { clamp, de, paceStr } from '../../core/basis.jsx';
 
-export function Verlauf({ curve, bike }) {
+/** schnitt = Durchschnitt des ganzen Workouts in km/h, dieselbe Zahl wie oben */
+export function Verlauf({ curve, bike, schnitt = 0 }) {
   const reduce = useReducedMotion();
   const line = useRef(null); const dot = useRef(null); const lab = useRef(null); const svg = useRef(null); const raf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
@@ -18,7 +19,7 @@ export function Verlauf({ curve, bike }) {
   }, [curve]);
   if (!geo) return null;
   const fmt = (v) => (bike ? `${de(v)} km/h` : v > 0.6 && 3600 / v < 1800 ? `${paceStr(3600 / v)} /km` : '–:–');
-  const idle = `Ø ${fmt(geo.avg)} · ziehen zum Erkunden`;
+  const idle = `Ø ${fmt(schnitt || geo.avg)} · ziehen zum Erkunden`;
   const at = (clientX) => {
     const el = svg.current; if (!el) return;
     const r = el.getBoundingClientRect(); const f = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);

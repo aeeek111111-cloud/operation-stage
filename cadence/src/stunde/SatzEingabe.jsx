@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, Minus, Plus } from 'lucide-react';
 import { fx } from '../core/fx.js';
-import { letzterSatz, letzteUebungen } from '../lib/kraft.js';
+import { letzterSatz, letztesMal, letzteUebungen } from '../lib/kraft.js';
 import { kgStr } from '../training/analyse.js';
 import { Aufklapp, Chip, Field, Press } from '../ui/kit.jsx';
 import { Reihe } from '../ui/Reihe.jsx';
@@ -25,14 +25,15 @@ function Regler({ name, wert, schritt, min, max, komma = false, onWert }) {
 export function SatzEingabe({ acts, log, satz, onSatz }) {
   const [auf, setAuf] = useState(!!satz); const [frei, setFrei] = useState(false); const namen = useMemo(() => letzteUebungen(acts), [acts]);
   const nimm = (label) => { const l = letzterSatz(acts, label, log); onSatz({ label, w: l ? l.w : 20, reps: l ? l.reps : 8 }); };
-  const eigen = !!satz && !namen.some((x) => x.toLowerCase() === satz.label.toLowerCase()); const meine = satz ? log.filter((x) => x.label.toLowerCase() === satz.label.trim().toLowerCase()) : []; const letzter = meine[meine.length - 1];
+  const eigen = !!satz && !namen.some((x) => x.toLowerCase() === satz.label.toLowerCase()); const meine = satz ? log.filter((x) => x.label.toLowerCase() === satz.label.trim().toLowerCase()) : []; const letzter = meine[meine.length - 1]; const davor = satz && satz.label.trim() ? letztesMal(acts, satz.label) : null;
   return (
     <div className="mb-5" data-satz={satz ? satz.label : ''}>
       <button type="button" onClick={() => { fx.tick(); if (auf) { onSatz(null); setFrei(false); } setAuf(!auf); }} aria-expanded={auf} className="tap mx-auto flex h-[44px] items-center gap-1 px-3 text-f14 font-medium text-grau">{auf ? 'Ohne Gewicht zählen' : 'Gewicht mitschreiben'} <ChevronDown size={15} className={`transition-transform duration-300 ${auf ? 'rotate-180' : ''}`} /></button>
       <Aufklapp auf={auf} className="-mx-5 px-5">
         <div className="pb-1 pt-1">
-          <Reihe rand={20} role="group" aria-label="Übung">{namen.map((x) => <Chip key={x} small active={!!satz && !frei && satz.label.toLowerCase() === x.toLowerCase()} onClick={() => { setFrei(false); nimm(x); }}>{x}</Chip>)}<Chip small active={frei || eigen} onClick={() => { setFrei(true); onSatz({ label: '', w: satz ? satz.w : 20, reps: satz ? satz.reps : 8 }); }}>Andere</Chip></Reihe>
+          <Reihe rand={20} role="group" aria-label="Übung">{namen.map((x) => <Chip key={x} small active={!!satz && !frei && satz.label.toLowerCase() === x.toLowerCase()} onClick={() => { setFrei(false); nimm(x); }}>{x}</Chip>)}<Chip small active={frei || eigen} onClick={() => { setFrei(true); onSatz({ label: '', w: satz ? satz.w : 20, reps: satz ? satz.reps : 8 }); }}><Plus size={13} className="mr-1 inline" />Eigene Übung</Chip></Reihe>
           {(frei || eigen) && <Field className="mt-3" label="Übung" value={satz ? satz.label : ''} placeholder="z. B. Beinpresse" onChange={(e) => onSatz({ ...(satz || { w: 20, reps: 8 }), label: e.target.value.slice(0, 40) })} />}
+          {davor && <p className="tnum mt-3 text-center text-f14 text-graphit" data-letztes="">{`Letztes Mal: ${davor.w > 0 ? `${kgStr(davor.w)} × ${davor.reps}` : `${davor.reps} ×`}`}</p>}
           {satz && <div className="mt-4 grid grid-cols-2 gap-4"><Regler name="Kilo" komma wert={satz.w} min={0} max={1000} schritt={(v, d) => (v < 20 || (v === 20 && d < 0) ? 1 : 2.5)} onWert={(w) => onSatz({ ...satz, w })} /><Regler name="Wiederholungen" wert={satz.reps} min={1} max={100} schritt={() => 1} onWert={(reps) => onSatz({ ...satz, reps })} /></div>}
           {satz && <p className="tnum mt-2.5 h-[18px] truncate text-center text-f12 leading-[18px] text-grau">{letzter ? `${meine.length === 1 ? '1 Satz' : `${meine.length} Sätze`} · zuletzt ${letzter.w > 0 ? kgStr(letzter.w) : '0 kg'} × ${letzter.reps}` : satz.w > 0 ? '' : '0 kg heißt: nur dein Körpergewicht'}</p>}
         </div>

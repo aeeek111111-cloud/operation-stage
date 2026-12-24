@@ -1,13 +1,10 @@
-/* Fünf Karten beim ersten Start: Jede zeigt eine Sache, die Orcaloo besonders macht, und zwar in Bewegung statt in Text. Im Profil jederzeit wieder da. */
+/* Drei Karten beim ersten Start: Jede zeigt eine Sache, die Orcaloo besonders macht, und zwar in Bewegung statt in Text. Im Profil jederzeit wieder da. */
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { de } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
-import { Schloss } from '../date/Schloss.jsx';
-import { OrcaBild, OrcaWort } from '../orca/Orca.jsx';
 import { Murmeln } from './stage/Murmeln.jsx';
 import { RivalenWaage } from './stage/RivalenWaage.jsx';
-import { Macher } from '../ui/Macher.jsx';
 import { Press } from '../ui/kit.jsx';
 import { SprachWahl } from '../ui/SprachWahl.jsx';
 
@@ -18,8 +15,6 @@ function useSchritte(aktiv, zeiten) {
   useEffect(() => { if (!aktiv) { setS(0); return undefined; } if (still) { setS(letzter); return undefined; } const t = setTimeout(() => setS(s >= letzter ? 0 : s + 1), s >= letzter ? 3200 : zeiten[s]); return () => clearTimeout(t); }, [aktiv, s, still]); // eslint-disable-line react-hooks/exhaustive-deps
   return s;
 }
-
-const Orca = () => <div className="flex flex-col items-center"><OrcaBild size={148} /><OrcaWort x={24} className="mt-5" /></div>;
 
 const LEUTE = [{ id: 'd', name: 'Du', n: 4 }, { id: 'e', name: 'Eric', n: 3 }, { id: 'm', name: 'Mia', n: 1, sub: true }];
 const Pact = ({ aktiv }) => <Murmeln leute={LEUTE} ziel={4} wort="Matcha" k={0.74} W={330} aktiv={aktiv} />;
@@ -46,14 +41,10 @@ function Rivale({ aktiv }) {
     </div>
   );
 }
-function Date1({ aktiv }) { const s = useSchritte(aktiv, [1200]); return <div className="pt-6"><Schloss stufe={s} className="w-[124px]" /></div>; }
-
 const KARTEN = [
-  { bild: Orca, titel: 'Keiner trainiert allein.', text: 'Andere Apps zählen Kilometer. Hier zählen Menschen.', macher: true },
   { bild: Pact, titel: 'Trainieren oder zahlen.', text: 'Mach mit Freunden einen Pact. Wer es nicht schafft, gibt den Matcha aus.' },
   { bild: Note, titel: 'Eine ehrliche Note.', text: 'Nach jedem Workout. Null gibt es wirklich.' },
   { bild: Rivale, titel: 'Dein geheimer Gegner.', text: 'Zieht ihr beide 7 Tage durch, wird er enthüllt. Und wenn ihr Lust habt, verbindet ihr euch.' },
-  { bild: Date1, titel: 'Erst Sport, dann Date.', text: 'Ein Workout öffnet das Schloss. Aber nur, wenn du willst.' },
 ];
 
 function Karte({ k, i, x, w, aktiv }) {
@@ -61,7 +52,7 @@ function Karte({ k, i, x, w, aktiv }) {
   return (
     <section className="flex h-full w-full min-w-full shrink-0 snap-center snap-always flex-col justify-end overflow-hidden px-6" aria-hidden={!aktiv} inert={aktiv ? undefined : ''}>
       <motion.div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ x: bildX, opacity: op }}><Bild aktiv={aktiv} /></motion.div>
-      <motion.div className="w-full" style={{ opacity: op }}><h2 className="serif text-center text-f34 leading-[1.04] [overflow-wrap:break-word]">{k.titel}</h2><p className="mx-auto mt-3 min-h-[66px] max-w-[310px] text-center text-f16 leading-snug text-grau">{k.text}</p><div className="flex h-[44px] items-center justify-center">{k.macher && <Macher />}</div></motion.div>
+      <motion.div className="w-full" style={{ opacity: op }}><h2 className="serif text-center text-f34 leading-[1.04] [overflow-wrap:break-word]">{k.titel}</h2><p className="mx-auto mt-3 min-h-[66px] max-w-[310px] text-center text-f16 leading-snug text-grau">{k.text}</p></motion.div>
     </section>
   );
 }

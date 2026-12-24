@@ -1,4 +1,4 @@
-/* Der Icebreaker: statt „Hey“ schickst du einen Block. Zusammen trainieren, ein Pact oder 7 Tage gegeneinander.
+/* Der Icebreaker: statt „Hey“ schickst du einen Block. Zusammen trainieren, ein Pact oder Rivalen für sieben Tage.
    Der andere sagt zu, macht ein Gegenangebot aus demselben Blatt oder schreibt einfach. */
 import { useEffect, useState } from 'react';
 import { ChevronRight, Dumbbell, HeartHandshake, Loader2, Swords } from 'lucide-react';
@@ -12,7 +12,7 @@ import { Chip, Press, Segmented, Sheet, useApp } from '../ui/kit.jsx';
 import { WortWahl } from '../ui/WortWahl.jsx';
 import { rivaleEinladung } from '../zweiter/Zweiter.jsx';
 
-const WAHL = [{ art: 'training', icon: Dumbbell, titel: 'Zusammen trainieren', text: 'Tag und Uhrzeit vorschlagen' }, { art: 'pact', icon: HeartHandshake, titel: 'Pact', text: 'Eine Woche. Wer es nicht schafft, lädt ein' }, { art: 'rivale', icon: Swords, titel: '7 Tage gegeneinander', text: 'Wer trainiert mehr?' }];
+const WAHL = [{ art: 'training', icon: Dumbbell, titel: 'Zusammen trainieren', text: 'Tag und Uhrzeit vorschlagen' }, { art: 'pact', icon: HeartHandshake, titel: 'Pact', text: 'Eine Woche. Wer es nicht schafft, lädt ein' }, { art: 'rivale', icon: Swords, titel: 'Rivale', text: 'Sieben Tage. Wer trainiert mehr?' }];
 const SAETZE = ['Was geht?', 'Was trainierst du gerade?'];
 
 /** Steht im leeren Chat, zum Beispiel direkt nach einem Match */
@@ -44,7 +44,7 @@ export function VorschlagSheet({ id, auf, gegen = false, onClose }) {
   return (
     <Sheet open={!!auf} onClose={onClose} size="auto" title={gegen ? 'Dein Gegenangebot' : 'Mach einen Vorschlag'} subtitle={<span translate="no">{p.name}</span>}>
       <div className="px-5 pb-3 pt-1" data-vorschlag={art}>
-        <Segmented value={art} onChange={setArt} label="Was?" options={[{ value: 'training', label: 'Training' }, { value: 'pact', label: 'Pact' }, { value: 'rivale', label: 'Duell' }]} />
+        <Segmented value={art} onChange={setArt} label="Was?" options={[{ value: 'training', label: 'Training' }, { value: 'pact', label: 'Pact' }, { value: 'rivale', label: 'Rivale' }]} />
         {art === 'training' && <div className="mt-5">
           <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Sportart">{l.map((s) => <Chip key={s} active={sport === s} onClick={() => setSport(s)}>{SPORTS[s].short}</Chip>)}</div>
           {wann > 0 && <WannWahl value={wann} onChange={setWann} tage={14} />}

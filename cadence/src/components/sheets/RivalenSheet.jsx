@@ -14,12 +14,12 @@ import { Countdown } from './teile.jsx';
 
 /** Links du, rechts dein Rivale. Wer vorn liegt, steht dunkel da. */
 function Vergleich({ ich, er, name }) {
-  const z = [['Workouts', ich.units, er.units, (v, s) => <>{v}<span className="text-f16 text-nebel">/{s.word}</span></>], ['Aktive Zeit', ich.minutes, er.minutes, (v) => zeitText(v)], ['Ø Coach-Note', ich.note, er.note, (v) => (v > 0 ? de(v) : '–')], ['Trainingstage', ich.tage, er.tage, (v) => v]].filter(([, a, b]) => a != null && b != null);
+  const z = [['Workouts', ich.units, er.units, (v, s) => <>{v}<span className="text-f16 text-grau">/{s.word}</span></>], ['Aktive Zeit', ich.minutes, er.minutes, (v) => zeitText(v)], ['Ø Coach-Note', ich.note, er.note, (v) => (v > 0 ? de(v) : '–')], ['Trainingstage', ich.tage, er.tage, (v) => v]].filter(([, a, b]) => a != null && b != null);
   const kugel = (hell) => <span aria-hidden className="relative block h-[44px] w-[44px]"><span className="absolute left-1/2 top-1/2"><Perle r={20} hell={hell} /></span></span>;
   return (
     <div data-vergleich="">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center pb-4"><span className="flex flex-col items-center gap-1.5">{kugel(false)}<span className="text-f16 font-semibold">Du</span></span><span className="w-[104px]" /><span className="flex min-w-0 flex-col items-center gap-1.5">{kugel(true)}<span className="max-w-full truncate text-f16 font-semibold" translate={name ? 'no' : undefined}>{name || 'Rivale'}</span></span></div>
-      <dl>{z.map(([k, a, b, f]) => <div key={k} className="grid grid-cols-[1fr_auto_1fr] items-baseline border-t hair py-3 text-center"><dd className={`serif tnum text-f24 leading-none ${a >= b ? '' : 'text-nebel'}`}>{f(a, ich)}</dd><dt className="w-[104px] text-f12 text-grau">{k}</dt><dd className={`serif tnum text-f24 leading-none ${b >= a ? '' : 'text-nebel'}`}>{f(b, er)}</dd></div>)}</dl>
+      <dl>{z.map(([k, a, b, f]) => <div key={k} className="grid grid-cols-[1fr_auto_1fr] items-baseline border-t hair py-3 text-center"><dd className={`serif tnum text-f24 leading-none ${a >= b ? '' : 'text-grau'}`}>{f(a, ich)}</dd><dt className="w-[104px] text-f12 text-grau">{k}</dt><dd className={`serif tnum text-f24 leading-none ${b >= a ? '' : 'text-nebel'}`}>{f(b, er)}</dd></div>)}</dl>
     </div>
   );
 }
