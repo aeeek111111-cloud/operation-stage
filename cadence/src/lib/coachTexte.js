@@ -153,7 +153,7 @@ const S = {
 
   c_erhol: ['Das schaffst du keine zweimal in 48 Stunden. Erst Erholung, dann wieder Vollgas.', 'You can’t do that twice in 48 hours. Recover first, then go again.', 'Impossible de refaire ça en 48 heures. D’abord récupérer, ensuite remettre les gaz.'],
   // Fokus fürs nächste Mal: immer messbar
-  f_min: ['Bleib nächstes Mal {0} Minuten dran.', 'Stay on it for {0} minutes next time.', 'Tiens {0} minutes la prochaine fois.'],
+  f_min: ['Bleib {0} Minuten dran.', 'Stay on it for {0} minutes.', 'Tiens {0} minutes.'],
 
   f_hart: ['Ziel: Anstrengung {0} von 10 über mindestens 30 Minuten.', 'Target: effort {0} out of 10 for at least 30 minutes.', 'Objectif : effort de {0} sur 10 pendant au moins 30 minutes.'],
 
@@ -169,7 +169,7 @@ const S = {
   f_stopp: ['Stoppe die Aufnahme, bevor du fährst.', 'Stop recording before you drive.', 'Arrête l’enregistrement avant de rouler.'],
   f_sport: ['Wähle die passende Sportart.', 'Pick the right sport.', 'Choisis le bon sport.'],
 
-  f_20: ['Beim nächsten Mal ein paar Minuten länger.', 'A few minutes longer next time.', 'Quelques minutes de plus la prochaine fois.'],
+  f_20: ['Ein paar Minuten länger.', 'A few minutes longer.', 'Quelques minutes de plus.'],
   f_ruhe: ['Morgen Pause oder höchstens Anstrengung 3.', 'Rest tomorrow, or effort 3 at most.', 'Demain repos, ou effort de 3 au maximum.'],
   f_strength: ['Bei einer Übung 2,5 Kilo oder eine Wiederholung mehr.', 'Add 2.5 kilos or one rep on one exercise.', 'Ajoute 2,5 kilos ou une répétition sur un exercice.'],
   f_hybrid: ['Jeder Wechsel zwischen zwei Stationen unter 30 Sekunden.', 'Every transition between stations under 30 seconds.', 'Chaque transition entre deux ateliers sous 30 secondes.'],
@@ -261,7 +261,7 @@ const S = {
   f_psl: ['Bleib unter 3 Minuten von Satz zu Satz.', 'Stay under 3 minutes from set to set.', 'Reste sous 3 minutes d’une série à l’autre.'],
   f_stat: ['Geh die ersten zwei {0w} mit etwas Reserve an.', 'Hold a little back on your first two {0w}.', 'Garde un peu de réserve sur tes deux premiers {0w}.'],
   f_spm: ['Mach kürzere, schnellere Schritte.', 'Take shorter, quicker steps.', 'Fais des pas plus courts et plus rapides.'],
-  f_zlocker: ['Lauf das nächste Mal locker, um {0p} /km.', 'Run easy next time, around {0p} /km.', 'Cours tranquille la prochaine fois, vers {0p} /km.'],
+  f_zlocker: ['Lauf locker, um {0p} /km.', 'Run easy, around {0p} /km.', 'Cours tranquille, vers {0p} /km.'],
   f_ztempo: ['Bau ein Tempostück ein: 3 × 8 Minuten bei {0p} /km.', 'Add a tempo block: 3 × 8 minutes at {0p} /km.', 'Ajoute un bloc rapide : 3 × 8 minutes à {0p} /km.'],
   f_nachrec: ['Morgen darf es wieder richtig hart werden.', 'Tomorrow you can go hard again.', 'Demain, tu peux y retourner à fond.'],
   f_com: ['In zwei bis drei Tagen noch einmal, gleiche Länge.', 'Again in two to three days, same length.', 'Recommence dans deux ou trois jours, même durée.'],
