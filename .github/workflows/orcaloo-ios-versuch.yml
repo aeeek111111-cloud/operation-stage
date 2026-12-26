@@ -1,0 +1,42 @@
+name: Orcaloo iPhone Versuch
+on:
+  workflow_call:
+    outputs:
+      da: { description: 'ja, sobald ein Mac angefangen hat', value: '${{ jobs.simulator.outputs.da }}' }
+      gut: { description: 'ja, wenn die App gebaut und gestartet ist', value: '${{ jobs.simulator.outputs.gut }}' }
+    inputs:
+      nr: { type: string, required: true }
+permissions:
+  contents: read
+jobs:
+  simulator:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-26-intel, macos-15-intel] } } # der erste freie Mac reicht
+    runs-on: ${{ matrix.os }}
+    outputs: { da: '${{ steps.da.outputs.da }}', gut: '${{ steps.gut.outputs.gut }}' }
+    timeout-minutes: 40
+    defaults: { run: { working-directory: cadence } }
+    steps:
+      - { id: da, working-directory: /, run: 'echo "da=ja" >> "$GITHUB_OUTPUT"' }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run cap:www && npx cap sync ios
+      - name: Neuestes Xcode wählen
+        run: X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi; xcodebuild -version; xcrun simctl list runtimes
+      - name: Bauen
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build | tail -60
+      - name: Starten und Foto machen
+        run: |
+          ID=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" /tmp/dd/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$ID" app.orcaloo -AppleLanguages "(de)" -AppleLocale de_DE
+          sleep 25; xcrun simctl io "$ID" screenshot /tmp/start.png
+          xcrun simctl spawn "$ID" launchctl list | grep -i orcaloo
+      - { id: gut, run: 'echo "gut=ja" >> "$GITHUB_OUTPUT"' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'fotos-${{ inputs.nr }}-${{ matrix.os }}', path: /tmp/start.png }

@@ -1,37 +1,250 @@
 name: Orcaloo iPhone
+# GitHub hat oft keinen freien Mac und gibt nach 15 Minuten auf. Darum haengen hier viele Versuche hintereinander.
+# Schluss ist, sobald ein Mac angefangen hat (egal ob der Bau klappt oder ein echter Fehler kommt).
 on:
   workflow_dispatch:
   push:
     branches: [claude/cadence-phase-ab]
-    paths: ['cadence/ios/**', 'cadence/package.json', 'cadence/capacitor.config.json', '.github/workflows/orcaloo-ios.yml']
+    paths: ['cadence/ios/**', 'cadence/package.json', 'cadence/capacitor.config.json', '.github/workflows/orcaloo-ios*.yml']
 permissions:
   contents: read
+concurrency: { group: orcaloo-iphone, cancel-in-progress: true }
 jobs:
-  simulator:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } } # der erste freie Mac reicht, neu angestoßen 26.12.
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    defaults: { run: { working-directory: cadence } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: npm ci
-      - run: npm run cap:www && npx cap sync ios
-      - name: Neuestes Xcode wählen
-        run: X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi; xcodebuild -version; xcrun simctl list runtimes
-      - name: Bauen
-        run: |
-          set -o pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build | tail -60
-      - name: Starten und Foto machen
-        run: |
-          ID=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" /tmp/dd/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch "$ID" app.orcaloo -AppleLanguages "(de)" -AppleLocale de_DE
-          sleep 25; xcrun simctl io "$ID" screenshot /tmp/start.png
-          xcrun simctl spawn "$ID" launchctl list | grep -i orcaloo
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: 'fotos-${{ matrix.os }}', path: /tmp/start.png }
+  v1:
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '1' }
+  v2:
+    needs: v1
+    if: always() && !cancelled() && needs.v1.result != 'success' && needs.v1.result != 'skipped' && needs.v1.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '2' }
+  v3:
+    needs: v2
+    if: always() && !cancelled() && needs.v2.result != 'success' && needs.v2.result != 'skipped' && needs.v2.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '3' }
+  v4:
+    needs: v3
+    if: always() && !cancelled() && needs.v3.result != 'success' && needs.v3.result != 'skipped' && needs.v3.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '4' }
+  v5:
+    needs: v4
+    if: always() && !cancelled() && needs.v4.result != 'success' && needs.v4.result != 'skipped' && needs.v4.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '5' }
+  v6:
+    needs: v5
+    if: always() && !cancelled() && needs.v5.result != 'success' && needs.v5.result != 'skipped' && needs.v5.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '6' }
+  v7:
+    needs: v6
+    if: always() && !cancelled() && needs.v6.result != 'success' && needs.v6.result != 'skipped' && needs.v6.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '7' }
+  v8:
+    needs: v7
+    if: always() && !cancelled() && needs.v7.result != 'success' && needs.v7.result != 'skipped' && needs.v7.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '8' }
+  v9:
+    needs: v8
+    if: always() && !cancelled() && needs.v8.result != 'success' && needs.v8.result != 'skipped' && needs.v8.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '9' }
+  v10:
+    needs: v9
+    if: always() && !cancelled() && needs.v9.result != 'success' && needs.v9.result != 'skipped' && needs.v9.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '10' }
+  v11:
+    needs: v10
+    if: always() && !cancelled() && needs.v10.result != 'success' && needs.v10.result != 'skipped' && needs.v10.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '11' }
+  v12:
+    needs: v11
+    if: always() && !cancelled() && needs.v11.result != 'success' && needs.v11.result != 'skipped' && needs.v11.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '12' }
+  v13:
+    needs: v12
+    if: always() && !cancelled() && needs.v12.result != 'success' && needs.v12.result != 'skipped' && needs.v12.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '13' }
+  v14:
+    needs: v13
+    if: always() && !cancelled() && needs.v13.result != 'success' && needs.v13.result != 'skipped' && needs.v13.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '14' }
+  v15:
+    needs: v14
+    if: always() && !cancelled() && needs.v14.result != 'success' && needs.v14.result != 'skipped' && needs.v14.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '15' }
+  v16:
+    needs: v15
+    if: always() && !cancelled() && needs.v15.result != 'success' && needs.v15.result != 'skipped' && needs.v15.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '16' }
+  v17:
+    needs: v16
+    if: always() && !cancelled() && needs.v16.result != 'success' && needs.v16.result != 'skipped' && needs.v16.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '17' }
+  v18:
+    needs: v17
+    if: always() && !cancelled() && needs.v17.result != 'success' && needs.v17.result != 'skipped' && needs.v17.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '18' }
+  v19:
+    needs: v18
+    if: always() && !cancelled() && needs.v18.result != 'success' && needs.v18.result != 'skipped' && needs.v18.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '19' }
+  v20:
+    needs: v19
+    if: always() && !cancelled() && needs.v19.result != 'success' && needs.v19.result != 'skipped' && needs.v19.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '20' }
+  v21:
+    needs: v20
+    if: always() && !cancelled() && needs.v20.result != 'success' && needs.v20.result != 'skipped' && needs.v20.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '21' }
+  v22:
+    needs: v21
+    if: always() && !cancelled() && needs.v21.result != 'success' && needs.v21.result != 'skipped' && needs.v21.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '22' }
+  v23:
+    needs: v22
+    if: always() && !cancelled() && needs.v22.result != 'success' && needs.v22.result != 'skipped' && needs.v22.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '23' }
+  v24:
+    needs: v23
+    if: always() && !cancelled() && needs.v23.result != 'success' && needs.v23.result != 'skipped' && needs.v23.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '24' }
+  v25:
+    needs: v24
+    if: always() && !cancelled() && needs.v24.result != 'success' && needs.v24.result != 'skipped' && needs.v24.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '25' }
+  v26:
+    needs: v25
+    if: always() && !cancelled() && needs.v25.result != 'success' && needs.v25.result != 'skipped' && needs.v25.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '26' }
+  v27:
+    needs: v26
+    if: always() && !cancelled() && needs.v26.result != 'success' && needs.v26.result != 'skipped' && needs.v26.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '27' }
+  v28:
+    needs: v27
+    if: always() && !cancelled() && needs.v27.result != 'success' && needs.v27.result != 'skipped' && needs.v27.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '28' }
+  v29:
+    needs: v28
+    if: always() && !cancelled() && needs.v28.result != 'success' && needs.v28.result != 'skipped' && needs.v28.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '29' }
+  v30:
+    needs: v29
+    if: always() && !cancelled() && needs.v29.result != 'success' && needs.v29.result != 'skipped' && needs.v29.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '30' }
+  v31:
+    needs: v30
+    if: always() && !cancelled() && needs.v30.result != 'success' && needs.v30.result != 'skipped' && needs.v30.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '31' }
+  v32:
+    needs: v31
+    if: always() && !cancelled() && needs.v31.result != 'success' && needs.v31.result != 'skipped' && needs.v31.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '32' }
+  v33:
+    needs: v32
+    if: always() && !cancelled() && needs.v32.result != 'success' && needs.v32.result != 'skipped' && needs.v32.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '33' }
+  v34:
+    needs: v33
+    if: always() && !cancelled() && needs.v33.result != 'success' && needs.v33.result != 'skipped' && needs.v33.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '34' }
+  v35:
+    needs: v34
+    if: always() && !cancelled() && needs.v34.result != 'success' && needs.v34.result != 'skipped' && needs.v34.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '35' }
+  v36:
+    needs: v35
+    if: always() && !cancelled() && needs.v35.result != 'success' && needs.v35.result != 'skipped' && needs.v35.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '36' }
+  v37:
+    needs: v36
+    if: always() && !cancelled() && needs.v36.result != 'success' && needs.v36.result != 'skipped' && needs.v36.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '37' }
+  v38:
+    needs: v37
+    if: always() && !cancelled() && needs.v37.result != 'success' && needs.v37.result != 'skipped' && needs.v37.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '38' }
+  v39:
+    needs: v38
+    if: always() && !cancelled() && needs.v38.result != 'success' && needs.v38.result != 'skipped' && needs.v38.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '39' }
+  v40:
+    needs: v39
+    if: always() && !cancelled() && needs.v39.result != 'success' && needs.v39.result != 'skipped' && needs.v39.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '40' }
+  v41:
+    needs: v40
+    if: always() && !cancelled() && needs.v40.result != 'success' && needs.v40.result != 'skipped' && needs.v40.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '41' }
+  v42:
+    needs: v41
+    if: always() && !cancelled() && needs.v41.result != 'success' && needs.v41.result != 'skipped' && needs.v41.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '42' }
+  v43:
+    needs: v42
+    if: always() && !cancelled() && needs.v42.result != 'success' && needs.v42.result != 'skipped' && needs.v42.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '43' }
+  v44:
+    needs: v43
+    if: always() && !cancelled() && needs.v43.result != 'success' && needs.v43.result != 'skipped' && needs.v43.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '44' }
+  v45:
+    needs: v44
+    if: always() && !cancelled() && needs.v44.result != 'success' && needs.v44.result != 'skipped' && needs.v44.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '45' }
+  v46:
+    needs: v45
+    if: always() && !cancelled() && needs.v45.result != 'success' && needs.v45.result != 'skipped' && needs.v45.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '46' }
+  v47:
+    needs: v46
+    if: always() && !cancelled() && needs.v46.result != 'success' && needs.v46.result != 'skipped' && needs.v46.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '47' }
+  v48:
+    needs: v47
+    if: always() && !cancelled() && needs.v47.result != 'success' && needs.v47.result != 'skipped' && needs.v47.outputs.da != 'ja'
+    uses: ./.github/workflows/orcaloo-ios-versuch.yml
+    with: { nr: '48' }
