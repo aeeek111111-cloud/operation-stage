@@ -1,1 +1,1 @@
-26.12.2026: Kategorie, Alter, Preis, Laender, Bau
+26.12.2026: Alter
