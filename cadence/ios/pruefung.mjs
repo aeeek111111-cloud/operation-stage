@@ -37,6 +37,15 @@ console.log(`EINTRAG Angaben: anmeldung=${a.demoAccountRequired} konto_richtig=$
 // Vom Besitzer am 27.12.2026 bestaetigt: Karte (OpenStreetMap) und Event-Angaben
 await versuch('Inhaltsrechte', () => api('PATCH', `apps/${app.id}`, { type: 'apps', id: app.id, attributes: { contentRightsDeclaration: 'USES_THIRD_PARTY_CONTENT' } }));
 const neu = await api('GET', `apps/${app.id}`);
+// Den neuesten fertigen Bau an die Version haengen (Apple braucht nach dem Hochladen ein paar Minuten)
+await versuch('Neuer Bau', async () => {
+  for (let i = 0; i < 24; i++) {
+    const n = (await api('GET', `builds?filter[app]=${app.id}&sort=-uploadedDate&limit=1`))[0];
+    if (+n.attributes.version >= 7 && n.attributes.processingState === 'VALID') return api('PATCH', `appStoreVersions/${version.id}/relationships/build`, { type: 'builds', id: n.id });
+    await new Promise((r) => setTimeout(r, 30000));
+  }
+  throw new Error('Bau noch nicht fertig verarbeitet');
+});
 const bau = await api('GET', `appStoreVersions/${version.id}/build`);
 console.log(`EINTRAG Version: ${version.attributes.appStoreState} freigabe=${version.attributes.releaseType} bau=${bau?.attributes?.version} inhaltsrechte=${neu.attributes.contentRightsDeclaration}`);
 if (fehler) process.exit(1);
