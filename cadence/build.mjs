@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { BRAND } from './brand.js';
 import { ANALYTICS_CONFIG } from './analytics.js';
 import { START_CSS, startHtml } from './src/orca/start.mjs';
+import { seiten } from './seiten.mjs';
 
 // Launch-Check: fehlende Pflichtangaben laut ausgeben (Build läuft trotzdem)
 for (const [k, v] of [['brand.js → SUPPORT_EMAIL', BRAND.SUPPORT_EMAIL], ['brand.js → LEGAL_RESPONSIBLE', BRAND.LEGAL_RESPONSIBLE], ['analytics.js → ANALYTICS_CONFIG.key', ANALYTICS_CONFIG.key]]) {
@@ -129,3 +130,4 @@ fs.writeFileSync(path.join(outDir, 'index.html'), html);
 fs.writeFileSync(path.join(outDir, 'manifest.webmanifest'), `${JSON.stringify(manifest, null, 2)}\n`);
 if (outDir !== here) for (const f of ['apple-touch-icon.png', 'icon-512.png']) fs.copyFileSync(path.join(here, f), path.join(outDir, f));
 console.log(`${path.relative(process.cwd(), path.join(outDir, 'index.html'))}: ${(html.length / 1024).toFixed(0)} KB`);
+if (outDir === here) await seiten(here, BRAND);
