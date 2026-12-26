@@ -17,5 +17,20 @@ const jwt = `${kopf}.${sign('sha256', Buffer.from(kopf), { key: k, dsaEncoding: 
 const r = await fetch('https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=app.orcaloo', { headers: { Authorization: `Bearer ${jwt}` } });
 const d = await r.json().catch(() => ({}));
 console.log(`PRUEF Anmeldung bei Apple: ${r.status} ${d.errors?.[0]?.code ?? 'ok'}`);
-if (r.ok) console.log(`PRUEF App-Eintrag app.orcaloo: ${d.data?.length ? 'da' : 'fehlt noch'}`);
-else process.exit(1);
+if (!r.ok) process.exit(1);
+console.log(`PRUEF App-Eintrag app.orcaloo: ${d.data?.length ? 'da' : 'fehlt noch'}`);
+
+// Die Kennung app.orcaloo samt Apple Health anlegen, falls es sie noch nicht gibt.
+const api = async (weg, daten) => {
+  const a = await fetch(`https://api.appstoreconnect.apple.com/v1/${weg}`, { method: daten ? 'POST' : 'GET', headers: { Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: daten && JSON.stringify({ data: daten }) });
+  const j = await a.json().catch(() => ({}));
+  if (!a.ok) { console.log(`PRUEF Apple ${weg.split('?')[0]}: ${a.status} ${j.errors?.[0]?.code} ${j.errors?.[0]?.detail ?? ''}`); process.exit(1); }
+  return j.data;
+};
+let id = (await api('bundleIds?filter[identifier]=app.orcaloo&limit=200')).find((x) => x.attributes.identifier === 'app.orcaloo')?.id;
+console.log(`PRUEF Kennung app.orcaloo: ${id ? 'gab es schon' : 'wird angelegt'}`);
+id ??= (await api('bundleIds', { type: 'bundleIds', attributes: { identifier: 'app.orcaloo', name: 'Orcaloo', platform: 'IOS' } })).id;
+const rechte = await api(`bundleIds/${id}/bundleIdCapabilities`);
+if (!rechte.some((x) => x.attributes.capabilityType === 'HEALTHKIT'))
+  await api('bundleIdCapabilities', { type: 'bundleIdCapabilities', attributes: { capabilityType: 'HEALTHKIT' }, relationships: { bundleId: { data: { type: 'bundleIds', id } } } });
+console.log('PRUEF Kennung mit Apple Health: fertig');
