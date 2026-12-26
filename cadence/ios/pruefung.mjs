@@ -34,6 +34,9 @@ if (!d) throw new Error('Keine Pruefangaben gespeichert');
 await versuch('Hinweise', () => api('PATCH', `appStoreReviewDetails/${d.id}`, { type: 'appStoreReviewDetails', id: d.id, attributes: { notes: HINWEISE } }));
 const a = (await api('GET', `appStoreReviewDetails/${d.id}`)).attributes;
 console.log(`EINTRAG Angaben: anmeldung=${a.demoAccountRequired} konto_richtig=${a.demoAccountName === 'orcaloo.app+apple@gmail.com'} passwort_da=${!!a.demoAccountPassword} name=${!!(a.contactFirstName && a.contactLastName)} telefon=${!!a.contactPhone} mail=${!!a.contactEmail} hinweise=${(a.notes ?? '').length}`);
+// Vom Besitzer am 27.12.2026 bestaetigt: Karte (OpenStreetMap) und Event-Angaben
+await versuch('Inhaltsrechte', () => api('PATCH', `apps/${app.id}`, { type: 'apps', id: app.id, attributes: { contentRightsDeclaration: 'USES_THIRD_PARTY_CONTENT' } }));
+const neu = await api('GET', `apps/${app.id}`);
 const bau = await api('GET', `appStoreVersions/${version.id}/build`);
-console.log(`EINTRAG Version: ${version.attributes.appStoreState} freigabe=${version.attributes.releaseType} bau=${bau?.attributes?.version} inhaltsrechte=${app2.attributes.contentRightsDeclaration}`);
+console.log(`EINTRAG Version: ${version.attributes.appStoreState} freigabe=${version.attributes.releaseType} bau=${bau?.attributes?.version} inhaltsrechte=${neu.attributes.contentRightsDeclaration}`);
 if (fehler) process.exit(1);
