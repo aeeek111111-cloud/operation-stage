@@ -1,1 +1,1 @@
-Aendern dieser Datei baut die App fuer Apple. Letzter Bau: 26.12.2026, erster echter Upload
+Aendern dieser Datei baut die App fuer Apple. Letzter Bau: 27.12.2026, mit Anbieter-Angaben
