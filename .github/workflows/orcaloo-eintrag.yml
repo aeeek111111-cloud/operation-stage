@@ -1,0 +1,20 @@
+name: Orcaloo Store-Eintrag
+# Traegt Texte und Bilder bei Apple ein, reicht nichts zur Pruefung ein. Startet nur, wenn cadence/store/eintragen.txt geaendert wird.
+on:
+  push:
+    branches: [claude/cadence-phase-ab]
+    paths: ['cadence/store/eintragen.txt']
+permissions:
+  contents: read
+jobs:
+  eintragen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Eintragen
+        working-directory: cadence
+        env: { KEY: '${{ secrets.ASC_KEY }}', KEY_ID: '${{ secrets.ASC_KEY_ID }}', ISSUER: '${{ secrets.ASC_ISSUER_ID }}' }
+        run: node ios/eintrag.mjs
