@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-26-intel, macos-15-intel] } } # der erste freie Mac reicht
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26, macos-15] } } # der erste freie Mac reicht
     runs-on: ${{ matrix.os }}
     outputs: { da: '${{ steps.da.outputs.da }}', gut: '${{ steps.gut.outputs.gut }}' }
     timeout-minutes: 40
@@ -34,10 +34,16 @@ jobs:
           ID=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" /tmp/dd/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch "$ID" app.orcaloo -AppleLanguages "(de)" -AppleLocale de_DE
-          sleep 25; xcrun simctl io "$ID" screenshot /tmp/start.png
+          mkdir -p /tmp/bilder
+          xcrun simctl launch --console-pty "$ID" app.orcaloo -AppleLanguages "(de)" -AppleLocale de_DE > /tmp/bilder/konsole.txt 2>&1 &
+          for t in 010 030 060 100 150 210; do
+            while [ $SECONDS -lt $((10#$t + ${S0:=$SECONDS})) ]; do sleep 1; done
+            xcrun simctl io "$ID" screenshot "/tmp/bilder/$t.png"
+          done
+          xcrun simctl spawn "$ID" log show --last 6m --style compact --predicate 'process == "App" OR process CONTAINS "WebKit" OR process CONTAINS "WebContent"' 2>/dev/null | grep -iE "error|fail|crash|terminat|exception|⚡|jetsam" | tail -300 > /tmp/bilder/log.txt || true
+          tail -60 /tmp/bilder/konsole.txt
           xcrun simctl spawn "$ID" launchctl list | grep -i orcaloo
       - { id: gut, run: 'echo "gut=ja" >> "$GITHUB_OUTPUT"' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'fotos-${{ inputs.nr }}-${{ matrix.os }}', path: /tmp/start.png }
+        with: { name: 'fotos-${{ inputs.nr }}-${{ matrix.os }}', path: /tmp/bilder }
