@@ -1,0 +1,54 @@
+name: Orcaloo zu Apple
+# Baut die fertige App und schickt sie an App Store Connect. Startet nur, wenn cadence/ios/hochladen.txt geaendert wird.
+# Die Schluessel liegen als GitHub-Secrets. Ohne sie wird nur gebaut und geprueft, nichts gesendet.
+on:
+  push:
+    branches: [claude/cadence-phase-ab]
+    paths: ['cadence/ios/hochladen.txt']
+permissions:
+  contents: read
+concurrency: { group: orcaloo-hochladen, cancel-in-progress: false }
+jobs:
+  hochladen:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults: { run: { working-directory: cadence } }
+    env:
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run cap:www && npx cap sync ios
+      - name: Neuestes Xcode wählen
+        run: X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi; xcodebuild -version
+      # Vorlaeufig signiert ("-"), damit die Rechte (Apple Health) drinbleiben. Richtig signiert wird beim Export.
+      - name: Archiv bauen
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd -archivePath /tmp/Orcaloo.xcarchive CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} archive | tail -60
+      - name: Archiv prüfen
+        run: |
+          A=/tmp/Orcaloo.xcarchive/Products/Applications/App.app
+          codesign -d --entitlements - --xml "$A" 2>/dev/null | plutil -p - | tee /tmp/rechte.txt
+          grep -q healthkit /tmp/rechte.txt
+          plutil -p "$A/Info.plist" | grep -E "CFBundleIdentifier|ShortVersion|CFBundleVersion|DTSDKName|MinimumOS"
+          ls "$A/PrivacyInfo.xcprivacy"
+      - name: Signieren und an Apple senden
+        if: env.KEY_ID != ''
+        env: { KEY: '${{ secrets.ASC_KEY }}' }
+        run: |
+          umask 077; mkdir -p "$RUNNER_TEMP/k"; P="$RUNNER_TEMP/k/AuthKey_$KEY_ID.p8"; printf '%s\n' "$KEY" > "$P"
+          cat > /tmp/export.plist <<X
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>$TEAM</string></dict></plist>
+          X
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath /tmp/Orcaloo.xcarchive -exportPath /tmp/fertig -exportOptionsPlist /tmp/export.plist -allowProvisioningUpdates -authenticationKeyPath "$P" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" | tail -40
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/k"
