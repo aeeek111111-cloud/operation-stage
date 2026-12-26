@@ -10,6 +10,10 @@ const marke = {
   KEY: 'orcaloo', APP_NAME: 'Orcaloo', APP_NAME_TITLE: 'Orcaloo', APP_PLUS_NAME: 'Orcaloo+', SLUG: 'orcaloo',
   // ⚠ VOR DEM BETA-START AUSFÜLLEN (Datenschutz & AGB lesen diese Felder; leer → sichtbarer Hinweis + Build-Warnung)
   SUPPORT_EMAIL: 'orcaloo.app@gmail.com',
+  /** true, sobald Supabase Mails verschicken kann (eigener SMTP-Zugang). Vorher führt „Passwort vergessen?“ zu einer Mail an uns. */
+  MAIL_DA: false,
+  /** true, sobald die Server-Funktionen für KI-Coach und Import laufen. Vorher gibt es den Schalter nicht, denn er täte nichts. */
+  KI_DA: false,
   LEGAL_RESPONSIBLE: '', // z. B. 'Vorname Nachname, Straße Nr., PLZ Ort, Deutschland'
   MACHER_IG: 'ar.aeen', // steht beim Start, auf der ersten Karte und bei der Anmeldung
   LEGAL_CONTACT_NOTE: 'Anfragen zu deinen Daten beantworten wir innerhalb von 30 Tagen.',

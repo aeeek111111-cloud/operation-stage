@@ -29,6 +29,6 @@ test('„Nächste Woche“ startet am Montag um 0 Uhr und endet am Sonntag danac
 });
 test('Zeitumstellung: Die Woche bleibt Montag bis Montag', () => { const w = pactWoche(false, new Date(2026, 9, 24, 12).getTime()); assert.equal(new Date(w.beginn).getHours(), 0); assert.equal(new Date(w.ende).getHours(), 0); assert.equal(new Date(w.ende).getDay(), 1); });
 test('Rangliste und Ergebnis-Satz', () => {
-  const l = rangliste({ ziel: 4, leute: [{ id: 'a', name: 'Eric', n: 1 }, { id: 'b', name: 'Du', ich: true, n: 3 }, { id: 'c', name: 'Ceylin', n: 2 }] }); assert.deepEqual(l.map((x: { id: string }) => x.id), ['b', 'c', 'a']);
-  assert.equal(laedtEin({ art: 'alle', wer: [] }), 'Alle haben es geschafft.'); assert.equal(laedtEin({ art: 'einer', wer: [{ name: 'Eric' }] }), 'Eric lädt ein.');
+  const l = rangliste({ ziel: 4, leute: [{ id: 'a', name: 'Max', n: 1 }, { id: 'b', name: 'Du', ich: true, n: 3 }, { id: 'c', name: 'Mia', n: 2 }] }); assert.deepEqual(l.map((x: { id: string }) => x.id), ['b', 'c', 'a']);
+  assert.equal(laedtEin({ art: 'alle', wer: [] }), 'Alle haben es geschafft.'); assert.equal(laedtEin({ art: 'einer', wer: [{ name: 'Max' }] }), 'Max lädt ein.');
 });

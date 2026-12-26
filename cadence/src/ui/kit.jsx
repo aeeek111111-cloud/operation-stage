@@ -72,6 +72,7 @@ const CSS = `
 .card{background:#fff;border:.5px solid rgba(17,17,19,.07);box-shadow:0 2px 6px rgba(17,17,19,.045)}
 .card .card:not(.rounded-full){background:none;border-color:transparent;box-shadow:none}
 :where(.rim){position:relative}
+.dreh{display:none}@media (orientation:landscape) and (max-height:480px) and (min-width:560px) and (pointer:coarse){.dreh{display:flex}}
 .auslauf{position:absolute;top:0;bottom:0;width:40px;pointer-events:none;transition:opacity .2s}
 .auslauf.rechts{right:0;background:linear-gradient(90deg,rgba(251,251,252,0),rgba(251,251,252,.97) 84%)}
 .aufklapp{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .36s var(--gleit),opacity .22s}.aufklapp.auf{grid-template-rows:1fr;opacity:1}.aufklapp>div{overflow:hidden;min-height:0}

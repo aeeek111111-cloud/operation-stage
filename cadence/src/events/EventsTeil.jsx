@@ -30,7 +30,7 @@ export function EventsTeil({ ev, onOpen, onBereich, onImport }) {
     <section className="mt-4 px-5" aria-label="Sport-Events">
       <Segmented small value={bereich} onChange={setze} label="Wo?" options={[{ value: 'nah', label: 'In deiner Nähe' }, { value: 'land', label: landName(ev.land) }, { value: 'welt', label: 'Weltweit' }]} />
       <div className="mt-3"><Reihe role="group" aria-label="Sportart">{EVENT_FILTER.map(([id, n]) => <Chip key={id} small active={sport === id} onClick={() => { setSport(id); setMehr(5); }}>{n}</Chip>)}</Reihe></div>
-      {!ev.bereit ? <div className="grid h-[180px] place-items-center text-grau"><Loader2 size={20} className="spin" /></div> : ev.fehlt ? <p className="py-6 text-f14 text-grau">Dafür fehlt noch das Datenbank-Update.</p> : (
+      {!ev.bereit ? <div className="grid h-[180px] place-items-center text-grau"><Loader2 size={20} className="spin" /></div> : ev.fehlt ? <p className="py-6 text-f14 text-grau">Events laden gerade nicht. Schau später noch mal rein.</p> : (
         // Bewusst ohne AnimatePresence: In Safari blieb die alte Liste sonst unter dem neuen Filter stehen
         <motion.div key={`${bereich}|${sport}`} data-events={`${bereich}|${sport}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: EASE }} className="mt-2">
           {l.termine.slice(0, mehr).map((e) => <EventZeile key={e.id} e={e} onOpen={onOpen} />)}

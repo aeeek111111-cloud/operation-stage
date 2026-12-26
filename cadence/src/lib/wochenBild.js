@@ -33,6 +33,12 @@ export function wochenBild(data, { jetzt = Date.now(), woche = 0, note = () => 0
   const min = alle.reduce((s, x) => s + x.min, 0); const arten = nachZeit(alle, 'sport');
   return { von, bis, tage, heute: tage.findIndex((t) => t.heute), einheiten: alle, n: alle.length, min, kcal: alle.reduce((s, x) => s + x.kcal, 0), arten, note: mittel(alle.map((x) => x.note)), konstanz: tage.filter((t) => t.min >= 5).length };
 }
+/** Wer noch nie trainiert hat, sieht statt einer leeren Seite eine Beispielwoche mit den eigenen Sportarten. Sie wird nirgends gespeichert oder gezählt. */
+export function beispielWoche(sports = [], jetzt = Date.now()) {
+  const von = new Date(montag(jetzt)); const am = (i, h) => new Date(von.getFullYear(), von.getMonth(), von.getDate() + i, h).getTime(); const a = sports[0] || 'run'; const b = sports[1] || (a === 'strength' ? 'run' : 'strength'); const heute = (new Date(jetzt).getDay() + 6) % 7;
+  const bild = wochenBild({ activities: [[0, a, 40, 5], [2, b, 55, 7], [5, a, 65, 6]].map(([i, sport, min, rpe]) => ({ id: `b${i}`, sport, min, start: am(i, 18), tele: { rpe } })) }, { jetzt: montag(jetzt, 1) - 1000 });
+  return { ...bild, heute, tage: bild.tage.map((t) => ({ ...t, heute: t.i === heute, zukunft: t.i > heute })), beispiel: true };
+}
 /** Anteile als ganze Prozent, die zusammen immer genau 100 ergeben: Der größte Rest wird zuerst aufgerundet */
 export function ganzeProzent(l) {
   const u = l.map((x) => Math.floor(x * 100 + 1e-9)); let fehlt = 100 - u.reduce((a, b) => a + b, 0);

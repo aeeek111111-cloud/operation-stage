@@ -2,14 +2,15 @@
    Die Einladung landet als Karte im Chat. Ein Tipp darauf öffnet sie in der App. */
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, HeartHandshake, Search, Share, Swords, Ticket, Users } from 'lucide-react';
-import { APP_NAME, copyText } from '../core/basis.jsx';
+import { APP_NAME, copyText, kurz } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
 import { fx } from '../core/fx.js';
+import { schritt } from '../core/melder.js';
 import { Avatar, Press, Sheet, useApp } from '../ui/kit.jsx';
 
 export const ARTEN = { pact: { icon: HeartHandshake, kopf: 'Pact', knopf: 'Pact ansehen' }, rivale: { icon: Swords, kopf: 'Herausforderung', knopf: 'Ansehen' }, club: { icon: Users, kopf: 'Club', knopf: 'Club ansehen' }, event: { icon: CalendarDays, kopf: 'Event', knopf: 'Event ansehen' }, termin: { icon: Ticket, kopf: 'Zusammen trainieren', knopf: 'Ansehen' } };
 export async function perLink({ text, url }, notify) {
-  if (navigator.share) { try { await navigator.share({ title: APP_NAME, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (navigator.share) { try { await navigator.share({ title: APP_NAME, text, url }); schritt('einladung'); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   notify((await copyText(`${text} ${url}`)) ? 'Link kopiert' : 'Link konnte nicht kopiert werden');
 }
 /** e = { art, code, titel, text, url, schon: [ids], einer } · einer: gilt nur für eine Person */
@@ -24,7 +25,7 @@ export function EinladenSheet({ e, onClose }) {
   return (
     <Sheet open={!!e} onClose={onClose} size="auto" title="Wen lädst du ein?" subtitle={e ? e.titel : ''}>
       <div className="px-5 pb-3" data-einladen="">
-        {alle.length > 6 && <div className="soft searchbox mb-2 flex h-[46px] items-center gap-2 rounded-full px-4" role="search"><Search size={17} className="shrink-0 text-grau" /><input value={q} onChange={(x) => setQ(x.target.value.slice(0, 40))} placeholder="Name suchen" aria-label="Name suchen" className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" /></div>}
+        {alle.length > 6 && <div className="soft searchbox mb-2 flex h-[46px] items-center gap-2 rounded-full px-4" role="search"><Search size={17} className="shrink-0 text-grau" /><input value={q} onChange={(x) => setQ(kurz(x.target.value, 40))} placeholder="Name suchen" aria-label="Name suchen" className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" /></div>}
         <ul className="max-h-[46vh] overflow-y-auto">{l.map((p) => { const da = weg.includes(p.id); return (
           <li key={p.id} className="flex min-h-[64px] items-center gap-3 border-b hair"><Avatar src={p.photos[0]} name={p.name} size={42} /><span className="min-w-0 flex-1"><span className="block truncate text-f16 font-medium" translate="no">{p.name}</span>{p.username && <span className="block truncate text-f12 text-grau" translate="no">@{p.username}</span>}</span>
             <Press disabled={da || voll} onClick={() => { sendeEinladung(p.id, e); setWeg((x) => [...x, p.id]); fx.sync(); }} aria-label={da ? `${p.name} ist eingeladen` : `${p.name} einladen`} className={`${da ? 'soft' : 'ink rauch'} flex h-[40px] shrink-0 items-center gap-1.5 rounded-full px-4 text-f14 font-semibold`}>{da ? <><Check size={15} /> Eingeladen</> : 'Einladen'}</Press></li>); })}</ul>

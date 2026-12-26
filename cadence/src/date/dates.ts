@@ -54,7 +54,7 @@ export function phaseVon(v: Verabredung, jetzt = Date.now()): Phase {
 }
 export function dateFehler(e: unknown): string {
   const c = String((e as { code?: string } | null)?.code || ''); const m = String((e as Error | null)?.message || '');
-  if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.'; if (c === '42501' || /row-level/.test(m)) return 'Date öffnet sich nach deinem ersten Workout.';
+  if (c === 'update') return 'Das geht gerade noch nicht. Schau später noch mal rein.'; if (c === 'netz') return 'Keine Verbindung.'; if (c === '42501' || /row-level/.test(m)) return 'Date öffnet sich nach deinem ersten Workout.';
   if (/door closed/.test(m)) return 'Dafür brauchst du drei Tage mit Workout.'; if (/too many offers/.test(m)) return 'Drei offene Angebote sind genug. Warte auf eine Antwort.'; if (/already dated/.test(m)) return 'Ihr seid schon verabredet.'; if (/not possible/.test(m)) return 'Das geht mit dieser Person gerade nicht.';
   if (/offer gone/.test(m)) return 'Dieses Angebot ist abgelaufen.'; if (/bad time/.test(m)) return 'Wähl eine Zeit in den nächsten 14 Tagen.'; if (/not now/.test(m)) return 'Einchecken geht ab 30 Minuten vor eurem Workout-Date.';
   return 'Das hat gerade nicht geklappt.';

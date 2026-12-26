@@ -29,5 +29,5 @@ test('Der Sprung nach dem Workout sagt genau eine wahre Sache', () => {
 });
 test('Bilanz: wer wie oft eingeladen hat', () => {
   assert.equal(bilanzText(null), ''); assert.equal(bilanzText({ serie: 1, fertig: 0, leute: [] }), '');
-  assert.equal(bilanzText({ serie: 3, fertig: 3, leute: [{ id: 'b', ich: false, name: 'Ben', n: 2 }, { id: 'd', ich: true, name: 'Eren', n: 1 }, { id: 'n', ich: false, name: 'Nele', n: 0 }] }), 'Ben hat 2× eingeladen · Du 1×'); assert.match(bilanzText({ serie: 2, fertig: 2, leute: [{ id: 'd', ich: true, name: 'Eren', n: 0 }] }), /niemand/);
+  assert.equal(bilanzText({ serie: 3, fertig: 3, leute: [{ id: 'b', ich: false, name: 'Ben', n: 2 }, { id: 'd', ich: true, name: 'Alex', n: 1 }, { id: 'n', ich: false, name: 'Nele', n: 0 }] }), 'Ben hat 2× eingeladen · Du 1×'); assert.match(bilanzText({ serie: 2, fertig: 2, leute: [{ id: 'd', ich: true, name: 'Alex', n: 0 }] }), /niemand/);
 });

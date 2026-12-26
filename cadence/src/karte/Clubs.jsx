@@ -8,8 +8,8 @@ import {
   Users, Plus, Check, X, MapPin, CalendarDays, Send, Trophy, Route, Lock, Ticket, Trash2, Loader2, Info, Hourglass, CircleCheck, 
   UserPlus, Share, AtSign, UserCheck, Euro } from 'lucide-react';
 import {
-  APP_NAME, CLOUD, WD, safeUrl, EASE, SPORTS, SPORT_KEYS, raceIn, clamp, de, int, paceStr, startOfDay, haversine, fmtDist, 
-  appleMapsUrl, appUrl, num0, sportWort } from '../core/basis.jsx';
+  APP_NAME, CLOUD, WD, grund, safeUrl, EASE, SPORTS, SPORT_KEYS, raceIn, clamp, de, int, paceStr, startOfDay, haversine, fmtDist, 
+  appleMapsUrl, appUrl, num0, sportWort, kurz } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
 import { byId, CLUB_CATS, CLUB_SEED, clubStr, ds } from '../core/backend.js';
 import { C, useApp, Press, Avatar, Switch, Segmented, Chip, Field, Sheet } from '../ui/kit.jsx';
@@ -34,7 +34,7 @@ async function osmClubs(at) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = setTimeout(() => { if (ctl) ctl.abort(); }, 4500);
   try {
-    const near = `(around:12000,${at.lat.toFixed(4)},${at.lng.toFixed(4)})`;
+    const near = `(around:12000,${at.lat.toFixed(2)},${at.lng.toFixed(2)})`;
     const q = `[out:json][timeout:8];(nwr["club"="sport"]["name"]${near};nwr["leisure"="fitness_centre"]["name"]${near};nwr["leisure"="track"]["name"]${near};);out tags center 80;`;
     const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(q)}`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl ? ctl.signal : undefined });
     if (!res.ok) return [];
@@ -101,7 +101,7 @@ export function useClubHub({ uid, at, active, notify }) {
   const byId = useCallback((id) => all.find((c) => c.id === id) || null, [all]);
   const run = async (fn) => {
     try { return await fn(); } catch (e) {
-      notify(e && e.code === 'network' ? 'Keine Verbindung. Versuch es gleich noch einmal' : 'Das hat gerade nicht geklappt', Info);
+      notify(grund(e), Info);
       throw e;
     }
   };
@@ -245,11 +245,12 @@ export function ClubSheet() {
   const owner = !!uid && c.creator === uid;
   const isIn = !!m && m.status === 'accepted'; const isPending = !!m && m.status === 'pending';
   const ext = c.mode === 'external'; const ask = c.mode === 'request' || c.priv;
-  const accepted = members.filter((x) => x.status === 'accepted'); const pending = members.filter((x) => x.status === 'pending');
+  const accepted = members.filter((x) => x.status === 'accepted'); const wieviele = Math.max(accepted.length, members.n || 0); /* Gesichter sehen nur Mitglieder, die Zahl alle */ const pending = members.filter((x) => x.status === 'pending');
   const who = (id) => (id === uid ? profile : byId(id)) || {};
   const igUrl = c.ig ? `https://www.instagram.com/${c.ig}/` : '';
   const official = c.web || igUrl;
-  const officialLabel = c.web ? (/fitx\.de/i.test(c.web) ? 'Kursplan öffnen ↗' : 'Offiziell beim Veranstalter anmelden ↗') : `@${c.ig} auf Instagram ↗`;
+  const wo = (() => { try { return new URL(c.web).hostname.replace(/^www\./, ''); } catch { return ''; } })(); // Hat ein Mitglied den Club angelegt, steht da ehrlich, wohin der Link führt
+  const officialLabel = c.web ? (c.source === 'user' ? `${wo} ↗` : /fitx\.de/i.test(c.web) ? 'Kursplan öffnen ↗' : 'Offiziell beim Veranstalter anmelden ↗') : `@${c.ig} auf Instagram ↗`;
   const act = (fn) => async () => { if (busy) return; setBusy(true); try { await fn(); } catch { /* Hinweis kam per notify */ } finally { setBusy(false); } };
   const gate = clubGate(c.desc);
   const doJoin = act(async () => {
@@ -325,7 +326,7 @@ export function ClubSheet() {
               {accepted.slice(0, 5).map((x) => { const p = who(x.user); return <Avatar key={x.user} src={(p.photos || [])[0]} name={p.name || '?'} size={30} className="ring-2 ring-papier" />; })}
             </div>
           )}
-          <p className="text-f14 leading-snug text-grau">{accepted.length ? `${int(accepted.length)} aus ${APP_NAME} ${ext ? 'sind dabei' : 'im Club'}` : `Noch niemand aus ${APP_NAME} dabei. Sei die erste Person.`}</p>
+          <p className="text-f14 leading-snug text-grau">{wieviele ? `${int(wieviele)} aus ${APP_NAME} ${ext ? 'sind dabei' : 'im Club'}` : `Noch niemand aus ${APP_NAME} dabei. Sei die erste Person.`}</p>
         </div>
         {owner && (
           <div className="mt-6">
@@ -403,22 +404,22 @@ export function CreateClubSheet() {
           <p className={label}>Kategorie</p>
           <div className="flex flex-wrap gap-2">{CLUB_KINDS.map((k) => <Chip key={k.id} small active={f.cat === k.id} onClick={() => set({ cat: k.id })}>{k.label}</Chip>)}</div>
         </div>
-        <Field label="Name" value={f.name} onChange={(ev) => set({ name: ev.target.value.slice(0, 60) })} error={e('name')} shake={sh('name')} placeholder="z. B. Nordbahntrasse Morning Run" />
+        <Field label="Name" value={f.name} onChange={(ev) => set({ name: kurz(ev.target.value, 60) })} error={e('name')} shake={sh('name')} placeholder="z. B. Nordbahntrasse Morning Run" />
         <div>
           <p className={label}>Sportart</p>
           <div className="flex flex-wrap gap-2">{SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k })}>{SPORTS[k].short}</Chip>)}</div>
         </div>
         {f.cat === 'race'
           ? <Field label="Datum" type="date" value={f.date} onChange={(ev) => set({ date: ev.target.value })} error={e('date')} shake={sh('date')} />
-          : <Field label="Rhythmus" value={f.schedule} onChange={(ev) => set({ schedule: ev.target.value.slice(0, 60) })} placeholder="z. B. Do · 18:30" />}
-        <Field label="Treffpunkt" value={f.place} onChange={(ev) => set({ place: ev.target.value.slice(0, 80) })} placeholder="z. B. Mirker Bahnhof" />
+          : <Field label="Rhythmus" value={f.schedule} onChange={(ev) => set({ schedule: kurz(ev.target.value, 60) })} placeholder="z. B. Do · 18:30" />}
+        <Field label="Treffpunkt" value={f.place} onChange={(ev) => set({ place: kurz(ev.target.value, 80) })} placeholder="z. B. Mirker Bahnhof" />
         <div className="flex gap-3">
-          <Field className="min-w-0 flex-1" label="Pace / Distanz" value={f.pace} onChange={(ev) => set({ pace: ev.target.value.slice(0, 40) })} placeholder="6 km · 6:00 /km" />
-          <Field className="min-w-0 flex-1" label="Kosten" value={f.price} onChange={(ev) => set({ price: ev.target.value.slice(0, 40) })} placeholder="Kostenlos" />
+          <Field className="min-w-0 flex-1" label="Pace / Distanz" value={f.pace} onChange={(ev) => set({ pace: kurz(ev.target.value, 40) })} placeholder="6 km · 6:00 /km" />
+          <Field className="min-w-0 flex-1" label="Kosten" value={f.price} onChange={(ev) => set({ price: kurz(ev.target.value, 40) })} placeholder="Kostenlos" />
         </div>
-        <Field label="Anmelde-Website (optional)" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" value={f.web} onChange={(ev) => set({ web: ev.target.value.slice(0, 300) })} placeholder="https://…" error={e('web')} shake={sh('web')} />
+        <Field label="Anmelde-Website (optional)" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" value={f.web} onChange={(ev) => set({ web: kurz(ev.target.value, 300) })} placeholder="https://…" error={e('web')} shake={sh('web')} />
         <Field label="Instagram (optional)" left="@" autoCapitalize="none" autoCorrect="off" value={f.ig} onChange={(ev) => set({ ig: ev.target.value.replace(/^@/, '').slice(0, 30) })} placeholder="deinclub" error={e('ig')} shake={sh('ig')} />
-        <Field as="textarea" rows={3} label="Beschreibung" value={f.desc} onChange={(ev) => set({ desc: ev.target.value.slice(0, 600) })} placeholder="Worum geht's, wer ist willkommen?" />
+        <Field as="textarea" rows={3} label="Beschreibung" value={f.desc} onChange={(ev) => set({ desc: kurz(ev.target.value, 600) })} placeholder="Worum geht's, wer ist willkommen?" />
         <div className="card overflow-hidden rounded-[22px]">
           <ClubSwitch title="Beitritt nur auf Anfrage" sub="Du nimmst Anfragen an oder lehnst sie ab" on={f.request || f.priv} disabled={f.priv} onChange={(v) => set({ request: v })} />
           <ClubSwitch title="Privat (nur per Einladungslink)" sub="Nicht in der Liste sichtbar. Beitritt per Link und Freigabe" on={f.priv} onChange={(v) => set({ priv: v })} />

@@ -40,7 +40,10 @@ export function NachrichtenTab() {
           );
         })}
         {!ids.length && !zu.length && (
-          <div className="px-5 pt-[14vh] text-center">
+          <div className="px-5 pt-[10vh] text-center">
+            <div aria-hidden className="mx-auto mb-9 flex max-w-[310px] items-center gap-3 rounded-[22px] bg-dunst px-3.5 py-3 text-left" data-beispiel="">
+              <span className="serif grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-silber text-f18 text-graphit">L</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between text-f14 font-semibold text-graphit"><span translate="no">Lina</span><span className="text-f12 font-normal text-grau">Beispiel</span></span><span className="mt-0.5 block truncate text-f14 text-grau">Samstag um 10 laufen?</span></span>
+            </div>
             <p className="serif text-f24 leading-[1.08]">Noch schreibt dir niemand.</p>
             <p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">{dateAn ? 'Chats entstehen mit Freunden, Matches und nach Workout-Dates.' : 'Sobald du Freunde hast, stehen eure Chats hier.'}</p>
             <Press onClick={() => openFriends()} className="ink rauch mx-auto mt-6 flex h-[50px] items-center gap-2 rounded-full px-6 text-f16 font-semibold"><UserPlus size={17} /> Freunde finden</Press>

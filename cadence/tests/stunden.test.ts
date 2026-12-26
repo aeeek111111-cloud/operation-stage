@@ -16,7 +16,7 @@ test('28 Tage: heute steht rechts, zu alte und künftige Einheiten fallen raus',
   assert.equal(t.length, 28); assert.equal(t[27], 30); assert.equal(t[26], 30); assert.equal(t.reduce((a, b) => a + b, 0), 60);
 });
 test('Fehler werden verständlich', () => {
-  assert.match(fehlerText({ code: 'update' }), /Datenbank-Update/); assert.match(fehlerText(Object.assign(new Error('too many starts'), { code: 'P0001' })), /zwölf/); assert.match(fehlerText(null), /nicht geklappt/);
+  assert.match(fehlerText({ code: 'update' }), /Das geht gerade noch nicht/); assert.match(fehlerText(Object.assign(new Error('too many starts'), { code: 'P0001' })), /zwölf/); assert.match(fehlerText(null), /nicht geklappt/);
 });
 test('Der Satz der Woche: überall dieselben Wörter, und andere lesen nie „du“, einen Tag oder eine Uhrzeit', () => {
   assert.equal(satzText('Dein erster Schlag: Mittwoch, 20:40 Uhr, 55 Minuten Hybrid.'), 'Dein erstes Workout: Mittwoch, 20:40 Uhr, 55 Minuten HYROX.');

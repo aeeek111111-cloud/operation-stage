@@ -1,7 +1,7 @@
 /* Aktivität eintragen oder als .GPX importieren. Danach öffnet sich dieselbe Coach-Seite wie nach einem Live-Workout. */
 import { useRef, useState } from 'react';
 import { ChevronRight, FileUp, Info, Loader2, Medal, Plus } from 'lucide-react';
-import { CLOUD, SPORT_KEYS, de, hm, newId, sportOf, sportWort } from '../core/basis.jsx';
+import { CLOUD, SPORT_KEYS, de, hm, newId, sportOf, sportWort, kurz } from '../core/basis.jsx';
 import { leseGpx } from '../lib/gpx.js';
 import { UEBUNGEN } from '../lib/kraft.js';
 import { loc, sprache } from '../lib/i18n.js';
@@ -58,7 +58,7 @@ export function ActivityLogger({ kopf = true }) {
         <div className="mt-6 border-t hair pt-4">
           <p className="flex items-center gap-1.5 text-f14 text-grau"><Medal size={15} /> Bester Satz, wenn du magst</p>
           <div className="mt-2.5"><Reihe rand={20}>{UEBUNGEN.map((l) => <Chip key={l} small active={pr.label === l} onClick={() => { setPr((p) => ({ ...p, label: p.label === l ? '' : l })); setErr(null); }}>{l}</Chip>)}</Reihe></div>
-          <Field className="mt-3" label="Übung" value={pr.label} placeholder="z. B. Bankdrücken" onChange={frisch((e) => { const v = e.target.value.slice(0, 40); setPr((p) => ({ ...p, label: v })); })} />
+          <Field className="mt-3" label="Übung" value={pr.label} placeholder="z. B. Bankdrücken" onChange={frisch((e) => { const v = kurz(e.target.value, 40); setPr((p) => ({ ...p, label: v })); })} />
           <div className="mt-3 grid grid-cols-2 gap-3">
             <Field label="Gewicht (kg)" value={pr.w} inputMode="decimal" placeholder="z. B. 80" onChange={frisch((e) => { const v = e.target.value.replace(/[^\d.,]/g, '').slice(0, 6); setPr((p) => ({ ...p, w: v })); })} />
             <Field label="Wiederholungen" value={pr.reps} inputMode="numeric" placeholder="z. B. 5" onChange={frisch((e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 3); setPr((p) => ({ ...p, reps: v })); })} />

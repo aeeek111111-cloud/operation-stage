@@ -49,7 +49,8 @@ let gerufen = false;
 /** Einmal rufen, wenn der erste Bildschirm der App gezeichnet ist */
 export function startBereit() {
   if (gerufen) return; gerufen = true; const e = document.getElementById('start');
-  if (!e) { const r = document.getElementById('root'); if (r && r.animate) r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); return; }
+  // Beim Neuladen in derselben Sitzung wartet er unsichtbar. Er zeigt sich nur, wenn es länger dauert, damit nie eine weiße Seite steht.
+  if (!e || e.dataset.still) { if (e) e.remove(); const r = document.getElementById('root'); if (r && r.animate) r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); return; }
   e.addEventListener('pointerdown', () => { e.dataset.eilig = '1'; }, { once: true });
   requestAnimationFrame(() => requestAnimationFrame(() => { try { abgang(e); } catch { weg(); } }));
 }

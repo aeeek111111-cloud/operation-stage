@@ -61,9 +61,10 @@ export const Geo = {
     try { const m = JSON.parse(localStorage.getItem(KEY) || 'null'); if (m && m.k === k) return m.l; } catch { /* privater Modus */ }
     try { const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=5&lat=${lat.toFixed(1)}&lon=${lng.toFixed(1)}`); const l = String((j.address || {}).country_code || '').toUpperCase(); if (!/^[A-Z]{2}$/.test(l)) return null; try { localStorage.setItem(KEY, JSON.stringify({ k, l })); } catch { /* voll */ } return l; } catch { return null; }
   },
+  /** Name der Stadt. Dein Punkt geht nur auf rund 1 km gerundet raus. */
   async reverse(lat, lng) {
     try {
-      const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=10&accept-language=${sprache()}&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`);
+      const j = await Geo.nominatim(`reverse?format=jsonv2&zoom=10&accept-language=${sprache()}&lat=${lat.toFixed(2)}&lon=${lng.toFixed(2)}`);
       const a = j.address || {}; return a.city || a.town || a.village || a.municipality || a.county || null;
     } catch { return null; }
   },

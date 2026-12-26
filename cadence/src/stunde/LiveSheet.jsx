@@ -2,7 +2,7 @@
 import { loc, roh, sprache, wahl } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, Handshake, Info, Loader2, Minus, Pause, Play, Plus, Square } from 'lucide-react';
+import { Bell, Check, ChevronDown, Handshake, Info, Loader2, Minus, Pause, Play, Plus, Square } from 'lucide-react';
 import { Analytics, EV, bucket } from '../../analytics.js';
 import { EASE, SPORT_KEYS, clamp, clockStr, de, newId, num0, paceStr, shortWhen, sportOf, sportWort } from '../core/basis.jsx';
 import { capPlugin, fx } from '../core/fx.js';
@@ -17,6 +17,8 @@ import { karteAct } from '../lib/shareCard.js';
 import { einWort, zaehlWort } from '../lib/zaehlwort.js';
 import { CoachBefund, CoachFuss, kopfZeile } from '../components/CoachBreakdownSheet.jsx';
 import { PactSprung } from '../components/PactSprung.jsx';
+import { bewerten, erinnerung } from '../core/erinnerung.js';
+import { schritt } from '../core/melder.js';
 import { Aufklapp, FxBoundary, IconBtn, LiveDot, Press, RollingNumber, Sheet, useApp } from '../ui/kit.jsx';
 import { PaceHorizon } from '../training/PaceHorizon.tsx';
 import { clearLive, readLive, saveLive } from '../training/liveStore.ts';
@@ -57,7 +59,7 @@ const RPE = ['sehr leicht', 'leicht', 'locker', 'spürbar', 'fordernd', 'anstren
 const SATZSPORT = new Set(['strength', 'hybrid', 'climb']);
 
 export function LiveSessionSheet({ open, onClose }) {
-  const { uid, profile, data: appData, addActivities, notify, stunden, pacts, openTapIn, coachKI } = useApp();
+  const { uid, profile, data: appData, addActivities, notify, stunden, pacts, openTapIn, coachKI, planErinnerung } = useApp();
   const meine = useMemo(() => { const m = (profile.sports || []).filter((x) => ALLE.some((a) => a.id === x)); return m.length ? m : ['run', 'strength']; }, [profile.sports]);
   const [sport, setSport] = useState(meine[0]); const [mehr, setMehr] = useState(false);
   const [phase, setPhase] = useState('pick'); // pick · recover · live · fertig
@@ -130,7 +132,7 @@ export function LiveSessionSheet({ open, onClose }) {
     starting.current = false;
     fx.sync(); setStop(false); setEffort(null); setErgebnis(null); setSaved(null); setPhase('live');
     Analytics.track(EV.GPS_SESSION_STARTED, { sport: sportId, motion: motionOk, resumed: !!from });
-    if (!((appData && appData.activities) || []).some((a) => a && a.source !== 'manual')) Analytics.track(EV.FIRST_GPS_RUN_STARTED, { sport: sportId });
+    if (!((appData && appData.activities) || []).some((a) => a && a.source !== 'manual')) { Analytics.track(EV.FIRST_GPS_RUN_STARTED, { sport: sportId }); schritt('workout_start'); }
   };
   const togglePause = () => {
     const s = S.current; if (!s) return;
@@ -177,7 +179,10 @@ export function LiveSessionSheet({ open, onClose }) {
   };
   const befund = ergebnis ? coachFuer(ergebnis.act, (appData && appData.activities) || [], sprache()) : null; const karte = useMemo(() => (befund ? karteAct(ergebnis.act, befund) : null), [befund]); // eslint-disable-line react-hooks/exhaustive-deps
   const gezaehlt = !!ergebnis && ergebnis.zaehlt && !unbelegt(ergebnis.act);
-  const zu = () => { onClose(); setTimeout(() => { setPhase('pick'); setErgebnis(null); }, 340); };
+  // Nach dem Erfolg, nie vorher: erst das Angebot, morgen zu erinnern, ab dem zweiten gezählten Workout Apples Bewertungsfenster
+  const [bietet, setBietet] = useState(false); useEffect(() => { if (phase === 'fertig' && gezaehlt && erinnerung.anbieten()) { setBietet(true); erinnerung.gezeigt(); } else if (phase !== 'fertig') setBietet(false); }, [phase, gezaehlt]);
+  const erinnere = async () => { setBietet(false); const r = await erinnerung.frage(); schritt(r === 'ja' ? 'erinnerung_ja' : 'erinnerung_nein'); if (r === 'ja') { planErinnerung(); fx.sync(); notify('Mach ich. Bis morgen!', Bell); } };
+  const zu = () => { onClose(); const gut = gezaehlt && !bietet; const n = ((appData && appData.activities) || []).filter((a) => a.score > 0 && a.source !== 'manual').length; if (gut) setTimeout(() => bewerten(n), 900); setTimeout(() => { setPhase('pick'); setErgebnis(null); }, 340); };
 
   const s = S.current; const now = Date.now(); const lauft = s ? s.sport : sport; const strecke = !!STRECKE[lauft]; const paused = !!s && !s.runFrom;
   const secs = s ? aktivMs(s, now) / 1000 : 0; const km = s ? s.dist / 1000 : 0; const ruhe = s ? pauseMs(s, now) / 1000 : 0; const zaehler = einWort(lauft);
@@ -232,7 +237,7 @@ export function LiveSessionSheet({ open, onClose }) {
             <Aufklapp auf={mehr} className="-mx-5 px-5"><div className="mt-6 border-t hair pb-3 pt-6"><div className="flex flex-wrap gap-2.5">{rest.map(wahlPille)}</div></div></Aufklapp>
           </div>
           <button type="button" onClick={() => setMehr((x) => !x)} aria-expanded={mehr} className="tap mt-3 flex h-[44px] items-center gap-1 text-f14 font-medium text-grau">{mehr ? 'Weniger zeigen' : 'Andere Sportart'} <ChevronDown size={15} className={`transition-transform duration-300 ${mehr ? 'rotate-180' : ''}`} /></button>
-          {stunden.fehlt && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Datenbank-Update fehlt: Deine Zeit wird nur in deinem Log gespeichert.</p>}
+          {stunden.fehlt && <p className="mt-3 rounded-[14px] bg-dunst px-3 py-2 text-f12 text-obsidian">Der Server ist gerade nicht da. Deine Zeit wird auf diesem Handy gespeichert.</p>}
         </div>
       )}
       {phase === 'live' && s && (
@@ -287,6 +292,7 @@ export function LiveSessionSheet({ open, onClose }) {
             <div className="mt-6 flex flex-col items-center">
               <p className="flex items-start justify-center gap-1.5 text-center text-f14 leading-snug text-grau" role="status"><Check size={15} className="mt-[2px] shrink-0 text-obsidian" /> <span>{gezaehlt ? `Zählt, ${STUFEN[ergebnis.gps ? 'gps_verified' : ergebnis.level] || STUFEN.timer_only}` : `Nur für dich gespeichert. ${ergebnis.grund || (ergebnis.act.min < 5 ? 'Das war zu kurz.' : unbelegt(ergebnis.act) ? wahl(`Es fehlen ${zaehlWort(ergebnis.act.sport)}.`, `Your ${zaehlWort(ergebnis.act.sport)} are missing.`, `Il manque tes ${zaehlWort(ergebnis.act.sport)}.`) : 'Der Start kam nicht beim Server an.')}`}</span></p>
               {gezaehlt && ergebnis.pactVor != null && !warumNicht(ergebnis.act, ergebnis.act.score) && <PactSprung vorher={ergebnis.pactVor} />}
+              {bietet && <div className="mt-6 flex w-full items-center gap-3 rounded-[22px] bg-dunst py-3 pl-4 pr-3" data-erinnern=""><Bell size={18} className="shrink-0" /><span className="min-w-0 flex-1 text-f14 leading-snug">Soll ich dich morgen erinnern?</span><Press onClick={erinnere} className="ink rauch flex h-[40px] shrink-0 items-center rounded-full px-5 text-f14 font-semibold">Ja</Press></div>}
               {gezaehlt && <Press onClick={() => { zu(); setTimeout(openTapIn, 420); }} className="soft mt-4 flex h-[46px] items-center justify-center gap-2 rounded-full px-5 text-f14 font-semibold"><Handshake size={17} /> Zusammen trainiert? Partner-Scan</Press>}
             </div>
           )} />

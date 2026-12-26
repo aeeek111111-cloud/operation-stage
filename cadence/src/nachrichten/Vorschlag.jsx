@@ -2,7 +2,7 @@
    Der andere sagt zu, macht ein Gegenangebot aus demselben Blatt oder schreibt einfach. */
 import { useEffect, useState } from 'react';
 import { ChevronRight, Dumbbell, HeartHandshake, Loader2, Swords } from 'lucide-react';
-import { SPORTS } from '../core/basis.jsx';
+import { SPORTS, kurz } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
 import { fx } from '../core/fx.js';
 import { EINSAETZE, besserNaechste, pactEinladung } from '../lib/pacts.js';
@@ -48,7 +48,7 @@ export function VorschlagSheet({ id, auf, gegen = false, onClose }) {
         {art === 'training' && <div className="mt-5">
           <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Sportart">{l.map((s) => <Chip key={s} active={sport === s} onClick={() => setSport(s)}>{SPORTS[s].short}</Chip>)}</div>
           {wann > 0 && <WannWahl value={wann} onChange={setWann} tage={14} />}
-          <input value={ort} onChange={(e) => setOrt(e.target.value.slice(0, 60))} placeholder="Wo? (freiwillig)" aria-label="Wo?" className="field mt-5" />
+          <input value={ort} onChange={(e) => setOrt(kurz(e.target.value, 60))} placeholder="Wo? (freiwillig)" aria-label="Wo?" className="field mt-5" />
           <p className="mt-2 text-f12 leading-snug text-grau">Beim ersten Mal am besten an einem Ort mit anderen Leuten.</p>
         </div>}
         {art === 'pact' && (frei ? <p className="mt-6 text-f16 leading-snug text-graphit">{`Du hast schon einen Pact: ${mein.einsatz}. ${p.name} kann einsteigen.`}</p> : pacts.da && pacts.bald ? <p className="mt-6 text-f16 leading-snug text-graphit">Du hast schon zwei Pacts. Nächste Woche ist wieder Platz.</p> : <div className="mt-5">

@@ -9,6 +9,7 @@ import { noteVon } from '../../lib/workoutCoach.js';
 import { Avatar, Chip, Field, Press, Segmented, Sheet, useApp } from '../../ui/kit.jsx';
 import { WortWahl } from '../../ui/WortWahl.jsx';
 import { Countdown, EinheitZeile, Punkte } from './teile.jsx';
+import { kurz } from '../../core/basis.jsx';
 
 const Einsatz = ({ children }) => <span translate={EINSAETZE.includes(children) ? undefined : 'no'}>{children}</span>;
 const Regel = () => <p className="border-y hair py-3 text-center text-f14 text-grau [text-wrap:balance]" data-regel="">{regelKurz()}</p>;
@@ -122,7 +123,7 @@ export function PactStart({ open, was: vor, wie = null, onClose }) {
       <div className="px-5 pb-4 pt-2">
         <p className="mb-2.5 text-f14 text-grau">Wer es nicht schafft, lädt ein zu</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Einsatz">{EINSAETZE.map((x) => <Chip key={x} active={was === x} onClick={() => setWas(x)}>{x}</Chip>)}<Chip active={was === 'eigen'} onClick={() => setWas('eigen')}>Eigene Idee</Chip></div>
-        {was === 'eigen' && <div className="mt-3"><Field label="Eigene Idee" value={eigen} autoFocus={vor !== 'eigen' && !wie} onChange={(e) => setEigen(e.target.value.slice(0, 40))} placeholder="z. B. Frühstück" /></div>}
+        {was === 'eigen' && <div className="mt-3"><Field label="Eigene Idee" value={eigen} autoFocus={vor !== 'eigen' && !wie} onChange={(e) => setEigen(kurz(e.target.value, 40))} placeholder="z. B. Frühstück" /></div>}
         <p className="mb-2 mt-7 text-f14 text-grau">Workouts für jeden</p><WortWahl value={ziel} onChange={setZiel} />
         <Segmented className="mt-7" value={woche} onChange={setWoche} label="Welche Woche?" options={[{ value: 'jetzt', label: 'Diese Woche' }, { value: 'dann', label: 'Nächste Woche' }]} />
         <p className="tnum mt-3 text-center text-f16" data-zeitraum="" aria-live="polite">{woche === 'dann' ? pactZeile(w) : `Ab sofort · bis ${letzterTag(w.ende)}`}</p>

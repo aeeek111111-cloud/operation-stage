@@ -50,7 +50,7 @@ export const linkCode = {
 };
 export function haelfteFehler(e: unknown): string {
   const m = String((e as Error | null)?.message || ''); const c = String((e as { code?: string } | null)?.code || '');
-  if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.';
+  if (c === 'update') return 'Das geht gerade noch nicht. Schau später noch mal rein.'; if (c === 'netz') return 'Keine Verbindung.';
   if (/half taken/.test(m)) return 'Jemand war schneller. Der Platz ist weg.'; if (/half gone/.test(m)) return 'Dieses Workout ist schon vorbei.'; if (/own half/.test(m)) return 'Das ist dein eigener Link.';
   if (/half not for you/.test(m)) return 'Dieser Platz ist für einen kleineren Kreis gedacht.'; if (/half needs proof/.test(m)) return 'Dafür brauchst du erst ein eigenes Workout.'; if (/half needs account/.test(m)) return 'Dafür brauchst du ein Konto.';
   if (/name missing/.test(m)) return 'Schreib deinen Vornamen dazu.'; if (/too many halves/.test(m)) return 'Fünf offene Plätze sind genug. Warte, bis eine vergeben ist.'; if (/bad time/.test(m)) return 'Wähl eine Zeit in den nächsten 60 Tagen.';

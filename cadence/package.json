@@ -10,14 +10,16 @@
     "check": "npm run typecheck && npm test && npm run build",
     "build": "node build.mjs",
     "build:offline": "node build.mjs --offline-images",
-    "cap:www": "node build.mjs && mkdir -p www && cp index.html film.js manifest.webmanifest apple-touch-icon.png icon-512.png www/"
+    "cap:www": "node build.mjs && mkdir -p www && cp index.html film.js leaflet.js leaflet.css manifest.webmanifest apple-touch-icon.png icon-512.png www/"
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "^2.0.1",
     "@capacitor/core": "^9.2.1",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.1",
+    "@capacitor/local-notifications": "9.0.1",
     "@capgo/capacitor-health": "^9.0.1",
+    "@supabase/supabase-js": "2.120.0",
     "framer-motion": "11.11.17",
     "lucide-react": "0.460.0",
     "mp4-muxer": "^5.2.2",

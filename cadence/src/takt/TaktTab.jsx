@@ -44,11 +44,11 @@ export function TaktTab({ termin = null, gleich = false }) {
     <div className="noscroll absolute inset-0 overflow-y-auto overscroll-contain">
       <div className="heim flex min-h-full flex-col" style={{ paddingTop: 'calc(var(--top) + 6px)', paddingBottom: 'calc(var(--bot) + 96px)' }}>
         <header className="flex min-h-[56px] items-start gap-0.5 pl-[22px] pr-6">
-          <span aria-hidden className="mr-2 grid h-[52px] w-[28px] shrink-0 place-items-center"><OrcaBild size={28} ziel className="orca-leise" /></span>
+          <span aria-hidden className="mr-2 grid h-[52px] w-[28px] shrink-0 place-items-center max-[359px]:hidden"><OrcaBild size={28} ziel className="orca-leise" /></span>
           <div className="min-w-0 flex-1">
             {/* Über der Welle steht schon die Woche. Dann tritt die kleine Zeile zurück und das Datum rückt in die Mitte. */}
             <Datum hoch={welle} />
-            <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f14 leading-[1.4] text-grau transition-opacity duration-300" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild)}</button>
+            <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f14 leading-[1.4] text-grau transition-opacity duration-300 max-[359px]:text-f12" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild)}</button>
           </div>
           <button type="button" onClick={openPlanned} aria-label={geplant ? `Geplant: ${geplant}` : 'Geplant'} className="tap relative grid h-[50px] w-[44px] shrink-0 place-items-center text-graphit"><CalendarDays size={21} strokeWidth={1.6} />{geplant > 0 && <span data-geplant={geplant} className="tnum absolute right-[3px] top-[6px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-semibold leading-none text-white">{geplant}</span>}</button>
           <Glocke />
@@ -57,7 +57,8 @@ export function TaktTab({ termin = null, gleich = false }) {
         {zeile}
         <HomeStage bild={bild} aktiv={tab === 'takt' && stack.length === 0} onAnsicht={setAnsicht} onNote={() => openWorkout({ woche: bild })}
           onPact={(p, fertig, ich) => setBlatt({ art: fertig ? 'ergebnis' : 'pact', p, ich })} onNeu={(was) => setBlatt({ art: 'neu', was })} onRivale={() => setBlatt({ art: 'rivale' })} onWoche={(t, teil) => setBlatt({ art: 'woche', teil: teil || 'tag', tag: t })} />
-        <div className="mx-[38px] mt-4 max-[389px]:mx-5" data-start="">
+        {/* Auf ganz kleinen Displays oder mit großer Anzeige klebt der Knopf über der Leiste, statt dahinter zu verschwinden */}
+        <div className="sticky z-[3] mx-[38px] mt-4 max-[389px]:mx-5" style={{ bottom: 'calc(var(--bot) + 84px)' }} data-start="">
           {stunden.offen || live ? <LivePille /> : <Press onClick={openLive} className="ink rauch flex h-[52px] w-full items-center justify-center gap-2 rounded-full px-4 text-f16 font-medium"><Play size={16} className="shrink-0 fill-current" /> <span className="truncate">{wahl('Workout starten', 'Start workout', 'Démarrer')}</span></Press>}
         </div>
         {fragen.length > 0 && <div className="mt-5 px-5">{fragen.map((r) => <MeineRunde key={r.id} r={r} onClick={() => openRunde(r.id)} />)}</div>}

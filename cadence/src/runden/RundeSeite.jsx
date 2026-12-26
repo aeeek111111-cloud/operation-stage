@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Check, Loader2, MapPin, X } from 'lucide-react';
 import { ds } from '../core/backend.js';
-import { APP_NAME, sportOf } from '../core/basis.jsx';
+import { APP_NAME, sportOf, kurz } from '../core/basis.jsx';
 import { Haptics, SoundEngine, fx } from '../core/fx.js';
 import { Field, IconBtn, Press, Seite, Wordmark } from '../ui/kit.jsx';
 import { inKalender } from './teile.jsx';
@@ -36,7 +36,7 @@ export function RundeSeite({ code, angemeldet, onZu, onKonto, onFertig }) {
               </>
             ) : r.frauen && !angemeldet ? <><p className="text-center text-f14 text-grau">Diese Runde ist nur für Frauen, mit Konto.</p><Press onClick={onKonto} className="ink rauch mt-4 h-[56px] w-full rounded-full text-f16 font-semibold">Konto anlegen</Press></> : (
               <>
-                {!angemeldet && <Field label="Dein Vorname" value={name} onChange={(e) => { setName(e.target.value.slice(0, 24)); setErr(''); }} error={err} shake={shake} autoComplete="given-name" placeholder="Damit klar ist, wer kommt" />}{angemeldet && err && <p role="alert" className="mb-2 text-center text-f14 text-rot">{err}</p>}
+                {!angemeldet && <Field label="Dein Vorname" value={name} onChange={(e) => { setName(kurz(e.target.value, 24)); setErr(''); }} error={err} shake={shake} autoComplete="given-name" placeholder="Damit klar ist, wer kommt" />}{angemeldet && err && <p role="alert" className="mb-2 text-center text-f14 text-rot">{err}</p>}
                 <Press disabled={busy} onClick={() => tu('ja')} className="ink rauch mt-4 flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Platz sichern'}</Press>
                 {!angemeldet && <p className="mt-3 text-center text-f12 text-grau">Ohne Konto, ohne App.</p>}
               </>

@@ -1,7 +1,7 @@
 /* Die nächste Stunde versprechen: per Nadel oder per Knopf. Allein bleibt sie auf dem Gerät, zu zweit wird daraus ein Ticket. */
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Loader2 } from 'lucide-react';
-import { SPORTS, pad2, startOfDay, tagNr, mitTag } from '../core/basis.jsx';
+import { SPORTS, pad2, startOfDay, tagNr, mitTag, kurz } from '../core/basis.jsx';
 import { Chip, Field, Press, Segmented, Sheet, Slider, useApp } from '../ui/kit.jsx';
 import { Reihe } from '../ui/Reihe.jsx';
 import { terminEinladung } from '../haelfte/Haelften.jsx';
@@ -65,8 +65,8 @@ export function NaechsteStunde({ open, onClose, einheiten, start = 0 }) {
         <Segmented className="mt-6" value={zwei ? 'zwei' : 'allein'} onChange={(v) => setZwei(v === 'zwei')} label="Allein oder zu zweit" options={[{ value: 'allein', label: 'Allein' }, { value: 'zwei', label: 'Zu zweit' }]} />
         {zwei && (
           <div className="mt-5 flex flex-col gap-4">
-            <Field label="Was habt ihr vor?" value={titel} onChange={(e) => setTitel(e.target.value.slice(0, 60))} placeholder={sport === 'hybrid' ? 'z. B. HYROX-Doubles' : SPORTS[sport].label} />
-            <Field label="Treffpunkt" value={ort} onChange={(e) => setOrt(e.target.value.slice(0, 80))} placeholder="Sieht nur, wer zusagt" />
+            <Field label="Was habt ihr vor?" value={titel} onChange={(e) => setTitel(kurz(e.target.value, 60))} placeholder={sport === 'hybrid' ? 'z. B. HYROX-Doubles' : SPORTS[sport].label} />
+            <Field label="Treffpunkt" value={ort} onChange={(e) => setOrt(kurz(e.target.value, 80))} placeholder="Sieht nur, wer zusagt" />
             <KreisWahl value={kreis} onChange={setKreis} />
           </div>
         )}

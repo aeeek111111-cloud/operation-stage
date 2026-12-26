@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import { Plus, Check, ChevronLeft, MapPin, Hourglass, CircleCheck, ArrowUp, Ellipsis, RotateCcw } from 'lucide-react';
-import { EASE, SPORTS, WD, WDL, timeStr, dayDiff, tagMonat, useNow } from '../core/basis.jsx';
+import { EASE, SPORTS, WD, WDL, timeStr, dayDiff, tagMonat, useNow, kurz } from '../core/basis.jsx';
 
 import { byId } from '../core/backend.js';
 import { EinladungKarte } from '../freunde/Einladen.jsx';
@@ -158,7 +158,7 @@ function Composer({ id, draft = '', onVorschlag }) {
       <div className="flex items-end gap-2">
         <button type="button" onClick={() => onVorschlag('training')} aria-label="Vorschlag machen" className="tap mb-[3px] flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[rgba(17,17,19,.07)] text-obsidian"><Plus size={20} /></button>
         <div className="flex min-h-[44px] flex-1 items-end rounded-[22px] border border-[rgba(17,17,19,.1)] bg-white pl-3.5 pr-1 transition-colors focus-within:border-[rgba(17,17,19,.32)]">
-          <textarea ref={ta} value={text} rows={1} onChange={(e) => setText(e.target.value.slice(0, 600))} placeholder={`Nachricht an ${p.name}`} aria-label="Nachricht"
+          <textarea ref={ta} value={text} rows={1} onChange={(e) => setText(kurz(e.target.value, 600))} placeholder={`Nachricht an ${p.name}`} aria-label="Nachricht"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
             className="max-h-[110px] flex-1 resize-none bg-transparent py-[11px] text-f16 leading-[1.3] outline-none" />
           <Press scale={0.88} onClick={send} disabled={!text.trim()} aria-label="Senden"

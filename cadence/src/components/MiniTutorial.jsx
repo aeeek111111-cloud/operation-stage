@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { de } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
+import { schritt } from '../core/melder.js';
 import { Murmeln } from './stage/Murmeln.jsx';
 import { RivalenWaage } from './stage/RivalenWaage.jsx';
 import { Press } from '../ui/kit.jsx';
@@ -17,7 +18,7 @@ function useSchritte(aktiv, zeiten) {
   return s;
 }
 
-const LEUTE = [{ id: 'd', name: 'Du', n: 4 }, { id: 'e', name: 'Eric', n: 3 }, { id: 'm', name: 'Mia', n: 1, sub: true }];
+const LEUTE = [{ id: 'd', name: 'Du', n: 4 }, { id: 'e', name: 'Ben', n: 3 }, { id: 'm', name: 'Mia', n: 1, sub: true }];
 const Pact = ({ aktiv }) => <Murmeln leute={LEUTE} ziel={4} wort="Matcha" k={0.74} W={330} aktiv={aktiv} />;
 const NOTEN = [[0, 'Nur rumgelegen'], [5.2, 'Locker gelaufen'], [9.1, 'Alles gegeben']];
 function Note({ aktiv }) {
@@ -46,7 +47,7 @@ const KARTEN = [
   { bild: Pact, titel: 'Trainieren oder zahlen.', text: 'Mach mit Freunden einen Pact. Wer es nicht schafft, gibt den Matcha aus.' },
   { bild: Note, titel: 'Eine ehrliche Note.', text: 'Nach jedem Workout. Null gibt es wirklich.' },
   { bild: Rivale, titel: 'Dein geheimer Gegner.', text: 'Zieht ihr beide 7 Tage durch, wird er enthüllt. Und wenn ihr Lust habt, verbindet ihr euch.' },
-  { bild: StartKarte, titel: 'Wir starten gerade erst.', text: 'Testphase in Deutschland und Frankreich. Woanders sind noch kaum Leute und Clubs.' },
+  { bild: StartKarte, titel: 'Wir starten gerade erst.', text: 'Zuerst in Deutschland und Frankreich. Woanders sind noch kaum Leute und Clubs.' },
 ];
 
 function Karte({ k, i, x, w, aktiv }) {
@@ -59,8 +60,8 @@ function Karte({ k, i, x, w, aktiv }) {
   );
 }
 /* Gewischt wird mit dem Rollen des Browsers. Es rastet immer genau auf einer Karte ein, in jeder Sprache und Breite. */
-export function MiniTutorial({ onZu }) {
-  const [i, setI] = useState(0); const [w, setW] = useState(0); const box = useRef(null); const x = useMotionValue(0); const still = useReducedMotion(); const n = KARTEN.length; const jetzt = useRef(0); jetzt.current = i;
+export function MiniTutorial({ onZu, erst = false }) {
+  const [i, setI] = useState(0); useEffect(() => { if (erst) schritt(`karte${i + 1}`); }, [i, erst]); const [w, setW] = useState(0); const box = useRef(null); const x = useMotionValue(0); const still = useReducedMotion(); const n = KARTEN.length; const jetzt = useRef(0); jetzt.current = i;
   useEffect(() => { const el = box.current; if (!el) return undefined; const mass = () => { setW(el.clientWidth); el.scrollLeft = jetzt.current * el.clientWidth; }; mass(); const ro = new ResizeObserver(mass); ro.observe(el); el.focus({ preventScroll: true }); return () => ro.disconnect(); }, []);
   const rollt = (e) => { const el = e.currentTarget; if (!el.clientWidth) return; x.set(el.scrollLeft); const k = Math.max(0, Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth))); if (k !== jetzt.current) { jetzt.current = k; Haptics.tap(); setI(k); } };
   const geh = (k) => { const el = box.current; const z = Math.max(0, Math.min(n - 1, k)); if (el) el.scrollTo({ left: z * el.clientWidth, behavior: still ? 'auto' : 'smooth' }); };

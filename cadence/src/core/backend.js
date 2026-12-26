@@ -1,10 +1,9 @@
 /* Datenzugriff: lokaler Speicher und Supabase hinter derselben Schnittstelle */
 import { sprache } from '../lib/i18n.js';
 import { schlank } from '../lib/kraft.js';
-import { MapPin, Activity, Target } from 'lucide-react';
 import {
-  SUPABASE_URL, SUPABASE_ANON_KEY, APP_NAME, CLOUD, SUPABASE_ESM, safeUrl, SPORTS, clamp, de, paceStr, dayKey, newId, hashStr, 
-  haversine, appUrl, norm, num0,
+  SUPABASE_URL, SUPABASE_ANON_KEY, APP_NAME, CLOUD, heil, kurz, safeUrl, SPORTS, clamp, dayKey, newId, hashStr,
+  appUrl, norm, num0,
 } from './basis.jsx';
 
 export const PROMPTS = [
@@ -177,6 +176,8 @@ class LocalStore {
     }
   }
   remove(k) { try { if (this.ok) localStorage.removeItem(this.prefix + k); } catch { /* ignore */ } this.mem.delete(k); }
+  /** Alles, was zu einem Konto gehört, egal unter welchem Namen es liegt */
+  tilge(teil) { try { if (this.ok) Object.keys(localStorage).filter((k) => k.startsWith(this.prefix) && k.includes(teil)).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ } [...this.mem.keys()].filter((k) => k.includes(teil)).forEach((k) => this.mem.delete(k)); }
 }
 const EMPTY_PROFILE = () => ({
   name: '', age: '', city: '', coords: null, photos: [], sports: [], pace: 330, goal: { type: 'km', value: 10 },
@@ -342,8 +343,8 @@ const coachEin = (x) => ({
 });
 const roundCoord = (v) => Math.round(v * 100) / 100; // ~1 km: kein exakter Wohnort in der Cloud
 const profileToRow = (uid, p) => ({
-  id: uid, username: USERNAME_RE.test(p.username || '') ? p.username : null, name: (p.name || '').trim().slice(0, 40), // halbfertige Eingaben nicht speichern
-  age: Number(p.age) >= 18 && Number(p.age) <= 99 ? Number(p.age) : null, city: (p.city || '').slice(0, 80),
+  id: uid, username: USERNAME_RE.test(p.username || '') ? p.username : null, name: kurz((p.name || '').trim(), 40), // halbfertige Eingaben nicht speichern
+  age: Number(p.age) >= 18 && Number(p.age) <= 99 ? Number(p.age) : null, city: kurz(p.city || '', 80),
   lat: p.coords ? roundCoord(p.coords.lat) : null, lng: p.coords ? roundCoord(p.coords.lng) : null,
   photos: (p.photos || []).filter((x) => /^https:/.test(x || '')), sports: p.sports || [], pace: p.pace || 330, goal: p.goal || null,
   prompts: (p.prompts || []).filter((x) => !isDatingQ(x.q)).map((x) => ({ q: x.q, a: x.a })), watch: p.watch || null,
@@ -364,22 +365,17 @@ const profileFromRow = (r) => ({
   prompts: Array.isArray(r.prompts) ? r.prompts.filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string') : [], mode: 'sport', watch: r.watch || null, username: r.username || '', onboarded: !!r.onboarded,
   tier: typeof r.highest_tier === 'string' ? r.highest_tier : 'bronze',
 });
-/** Monats-Summen fürs 1v1 (Freund:innen sehen nur diese Zahlen, nie Rohdaten) */
-const monthFromRow = (r) => ({ key: typeof r.month_key === 'string' ? r.month_key : '', km: Number(r.month_km) || 0, steps: Number(r.month_steps) || 0, pace: Number(r.month_best_pace) > 0 ? Number(r.month_best_pace) : null, kmh: Number(r.month_max_kmh) || 0 });
-/** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). */
-function peerFromRow(r, me) {
+/** Supabase-Profil → Personen-Objekt im POOL-Format (Matches, Chats, Suche). knapp: Ihr kennt euch noch nicht, es gibt nur Vorname, Hauptfoto und Sport. */
+function peerFromRow(r) {
+  const knapp = r.stufe === 1;
   const sports = (r.sports || []).filter((s) => SPORTS[s]);
   const pace = r.pace || 330; const goal = r.goal || { type: 'km', value: 10 };
   const photos = (Array.isArray(r.photos) ? r.photos : []).filter(safeUrl);
-  const here = me && me.coords;
   return {
     id: r.id, remote: true, name: r.name || APP_NAME, age: r.age || '', username: r.username || '',
-    label: sports.map((s) => SPORTS[s].label).slice(0, 2).join(' & ') || 'Sportler:in', sports: sports.length ? sports : ['run'], pace,
-    dist: here && r.lat != null ? Math.round(haversine(here, { lat: r.lat, lng: r.lng }) * 10) / 10 : null, city: r.city || '',
-    photos: photos.length ? photos : [null], prompts: (Array.isArray(r.prompts) ? r.prompts : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: x.q.slice(0, 120), a: x.a.slice(0, 300) })), watch: r.watch || null,
-    weekly: `${de(Number(r.week_km) || 0)} km`, goal: goalStr(goal), dating: false, online: !!r.updated_at && Date.now() - Date.parse(r.updated_at) < 15 * 60000,
-    activeAt: Date.parse(r.last_workout_at) || 0, weekKm: Number(r.week_km) || 0, tier: typeof r.highest_tier === 'string' ? r.highest_tier : null,
-    likesYou: false, tags: [], basics: [[Activity, `Pace ${paceStr(pace)} /km`], [Target, goalStr(goal)], [MapPin, r.city || '—']], month: monthFromRow(r),
+    label: sports.map((s) => SPORTS[s].label).slice(0, 2).join(' & ') || 'Sportler:in', sports: sports.length || knapp ? sports : ['run'], pace, city: r.city || '', knapp,
+    photos: photos.length ? photos : [null], prompts: (Array.isArray(r.prompts) ? r.prompts : []).filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').map((x) => ({ q: kurz(x.q, 120), a: kurz(x.a, 300) })),
+    goal: knapp ? '' : goalStr(goal), dating: false,
   };
 }
 const UUID = /^[0-9a-f-]{36}$/;
@@ -433,13 +429,13 @@ const evFromRow = (r, me) => {
   return {
     id: r.id, cloud: true, host: r.host_id, hostName: (r.host && r.host.name) || '', hostPhoto: r.host && Array.isArray(r.host.photos) && safeUrl(r.host.photos[0]) ? r.host.photos[0] : null,
     sport: SPORTS[r.sport] ? r.sport : 'run', title: r.title, lat: r.lat, lng: r.lng, start: Date.parse(r.start_at), dur: r.dur_min || 60, pace: r.pace || '', level: r.level || 'Alle Level',
-    dist: r.dist || '', max: r.max_people || 12, going: 1 + others.filter((p) => p !== me).length, coffee: !!r.coffee, drink: /matcha/i.test(String(r.description || '')) ? 'matcha' : 'coffee', participants: r.participants || [],
+    dist: r.dist || '', max: r.max_people || 12, going: others.length || !(r.n > 1) ? 1 + others.filter((p) => p !== me).length : r.n, /* wer nicht dabei ist, bekommt nur die Zahl */ coffee: !!r.coffee, drink: /matcha/i.test(String(r.description || '')) ? 'matcha' : 'coffee', participants: r.participants || [],
     people: [r.host_id, ...others].slice(0, 6), desc: r.description || '', place: r.place || '', createdAt: Date.parse(r.created_at) || Date.now(),
   };
 };
 
 const serverFehler = (e) => Object.assign(new Error(e.message || 'server'), {
-  code: /^(PGRST202|PGRST205|42883|42P01)$/.test(e.code || '') ? 'update' : /fetch|network|load failed|offline/i.test(e.message || '') ? 'netz' : e.code || 'server',
+  code: /^(PGRST202|PGRST205|42883|42P01)$/.test(e.code || '') ? 'update' : /rate limit|too many/i.test(e.message || '') || e.status === 429 ? 'rate' : /fetch|network|load failed|offline/i.test(e.message || '') ? 'netz' : e.code || 'server',
 });
 class CloudBackend extends DataService {
   constructor(store) { super(store); this.sbP = null; this.uid = null; this.lastRow = ''; }
@@ -447,14 +443,13 @@ class CloudBackend extends DataService {
   client() {
     if (!this.sbP) {
       this.sbP = (async () => {
-        let err = null;
-        for (const url of SUPABASE_ESM) {
-          try {
-            const mod = await import(/* webpackIgnore: true */ url);
-            return mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-          } catch (e) { err = e; }
-        }
-        throw err || new Error('supabase');
+        // Fest eingebaut statt von einem fremden Server geladen: Niemand kann uns dort anderen Code unterschieben. CAD_ESM gibt es nur in Testbuilds.
+        const { createClient } = process.env.CAD_ESM ? await import(process.env.CAD_ESM) : await import('@supabase/supabase-js');
+        // pkce: Ein Link mit fertigen Schlüsseln in der Adresse meldet niemanden an. So kann dir keiner ein fremdes Konto unterschieben.
+        return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+          global: { fetch: (u, o) => fetch(u, o && typeof o.body === 'string' ? { ...o, body: heil(o.body) } : o) },
+        });
       })().catch((e) => { this.sbP = null; throw e; });
     }
     return this.sbP;
@@ -546,9 +541,17 @@ class CloudBackend extends DataService {
     return [{ id: b.uid, provider: b.account.provider, email: b.account.email, name: b.profile.name, photo: b.profile.photos[0] || null, onboarded: b.profile.onboarded }];
   }
   async switchAccount(uid) { if (uid !== this.uid) throw new AuthError('missing'); return this._bundle(uid); }
-  async logout() {
+  /** ueberall: auch jedes andere Handy fliegt raus, zum Beispiel wenn eins weg ist */
+  async logout(ueberall = false) {
+    const uid = this.uid || (this.s.get('cloud.session', {}) || {}).uid;
     this.s.remove('cloud.session'); this.uid = null; this.lastRow = '';
-    try { const sb = await this.client(); await sb.auth.signOut({ scope: 'local' }); } catch { /* offline */ }
+    // Auf dem Handy bleiben keine Chats, keine fremden Namen und Fotos. Nur was noch nicht beim Server ist, wartet auf die nächste Anmeldung.
+    if (uid) {
+      const d = this.s.get(`data.${uid}`, null); const wartet = Object.fromEntries(Object.entries((d && d.chats) || {}).map(([k, l]) => [k, (l || []).filter((m) => m.pending || m.failed)]).filter(([, l]) => l.length));
+      if (d) this.s.set(`data.${uid}`, { ...d, chats: wartet, people: [], matches: {}, friends: {}, blocked: {}, kontakte: {}, communities: [], sessions: (d.sessions || []).filter((x) => x.kind !== 'chat') });
+      if (!this.s.get(`cloud.dirty.${uid}`, false)) this.s.remove(`profile.${uid}`); this.s.remove('cloud.events'); this.s.remove('pactstand');
+    }
+    try { const sb = await this.client(); await sb.auth.signOut({ scope: ueberall ? 'global' : 'local' }); } catch { /* offline */ }
   }
   async updateProfile(uid, profile) {
     await super.updateProfile(uid, profile);
@@ -557,9 +560,11 @@ class CloudBackend extends DataService {
     if (bRow && bKey !== this.lastBody) { try { const sb0 = await this.client(); const { error: be } = await sb0.from('profile_body').upsert(bRow); if (!be) this.lastBody = bKey; } catch { /* offline – nächster Versuch beim nächsten Speichern */ } }
     if (key === this.lastRow) return profile;
     let sb; try { sb = await this.client(); } catch { this.s.set(`cloud.dirty.${uid}`, true); throw new AuthError('network'); }
-    const { error } = await sb.from('profiles').upsert(row);
+    // Nur schicken, was sich hier geändert hat. Sonst überschreibt ein zweites Handy mit altem Stand, was du auf dem ersten gerade geändert hast.
+    const alt = this.lastRow ? JSON.parse(this.lastRow) : null; const teil = alt && alt.id === uid ? Object.fromEntries(Object.entries(row).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(alt[k]))) : null; const sende = (r) => (teil ? sb.from('profiles').update(r).eq('id', uid) : sb.from('profiles').upsert(r));
+    const { error } = await sende(teil || row);
     if (error && error.code === '23505') { // @username vergeben: restliche Felder trotzdem speichern
-      const { username: _u, ...rest } = row; const r2 = await sb.from('profiles').upsert(rest);
+      const { username: _u, ...rest } = teil || row; const r2 = Object.keys(rest).length ? await sende(rest) : {};
       if (r2.error) this.s.set(`cloud.dirty.${uid}`, true); else this.s.remove(`cloud.dirty.${uid}`);
       throw new AuthError('username');
     }
@@ -585,19 +590,24 @@ class CloudBackend extends DataService {
     const sb = await this.client();
     const kind = msg.type === 'proposal' || msg.type === 'accept' ? msg.type : 'text';
     const kern = msg.type === 'proposal' ? { session: msg.session } : msg.type === 'accept' ? { ref: msg.ref } : msg.type === 'antwort' ? { antwort: { ref: msg.ref, art: msg.art } } : msg.type === 'einladung' ? { einladung: msg.einladung } : msg.context ? { context: msg.context } : null; const payload = msg.statt ? { ...kern, statt: msg.statt } : kern;
-    const { error } = await sb.from('messages').insert({ id: msg.id, sender_id: uid, receiver_id: chatId, kind, body: (msg.text || '').slice(0, 4000), payload });
+    const { error } = await sb.from('messages').insert({ id: msg.id, sender_id: uid, receiver_id: chatId, kind, body: kurz(msg.text || '', 4000), payload });
     if (error && error.code !== '23505') throw this._err(error); // schon da: der erste Versuch kam doch an
     return msg;
   }
-  async fetchPeers(ids, me) {
-    const want = [...new Set(ids)].filter((id) => id && /^[0-9a-f-]{36}$/.test(id)); if (!want.length) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('profiles').select('*').in('id', want);
-    if (error) throw this._err(error);
-    return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
+  /** Menschen, mit denen du zu tun hast. Der Server entscheidet, wie viel du siehst, und Fremde liefert er gar nicht. */
+  async fetchPeers(ids) {
+    const want = [...new Set(ids)].filter((id) => id && /^[0-9a-f-]{36}$/.test(id)).slice(0, 300); if (!want.length) return [];
+    return this._menschen(await this._neu('people', { p_ids: want }, (sb) => sb.from('profiles').select('*').in('id', want)));
+  }
+  _menschen(l) { return (l || []).filter((r) => r && r.id).map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r) }; PEERS.set(r.id, p); return p; }); }
+  /** Neue Server-Funktion. Läuft das Datenbank-Update noch nicht, gilt der alte Weg. */
+  async _neu(name, args, alt) {
+    const sb = await this.client(); let r = await sb.rpc(name, args);
+    if (r.error && /^(PGRST202|42883)$/.test(r.error.code || '')) r = await alt(sb);
+    if (r.error) throw this._err(r.error); return r.data;
   }
   /** Lädt Freundschaften, alte Matches, Chats und Blockliste in einem Durchgang. */
-  async loadSocial(uid, me) {
+  async loadSocial(uid) {
     const sb = await this.client();
     const pair = `user_a.eq.${uid},user_b.eq.${uid}`;
     const [m, f, msgs, bl] = await Promise.all([
@@ -612,8 +622,10 @@ class CloudBackend extends DataService {
     const friends = {}; f.data.forEach((x) => { const out = x.requester_id === uid; friends[out ? x.addressee_id : x.requester_id] = { status: x.status, dir: out ? 'out' : 'in', at: Date.parse(x.created_at) }; });
     let d = { chats: {}, sessions: [] };
     msgs.data.slice().reverse().forEach((r) => { const peer = r.sender_id === uid ? r.receiver_id : r.sender_id; d = applyMessage(d, uid, peer, msgFromRow(r, uid)); });
-    const missing = [...Object.keys(matches), ...Object.keys(friends), ...Object.keys(d.chats)].filter((id) => !PEERS.has(id));
-    if (missing.length) await this.fetchPeers(missing, me);
+    // Wer eben erst Freund wurde oder dich anfragt, ist noch knapp gemerkt: Dann kommt jetzt das ganze Profil
+    const nah = (id) => matches[id] || (friends[id] && (friends[id].status === 'accepted' || friends[id].dir === 'in'));
+    const missing = [...Object.keys(matches), ...Object.keys(friends), ...Object.keys(d.chats)].filter((id) => !PEERS.has(id) || (PEERS.get(id).knapp && nah(id)));
+    if (missing.length) await this.fetchPeers(missing);
     return { matches, friends, blocked, chats: d.chats, chatSessions: d.sessions };
   }
   subscribe(uid, h) {
@@ -637,18 +649,13 @@ class CloudBackend extends DataService {
     return () => { off = true; if (ch && sbRef) sbRef.removeChannel(ch); };
   }
   async usernameFree(uid, name) {
-    const sb = await this.client();
-    const { data, error } = await sb.from('profiles').select('id').eq('username', name).limit(1);
-    if (error) throw this._err(error);
-    return !data.length || data[0].id === uid;
+    const r = await this._neu('username_free', { p_name: name }, (sb) => sb.from('profiles').select('id').eq('username', name).limit(1));
+    return typeof r === 'boolean' ? r : !r.length || r[0].id === uid;
   }
-  async searchProfiles(uid, q, me) {
-    const t = q.trim().replace(/^@/, '').toLowerCase().replace(/[^a-z0-9._ \u00c0-\u024f-]/g, '').trim().slice(0, 30);
+  async searchProfiles(uid, q) {
+    const t = q.trim().replace(/^@/, '').toLowerCase().replace(/[%*\\(),"]/g, '').trim().slice(0, 30);
     if (t.length < 2) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('profiles').select('*').or(`username.ilike.${t.replace(/ /g, '')}%,name.ilike.%${t.replace(/ /g, '%')}%`).neq('id', uid).limit(20);
-    if (error) throw this._err(error);
-    return data.map((r) => { const p = { ...(PEERS.get(r.id) || {}), ...peerFromRow(r, me) }; PEERS.set(r.id, p); return p; });
+    return this._menschen(await this._neu('people_search', { p_q: t }, (sb) => sb.from('profiles').select('*').or(`username.ilike.${t.replace(/ /g, '')}%,name.ilike.%${t.replace(/ /g, '%')}%`).neq('id', uid).limit(20)));
   }
   async requestFriend(uid, peer) {
     const sb = await this.client();
@@ -691,16 +698,28 @@ class CloudBackend extends DataService {
     const a = await sb.auth.signInWithPassword({ email: mail, password: alt }); if (a.error) throw this._err(a.error);
     const b = await sb.auth.updateUser({ password: neu }); if (b.error) throw this._err(b.error);
   }
+  /** Passwort vergessen: Code per Mail. Der Server antwortet immer gleich, egal ob es das Konto gibt. */
+  async passwortCode(email) {
+    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
+    const { error } = await sb.auth.resetPasswordForEmail(email.toLowerCase()); if (error) { const e = this._err(error); if (e.code === 'rate' || e.code === 'network') throw e; }
+  }
+  async passwortNeu(email, code, neu) {
+    let sb; try { sb = await this.client(); } catch { throw new AuthError('network'); }
+    const { data, error } = await sb.auth.verifyOtp({ email: email.toLowerCase(), token: code, type: 'recovery' }); if (error || !data || !data.user) { const e = this._err(error); throw e.code === 'network' || e.code === 'rate' ? e : new AuthError('code'); }
+    const r = await sb.auth.updateUser({ password: neu }); if (r.error && !/different from the old/i.test(r.error.message || '')) throw this._err(r.error);
+    try { await sb.auth.signOut({ scope: 'others' }); } catch { /* andere Geräte fliegen spätestens nach einer Stunde raus */ }
+    return this._enter(data.user);
+  }
   async report(uid, peer, reason, details = '') {
     const sb = await this.client();
-    const { error } = await sb.from('reports').insert({ reporter_id: uid, reported_id: peer, reason, details: details.slice(0, 500) });
+    const { error } = await sb.from('reports').insert({ reporter_id: uid, reported_id: peer, reason, details: kurz(details, 500) });
     if (error) throw this._err(error);
   }
   async uploadPhoto(uid, dataUrl) {
     const sb = await this.client();
     const blob = await (await fetch(dataUrl)).blob();
     const path = `${uid}/${Date.now()}.jpg`;
-    const { error } = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+    const { error } = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '86400', upsert: false }); // einen Tag: Ein gelöschtes Foto soll nicht monatelang in Zwischenspeichern liegen
     if (error) throw this._err(error);
     return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
   }
@@ -721,13 +740,11 @@ class CloudBackend extends DataService {
     const { error } = await sb.rpc('delete_own_account');
     if (error) throw this._err(error);
     try { await sb.auth.signOut({ scope: 'local' }); } catch { /* Sitzung ist bereits ungültig */ }
-    this.s.remove('cloud.session'); this.s.remove(`profile.${uid}`); this.s.remove(`data.${uid}`); this.uid = null;
+    this.s.remove('cloud.session'); this.uid = null; this.s.tilge(uid); ['cloud.events', 'erste', 'finden', 'pactstand', 'born', 'gast', 'erinnern', 'bewertet'].forEach((k) => this.s.remove(k)); // auch auf diesem Handy bleibt nichts
   }
   async listEvents() {
-    const sb = await this.client();
-    const { data, error } = await sb.from('sessions').select('*, host:profiles(name,photos)').gte('start_at', new Date(Date.now() - 4 * 3600000).toISOString()).order('start_at').limit(300);
-    if (error) throw this._err(error);
-    const list = data.map((r) => evFromRow(r, this.uid));
+    const data = await this._neu('treffen_liste', {}, (sb) => sb.from('sessions').select('*, host:profiles(name,photos)').gte('start_at', new Date(Date.now() - 4 * 3600000).toISOString()).order('start_at').limit(300));
+    const list = (data || []).map((r) => evFromRow(r, this.uid));
     this.s.set('cloud.events', list); return list;
   }
   async saveEvent(ev) {
@@ -884,11 +901,10 @@ class CloudBackend extends DataService {
   }
   async clubMembers(id) {
     if (!/^[0-9a-f-]{36}$/.test(id)) return [];
-    const sb = await this.client();
-    const { data, error } = await sb.from('club_members').select('user_id,status,role,joined_at').eq('club_id', id).order('joined_at').limit(300);
-    if (error) throw this._err(error);
-    return (data || []).filter((r) => typeof r.user_id === 'string')
-      .map((r) => ({ user: r.user_id, status: r.status === 'pending' ? 'pending' : 'accepted', role: r.role === 'owner' ? 'owner' : 'member', at: Date.parse(r.joined_at) || 0 }));
+    const r = await this._neu('club_people', { p_club: id }, (sb) => sb.from('club_members').select('user_id,status,role,joined_at').eq('club_id', id).order('joined_at').limit(300));
+    const l = (Array.isArray(r) ? r : (r && r.leute) || []).filter((x) => typeof x.user_id === 'string')
+      .map((x) => ({ user: x.user_id, status: x.status === 'pending' ? 'pending' : 'accepted', role: x.role === 'owner' ? 'owner' : 'member', at: Date.parse(x.joined_at) || 0 }));
+    return Object.assign(l, { n: r && Number.isFinite(r.n) ? r.n : l.filter((x) => x.status === 'accepted').length }); // n zählt alle, auch wenn du die Gesichter als Fremder nicht siehst
   }
   async setClubMember(id, user) {
     const sb = await this.client();

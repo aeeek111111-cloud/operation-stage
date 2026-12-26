@@ -41,7 +41,7 @@ export const uhrVersatz = (r: Zeile, jetzt = Date.now()): number => { const n = 
 /** Verständliche Antwort, wenn der Server nein sagt */
 export function fehlerText(e: unknown): string {
   const c = String((e as { code?: string } | null)?.code || ''); const m = String((e as Error | null)?.message || '');
-  if (c === 'update') return 'Das Datenbank-Update fehlt noch.';
+  if (c === 'update') return 'Das geht gerade noch nicht. Schau später noch mal rein.';
   if (c === 'netz') return 'Keine Verbindung.';
   if (/too many starts/.test(m)) return 'Heute waren es schon zwölf Starts. Morgen geht es weiter.';
   if (/gender locked|woman locked/.test(m)) return 'Das legst du nur einmal fest.';

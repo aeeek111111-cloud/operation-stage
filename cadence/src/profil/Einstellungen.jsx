@@ -10,9 +10,9 @@ import { BRAND } from '../../brand.js';
 import {
   Users, Watch, Plus, Check, X, ChevronRight, ChevronDown, MapPin, LocateFixed, Activity, Lock, ShieldCheck, Eye, LogOut, 
   ArrowLeftRight, Volume2, Camera, Trash2, Loader2, CircleCheck, UserPlus, Share, AtSign, FileText, Timer, Heart, Swords,
-  Sparkles, BookOpen, Languages, UserRound, Dumbbell, Flag, Ban, Info,
+  Sparkles, BookOpen, Languages, UserRound, Dumbbell, Flag, Ban, Info, Bell, MessageSquare,
 } from 'lucide-react';
-import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl } from '../core/basis.jsx';
+import { APP_NAME, IS_NATIVE, EASE, spring, SPORTS, SPORT_KEYS, copyText, appUrl, grund, kurz } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
 import { PROMPTS, USERNAME_RE, ds } from '../core/backend.js';
@@ -24,6 +24,10 @@ import { calcPhysiology, BODY_FOCI } from '../training/analyse.js';
 import { fokusWerte } from '../lib/kalorien.js';
 import { LEGAL } from './recht.js';
 import { OrcaBild, OrcaWort } from '../orca/Orca.jsx';
+import { erinnerung } from '../core/erinnerung.js';
+import { schritt } from '../core/melder.js';
+import { FeedbackSheet } from './Feedback.jsx';
+import { passwortFehler } from './Passwort.jsx';
 import { Macher } from '../ui/Macher.jsx';
 
 
@@ -77,13 +81,13 @@ function BlockierteSheet({ open, onClose }) {
 function PasswortSheet({ open, onClose }) {
   const { notify } = useApp(); const [alt, setAlt] = useState(''); const [neu, setNeu] = useState(''); const [err, setErr] = useState({}); const [n, setN] = useState(0); const [busy, setBusy] = useState(false); useEffect(() => { if (open) { setAlt(''); setNeu(''); setErr({}); } }, [open]);
   const los = async (e) => {
-    e.preventDefault(); if (busy) return; const f = (x) => { setErr(x); setN((k) => k + 1); }; if (!alt) { f({ alt: 'Bitte gib dein Passwort ein.' }); return; } if (neu.length < 8 || !/\d/.test(neu)) { f({ neu: 'Mindestens 8 Zeichen und eine Zahl.' }); return; }
+    e.preventDefault(); if (busy) return; const f = (x) => { setErr(x); setN((k) => k + 1); }; if (!alt) { f({ alt: 'Bitte gib dein Passwort ein.' }); return; } const schwach = passwortFehler(neu); if (schwach) { f({ neu: schwach }); return; }
     setBusy(true); try { await ds.changePassword(alt, neu); notify('Passwort geändert', CircleCheck); onClose(); } catch (x) { f(x && x.code === 'credentials' ? { alt: 'Passwort stimmt nicht.' } : { neu: x && x.code === 'network' ? 'Keine Verbindung.' : 'Das hat gerade nicht geklappt.' }); } finally { setBusy(false); }
   };
   return (
     <Sheet open={open} onClose={onClose} size="auto" title="Passwort ändern"><form onSubmit={los} className="flex flex-col gap-4 px-5 pb-4 pt-2">
       <Field label="Jetziges Passwort" type="password" autoComplete="current-password" value={alt} onChange={(e) => { setAlt(e.target.value); setErr({}); }} error={err.alt} shake={err.alt ? n : 0} />
-      <Field label="Neues Passwort" type="password" autoComplete="new-password" value={neu} onChange={(e) => { setNeu(e.target.value); setErr({}); }} error={err.neu} shake={err.neu ? n : 0} hint="Mindestens 8 Zeichen und eine Zahl." />
+      <Field label="Neues Passwort" type="password" autoComplete="new-password" value={neu} onChange={(e) => { setNeu(e.target.value); setErr({}); }} error={err.neu} shake={err.neu ? n : 0} hint="Mindestens 8 Zeichen, davon eine Zahl." />
       <Press type="submit" disabled={busy} className="ink rauch flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Speichern'}</Press>
     </form></Sheet>
   );
@@ -240,7 +244,7 @@ export function PromptEditor({ value, onChange, idx, exclude, error }) {
         </select>
         <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-nebel" />
       </div>
-      <textarea value={value.a} onChange={(e) => onChange({ ...value, a: e.target.value.slice(0, 140) })} rows={3} maxLength={140} aria-label={`Antwort auf: ${value.q}`}
+      <textarea value={value.a} onChange={(e) => onChange({ ...value, a: kurz(e.target.value, 140) })} rows={3} maxLength={140} aria-label={`Antwort auf: ${value.q}`}
         placeholder="Deine Antwort …" className={`serif mt-2.5 w-full resize-none bg-transparent text-f18 leading-[1.15] outline-none ${error ? 'placeholder:text-rot/60' : ''}`} />
       <div className="flex justify-between text-f12 text-grau"><span>Für alle sichtbar</span><span className="tnum">{value.a.length}/140</span></div>
     </div>
@@ -296,10 +300,10 @@ export async function shareProfile(profile, notify) {
   const url = profileLink(profile.username);
   const text = t(`Trainier mit mir auf ${APP_NAME}: @${profile.username}`);
   if (navigator.share) {
-    try { await navigator.share({ title: APP_NAME, text, url }); Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'share' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ title: APP_NAME, text, url }); Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'share' }); schritt('einladung'); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   const copied = await copyText(`${text} ${url}`);
-  if (copied) Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'copy' });
+  if (copied) { Analytics.track(EV.PROFILE_LINK_SHARED, { via: 'copy' }); schritt('einladung'); }
   notify(copied ? 'Profil-Link kopiert' : 'Teilen ist hier nicht möglich', Share);
 }
 
@@ -392,7 +396,7 @@ async function uploadProfilePhoto(file, uid) {
   Analytics.track(EV.PHOTO_UPLOADED, { kind: 'profile' });
   return url;
 }
-const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && x.code ? 'Upload fehlgeschlagen. Bitte versuch es erneut' : 'Dieses Bild konnte nicht gelesen werden');
+const photoErr = (x) => (x && x.message === 'size' ? 'Das Foto ist zu groß (max. 10 MB)' : x && x.message === 'type' ? 'Bitte ein Foto wählen (JPG, PNG oder HEIC)' : x && (x.code || /fetch|network|load failed/i.test(x.message || '')) ? `Foto nicht hochgeladen. ${grund(x.code ? x : { code: 'network' })}` : 'Dieses Bild konnte nicht gelesen werden');
 
 /** Opt-in für anonyme Nutzungsstatistik (PostHog EU) – standardmäßig aus */
 function AnalyticsConsentRow() {
@@ -414,6 +418,12 @@ export const SettingRow = ({ icon: I, title, sub, right, onClick, danger }) => {
     ? <button type="button" onClick={onClick} className="tap flex w-full items-center gap-3 px-4 py-3">{inner}</button>
     : <div className="flex w-full items-center gap-3 px-4 py-3">{inner}</div>;
 };
+/** Eine Erinnerung am nächsten Tag. Nur in der iPhone-App, sonst gibt es die Zeile nicht. */
+function ErinnerungRow({ notify }) {
+  const { planErinnerung } = useApp(); const [an, setAn] = useState(() => erinnerung.an());
+  const um = async (v) => { if (!v) { setAn(false); await erinnerung.aus(); return; } const r = await erinnerung.frage(); setAn(r === 'ja'); if (r === 'ja') planErinnerung(); else notify('Mitteilungen sind aus. Du kannst sie in den iPhone-Einstellungen erlauben.', Bell); };
+  return <SettingRow icon={Bell} title="Erinnerungen" sub="Selten und nie nachts" right={<Switch on={an} label="Erinnerungen" onChange={um} />} />;
+}
 export const Group = ({ title, children }) => (
   <section className="mt-6">
     {title && <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">{title}</p>}
@@ -503,8 +513,10 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
       <Group title="App">
         <SettingRow icon={Languages} title="Sprache" right={<SprachWahl breit={126} />} />
         <SettingRow icon={Volume2} title="Töne" right={<Switch on={profile.sounds !== false} label="Töne" onChange={(v) => { setProfile({ sounds: v }); SoundEngine.setEnabled(v); if (v) { SoundEngine.unlock(); fx.sync(); } }} />} />
-        {ds.cloud && <KiCoachRow />}
+        {ds.cloud && BRAND.KI_DA && <KiCoachRow />}
         {Analytics.enabled ? <AnalyticsConsentRow /> : null}
+        {erinnerung.da() && <ErinnerungRow notify={notify} />}
+        {ds.cloud && <SettingRow icon={MessageSquare} title="Fehler oder Idee" sub="Landet direkt bei uns" onClick={() => setEditing('feedback')} />}
         <SettingRow icon={BookOpen} title="Kurze Einführung" sub="Was Orcaloo besonders macht" onClick={openTutorial} />
         <SettingRow icon={Info} title="Über Orcaloo" onClick={() => setEditing('ueber')} />
       </Group>
@@ -523,7 +535,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
             {onPreview && <Press onClick={onPreview} className="card mt-3 flex h-[48px] w-full items-center justify-center gap-2 rounded-full text-f14 font-semibold"><Eye size={17} /> So sieht dich jemand im Date-Bereich</Press>}</div>
           <Group title="Über dich">
             <div className="flex flex-col gap-3 p-4">
-              <Field label="Vorname" value={profile.name} onChange={(e) => setProfile({ name: e.target.value.slice(0, 24) })} />
+              <Field label="Vorname" value={profile.name} onChange={(e) => setProfile({ name: kurz(e.target.value, 24) })} />
               <UsernameField value={uname} current={profile.username || ''} uid={uid} onChange={setUname} onStatus={setUst} />
               <GeburtstagFest />
               <CityField city={profile.city} notify={notify} onPick={(v) => setProfile(v)} />
@@ -536,6 +548,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
       </Sheet>
       <Sheet open={editing === 'koerper'} onClose={() => setEditing(null)} size="auto" title="Körper und Fokus"><div className="px-5 pb-8 pt-2"><BodyDataForm p={profile} set={setProfile} /></div></Sheet>
       <Sheet open={editing === 'ziel'} onClose={() => setEditing(null)} size="auto" title="Wochenziel" subtitle="Workouts pro Woche"><div className="px-5 pb-4 pt-2"><WortWahl ab={2} value={wortVon(profile)} onChange={(n) => setProfile((p) => ({ goal: { ...(p.goal || { type: 'km', value: 10 }), wort: n } }))} /><p className="mt-4 text-f14 leading-snug text-grau">Schaffst du es und dein Rivale auch, könnt ihr euch enthüllen. Ein neues Ziel gilt ab dem nächsten Rivalen.</p></div></Sheet>
+      <FeedbackSheet open={editing === 'feedback'} onClose={() => setEditing(null)} />
       <BlockierteSheet open={editing === 'blockiert'} onClose={() => setEditing(null)} /><PasswortSheet open={editing === 'passwort'} onClose={() => setEditing(null)} />
       <LegalSheet doc={legal} onClose={() => setLegal(null)} />
       <Sheet open={editing === 'ueber'} onClose={() => setEditing(null)} size="auto" title="Über Orcaloo">
@@ -562,6 +575,7 @@ export function MyProfileView({ onPreview, onAccounts, bearbeiten = false }) {
         <div className="flex flex-col gap-2.5 px-5">
           <Erklaert>{ds.cloud ? `Deine Daten bleiben in deinem ${APP_NAME}-Konto gespeichert.` : 'Deine Daten bleiben auf diesem Gerät gespeichert.'}</Erklaert>
           <Press onClick={() => { setEditing(null); signOut(); }} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-rot text-f16 font-semibold text-white"><LogOut size={17} /> Abmelden</Press>
+          {ds.cloud && <Press onClick={() => { setEditing(null); signOut(true); }} className="soft flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Auf allen Geräten abmelden</Press>}
           <Press onClick={() => setEditing(null)} className="card flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">Abbrechen</Press>
         </div>
       </Sheet>

@@ -15,12 +15,16 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
 import { BRAND } from './brand.js';
 import { Analytics, EV } from './analytics.js';
+import { absturz, ort, schritt } from './src/core/melder.js';
+import { erinnerung } from './src/core/erinnerung.js';
 import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, driveTabPill } from './src/components/SpatialMotion.jsx';
 
-import { OrcaWort, TabOrca } from './src/orca/Orca.jsx';
+import { OrcaWort, TabOrca, OrcaBild } from './src/orca/Orca.jsx';
 import { startBereit } from './src/orca/start.js';
 import { TaktTab } from './src/takt/TaktTab.jsx';
+import { Vergessen, passwortFehler } from './src/profil/Passwort.jsx';
 import { TaktStart } from './src/takt/TaktStart.jsx';
+import { wortVon } from './src/takt/einheiten.ts';
 import { ProfilSheet } from './src/profil/ProfilTab.jsx';
 import { useStunden } from './src/stunde/useStunden.js';
 import { useHaelften } from './src/haelfte/useHaelften.js';
@@ -57,7 +61,7 @@ import {
   Ban, AtSign, UserCheck, Play, Users, CalendarDays } from 'lucide-react';
 import {
   APP_NAME, CLOUD, IS_NATIVE, EASE, spring, DEFAULT_CENTER, WDL, clamp, pad2, paceStr, timeStr, dayKey, newId, 
-  firstName, hashStr, R_EARTH, toRad, useNow, buildICS, downloadFile, copyText, uuid, num0 } from './src/core/basis.jsx';
+  firstName, grund, hashStr, kurz, R_EARTH, toRad, useNow, buildICS, downloadFile, copyText, uuid, num0 } from './src/core/basis.jsx';
 import { capPlugin, SoundEngine, Haptics, fx } from './src/core/fx.js';
 import { Geo } from './src/core/geo.js';
 import { PROMPTS, PEERS, byId, EMPTY_DATA, USERNAME_RE, msgFromRow, applyMessage, ds, checkCode } from './src/core/backend.js';
@@ -202,8 +206,9 @@ function StatusBar({ light }) {
 function PhoneFrame({ compact, scale, children }) {
   if (compact) {
     return (
-      <div className="cad cad-full fest fixed inset-0 bg-papier" style={{ '--top': 'max(env(safe-area-inset-top), 12px)', '--bot': 'max(env(safe-area-inset-bottom), 8px)' }}>
+      <div className="cad cad-full fest fixed inset-y-0 bg-papier" style={{ left: 'env(safe-area-inset-left, 0px)', right: 'env(safe-area-inset-right, 0px)', '--top': 'max(env(safe-area-inset-top), 12px)', '--bot': 'max(env(safe-area-inset-bottom), 8px)' }}>
         {children}
+        <div className="dreh ambient absolute inset-0 z-[2000] flex-col items-center justify-center text-center" role="status"><OrcaBild size={84} /><p className="serif mt-3 text-f24">Dreh dein Handy wieder hoch.</p></div>
       </div>
     );
   }
@@ -475,17 +480,17 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
     e.preventDefault(); if (busy) return;
     const mail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { fail({ email: AUTH_ERR.email }); return; }
-    if (view === 'register' && (pw.length < 8 || !/\d/.test(pw))) { fail({ pw: AUTH_ERR.password }); return; }
+    const schwach = view === 'register' && passwortFehler(pw, mail); if (schwach) { fail({ pw: schwach }); return; }
     if (view === 'login' && !pw) { fail({ pw: 'Bitte gib dein Passwort ein.' }); return; }
     if (view === 'register' && !gate()) return;
     setBusy(true);
     try {
       const b = view === 'register' ? await ds.register({ email: mail, password: pw, einwilligung: new Date().toISOString() }) : await ds.login({ email: mail, password: pw });
       if (b && b.uid) Analytics.identify(b.uid);
-      Analytics.track(view === 'register' ? EV.SIGNUP_COMPLETED : EV.LOGIN_COMPLETED, { method: 'email' });
+      Analytics.track(view === 'register' ? EV.SIGNUP_COMPLETED : EV.LOGIN_COMPLETED, { method: 'email' }); if (view === 'register') schritt('konto_da');
       onAuthed(b);
     } catch (x) {
-      setBusy(false);
+      setBusy(false); if (view === 'register' && x.code !== 'confirm') schritt('konto_fehler');
       if (x.code === 'confirm') { setView('confirm'); setPw(''); setErr({}); return; }
       if (x.code === 'exists') fail({ email: AUTH_ERR.exists, exists: true });
       else if (x.code === 'credentials') fail({ pw: AUTH_ERR.credentials });
@@ -496,6 +501,7 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
     }
   };
   const go = (v) => { setView(v); setErr({}); setPw(''); setShow(false); };
+  useEffect(() => { if (view === 'register') schritt('anmelden_auf'); }, [view]);
   const angaben = <><div className="mt-3"><Geburtstag value={born} onChange={(b) => { setBorn(b); setErr({}); }} error={err.born} shake={err.born ? shake : 0} /></div><AgreeRow agree={agree} setAgree={(v) => { setAgree(v); setErr({}); }} onOpen={setLegal} error={err.agb} shake={shake} /><AgreeRow daten agree={daten} setAgree={(v) => { setDaten(v); setErr({}); }} onOpen={setLegal} error={err.daten} shake={shake} /></>;
   return (
     <Seite className="px-5" oben={40}>
@@ -527,6 +533,8 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
               <p className="mt-2 text-f14 leading-relaxed text-grau">Wir haben dir einen Bestätigungslink an <b className="font-semibold text-obsidian">{email.trim()}</b> geschickt. Tippe darauf und melde dich danach hier an.</p>
               <Press onClick={() => go('login')} className="ink rauch mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">Zur Anmeldung <ArrowRight size={18} /></Press>
             </motion.div>
+          ) : view === 'vergessen' ? (
+            <motion.div key="vergessen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}><Vergessen mail={email.trim()} setMail={setEmail} onZurueck={() => go('login')} onAuthed={onAuthed} fehlerText={(x) => AUTH_ERR[x && x.code] || AUTH_ERR.server} /></motion.div>
           ) : (
             <motion.form key={view} onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
               <div className="mb-4 flex items-center gap-2">
@@ -544,7 +552,8 @@ function AuthScreen({ onAuthed, restoring = false, ab = 'start' }) {
               <Press type="submit" disabled={busy} className="ink rauch mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold">
                 {busy ? <Loader2 size={18} className="spin" /> : view === 'register' ? 'Account erstellen' : 'Anmelden'}
               </Press>
-              <button type="button" onClick={() => go(view === 'register' ? 'login' : 'register')} className="tap mx-auto mt-3.5 block py-1 text-f14 text-grau">
+              {view === 'login' && <button type="button" onClick={() => go('vergessen')} className="tap mx-auto mt-3 block h-[40px] px-3 text-f14 font-medium text-grau">Passwort vergessen?</button>}
+              <button type="button" onClick={() => go(view === 'register' ? 'login' : 'register')} className={`tap mx-auto ${view === 'login' ? 'mt-0' : 'mt-3.5'} block py-1 text-f14 text-grau`}>
                 {view === 'register' ? <>Bereits einen Account? <span className="font-semibold text-obsidian">Anmelden</span></> : <>Noch kein Account? <span className="font-semibold text-obsidian">Registrieren</span></>}
               </button>
             </motion.form>
@@ -570,18 +579,18 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
   const body = useRef(null); const seite = useRef(null); const kb = useTastaturHoehe(true, seite);
   const set = (patch) => { setProfile(patch); setErr({}); };
   const go = (n) => {
-    if (n > step) Analytics.track(EV.ONBOARDING_STEP_COMPLETED, { step });
+    if (n > step) { Analytics.track(EV.ONBOARDING_STEP_COMPLETED, { step }); schritt(step === 1 ? 'profil1' : 'profil2'); }
     setDir(n > step ? 1 : -1); setProfile({ step: n }); setErr({}); if (body.current) body.current.scrollTop = 0;
   };
   const fail = (e) => { setErr(e); setShake((s) => s + 1); };
   const nextStep = async () => {
     if (step === 1) {
       const e = {};
-      if (profile.name.trim().length < 2) e.name = 'Bitte gib deinen Vornamen ein.';
+      if (!/\p{L}.*\p{L}/u.test(profile.name)) e.name = 'Bitte gib deinen Vornamen ein.';
       if (!USERNAME_RE.test(profile.username || '')) e.username = '3–20 Zeichen, nur a–z, 0–9, . und _';
       else if (uState === 'taken') e.username = `@${profile.username} ist bereits vergeben.`;
       else if (uState === 'checking') e.username = 'Einen Moment. Die Verfügbarkeit wird noch geprüft.';
-      const age = Number(profile.age);
+      const age = Number(alterAus(profile.born)); // immer aus dem Geburtstag gerechnet: Das Alter allein fehlt, wenn jemand mittendrin aufgehört hat
       if (!profile.born) e.age = 'Bitte wähle deinen Geburtstag.'; else if (!Number.isFinite(age) || age < 18 || age > 99) e.age = `${APP_NAME} ist ab 18 Jahren.`;
       if (profile.city.trim().length < 2) e.city = 'Wo trainierst du? Stadt eingeben oder Standort nutzen.';
       if (Object.keys(e).length) { fail(e); return; }
@@ -591,10 +600,10 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
         setBusy(false);
         if (c) setProfile({ coords: { lat: c.lat, lng: c.lng } });
       }
-      setProfile({ born: profile.born, age: profile.age }); go(2); return;
+      setProfile({ born: profile.born, age: String(age) }); go(2); return;
     }
     if (step === 2) { if (!profile.sports.length) { fail({ sports: 'Wähle mindestens eine Sportart.' }); return; } go(5); return; }
-    onFinish();
+    schritt('profil3'); onFinish();
   };
   const W = WIZ[step];
   return (
@@ -621,9 +630,9 @@ function Wizard({ profile, setProfile, onFinish, onExit, notify }) {
             <p className="mb-6 mt-2 text-f14 leading-snug text-grau">{W.s}</p>
             {step === 1 && (
               <div className="flex flex-col gap-4">
-                <Field label="Vorname" value={profile.name} onChange={(e) => set({ name: e.target.value.slice(0, 24) })} error={err.name} shake={err.name ? shake : 0} autoComplete="given-name" placeholder="Dein Vorname" />
+                <Field label="Vorname" value={profile.name} onChange={(e) => set({ name: kurz(e.target.value, 24) })} error={err.name} shake={err.name ? shake : 0} autoComplete="given-name" placeholder="Dein Vorname" />
                 <UsernameField value={profile.username || ''} uid={uid} onChange={(v) => set({ username: v })} onStatus={setUState} error={err.username} shake={err.username ? shake : 0} />
-                {ohneGeb && <Geburtstag value={profile.born || ''} onChange={(born) => set({ born, age: alterAus(born) })} error={err.age} shake={err.age ? shake : 0} />}
+                {(ohneGeb || err.age) && <Geburtstag value={profile.born || ''} onChange={(born) => set({ born, age: alterAus(born) })} error={err.age} shake={err.age ? shake : 0} />}
                 <CityField city={profile.city} error={err.city} shake={err.city ? shake : 0} notify={notify} onPick={(v) => set(v)} />
               </div>
             )}
@@ -861,23 +870,21 @@ function seedData(profile) {
 class ErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error, info) { try { console.error(APP_NAME, error, info && info.componentStack); } catch { /* ignore */ } }
+  componentDidCatch(error, info) { absturz(error, String((info && info.componentStack) || '').trim().split('\n').slice(0, 4).map((z) => z.trim().replace(/\s*\(.*$/, '')).join(' < ')); try { console.error(APP_NAME, error, info && info.componentStack); } catch { /* ignore */ } }
   reset() {
     try { Object.keys(localStorage).filter((k) => k.startsWith('cadence.v2.')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
     location.reload();
   }
   render() {
     if (!this.state.error) return this.props.children;
-    const msg = String((this.state.error && this.state.error.message) || this.state.error).slice(0, 160);
     const btn = { height: 50, borderRadius: 999, border: 0, fontSize: 16, fontWeight: 500, width: '100%', cursor: 'pointer' };
     return (
       <div role="alert" style={{ position: 'fixed', inset: 0, background: C.bg, color: C.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px 28px', textAlign: 'center', fontFamily: '-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif' }}>
         <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: '-0.02em', margin: 0 }}>Kurz gestolpert.</p>
-        <p style={{ fontSize: 14, color: '#58585E', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{APP_NAME} ist auf einen Fehler gestoßen. Deine Daten in der Cloud sind sicher.</p>
-        <p style={{ fontSize: 12, color: '#58585E', margin: '10px 0 0', maxWidth: 320, wordBreak: 'break-word' }}>{msg}</p>
+        <p style={{ fontSize: 14, color: '#58585E', margin: '8px 0 0', maxWidth: 320, lineHeight: 1.4 }}>{`Lade ${APP_NAME} neu, dann geht es weiter. Deine Workouts und Chats sind gespeichert.`}</p>
         <div style={{ marginTop: 22, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button type="button" onClick={() => location.reload()} style={{ ...btn, background: C.ink, color: '#fff' }}>Neu laden</button>
-          <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(17,17,19,.06)', color: C.ink }}>Lokalen Cache zurücksetzen</button>
+          <button type="button" onClick={() => this.reset()} style={{ ...btn, background: 'rgba(17,17,19,.06)', color: C.ink }}>Hilft das nicht: App zurücksetzen</button>
         </div>
       </div>
     );
@@ -958,10 +965,9 @@ function CadenceApp() {
     else if (e.code === 'network' && Date.now() - netT.current > 30000) { netT.current = Date.now(); notify('Offline. Änderungen werden synchronisiert, sobald du wieder online bist', Info); }
   }, [notify]);
   const flush = useCallback(() => {
-    const id = uidRef.current; if (!id) return;
+    const id = uidRef.current; if (!id) return Promise.resolve();
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
-    if (profileRef.current) ds.updateProfile(id, profileRef.current).catch(onStoreError);
-    if (dataRef.current) ds.saveData(id, dataRef.current).catch(onStoreError);
+    return Promise.all([profileRef.current && ds.updateProfile(id, profileRef.current).catch(onStoreError), dataRef.current && ds.saveData(id, dataRef.current).catch(onStoreError)]);
   }, [onStoreError]);
   const lokal = useRef(CLOUD ? {} : null); // was du änderst, solange der Start noch die Cloud liest
   const setProfile = useCallback((patch) => {
@@ -1035,20 +1041,23 @@ function CadenceApp() {
     setTabState('takt'); setVisited(new Set(['takt'])); setOriginState({ pos: null, approx: true, asked: false });
     setPhase(b.profile.onboarded ? 'app' : 'wizard');
   }, [allesZu]);
-  const signOut = useCallback(async () => {
-    flush(); clearSim();
-    await ds.logout();
+  const signOut = useCallback(async (ueberall = false) => {
+    if (!uidRef.current) return; clearSim(); erinnerung.ende();
+    await Promise.race([flush(), new Promise((r) => { setTimeout(r, 2500); })]); // erst sichern, dann abmelden. Ohne Netz warten wir nicht ewig
+    if (!uidRef.current) return; uidRef.current = null; // ab hier speichert nichts mehr
+    await ds.logout(ueberall === true);
     // Profil & Daten bleiben bis zur nächsten Anmeldung im Speicher, damit der ausblendende App-Screen
     // sauber weiterrendert; ohne uid wird nichts mehr gespeichert.
-    uidRef.current = null; setUid(null); PEERS.clear();
+    setUid(null); PEERS.clear();
     allesZu(); authAb.current = 'login'; setPhase('auth');
   }, [flush, allesZu]);
   /** Account & alle Daten löschen (Cloud: Storage-Dateien + RPC delete_own_account) – danach abgemeldet. */
   const deleteAccount = useCallback(async () => {
     const id = uidRef.current; if (!id) return false;
     clearTimeout(saveT.current.p); clearTimeout(saveT.current.d); saveT.current = { p: 0, d: 0 };
-    try { await ds.deleteAccount(id); } catch { notify('Löschen fehlgeschlagen. Bitte versuch es erneut', Trash2); return false; }
-    clearSim(); uidRef.current = null; setUid(null); PEERS.clear();
+    uidRef.current = null; // ab hier speichert nichts mehr, sonst läge das Profil gleich wieder auf dem Handy
+    try { await ds.deleteAccount(id); } catch (e) { uidRef.current = id; notify(`Dein Konto ist noch da. ${grund(e)}`, Trash2); return false; }
+    clearSim(); setUid(null); PEERS.clear(); erinnerung.ende(); schritt('konto_weg');
     allesZu(); authAb.current = 'start'; setPhase('auth'); notify('Account und alle Daten wurden gelöscht', Trash2);
     return true;
   }, [notify, allesZu]);
@@ -1064,7 +1073,7 @@ function CadenceApp() {
     setProfile({ onboarded: true, step: 5, goal: { ...(p.goal || { type: 'km', value: 10 }), wort } });
     if (st && Array.isArray(st.vorab)) { setData((d) => ({ ...d, vorab: st.vorab.filter((x) => x && Number.isFinite(x.start) && Number.isFinite(x.min)).slice(0, 7) })); ds.setDevice({ start: null }); }
     if (!dataRef.current.seeded && !CLOUD) setData(() => seedData(p)); // Cloud: echte Community statt Demo-Daten
-    setTabState('takt'); setPhase('app'); ersteMerken(uidRef.current);
+    setTabState('takt'); setPhase('app'); ersteMerken(uidRef.current); schritt('drin');
   };
 
   /* ── Navigation & Sheets ─────────────────────────────────────────────── */
@@ -1103,14 +1112,14 @@ function CadenceApp() {
     if (CLOUD && ev.cloud && !opts.local) {
       ds.joinSession(ev.id, true).catch((e) => {
         setData((d) => { const j = { ...(d.joined || {}) }; delete j[ev.id]; return { ...d, joined: j, sessions: (d.sessions || []).filter((x) => x.ref !== ev.id) }; });
-        notify(/full/.test(String(e && e.message)) ? 'Dieses Treffen ist leider schon voll' : 'Keine Verbindung. Bitte versuch es erneut', Info);
+        notify(/full/.test(String(e && e.message)) ? 'Dieses Treffen ist leider schon voll' : grund(e), Info);
       });
     }
     if (!opts.silent) { fx.sync(); notify(`Du bist dabei · ${ev.title}`, CalendarCheck); }
   }, [home, notify, setData]);
   const leaveEvent = useCallback((evId) => {
     setData((d) => { const j = { ...(d.joined || {}) }; delete j[evId]; return { ...d, joined: j, sessions: (d.sessions || []).filter((s) => s.ref !== evId) }; });
-    if (CLOUD && /^[0-9a-f-]{36}$/.test(evId)) ds.joinSession(evId, false).then(() => notify('Abgesagt', X)).catch(() => { notify('Nicht abgesagt. Keine Verbindung', Info); neuLaden.current(); }); else notify('Abgesagt', X);
+    if (CLOUD && /^[0-9a-f-]{36}$/.test(evId)) ds.joinSession(evId, false).then(() => notify('Abgesagt', X)).catch((e) => { notify(`Nicht abgesagt. ${grund(e)}`, Info); neuLaden.current(); }); else notify('Abgesagt', X);
   }, [notify, setData]);
   /** Cloud: echte Sessions aller Nutzer:innen laden (inkl. Teilnehmer-Avataren); eigene Zusagen landen im Kalender. */
   const refreshEvents = useCallback(async () => {
@@ -1148,10 +1157,10 @@ function CadenceApp() {
       if (msg.type !== 'accept') setData((d) => ({ ...applyMessage(d, id, chatId, { ...msg, pending: true }), reads: { ...d.reads, [chatId]: msg.ts } }));
       const mark = (patch) => setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).map((x) => (x.id === msg.id ? { ...x, ...patch } : x)) } }));
       try { await ds.sendMessage(id, chatId, msg); if (uidRef.current === id) mark({ pending: false }); }
-      catch {
-        if (uidRef.current !== id) return; if (!vor) { mark({ pending: false, failed: true }); notify('Nachricht nicht gesendet. Keine Verbindung', Send); return; }
+      catch (e) {
+        if (uidRef.current !== id) return; if (!vor) { mark({ pending: false, failed: true }); notify(`Nachricht nicht gesendet. ${grund(e)}`, Send); return; }
         setData((d) => ({ ...d, chats: { ...d.chats, [chatId]: (d.chats[chatId] || []).filter((x) => x.id !== msg.id).map((x) => (x.id === msg.ref ? { ...x, status: vor.status } : x)) }, sessions: [...(d.sessions || []).filter((x) => x.ref !== `${chatId}:${msg.ref}`), ...(vor.s ? [vor.s] : [])] }));
-        notify('Keine Verbindung. Bitte versuch es erneut', Info);
+        notify(grund(e), Info);
       }
       return;
     }
@@ -1232,7 +1241,7 @@ function CadenceApp() {
     setData((d) => { const f = { ...(d.friends || {}) }; if (accept) f[pid] = { ...(f[pid] || {}), status: 'accepted', dir: 'in', at: Date.now() }; else delete f[pid]; return { ...d, friends: f }; });
     const p = byId(pid);
     if (accept) { fx.sync(); notify(`Du und ${p ? p.name : 'dein Freund'} seid jetzt befreundet`, UserCheck); Analytics.track(EV.FRIEND_REQUEST_ACCEPTED); }
-    if (CLOUD) { try { await ds.respondFriend(id, pid, accept); } catch { notify('Keine Verbindung. Bitte versuch es erneut', Info); socialLoad.current(false); } }
+    if (CLOUD) { try { await ds.respondFriend(id, pid, accept); } catch (e) { notify(grund(e), Info); socialLoad.current(false); } }
   }, [notify, setData]);
   const requestFriend = useCallback(async (p) => {
     const id = uidRef.current; if (!id) return;
@@ -1246,9 +1255,9 @@ function CadenceApp() {
       try {
         const st = await ds.requestFriend(id, p.id);
         if (st === 'accepted') { setData((d) => ({ ...d, friends: { ...d.friends, [p.id]: { status: 'accepted', dir: 'out', at: Date.now() } } })); notify(`Du und ${p.name} seid jetzt befreundet`, UserCheck); }
-      } catch {
+      } catch (e) {
         setData((d) => { const f = { ...(d.friends || {}) }; delete f[p.id]; return { ...d, friends: f }; });
-        notify('Anfrage nicht gesendet. Keine Verbindung', UserPlus);
+        notify(`Anfrage nicht gesendet. ${grund(e)}`, UserPlus);
       }
       return;
     }
@@ -1259,17 +1268,17 @@ function CadenceApp() {
   }, [later, notify, respondFriend, setData]);
   const reportUser = useCallback(async (p, reason, details = '') => {
     try { await ds.report(uidRef.current, p.id, reason, details); notify('Meldung gesendet · danke!', Flag); return true; }
-    catch { notify('Meldung nicht gesendet. Keine Verbindung', Flag); return false; }
+    catch (e) { notify(`Meldung nicht gesendet. ${grund(e)}`, Flag); return false; }
   }, [notify]);
   const blockUser = useCallback(async (p) => {
-    try { await ds.block(uidRef.current, p.id); } catch { notify('Blockieren fehlgeschlagen. Keine Verbindung', Ban); return false; }
+    try { await ds.block(uidRef.current, p.id); } catch (e) { notify(`Noch nicht blockiert. ${grund(e)}`, Ban); return false; }
     setData((d) => { const f = { ...(d.friends || {}) }; delete f[p.id]; return { ...d, blocked: { ...(d.blocked || {}), [p.id]: true }, friends: f }; });
     setChat((c) => (c.id === p.id ? { open: false, id: null } : c));
     notify(`${p.name} ist blockiert`, Ban);
     return true;
   }, [notify, setData]);
   const unblockUser = useCallback(async (p) => {
-    try { await ds.unblock(uidRef.current, p.id); } catch { notify('Keine Verbindung. Bitte versuch es erneut', Info); return false; }
+    try { await ds.unblock(uidRef.current, p.id); } catch (e) { notify(grund(e), Info); return false; }
     setData((d) => { const b = { ...(d.blocked || {}) }; delete b[p.id]; return { ...d, blocked: b }; }); socialLoad.current(false); notify(p.name ? `${p.name} ist nicht mehr blockiert` : 'Nicht mehr blockiert', Check); return true;
   }, [notify, setData]);
 
@@ -1428,7 +1437,7 @@ function CadenceApp() {
   /** Falsch getrackt? Weg damit, überall. Die Kennung bleibt gemerkt, sonst brächte Apple Health das Workout wieder. */
   const removeActivity = useCallback(async (a) => {
     const id = uidRef.current; if (!id || !a) return false;
-    if (CLOUD) { try { await ds.deleteActivity(id, a.id); } catch { notify('Keine Verbindung. Bitte versuch es erneut', Info); return false; } }
+    if (CLOUD) { try { await ds.deleteActivity(id, a.id); } catch (e) { notify(grund(e), Info); return false; } }
     const nah = (x) => x.start && Math.abs(x.start - a.start) < 15 * 60000;
     setData((d) => ({ ...d, geloescht: { ...(d.geloescht || {}), [a.id]: Date.now() }, activities: (d.activities || []).filter((x) => x.id !== a.id), stunden: (d.stunden || []).filter((h) => !nah(h) || (d.activities || []).some((x) => x.id !== a.id && Math.abs(x.start - h.start) < 15 * 60000)), vorab: (d.vorab || []).filter((v) => !nah(v)) }));
     ladeStunden.current(); notify('Workout gelöscht', Trash2); return true;
@@ -1506,7 +1515,7 @@ function CadenceApp() {
   const schalteDate = async (an) => {
     const r = await stunden.setPrefs({ date_on: an }); if (!r) return false;   // setPrefs hat den Grund schon genannt
     setProfile({ mode: an ? 'dating' : 'sport' });
-    if (r.date_on !== an) notify(r.date_on == null ? 'Nur auf diesem Handy gespeichert, das Datenbank-Update fehlt noch' : 'Der Server hat die Änderung nicht übernommen', Info);
+    if (r.date_on !== an) notify('Das hat gerade nicht geklappt. Versuch es gleich noch mal.', Info);
     else notify(an ? 'Date ist an' : 'Date ist aus, dein Eintrag ist gelöscht', Heart);
     if (an) { setProfilAuf(null); setTimeout(() => openMenschen('date'), 380); }
     return true;
@@ -1515,11 +1524,15 @@ function CadenceApp() {
   // Neue Freunde finden: der vierte Tab, wenn Date aus ist. Ohne Datenbank-Update bleibt er weg.
   const neuerFreund = useCallback(async (pid) => {
     setData((d) => ({ ...d, friends: { ...(d.friends || {}), [pid]: { status: 'accepted', dir: 'in', at: Date.now() } } }));
-    if (ds.cloud && !PEERS.has(pid)) { try { await ds.fetchPeers([pid], profileRef.current); } catch { /* kommt mit dem nächsten Laden */ } } setPeersVer((v) => v + 1);
+    if (ds.cloud && (!PEERS.has(pid) || PEERS.get(pid).knapp)) { try { await ds.fetchPeers([pid]); } catch { /* kommt mit dem nächsten Laden */ } } setPeersVer((v) => v + 1);
   }, [setData]);
   const [person, setPerson] = useState(null);
   const finden = useFinden({ uid, active: phase === 'app', offen: tab === 'date', stadt: profile ? `${profile.city}|${profile.coords ? 1 : 0}` : '', notify, onFreund: neuerFreund });
   const runden = useRunden({ uid, active: phase === 'app', offen: tab === 'runden', stadt: profile ? `${profile.city}|${profile.coords ? 1 : 0}` : '', notify });
+  // Erinnerungen: bei jedem Öffnen und nach jedem Workout neu geplant, direkt auf dem Handy
+  const wochenZiel = wortVon(profile || {}); const inWoche = useMemo(() => { const ab = montag(Date.now()); return alleEinheiten(data || {}).filter((x) => x.start >= ab); }, [data && data.activities, data && data.stunden, now - (now % 3600000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const planJetzt = useRef(null); planJetzt.current = () => erinnerung.plane({ ziel: wochenZiel, geschafft: inWoche.length, starts: alleEinheiten(dataRef.current || {}).map((x) => x.start) }); const planErinnerung = useCallback(() => planJetzt.current(), []);
+  useEffect(() => { if (phase !== 'app' || !uid) return undefined; const h = setTimeout(planErinnerung, 2500); return () => clearTimeout(h); }, [phase, uid, wochenZiel, inWoche.length, lang, planErinnerung]);
   const pacts = usePacts({ uid, active: phase === 'app', marke: data ? (data.activities || []).filter((a) => a.score > 0).length : 0, notify });
   const kreis = useKreis({ uid, active: phase === 'app', minuten: stunden.summe ? stunden.summe.minutes : 0, freunde: friendIds.length, notify });
   // Wer dir außer Freund:innen schreiben darf: deine zweite Hälfte (Training) und Dates nach der ersten Stunde
@@ -1532,6 +1545,13 @@ function CadenceApp() {
   const takt = useMemo(() => { const l = ((data && data.stunden) || []).filter((h) => h.ende && h.min >= 5 && h.start > now - 7 * 86400000); return { units7: l.length, min7: l.reduce((s, h) => s + h.min, 0) }; }, [data && data.stunden, now - (now % 600000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabs = useMemo(() => TABS.filter((t) => t.id !== 'date' || dateAn || finden.da), [dateAn, finden.da]); const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
   useEffect(() => { if (!tabIds.includes(tab)) setTabState('takt'); }, [tab, tabIds]);
+  // Für Absturzberichte und die Zählung: in welchem Teil der App bist du, und was klappt zum ersten Mal?
+  useEffect(() => { ort(phase === 'app' ? { takt: 'Heute', runden: 'Events', post: 'Chat', date: 'Leute' }[tab] || tab : phase); }, [phase, tab]);
+  const erstes = useRef(null); const gezaehlt = data ? (data.activities || []).filter((a) => a.score > 0 && a.source !== 'manual').length : 0; const pactZuZweit = !!(pacts.da && pacts.da.leute && pacts.da.leute.length > 1);
+  useEffect(() => { // Nur der Sprung zählt, nicht der Stand: Wer schon 40 Workouts hat, ist kein erstes Workout
+    if (phase !== 'app' || !uid) { erstes.current = null; return; } const v = erstes.current; erstes.current = { uid, n: gezaehlt, f: friendIds.length, p: pactZuZweit }; if (!v || v.uid !== uid) return;
+    if (v.n === 0 && gezaehlt === 1) schritt('workout_1'); if (v.n === 1 && gezaehlt === 2) schritt('workout_2'); if (!v.f && friendIds.length === 1) schritt('freund_1'); if (!v.p && pactZuZweit) schritt('pact_1');
+  }, [phase, uid, gezaehlt, friendIds.length, pactZuZweit]);
   // Die anderen Ansichten bauen sich nach dem Start im Hintergrund auf, eine nach der anderen. So öffnet sich jede sofort und ohne Ruckeln.
   const steht = phase === 'app' && !!data; useEffect(() => { if (!steht) return undefined; const l = tabIds.map((t, i) => setTimeout(() => peekTabs([t]), 1500 + i * 700)); return () => l.forEach(clearTimeout); }, [steht, tabIds, peekTabs]);
   // Wochenrückblick: Sonntag ab 17 Uhr bis Dienstag, wenn es in der Woche ein Workout gab
@@ -1547,7 +1567,7 @@ function CadenceApp() {
 
   /** Freundschaft, Match und alle anderen Verbindungen lösen, ohne zu blockieren */
   const trenne = async (p) => {
-    try { await ds.rpc('unlink_person', { p_to: p.id }); } catch (e) { notify(e && e.code === 'update' ? 'Das Datenbank-Update fehlt noch.' : 'Nicht aufgelöst. Keine Verbindung', Info); return false; }
+    try { await ds.rpc('unlink_person', { p_to: p.id }); } catch (e) { notify(`Nicht aufgelöst. ${grund(e)}`, Info); return false; }
     const ohne = (o) => { const n = { ...(o || {}) }; delete n[p.id]; return n; }; entfernt.merke(uidRef.current, p); setData((d) => ({ ...d, friends: ohne(d.friends), matches: ohne(d.matches), kontakte: ohne(d.kontakte) }));
     setChat((c) => (c.id === p.id ? { open: false, id: null } : c)); setPerson(null); notify(`Du und ${p.name} seid nicht mehr verbunden`, UserCheck);
     socialLoad.current(false); dates.lade(); runden.lade(); haelften.lade(); kreis.lade(); return true;
@@ -1558,7 +1578,7 @@ function CadenceApp() {
     setChat((c) => ({ ...c, open: false })); if (los) setTimeout(los, 340);
   };
   const ctx = useStabil({
-    lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin,
+    lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin, planErinnerung,
     tab, setTab, menschen, setMenschen, openMenschen, openChat, markRead, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet('uhr'), openNachtragen: () => setWatchSheet('eintragen'),
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, antworte, nochmal, unblockUser, removeActivity,
     signOut, switchTo,
@@ -1633,7 +1653,7 @@ function CadenceApp() {
             {pCode && phase !== 'wizard' && (phase === 'app' || !pWart) && <div className="absolute inset-0 z-[989]"><PactSeite key={phase === 'app' ? 'app' : 'gast'} code={pCode} angemeldet={phase === 'app'} onZu={phase === 'app' ? () => { offeneEinladung.current = null; pactLink.weg(); setPCode(null); setTab('takt'); } : null} onKonto={() => { setPWart(true); if (phase === 'intro') introDone(); }} onFertig={() => { zusage(); pacts.lade(); }} /></div>}
             {tapScan && phase !== 'wizard' && <div className="absolute inset-0 z-[991]"><TapSeite scan={tapScan} angemeldet={phase === 'app'} onZu={() => setTapScan(null)} onKonto={() => { setTapScan(null); if (phase === 'intro') introDone(); }} onFertig={() => { stunden.lade(); kreis.lade(); }} /></div>}
             <div ref={setLayer} className="pointer-events-none absolute inset-0 z-[1000]" />
-            <AnimatePresence>{(tutorial === 'ruf' || (tutorial && !perLink && phase !== 'wizard')) && <MiniTutorial key="tutorial" onZu={tutorialZu} />}</AnimatePresence>
+            <AnimatePresence>{(tutorial === 'ruf' || (tutorial && !perLink && phase !== 'wizard')) && <MiniTutorial key="tutorial" erst={tutorial !== 'ruf'} onZu={tutorialZu} />}</AnimatePresence>
             {phase === 'app' && profile && data && (
               <>
                 <ChatSheet open={chat.open} chatId={chat.id} propose={!!chat.propose} draft={chat.draft || ''} onClose={() => setChat((c) => ({ ...c, open: false }))} />

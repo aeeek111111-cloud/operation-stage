@@ -21,7 +21,7 @@ export function PersonSheet({ id, chatOffen, onClose }) {
       <div className="px-5 pb-5 pt-1.5" data-person={p.id}>
         <Bild src={fotos[0]} name={p.name} className="aspect-[4/5] w-full rounded-[26px]" />
         <div className="mt-5 flex flex-wrap gap-2">{p.sports.map((x) => { const S = sportOf(x); return <span key={x} className="flex h-[36px] items-center gap-1.5 rounded-full bg-dunst px-3.5 text-f14 font-medium"><S.icon size={15} /> {S.short}</span>; })}</div>
-        <div className="mt-5 divide-y divide-linie border-y hair text-f16">
+        <div className={`mt-5 divide-y divide-linie text-f16 ${p.city || p.goal || nah ? 'border-y hair' : ''}`}>
           {p.city && <p className="flex items-center gap-3 py-3.5"><MapPin size={17} className="shrink-0 text-grau" /> <span className="min-w-0 truncate">{p.city}</span></p>}
           {p.goal && <p className="flex items-center gap-3 py-3.5"><Target size={17} className="shrink-0 text-grau" /> <span className="min-w-0">{p.goal}</span></p>}
           {nah && praesenz(k, live) && <p className="tnum flex items-center gap-3 py-3.5"><Activity size={17} className="shrink-0 text-grau" /> <span className="block min-w-0 first-letter:uppercase">{praesenz(k, live)}</span></p>}
@@ -33,7 +33,7 @@ export function PersonSheet({ id, chatOffen, onClose }) {
           </Fragment>
         ))}
         {fotos.slice(antworten.length + 1).map((x) => <Bild key={x} src={x} name={p.name} className="mt-5 aspect-[4/5] w-full rounded-[26px]" />)}
-        {!antworten.length && <p className="mx-auto mt-7 max-w-[280px] text-center text-f14 leading-snug text-grau">{`${p.name} hat noch keine Fragen beantwortet.`}</p>}
+        {!antworten.length && <p className="mx-auto mt-7 max-w-[280px] text-center text-f14 leading-snug text-grau">{p.knapp ? `Mehr von ${p.name} siehst du, wenn ihr befreundet seid.` : `${p.name} hat noch keine Fragen beantwortet.`}</p>}
       </div>
     </Sheet>
   );

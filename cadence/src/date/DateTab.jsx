@@ -1,7 +1,7 @@
 /* Ansicht 4 · Date: nur da, wenn du sie eingeschaltet hast */
 import { useRef, useState } from 'react';
 import { ChevronRight, EyeOff, Loader2, Minus, Plus, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import { useNow } from '../core/basis.jsx';
+import { useNow, kurz } from '../core/basis.jsx';
 import { fx } from '../core/fx.js';
 import { Kopf } from '../ui/Kopf.jsx';
 import { Chip, IconBtn, Press, Segmented, Sheet, Switch, useApp } from '../ui/kit.jsx';
@@ -36,7 +36,7 @@ function Angaben({ onFertig, alt = null }) {
       {km > 0 && <div data-filter=""><p className="mb-2 mt-5 text-f14 font-medium text-graphit">Alter</p><div className="flex gap-2.5"><Stufe name="von" wert={ab} min={18} max={bis} onWert={setAb} /><Stufe name="bis" wert={bis} min={ab} max={99} onWert={setBis} /></div>
         <p className="mb-2 mt-5 text-f14 font-medium text-graphit">Entfernung</p><div className="flex flex-wrap gap-2" role="group" aria-label="Entfernung">{WEITEN.map((x) => <Chip key={x} active={km === x} aria-pressed={km === x} onClick={() => setKm(x)}><span className="tnum">{x} km</span></Chip>)}</div><p className="mt-2 text-f12 text-grau">Es zählt, was ihr beide eingestellt habt.</p></div>}
       <p className="mb-2 mt-5 text-f14 font-medium text-graphit">Was suchst du? <span className="font-normal text-grau">(freiwillig)</span></p><div className="flex flex-wrap gap-2" role="group" aria-label="Was suchst du?">{SUCHT.map(([k, t]) => <Chip key={k} active={sucht === k} aria-pressed={sucht === k} onClick={() => setSucht((x) => (x === k ? '' : k))}>{t}</Chip>)}</div>
-      <label className="mt-5 block"><span className="mb-2 block text-f14 font-medium text-graphit">{DATE_FRAGE} <span className="font-normal text-grau">(freiwillig)</span></span><textarea value={satz} onChange={(e) => setSatz(e.target.value.slice(0, 140))} rows={2} placeholder="z. B. Pommes am Kanal, in Laufschuhen" className="field" /></label>
+      <label className="mt-5 block"><span className="mb-2 block text-f14 font-medium text-graphit">{DATE_FRAGE} <span className="font-normal text-grau">(freiwillig)</span></span><textarea value={satz} onChange={(e) => setSatz(kurz(e.target.value, 140))} rows={2} placeholder="z. B. Pommes am Kanal, in Laufschuhen" className="field" /></label>
       <p className="mt-4 text-f12 leading-snug text-grau">Wen du suchst, sieht niemand. Dass du hier bist, sieht nur, wer auch hier ist.</p>
       {foto ? <Press disabled={busy || !g || !(einmal || seeks).length} onClick={async () => { if (!einmal && !sicher) { setSicher(true); return; } setBusy(true); const ok = await (alt ? dates.aendere : dates.rein)({ gender: g, seeks: einmal || seeks, satz, sucht, ...(km ? { km, ab, bis } : {}) }); setBusy(false); if (ok) { fx.sync(); if (onFertig) onFertig(); } }} className="ink rauch mt-4 flex h-[54px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : sicher && !einmal ? 'Ja, für immer so' : alt ? 'Speichern' : 'Los geht’s'}</Press>
         : <Press onClick={() => openProfil('ich')} className="ink rauch mt-4 h-[54px] w-full rounded-full text-f16 font-semibold">Zuerst ein Foto hinzufügen</Press>}

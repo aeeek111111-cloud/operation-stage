@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CalendarPlus, Loader2, X } from 'lucide-react';
 import { BRAND } from '../../brand.js';
-import { APP_NAME, EASE, buildICS, downloadFile } from '../core/basis.jsx';
+import { APP_NAME, EASE, buildICS, downloadFile, kurz } from '../core/basis.jsx';
 import { ds } from '../core/backend.js';
 import { SoundEngine, Haptics, fx } from '../core/fx.js';
 import { Field, IconBtn, Press, Seite, Wordmark } from '../ui/kit.jsx';
@@ -51,7 +51,7 @@ export function HaelfteSeite({ code, angemeldet = false, onZu, onKonto, onFertig
               </>
             ) : h.darf || (!angemeldet && h.kreis === 'link') ? (
               <>
-                {!angemeldet && <Field label="Dein Vorname" value={name} onChange={(e) => { setName(e.target.value.slice(0, 24)); setErr(''); }} error={err} shake={shake} autoComplete="given-name" placeholder="Damit klar ist, wer kommt" />}
+                {!angemeldet && <Field label="Dein Vorname" value={name} onChange={(e) => { setName(kurz(e.target.value, 24)); setErr(''); }} error={err} shake={shake} autoComplete="given-name" placeholder="Damit klar ist, wer kommt" />}
                 {angemeldet && err && <p role="alert" className="mb-2 text-center text-f14 font-medium text-rot">{err}</p>}
                 <Press onClick={zusagen} disabled={busy} className="ink rauch mt-4 flex h-[56px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy ? <Loader2 size={18} className="spin" /> : 'Ich bin dabei'}</Press>
                 {!angemeldet && <p className="mt-3 text-center text-f12 text-grau">Kein Konto nötig. {h.von} sieht nur deinen Vornamen.</p>}

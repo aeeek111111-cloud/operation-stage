@@ -24,6 +24,7 @@ export const START_CSS = `
 #start .sw{left:0;right:0;top:calc(50% - 30px + var(--o) / 2);text-align:center}
 #start .sw svg{left:50%;top:22px;overflow:visible;animation:st-wort ${ZEIT.wort[1] / 1000}s cubic-bezier(.22,.61,.36,1) ${ZEIT.wort[0] / 1000}s both}
 #start .sw p{left:0;right:0;top:66px;margin:0;font:400 14px/20px -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;letter-spacing:.005em;color:#58585E;animation:st-satz ${ZEIT.satz[1] / 1000}s ease-out ${ZEIT.satz[0] / 1000}s both}
+#start .sw p.sn{top:94px;animation:st-satz .6s ease-out 5s both}
 @keyframes st-da{0%{opacity:0}100%{opacity:1}}
 @keyframes st-scharf{0%{filter:blur(11px)}100%{filter:blur(0)}}
 @keyframes st-feder{${feder()}}
@@ -38,16 +39,20 @@ export const START_CSS = `
 @media (prefers-reduced-motion:reduce){#start .se,#start .sw svg{animation:st-da .3s ease-out both}#start .sw svg{transform:translate3d(-50%,0,0)}#start .sl{display:none}}
 `;
 
+const LANGSAM = ['Dein Netz ist langsam. Gleich geht es los.', 'Your connection is slow. Almost there.', 'Ta connexion est lente. On y est presque.'];
 /** satz = [de, en, fr] */
 export function startHtml(satz) {
   const [x, y, w, h] = WORT.kasten; const hoehe = (17 * h) / WORT.x; const breite = (17 * w) / WORT.x; const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
   return `<div id="start" aria-hidden="true"><div class="sg"></div><div class="sx"><div class="sy"><div class="ss"><div class="se"><img src="${b64('start-orca.webp')}" alt="" decoding="sync"><div class="sl"><i><img src="${b64('start-glanz.webp')}" alt="" decoding="sync"></i></div></div></div></div></div><div class="sw"><svg width="${breite.toFixed(1)}" height="${hoehe.toFixed(1)}" viewBox="${x} ${y} ${w} ${h}"><defs><linearGradient id="st-v" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#1B1B1F"/><stop offset="1" stop-color="#74747C"/></linearGradient></defs><path d="${WORT.pfad}" fill="url(#st-v)"/></svg></div></div>
-<script>(function(){var d=document,e=d.getElementById('start'),h=d.documentElement,neu=1,erst=0;
+<script>(function(){var d=document,e=d.getElementById('start'),h=d.documentElement,neu=1,erst=0,l='';
+try{l=localStorage.getItem('cadence.v2.lang')||''}catch(x){}l=(l||navigator.language||'').slice(0,2).toLowerCase();l=l==='de'?0:l==='fr'?2:1;
+function zeile(k,t){var p=d.createElement('p');p.className=k;p.textContent=t;e.querySelector('.sw').appendChild(p)}
 try{if(sessionStorage.getItem('orcaloo.start'))neu=0;else sessionStorage.setItem('orcaloo.start','1')}catch(x){}
-if(!neu){e.remove();return}
+zeile('sn',${js(LANGSAM)}[l]);
+if(!neu){e.style.display='none';e.dataset.still='1';setTimeout(function(){if(d.getElementById('start')&&e.dataset.still){delete e.dataset.still;e.style.display='';h.classList.add('orca-fliegt');window.__start=performance.now()}},700);return}
 h.classList.add('orca-fliegt');
 try{if(!localStorage.getItem('orcaloo.da')){erst=1;localStorage.setItem('orcaloo.da','1')}}catch(x){}
-if(erst){var l='';try{l=localStorage.getItem('cadence.v2.lang')||''}catch(x){}l=(l||navigator.language||'').slice(0,2).toLowerCase();var p=d.createElement('p');p.textContent=${js(satz)}[l==='de'?0:l==='fr'?2:1];e.querySelector('.sw').appendChild(p)}
+if(erst)zeile('',${js(satz)}[l]);
 requestAnimationFrame(function(){window.__start=performance.now()});
 var n=setInterval(function(){var r=d.getElementById('root').firstElementChild;if(!d.getElementById('start'))clearInterval(n);else if(r&&r.id!=='boot'){clearInterval(n);d.getElementById('start').remove();h.classList.remove('orca-fliegt')}},7000)})()</script>`;
 }

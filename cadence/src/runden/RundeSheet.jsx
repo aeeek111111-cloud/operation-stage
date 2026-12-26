@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarPlus, Check, Ellipsis, Loader2, Lock, MapPin, MessageCircle, QrCode, UserPlus } from 'lucide-react';
 import { fx } from '../core/fx.js';
-import { useNow } from '../core/basis.jsx';
+import { useNow, kurz } from '../core/basis.jsx';
 import { Chip, IconBtn, Press, Sheet, useApp } from '../ui/kit.jsx';
 import { Mitglied, Plaetze, bringeMit, inKalender } from './teile.jsx';
 import { ARTEN, TREFFER, standText, wannRunde } from './runden.ts';
@@ -12,7 +12,7 @@ function Treffpunkt({ r }) {
   if (r.ort && !auf) return <div className="flex items-center gap-3 py-3"><MapPin size={18} className="shrink-0 text-grau" /><span className="min-w-0 flex-1 text-f16 [overflow-wrap:anywhere]">{r.ort}</span>{r.ortVonMir && <button type="button" onClick={() => setAuf(true)} className="tap h-[40px] px-2 text-f14 font-medium text-grau">Ändern</button>}</div>;
   return (
     <form className="flex gap-2 py-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const ok = await runden.ort(r.id, ort); setBusy(false); if (ok) setAuf(false); }}>
-      <input className="field flex-1" value={ort} onChange={(e) => setOrt(e.target.value.slice(0, 80))} aria-label="Treffpunkt" placeholder="Treffpunkt, öffentlicher Ort" /><Press type="submit" disabled={busy || ort.trim().length < 3} aria-label="Treffpunkt speichern" className="ink rauch grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full">{busy ? <Loader2 size={18} className="spin" /> : <Check size={19} />}</Press>
+      <input className="field flex-1" value={ort} onChange={(e) => setOrt(kurz(e.target.value, 80))} aria-label="Treffpunkt" placeholder="Treffpunkt, öffentlicher Ort" /><Press type="submit" disabled={busy || ort.trim().length < 3} aria-label="Treffpunkt speichern" className="ink rauch grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full">{busy ? <Loader2 size={18} className="spin" /> : <Check size={19} />}</Press>
     </form>
   );
 }

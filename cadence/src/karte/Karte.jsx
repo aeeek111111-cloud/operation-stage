@@ -13,20 +13,20 @@ import { SportKachel } from '../ui/SportKopf.jsx';
 import { PeopleStack } from './Einheiten.jsx';
 
 
-/* Leaflet 1.9.4 wird erst beim Öffnen der Karte vom CDN geladen (Subresource Integrity, zwei CDNs als Fallback). */
+/* Leaflet 1.9.4 liegt neben der App (build.mjs) und wird erst beim Öffnen der Karte geladen. Kein fremder Server, geprüfte Prüfsumme. */
 let leafletPromise = null;
 function loadLeaflet() {
   if (typeof window === 'undefined') return Promise.reject(new Error('ssr'));
   if (window.L && window.L.map) return Promise.resolve(window.L);
   if (leafletPromise) return leafletPromise;
   if (SANDBOXED) return Promise.reject(new Error('offline'));
-  const CDNS = ['https://unpkg.com/leaflet@1.9.4/dist/', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/'];
+  const ORTE = ['', '']; // zweimal derselbe Ort: Bei schlechtem Netz gibt es einen zweiten Versuch
   const SRI = { js: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=', css: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' };
   leafletPromise = new Promise((resolve, reject) => {
     let i = 0;
     const attempt = () => {
-      if (i >= CDNS.length) { leafletPromise = null; reject(new Error('leaflet')); return; }
-      const base = CDNS[i++];
+      if (i >= ORTE.length) { leafletPromise = null; reject(new Error('leaflet')); return; }
+      const base = ORTE[i++];
       const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = `${base}leaflet.css`; css.integrity = SRI.css; css.crossOrigin = 'anonymous';
       const cssReady = new Promise((r) => { css.onload = r; css.onerror = r; setTimeout(r, 4000); });
       document.head.appendChild(css);

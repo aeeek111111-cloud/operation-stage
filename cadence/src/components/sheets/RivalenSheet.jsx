@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, ChevronRight, Flag, Loader2, UserPlus } from 'lucide-react';
-import { EASE, de, useNow } from '../../core/basis.jsx';
+import { EASE, de, useNow, kurz } from '../../core/basis.jsx';
 import { Haptics, SoundEngine, fx } from '../../core/fx.js';
 import { LiveDot, Press, Sheet, useApp } from '../../ui/kit.jsx';
 import { bringeMit } from '../../zweiter/Zweiter.jsx';
@@ -50,7 +50,7 @@ export function RivalenSheet({ open, onClose }) {
                 <p className="mt-2 text-f12 text-grau">Das liest dein Rivale erst, wenn ihr enthüllt seid.</p>
                 <button type="button" onClick={() => { fx.tick(); zweiter.versiegle(r.id, ''); }} className="tap mt-1 h-[44px] px-4 text-f14 font-medium text-grau">Zurückziehen</button>
               </> : <>
-                <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 240))} rows={2} aria-label={frage} placeholder="Deine Antwort" className="mt-4 w-full resize-none rounded-[20px] border border-linie bg-weiss px-4 py-3 text-left text-f16 leading-snug outline-none focus:border-graphit" />
+                <textarea value={text} onChange={(e) => setText(kurz(e.target.value, 240))} rows={2} aria-label={frage} placeholder="Deine Antwort" className="mt-4 w-full resize-none rounded-[20px] border border-linie bg-weiss px-4 py-3 text-left text-f16 leading-snug outline-none focus:border-graphit" />
                 <div className="mt-2 flex gap-2.5">{!r.andere.sealed && !!r.ice && <Press disabled={busy} onClick={() => tu(async () => { if (await zweiter.ziehe(r.id, true)) fx.tick(); })} className="soft h-[48px] flex-1 rounded-full text-f16 font-semibold">Andere Frage</Press>}
                   <Press disabled={busy || text.trim().length < 2} onClick={() => tu(async () => { if (await zweiter.versiegle(r.id, text.trim())) { fx.sync(); setText(''); } })} className="ink rauch h-[48px] flex-1 rounded-full text-f16 font-semibold">Antworten</Press></div>
               </>}

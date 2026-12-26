@@ -8,18 +8,9 @@ import {
 } from 'lucide-react';
 
 
-/* ────────────────────────────────────────────────────────────────────────────
-   0 · BACKEND-KONFIGURATION
-   Beide Werte gesetzt → Supabase (Cloud, geräteübergreifend). Beide leer ("") → lokaler Demo-Modus.
-   Der Publishable/Anon-Key ist für den Browser bestimmt; geschützt wird über Row Level Security (supabase.sql).
-   ──────────────────────────────────────────────────────────────────────────── */
-export const SUPABASE_URL = process.env.CAD_URL || "https://tjyhqmadpuxvghuepexp.supabase.co";
-export const SUPABASE_ANON_KEY = "sb_publishable__ZD5kavcIoh89te6NKpr9A_WMpPp36c";
 /** Sichtbarer App-Name (zentral in brand.js) */
 export const APP_NAME = BRAND.APP_NAME;
-export const CLOUD = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
-/** supabase-js v2 als ESM vom CDN (versioniert); zweite Quelle als Ausweichweg. */
-export const SUPABASE_ESM = process.env.CAD_ESM ? [process.env.CAD_ESM] : ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm', 'https://esm.sh/@supabase/supabase-js@2.120.0'];
+export { CLOUD, SUPABASE_URL, SUPABASE_ANON_KEY } from './cloud.js';
 /** Native Hülle (Capacitor/iOS): Plugins nur dort – im Web bleiben alle Aufrufe stumm. */
 export const IS_NATIVE = (() => {
   try { const Cap = typeof window !== 'undefined' && window.Capacitor; return !!(Cap && typeof Cap.isNativePlatform === 'function' && Cap.isNativePlatform()); } catch { return false; }
@@ -28,6 +19,12 @@ export const IS_NATIVE = (() => {
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 /** Nur https-Bild-URLs ohne Sonderzeichen (fremde Profile, Sessions). */
 export const safeUrl = (u) => typeof u === 'string' && /^https:\/\/[^\s"'()<>\\]+$/.test(u);
+/** Text kürzen, ohne ein Emoji in der Mitte durchzuschneiden. Ein halbes Emoji würde als „�“ erscheinen und der Server lehnt es ab. */
+export const kurz = (s, n) => { const x = String(s == null ? '' : s); if (x.length <= n) return x; let k = x.slice(0, n); if (/[\ud800-\udbff]$/.test(k)) k = k.slice(0, -1); return k.replace(/[\u200d\ufe0f]+$/, ''); };
+/** Letztes Netz vor dem Server: halbe Emojis und das Nullzeichen aus dem JSON nehmen. Beides nimmt die Datenbank nicht an. */
+export const heil = (json) => json.replace(/\\(u(?:d[89a-f][0-9a-f]{2}|0000)|.)/g, (m, x) => (x.length > 1 ? '' : m));
+/** Was bei einem Fehler wirklich los war, in einem Satz */
+export const grund = (e) => { const c = (e && e.code) || ''; if (c === 'rate') return 'Das war gerade zu oft. Versuch es später noch mal.'; if (c === 'network' || c === 'netz' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'Keine Verbindung. Prüf dein Internet.'; return 'Das hat gerade nicht geklappt. Versuch es gleich noch mal.'; };
 export const EASE = [0.22, 1, 0.36, 1]; // iOS-Sheet-Kurve
 export const spring = { type: 'spring', stiffness: 420, damping: 36 };
 

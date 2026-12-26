@@ -37,7 +37,7 @@ export function standSatz(r: Runde): string {
 }
 export function zweiterFehler(e: unknown): string {
   const c = String((e as { code?: string } | null)?.code || ''); const m = String((e as Error | null)?.message || '');
-  if (c === 'update') return 'Das Datenbank-Update fehlt noch.'; if (c === 'netz') return 'Keine Verbindung.'; if (/no contacts/.test(m)) return 'Ohne Links, Nummern und Namen aus anderen Apps. Der Reveal kommt am Ende.';
+  if (c === 'update') return 'Das geht gerade noch nicht. Schau später noch mal rein.'; if (c === 'netz') return 'Keine Verbindung.'; if (/no contacts/.test(m)) return 'Ohne Links, Nummern und Namen aus anderen Apps. Der Reveal kommt am Ende.';
   if (/second gone/.test(m)) return 'Diese Runde ist schon vorbei.'; if (/already used/.test(m)) return 'Diesen Link hat schon jemand angenommen.'; if (/expired/.test(m)) return 'Dieser Link ist abgelaufen.'; if (/own invite/.test(m)) return 'Das ist dein eigener Link.'; if (/not found/.test(m)) return 'Diesen Link gibt es nicht mehr.';
   return 'Das hat gerade nicht geklappt.';
 }

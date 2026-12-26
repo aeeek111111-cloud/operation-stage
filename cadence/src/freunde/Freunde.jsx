@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { UserRound, X, Clock, Send, Search, Mail, Loader2, UserPlus, UserMinus, Ellipsis, Share, ShieldCheck, QrCode, Flag, Ban, Heart } from 'lucide-react';
-import { EASE } from '../core/basis.jsx';
+import { EASE, grund, kurz } from '../core/basis.jsx';
 import { byId, ds } from '../core/backend.js';
 import { useApp, Press, Avatar, IconBtn, Skeleton, Sheet } from '../ui/kit.jsx';
 import { verbunden } from './Person.jsx';
@@ -30,7 +30,7 @@ function PersonRow({ p, children, onProfil, onOpen, zeile = null, live = false }
 export function FriendsSheet({ open, query = '', onClose }) {
   const { uid, profile, data, requestFriend, respondFriend, openChat, openPerson, openUserActions, notify, kreis, stunden } = useApp();
   const [q, setQ] = useState('');
-  const [res, setRes] = useState(null);
+  const [res, setRes] = useState(null); const [fehl, setFehl] = useState('');
   const [busy, setBusy] = useState(false);
   const [pass, setPass] = useState(false);
   useEffect(() => { if (open) { setQ(query || ''); setPass(false); } }, [open, query]);
@@ -38,11 +38,11 @@ export function FriendsSheet({ open, query = '', onClose }) {
   useEffect(() => {
     const t = q.trim();
     if (t.replace(/^@/, '').length < 2) { setRes(null); setBusy(false); return undefined; }
-    let off = false; setBusy(true);
+    let off = false; setBusy(true); setFehl('');
     const tm = setTimeout(() => {
       ds.searchProfiles(uid, t, profile)
         .then((list) => { if (!off) { setRes(list.filter((p) => p.id !== uid)); setBusy(false); } })
-        .catch(() => { if (!off) { setRes([]); setBusy(false); } });
+        .catch((e) => { if (!off) { setRes([]); setFehl(grund(e)); setBusy(false); } });
     }, 250);
     return () => { off = true; clearTimeout(tm); };
   }, [q, uid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,7 +66,7 @@ export function FriendsSheet({ open, query = '', onClose }) {
       <div className="px-5">
         <div className="soft searchbox flex h-[46px] items-center gap-2 rounded-full pl-4 pr-1.5" role="search">
           <Search size={17} className="shrink-0 text-grau" />
-          <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} placeholder="@benutzername oder Name" aria-label="Personen suchen" enterKeyHint="search"
+          <input value={q} onChange={(e) => setQ(kurz(e.target.value, 40))} placeholder="@benutzername oder Vorname" aria-label="Personen suchen" enterKeyHint="search"
             autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-full min-w-0 flex-1 bg-transparent text-f16 outline-none" />
           {busy ? <Loader2 size={16} className="spin mr-2.5 shrink-0 text-nebel" /> : q && <button type="button" onClick={() => setQ('')} aria-label="Suche leeren" className="tap flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full text-grau"><X size={16} /></button>}
         </div>
@@ -74,7 +74,7 @@ export function FriendsSheet({ open, query = '', onClose }) {
       {res !== null ? (
         <div className="card mx-5 mt-3 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
           {list.map((p) => <PersonRow key={p.id} p={p} onProfil={() => openPerson(p.id)}>{action(p)}{more(p)}</PersonRow>)}
-          {!list.length && !busy && <p className="px-4 py-6 text-center text-f14 text-grau">Niemand gefunden. Prüfe die Schreibweise des @Namens.</p>}
+          {!list.length && !busy && <p className="px-4 py-6 text-center text-f14 text-grau">{fehl || 'Niemand gefunden. Such nach dem @Namen oder dem Vornamen.'}</p>}
           {!list.length && busy && <div className="flex items-center gap-3 px-4 py-3"><Skeleton className="h-[46px] w-[46px] rounded-full" /><Skeleton className="h-[14px] w-[50%] rounded-full" /></div>}
         </div>
       ) : (

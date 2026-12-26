@@ -1,10 +1,11 @@
 /* Die ersten Minuten: Du tippst an, wann du trainiert hast, und deine Woche füllt sich. Noch ohne Konto. */
 import { wahl } from '../lib/i18n.js';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ChevronLeft, Swords, UserPlus, Users } from 'lucide-react';
 import { EASE, WD, tagNr, mitTag } from '../core/basis.jsx';
 import { SoundEngine, fx } from '../core/fx.js';
+import { schritt } from '../core/melder.js';
 import { IconBtn, Press, Wordmark } from '../ui/kit.jsx';
 import { WortWahl } from '../ui/WortWahl.jsx';
 import { cleanUsername } from '../profil/Einstellungen.jsx';
@@ -29,10 +30,10 @@ function wartet() {
 export function TaktStart({ onDone, onLogin }) {
   const [einladung] = useState(wartet);
   const [akt, setAkt] = useState(0); const [tage, setTage] = useState([]); const [wort, setWort] = useState(3);
-  const vorab = useMemo(() => vorabAus(tage), [tage]);
+  useEffect(() => schritt('start'), []); const vorab = useMemo(() => vorabAus(tage), [tage]);
   const heute = new Date();
   const tippe = (vor) => { SoundEngine.unlock(); fx.tick(); setTage((t) => (t.includes(vor) ? t.filter((x) => x !== vor) : [...t, vor])); };
-  const weiter = () => { SoundEngine.unlock(); if (!akt) { setAkt(1); setWort((w) => Math.max(w, Math.min(7, tage.length || 3))); return; } onDone({ vorab, wort }); };
+  const weiter = () => { SoundEngine.unlock(); if (!akt) { schritt('probe'); setAkt(1); setWort((w) => Math.max(w, Math.min(7, tage.length || 3))); return; } schritt('ziel'); onDone({ vorab, wort }); };
   return (
     <div className="ambient absolute inset-0 flex flex-col overflow-hidden" style={{ paddingTop: 'calc(var(--top) + 6px)', paddingBottom: 'calc(var(--bot) + 14px)' }}>
       <div className="flex h-[40px] shrink-0 items-center px-5">

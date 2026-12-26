@@ -47,7 +47,7 @@ export function pactWoche(naechste = false, jetzt = Date.now()) { const d = new 
 export const letzterTag = (ende) => { const d = new Date(ende - 1); const z = (n) => String(n).padStart(2, '0'); const w = WD[d.getDay()]; return wahl(`${w}, ${z(d.getDate())}.${z(d.getMonth() + 1)}.`, `${w}, ${z(d.getDate())}/${z(d.getMonth() + 1)}`, `${w} ${z(d.getDate())}/${z(d.getMonth() + 1)}`); };
 /** Die eine Zeile unter dem Einsatz. Ein Pact der nächsten Woche zählt nie die Tage der laufenden herunter. */
 export const pactZeile = (p, jetzt = Date.now()) => (p.beginn > jetzt ? roh(wahl(`Startet Montag · bis ${letzterTag(p.ende)}`, `Starts Monday · until ${letzterTag(p.ende)}`, `Dès lundi · jusqu’au ${letzterTag(p.ende)}`)) : roh(`${gross(t(restText(p.ende, jetzt)))} · ${p.ziel} ${wahl('Workouts', 'workouts', 'séances')}`));
-/** „Ceylin lädt ein.“ */
+/** „Mia lädt ein.“ */
 export function laedtEin(e) {
   if (e.art === 'alle') return 'Alle haben es geschafft.'; if (e.art === 'keiner') return 'Keiner hat es geschafft.';
   const ich = e.wer.some((x) => x.ich); const n = e.wer.filter((x) => !x.ich).map((x) => x.name); if (ich) n.unshift(wahl('Du', 'You', 'Toi')); const u = wahl('und', 'and', 'et'); const wer = n.length > 1 ? `${n.slice(0, -1).join(', ')} ${u} ${n[n.length - 1]}` : n[0]; const viele = n.length > 1;
@@ -92,7 +92,7 @@ export function pactEinladung(p) {
   return { art: 'pact', code: p.code, titel: e, text, url, schon: p.leute.map((x) => x.id) };
 }
 export function pactFehler(e) {
-  const m = String((e && e.message) || ''); const c = e && e.code; if (c === 'update') return 'Dafür fehlt noch das Datenbank-Update.'; if (c === 'netz') return 'Keine Verbindung.';
+  const m = String((e && e.message) || ''); const c = e && e.code; if (c === 'update') return 'Das geht gerade noch nicht. Schau später noch mal rein.'; if (c === 'netz') return 'Keine Verbindung.';
   const T = [[/pact exists/, 'Du hast in dieser Woche schon einen Pact.'], [/pact full/, 'Dieser Pact ist voll, sechs sind genug.'], [/no money/, 'Kein Geld. Ein Pact ist eine Einladung, keine Wette.'], [/no contacts/, 'Nur den Einsatz, ohne Links und Nummern.'], [/bad pact/, 'Schreib kurz, worum es geht.'], [/nudged already/, 'Schon angestupst. In 12 Stunden wieder.'], [/not now/, 'Das geht gerade nicht.']];
   return (T.find(([r]) => r.test(m)) || [null, 'Das hat gerade nicht geklappt.'])[1];
 }

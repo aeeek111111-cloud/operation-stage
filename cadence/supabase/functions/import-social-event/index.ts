@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: Deno.env.get('COACH_MODEL') || 'claude-haiku-5-5', max_tokens: 1500, system: SYSTEM(new Date().toISOString().slice(0, 10)), messages: [{ role: 'user', content: `<post>\n${text.replace(/<\/?post>/gi, '')}\n</post>` }] }),
+      body: JSON.stringify({ model: Deno.env.get('COACH_MODEL') || 'claude-haiku-5-5', max_tokens: 1500, system: SYSTEM(new Date().toISOString().slice(0, 10)), messages: [{ role: 'user', content: `<post>\n${text.replace(/[<>]/g, ' ')}\n</post>` }] }),
     });
     if (!r.ok) { console.error('ki', r.status, (await r.text()).slice(0, 300)); return antwort({ fehler: 'ki' }, 502); }
     const m = (await r.json()) as { content?: { type: string; text?: string }[] }; const t = (m.content ?? []).filter((x) => x.type === 'text').map((x) => x.text ?? '').join('');

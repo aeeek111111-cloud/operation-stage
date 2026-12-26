@@ -6,6 +6,7 @@ import { letzterSatz, letztesMal, letzteUebungen } from '../lib/kraft.js';
 import { kgStr } from '../training/analyse.js';
 import { Aufklapp, Chip, Field, Press } from '../ui/kit.jsx';
 import { Reihe } from '../ui/Reihe.jsx';
+import { kurz } from '../core/basis.jsx';
 
 const lies = (x) => { const v = parseFloat(String(x).replace(',', '.')); return Number.isFinite(v) ? v : 0; }; const zeig = (v) => String(v).replace('.', ',');
 function Regler({ name, wert, schritt, min, max, komma = false, onWert }) {
@@ -32,7 +33,7 @@ export function SatzEingabe({ acts, log, satz, onSatz }) {
       <Aufklapp auf={auf} className="-mx-5 px-5">
         <div className="pb-1 pt-1">
           <Reihe rand={20} role="group" aria-label="Übung">{namen.map((x) => <Chip key={x} small active={!!satz && !frei && satz.label.toLowerCase() === x.toLowerCase()} onClick={() => { setFrei(false); nimm(x); }}>{x}</Chip>)}<Chip small active={frei || eigen} onClick={() => { setFrei(true); onSatz({ label: '', w: satz ? satz.w : 20, reps: satz ? satz.reps : 8 }); }}><Plus size={13} className="mr-1 inline" />Eigene Übung</Chip></Reihe>
-          {(frei || eigen) && <Field className="mt-3" label="Übung" value={satz ? satz.label : ''} placeholder="z. B. Beinpresse" onChange={(e) => onSatz({ ...(satz || { w: 20, reps: 8 }), label: e.target.value.slice(0, 40) })} />}
+          {(frei || eigen) && <Field className="mt-3" label="Übung" value={satz ? satz.label : ''} placeholder="z. B. Beinpresse" onChange={(e) => onSatz({ ...(satz || { w: 20, reps: 8 }), label: kurz(e.target.value, 40) })} />}
           {davor && <p className="tnum mt-3 text-center text-f14 text-graphit" data-letztes="">{`Letztes Mal: ${davor.w > 0 ? `${kgStr(davor.w)} × ${davor.reps}` : `${davor.reps} ×`}`}</p>}
           {satz && <div className="mt-4 grid grid-cols-2 gap-4"><Regler name="Kilo" komma wert={satz.w} min={0} max={1000} schritt={(v, d) => (v < 20 || (v === 20 && d < 0) ? 1 : 2.5)} onWert={(w) => onSatz({ ...satz, w })} /><Regler name="Wiederholungen" wert={satz.reps} min={1} max={100} schritt={() => 1} onWert={(reps) => onSatz({ ...satz, reps })} /></div>}
           {satz && <p className="tnum mt-2.5 h-[18px] truncate text-center text-f12 leading-[18px] text-grau">{letzter ? `${meine.length === 1 ? '1 Satz' : `${meine.length} Sätze`} · zuletzt ${letzter.w > 0 ? kgStr(letzter.w) : '0 kg'} × ${letzter.reps}` : satz.w > 0 ? '' : '0 kg heißt: nur dein Körpergewicht'}</p>}

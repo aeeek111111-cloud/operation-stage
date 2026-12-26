@@ -9,7 +9,7 @@ import { EINSAETZE, besserNaechste, eigeneWorkouts, ergebnis, laedtEin, pactZeil
 import { Z, binde, schiedsrichter } from '../lib/gestureArbitrator.js';
 import { FEDERN, clamp, feder, reducedMotion, rubberBand, zielSeite } from '../lib/springPhysics.js';
 import { actCal } from '../training/analyse.js';
-import { buehne, ordneBuehne, wochenBild } from '../lib/wochenBild.js';
+import { beispielWoche, buehne, ordneBuehne, wochenBild } from '../lib/wochenBild.js';
 import { noteVon } from '../lib/workoutCoach.js';
 import { Press, useApp } from '../ui/kit.jsx';
 import { wortVon } from '../takt/einheiten.ts';
@@ -54,7 +54,7 @@ function PactAnsicht({ p, bereit, laeuft, fertig, k, W, H, aktiv, griff, onAuf, 
     <div className="relative flex h-full flex-col justify-center" style={{ gap: luft, paddingBottom: nicht ? 34 : 0 }}>
       <Titel lang={!fertig && p.einsatz.length > 26} unter={fertig ? <>Letzte Woche · <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span></> : pactZeile(p, now)}>{fertig ? laedtEin(e) : <span translate={EINSAETZE.includes(p.einsatz) ? undefined : 'no'}>{p.einsatz}</span>}</Titel>
       <PactBogen key={p.id} ref={griff} p={p} laeuft={laeuft} vorbei={fertig} k={k} W={W} hoch={luft - 2} tief={rest} aktiv={aktiv} onAuf={onAuf} />
-      {nicht > 0 && <button type="button" onClick={onNicht} data-nicht={nicht} className="tap absolute inset-x-6 bottom-0 flex h-[36px] items-center justify-center gap-1 text-f14 text-grau"><span className="truncate">{nicht === 1 ? '1 Workout zählt nicht' : `${nicht} Workouts zählen nicht`}</span><span aria-hidden>·</span><span className="shrink-0 font-medium text-graphit">Grund ansehen</span></button>}
+      {nicht > 0 && <button type="button" onClick={onNicht} data-nicht={nicht} className="tap absolute inset-x-6 bottom-0 flex h-[36px] [@media(max-height:600px)]:hidden items-center justify-center gap-1 text-f14 text-grau"><span className="truncate">{nicht === 1 ? '1 Workout zählt nicht' : `${nicht} Workouts zählen nicht`}</span><span aria-hidden>·</span><span className="shrink-0 font-medium text-graphit">Grund ansehen</span></button>}
     </div>
   );
 }
@@ -74,11 +74,12 @@ function RivalenAnsicht({ r, bereit, letzte, k, W, H, aktiv, griff, onAuf, onFin
 }
 const PUNKT = <span aria-hidden className="mx-[7px] text-nebel max-[389px]:mx-[5px] max-[359px]:mx-[3px]">·</span>;
 function WochenAnsicht({ bild, k, W, H, aktiv, griff, onAuf, onNote }) {
+  const { data, profile } = useApp(); const neu = !bild.n && !(data.activities || []).length && !(data.stunden || []).length; const tagHeute = bild.heute; const probe = useMemo(() => (neu ? beispielWoche(profile.sports) : null), [neu, profile.sports, tagHeute]); // eslint-disable-line react-hooks/exhaustive-deps
   const oben = clamp((H - 380) * 0.2, 0, 22); const [tag, setTag] = useState(Math.max(0, bild.heute)); const z = bild.tage[tag] || bild.tage[0];
   return (
     <div className="flex h-full flex-col justify-between" style={{ paddingTop: oben }}>
-      <TagesKopf tag={z} />
-      <GlasWelle ref={griff} bild={bild} k={k} W={W} H={H - oben - 58 - 54} aktiv={aktiv} onAuf={onAuf} onTag={setTag} />
+      {probe ? <div className="px-6" data-beispiel=""><h2 className="serif text-f24 leading-[1.25]">So sieht deine Woche aus.</h2><p className="mt-1 text-f14 leading-[1.4] text-grau">Ein Beispiel. Ab deinem ersten Workout ist es deine.</p></div> : <TagesKopf tag={z} />}
+      <div className={probe ? 'opacity-60' : undefined}><GlasWelle key={probe ? 'beispiel' : 'echt'} ref={griff} bild={probe || bild} k={k} W={W} H={H - oben - 58 - 54} aktiv={aktiv} onAuf={probe ? () => onAuf(null, 'woche') : onAuf} onTag={setTag} /></div>
       <div className="mx-6 flex h-[52px] shrink-0 items-center border-y hair text-f16 max-[389px]:text-f14 max-[359px]:mx-5 max-[359px]:text-f14" data-woche="">
         <button type="button" onClick={() => onAuf(null, 'woche')} className="tap flex h-full min-w-0 items-center text-left"><span className="tnum truncate">Woche{bild.n ? <>{PUNKT}{zeitText(bild.min)}{PUNKT}{bild.arten.length === 1 ? '1 Sportart' : `${bild.arten.length} Sportarten`}</> : <>{PUNKT}noch leer</>}</span></button>
         {bild.note > 0 && <button type="button" onClick={onNote} aria-label={`Durchschnitt ${de(bild.note)} von 10. Coach-Analyse öffnen`} className="tap tnum flex h-full min-w-[72px] flex-1 shrink-0 items-center whitespace-nowrap">{PUNKT}Ø {de(bild.note)}</button>}

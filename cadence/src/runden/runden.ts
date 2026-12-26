@@ -54,7 +54,7 @@ export const rundeLink = {
 };
 export function rundeFehler(e: unknown): string {
   const m = String((e as Error | null)?.message || ''); const c = String((e as { code?: string } | null)?.code || '');
-  if (c === 'update') return 'Dafür fehlt noch das Datenbank-Update.'; if (c === 'netz') return 'Keine Verbindung.';
+  if (c === 'update') return 'Das geht gerade noch nicht. Schau später noch mal rein.'; if (c === 'netz') return 'Keine Verbindung.';
   const T: [RegExp, string][] = [[/round full/, 'Der letzte Platz ist gerade weg.'], [/round gone/, 'Diese Runde gibt es nicht mehr.'], [/too many seats/, 'Drei Plätze gleichzeitig sind genug.'], [/women only/, 'Diese Runde ist nur für Frauen, mit Konto.'], [/link used/, 'Diesen Link hat schon jemand benutzt.'], [/name missing/, 'Schreib deinen Vornamen dazu.'],
     [/place set/, 'Den Treffpunkt hat schon jemand festgelegt.'], [/no contacts/, 'Nur den Ort, ohne Links und Nummern.'], [/date off/, 'Dafür muss Date eingeschaltet sein.'], [/not now/, 'Das geht gerade nicht.'], [/tap expired/, 'Der Code ist abgelaufen. Lass dir einen neuen zeigen.'], [/own tap/, 'Das ist dein eigener Code.'], [/not trained together/, 'Bürgen geht erst nach einem gemeinsam bestätigten Training.']];
   return (T.find(([r]) => r.test(m)) || [null, 'Das hat gerade nicht geklappt.'])[1];

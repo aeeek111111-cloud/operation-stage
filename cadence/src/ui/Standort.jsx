@@ -5,6 +5,7 @@ import { ds } from '../core/backend.js';
 import { fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
 import { Field, Press, useApp } from './kit.jsx';
+import { kurz } from '../core/basis.jsx';
 
 /** Zeigt deinen Ort und lässt ihn jederzeit ändern: Stadt tippen oder den Standort vom iPhone nehmen. */
 export function StandortFeld({ offen = false }) {
@@ -22,7 +23,7 @@ export function StandortFeld({ offen = false }) {
     <div data-standort="" className="text-left">
       {!offen && <><p className="mb-2 text-f14 font-medium text-graphit">Dein Standort</p><div className="flex min-h-[52px] items-center gap-3 rounded-[16px] bg-dunst py-1 pl-4 pr-1.5"><MapPin size={16} className="shrink-0 text-grau" /><span className="min-w-0 flex-1 truncate text-f16" translate="no">{profile.city || '–'}</span><button type="button" onClick={() => { fx.tick(); setAuf((x) => !x); }} aria-expanded={auf} className="tap h-[44px] px-3 text-f14 font-semibold">{auf ? 'Schließen' : 'Ändern'}</button></div></>}
       {auf && <form className={offen ? '' : 'mt-3'} onSubmit={(e) => { e.preventDefault(); suche(); }}>
-        <Field label="Stadt" value={q} onChange={(e) => setQ(e.target.value.slice(0, 60))} placeholder="z. B. Paris" autoComplete="address-level2" enterKeyHint="search"
+        <Field label="Stadt" value={q} onChange={(e) => setQ(kurz(e.target.value, 60))} placeholder="z. B. Paris" autoComplete="address-level2" enterKeyHint="search"
           right={<button type="button" onClick={hier} disabled={!!busy} aria-label="Aktuellen Standort verwenden" className="tap flex h-[40px] w-[40px] items-center justify-center rounded-full bg-white text-obsidian">{busy === 'hier' ? <Loader2 size={17} className="spin" /> : <LocateFixed size={18} />}</button>} />
         <Press type="submit" disabled={!!busy || q.trim().length < 2} className="ink rauch mt-2.5 flex h-[50px] w-full items-center justify-center rounded-full text-f16 font-semibold">{busy === 'q' ? <Loader2 size={18} className="spin" /> : 'Übernehmen'}</Press>
       </form>}
@@ -32,7 +33,7 @@ export function StandortFeld({ offen = false }) {
 
 /** Damit sich niemand wundert, warum es woanders noch leer ist */
 export const StartHinweis = ({ className = '' }) => (
-  <div className={`rounded-[20px] bg-dunst px-4 py-3.5 text-left ${className}`} data-starthinweis=""><p className="text-f14 font-semibold">Testphase in Deutschland und Frankreich</p><p className="mt-1 text-f14 leading-snug text-grau">Hier starten wir. Woanders sind noch kaum Leute und Clubs.</p></div>
+  <div className={`rounded-[20px] bg-dunst px-4 py-3.5 text-left ${className}`} data-starthinweis=""><p className="text-f14 font-semibold">Zuerst in Deutschland und Frankreich</p><p className="mt-1 text-f14 leading-snug text-grau">Hier starten wir. Woanders sind noch kaum Leute und Clubs.</p></div>
 );
 
 const FR = [[-4.7, 48.5], [-1.6, 48.6], [-1.9, 49.7], [0.2, 49.7], [1.6, 50.9], [2.5, 51.1], [4.2, 50], [5.8, 49.5], [8.2, 49], [7.6, 47.6], [6.9, 47.3], [6, 46.2], [7, 45.9], [6.9, 44.3], [7.5, 43.8], [6.2, 43.1], [4.6, 43.4], [3.1, 43.1], [3.1, 42.4], [0.7, 42.7], [-1.7, 43.3], [-1.2, 45.5], [-2.5, 47.3], [-4.5, 47.9]];
@@ -74,7 +75,7 @@ export function WoLos({ className = '' }) {
         {namen.map((c) => { const links = c.x > 190; return <text key={c.city} x={c.x + (links ? -9 : 9)} y={c.y + 4} textAnchor={links ? 'end' : 'start'} className="fill-obsidian stroke-dunst text-f12 font-semibold" strokeWidth="3" paintOrder="stroke" translate="no">{c.city}</text>; })}
       </svg>
       <p className="mx-auto mt-3 max-w-[280px] text-f14 leading-snug text-grau">{orte.length ? 'Je dunkler, desto mehr Leute. Nur Städte, nie genaue Orte.' : 'Ab 3 Leuten leuchtet eine Stadt auf. Hol deine als erste auf die Karte.'}</p>
-      <p className="mx-auto mt-1.5 max-w-[280px] text-f12 leading-snug text-grau">Testphase in Deutschland und Frankreich</p>
+      <p className="mx-auto mt-1.5 max-w-[280px] text-f12 leading-snug text-grau">Zuerst in Deutschland und Frankreich</p>
     </div>
   );
 }

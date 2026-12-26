@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Plus, Check, X, MapPin, CalendarPlus, Coffee, Leaf, Trash2, Navigation, Minus, CircleCheck } from 'lucide-react';
 import {
   EASE, spring, SPORTS, SPORT_KEYS, WD, clamp, de, pad2, paceStr, timeStr, dayDiff, fullWhen, shortWhen, longWhen, 
-  countdown, toRad, haversine, fmtDist, useNow, appleMapsUrl, tagNr, mitTag } from '../core/basis.jsx';
+  countdown, toRad, haversine, fmtDist, useNow, appleMapsUrl, tagNr, mitTag, kurz } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { SANDBOXED, Geo } from '../core/geo.js';
 import { byId } from '../core/backend.js';
@@ -239,7 +239,7 @@ export function CreateEventSheet({ at, onClose, onCreate }) {
     <Sheet open={!!at} onClose={onClose} title="Treffen anlegen" subtitle={at ? `Treffpunkt in ${ortNahe(at)}` : ''}
       footer={<div className="px-5 pt-2"><Press onClick={submit} className="ink rauch flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-f16 font-semibold"><MapPin size={18} /> Treffen veröffentlichen</Press></div>}>
       <div className="flex flex-col gap-4 px-5 pb-6 pt-2">
-        <Field label="Titel" value={f.title} onChange={(e) => set({ title: e.target.value.slice(0, 40) })} error={err && err.includes('Titel') ? err : null} shake={shake} placeholder="z. B. Sunrise Run" />
+        <Field label="Titel" value={f.title} onChange={(e) => set({ title: kurz(e.target.value, 40) })} error={err && err.includes('Titel') ? err : null} shake={shake} placeholder="z. B. Sunrise Run" />
         <div>
           <p className="mb-2 text-f12 font-semibold uppercase tracking-[0.04em] text-grau">Sport</p>
           <div className="flex flex-wrap gap-2">{SPORT_KEYS.map((k) => <Chip key={k} small active={f.sport === k} icon={SPORTS[k].icon} onClick={() => set({ sport: k, dist: k === 'run' || k === 'trail' ? '8 km' : k === 'bike' ? '40 km' : '60 min' })}>{SPORTS[k].short}</Chip>)}</div>
@@ -255,10 +255,10 @@ export function CreateEventSheet({ at, onClose, onCreate }) {
           <div className="noscroll -mx-5 flex gap-2 overflow-x-auto px-5">{days.map((d) => <Chip key={d.i} small active={f.day === d.i} onClick={() => set({ day: d.i })}>{d.label}</Chip>)}</div>
           <div className="mt-3 flex gap-3">
             <Field className="flex-1" label="Uhrzeit" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} error={err && !err.includes('Titel') ? err : null} shake={err && !err.includes('Titel') ? shake : 0} />
-            <Field className="flex-1" label={paceBased || f.sport === 'bike' ? 'Distanz' : 'Dauer'} value={f.dist} onChange={(e) => set({ dist: e.target.value.slice(0, 16) })} />
+            <Field className="flex-1" label={paceBased || f.sport === 'bike' ? 'Distanz' : 'Dauer'} value={f.dist} onChange={(e) => set({ dist: kurz(e.target.value, 16) })} />
           </div>
         </div>
-        <Field label="Treffpunkt (optional)" value={f.place} onChange={(e) => set({ place: e.target.value.slice(0, 48) })} placeholder="z. B. Am Brunnen, Haupteingang" />
+        <Field label="Treffpunkt (optional)" value={f.place} onChange={(e) => set({ place: kurz(e.target.value, 48) })} placeholder="z. B. Am Brunnen, Haupteingang" />
         <div className="card flex items-center justify-between rounded-[20px] px-4 py-3">
           <span><span className="block text-f16 font-semibold">Teilnehmer</span><span className="text-f12 text-grau">inklusive dir</span></span>
           <span className="flex items-center gap-3">

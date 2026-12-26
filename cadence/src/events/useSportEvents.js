@@ -9,7 +9,7 @@ import { eventAus, landNahe } from '../lib/globalEvents.js';
 import { useApp } from '../ui/kit.jsx';
 
 const FEHLER = [[/too many events/, 'Fünf eigene Events am Tag sind genug.'], [/too many seats/, 'Sechs Event-Runden gleichzeitig sind genug.'], [/round full/, 'Der letzte Platz ist gerade weg.'], [/round gone|event gone/, 'Das Event ist schon vorbei.'], [/bad date/, 'Das Datum passt nicht.'], [/bad place/, 'Den Ort finde ich nicht.'], [/incomplete/, 'Da fehlt noch etwas.']];
-const fehlerText = (e) => (e && e.code === 'update' ? 'Dafür fehlt noch das Datenbank-Update.' : e && e.code === 'netz' ? 'Keine Verbindung.' : (FEHLER.find(([r]) => r.test(String((e && e.message) || ''))) || [0, 'Das hat gerade nicht geklappt.'])[1]);
+const fehlerText = (e) => (e && e.code === 'update' ? 'Das geht gerade noch nicht. Schau später noch mal rein.' : e && e.code === 'netz' ? 'Keine Verbindung.' : (FEHLER.find(([r]) => r.test(String((e && e.message) || ''))) || [0, 'Das hat gerade nicht geklappt.'])[1]);
 export function useSportEvents(active) {
   const { uid, notify, origin, home, runden } = useApp(); const lang = useSprache(); const hier = origin.pos || home;
   const [st, setSt] = useState({ bereit: false, fehlt: false, alle: [] }); const [land, setLand] = useState(null); const da = useRef(false); da.current = st.bereit || active;
