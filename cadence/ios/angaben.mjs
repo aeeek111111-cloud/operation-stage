@@ -27,15 +27,6 @@ const app = (await api('GET', 'apps?filter[bundleId]=app.orcaloo'))[0];
 const version = (await api('GET', `apps/${app.id}/appStoreVersions?filter[platform]=IOS`)).find((v) => v.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
 const info = (await api('GET', `apps/${app.id}/appInfos`))[0];
 
-await versuch('Kategorie', () => api('PATCH', `appInfos/${info.id}`, { type: 'appInfos', id: info.id, relationships: { primaryCategory: bezug('appCategories', 'HEALTH_AND_FITNESS'), secondaryCategory: bezug('appCategories', 'SOCIAL_NETWORKING') } }));
-
-await versuch('Alter 18', async () => {
-  const a = await api('GET', `appInfos/${info.id}/ageRatingDeclaration`);
-  // Wahrheitsgemaess zur App: Chat, eigene Inhalte, Wettkaempfe, Fitness, Dating. Sonst nichts Heikles.
-  const attributes = { datingAndRelationships: true, sharedLocation: true, socialMedia: false, socialMediaAgeRestricted: false, advertising: false, alcoholTobaccoOrDrugUseOrReferences: 'NONE', contests: 'FREQUENT_OR_INTENSE', gambling: false, gamblingSimulated: 'NONE', gunsOrOtherWeapons: 'NONE', healthOrWellnessTopics: true, lootBox: false, medicalOrTreatmentInformation: 'NONE', messagingAndChat: true, parentalControls: false, profanityOrCrudeHumor: 'NONE', ageAssurance: false, sexualContentGraphicAndNudity: 'NONE', sexualContentOrNudity: 'NONE', horrorOrFearThemes: 'NONE', matureOrSuggestiveThemes: 'INFREQUENT_OR_MILD', unrestrictedWebAccess: false, userGeneratedContent: true, violenceCartoonOrFantasy: 'NONE', violenceRealisticProlongedGraphicOrSadistic: 'NONE', violenceRealistic: 'NONE', ageRatingOverrideV2: 'EIGHTEEN_PLUS' };
-  await api('PATCH', `ageRatingDeclarations/${a.id}`, { type: 'ageRatingDeclarations', id: a.id, attributes });
-});
-
-const neu = await api('GET', `appInfos/${info.id}`);
-console.log(`EINTRAG Stufe bei Apple: ${neu.attributes.appStoreAgeRating}`);
-process.exit(fehler ? 1 : 0);
+const stand = await api('GET', `appInfos/${info.id}`);
+const erkl = await api('GET', `appInfos/${info.id}/ageRatingDeclaration`);
+console.log(`EINTRAG Stand: ${JSON.stringify(stand.attributes)} override=${erkl.attributes.ageRatingOverrideV2} dating=${erkl.attributes.datingAndRelationships}`);
