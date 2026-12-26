@@ -16,7 +16,6 @@ jobs:
     timeout-minutes: 40
     defaults: { run: { working-directory: cadence } }
     steps:
-      - { id: da, working-directory: /, run: 'echo "da=ja" >> "$GITHUB_OUTPUT"' }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
@@ -24,6 +23,8 @@ jobs:
       - run: npm run cap:www && npx cap sync ios
       - name: Neuestes Xcode wählen
         run: X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi; xcodebuild -version; xcrun simctl list runtimes
+      # erst ab hier zaehlt es als echter Versuch: Mac ohne Internet o. ae. wird uebersprungen
+      - { id: da, run: 'echo "da=ja" >> "$GITHUB_OUTPUT"' }
       - name: Bauen
         run: |
           set -o pipefail
