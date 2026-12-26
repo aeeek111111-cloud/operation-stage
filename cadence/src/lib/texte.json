@@ -305,7 +305,7 @@
 ["Gleich oft, aber länger.","Just as often, but longer.","Aussi souvent, mais plus long."],
 ["Gleich oft, aber kürzer.","Just as often, but shorter.","Aussi souvent, mais plus court."],
 ["Ihr trainiert gerade fast gleich viel.","You two train almost the same amount right now.","Vous vous entraînez presque autant en ce moment."],
-["über 60 km","over 60 km","plus de 60 km"],
+["über 250 km","over 250 km","plus de 250 km"],
 ["unter {0} km","under {0} km","moins de {0} km"],
 ["hält {0} von {1}","keeps {0} of {1}","tient {0} sur {1}"],
 ["Das Datenbank-Update fehlt noch.","The database update is still missing.","La mise à jour de la base manque encore."],
@@ -1862,7 +1862,7 @@
 ["Ab 18 Jahren","18 or older","18 ans ou plus"],
 ["Du siehst nur Leute, die auch trainiert haben und hier mitmachen","You only see people who have trained too and joined here","Tu ne vois que des gens qui se sont aussi entraînés et participent ici"],
 ["Es muss für beide passen","It has to fit for both","Il faut que ça convienne aux deux"],
-["Höchstens 60 km entfernt","At most 60 km away","À 60 km au maximum"],
+["Höchstens 250 km entfernt","At most 250 km away","À 250 km au maximum"],
 ["So funktioniert es","How it works","Comment ça marche"],
 ["Wen du hier siehst","Who you see here","Qui tu vois ici"],
 ["Du siehst","You see","Tu vois"],
@@ -2208,5 +2208,13 @@
 ["Du bist dabei. Sobald genug passende Leute in deiner Nähe sind, siehst du alle auf einmal.","You’re in. As soon as enough matching people are near you, you’ll see them all at once.","Tu en fais partie. Dès qu’il y a assez de personnes compatibles près de toi, tu les verras toutes d’un coup."],
 ["Stadt eintragen","Add city","Ajouter ma ville"],
 ["Leute einladen","Invite people","Inviter du monde"],
-["Im Link steht nichts von Date.","The link says nothing about Date.","Le lien ne mentionne pas Date."]
+["Im Link steht nichts von Date.","The link says nothing about Date.","Le lien ne mentionne pas Date."],
+["Dein Standort","Your location","Ta position"],
+["z. B. Paris","e.g. Paris","p. ex. Paris"],
+["Übernehmen","Apply","Appliquer"],
+["Diese Stadt finde ich nicht.","I can’t find that city.","Je ne trouve pas cette ville."],
+["Testphase in Deutschland und Frankreich","Test phase in Germany and France","Phase de test en Allemagne et en France"],
+["Hier starten wir. Woanders sind noch kaum Leute und Clubs.","This is where we’re starting. Elsewhere there are hardly any people or clubs yet.","C’est ici qu’on commence. Ailleurs, il y a encore très peu de monde et de clubs."],
+["Wir starten gerade erst.","We’re just getting started.","On vient de commencer."],
+["Testphase in Deutschland und Frankreich. Woanders sind noch kaum Leute und Clubs.","Test phase in Germany and France. Elsewhere there are hardly any people or clubs yet.","Phase de test en Allemagne et en France. Ailleurs, il y a encore très peu de monde et de clubs."]
 ]

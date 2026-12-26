@@ -6,6 +6,7 @@ import { fx } from '../core/fx.js';
 import { Kopf } from '../ui/Kopf.jsx';
 import { Chip, IconBtn, Press, Segmented, Sheet, Switch, useApp } from '../ui/kit.jsx';
 import { Regeln } from '../ui/Regeln.jsx';
+import { StandortFeld, StartHinweis } from '../ui/Standort.jsx';
 import { DATE_FRAGE, SUCHT, phaseVon, suchtText, wannDate } from './dates.ts';
 import { ErsteStunde } from './ErsteStunde.jsx';
 import { Bild, MenschSheet, StundeAnbieten } from './Mensch.jsx';
@@ -16,14 +17,14 @@ import { shareProfile } from '../profil/Einstellungen.jsx';
 const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { value: 'd', label: 'Divers' }]; const ANDERE = [['w', 'Frauen'], ['m', 'Männer'], ['d', 'Diverse']];
 
 /** Was gilt, bevor ihr euch seht */
-const dateRegeln = (d, profile) => [['Ab 18 Jahren', Number(profile.age) >= 18], ['Ein Workout öffnet Date', d.stufe >= 1], ['Ein Foto von dir', (profile.photos || []).some(Boolean)], ['Genug passende Leute in deiner Nähe', d.drin ? d.offen : null], ['An 3 Tagen trainiert, dann kannst du Workout-Dates senden', d.stufe >= 2], ['Du siehst nur Leute, die auch trainiert haben', null], ['Es muss für beide passen', null], [d.ich && d.ich.km ? `Höchstens ${d.ich.km} km entfernt, ${d.ich.ab} bis ${d.ich.bis} Jahre` : 'Höchstens 60 km entfernt', null], ['Höchstens 3 offene Anfragen gleichzeitig', null]];
+const dateRegeln = (d, profile) => [['Ab 18 Jahren', Number(profile.age) >= 18], ['Ein Workout öffnet Date', d.stufe >= 1], ['Ein Foto von dir', (profile.photos || []).some(Boolean)], ['Genug passende Leute in deiner Nähe', d.drin ? d.offen : null], ['An 3 Tagen trainiert, dann kannst du Workout-Dates senden', d.stufe >= 2], ['Du siehst nur Leute, die auch trainiert haben', null], ['Es muss für beide passen', null], [d.ich && d.ich.km ? `Höchstens ${d.ich.km} km entfernt, ${d.ich.ab} bis ${d.ich.bis} Jahre` : 'Höchstens 250 km entfernt', null], ['Höchstens 3 offene Anfragen gleichzeitig', null]];
 
 /** Eine Zahl mit Minus und Plus, zum Beispiel ein Alter */
 function Stufe({ name, wert, min, max, onWert }) {
   const knopf = (d, I, wort) => <Press scale={0.92} disabled={d < 0 ? wert <= min : wert >= max} onClick={() => { fx.tick(); onWert(wert + d); }} aria-label={`${name}: ${wort}`} className="soft grid h-[44px] w-[44px] shrink-0 place-items-center rounded-full disabled:opacity-40"><I size={16} /></Press>;
   return <div className="flex min-w-0 flex-1 items-center justify-between rounded-full bg-dunst p-1">{knopf(-1, Minus, 'weniger')}<span className="text-center leading-none"><span className="block text-f12 text-grau">{name}</span><span className="serif tnum mt-0.5 block text-f18" aria-live="polite">{wert}</span></span>{knopf(1, Plus, 'mehr')}</div>;
 }
-const WEITEN = [10, 25, 60, 100, 200];
+const WEITEN = [25, 60, 100, 250];
 
 function Angaben({ onFertig, alt = null }) {
   const { dates, profile, openProfil, stunden } = useApp(); const fest = stunden.prefs.gender || ''; const [g, setG] = useState(fest || (alt && alt.gender) || ''); const [seeks, setSeeks] = useState((alt && alt.seeks) || []); const [satz, setSatz] = useState((alt && alt.satz) || ''); const [sucht, setSucht] = useState((alt && alt.sucht) || ''); const [sicher, setSicher] = useState(false); const einmal = (alt && alt.fest && alt.seeks) || stunden.prefs.date_seeks || null; const [busy, setBusy] = useState(false); const foto = (profile.photos || []).some(Boolean);
@@ -79,15 +80,16 @@ function Stapel({ leute, onAuf, onAnfrage }) {
 }
 /** Date geht erst auf, wenn genug passende Leute in der Nähe sind. Die vier Kugeln zeigen nur grob, wie weit es ist, nie eine genaue Zahl. */
 function Warten({ regeln }) {
-  const { dates, profile, notify, openProfil } = useApp(); const w = dates.welle;
+  const { dates, profile, notify } = useApp(); const w = dates.welle;
   return (
     <div className="px-2 pt-10 text-center" data-warten={w}>
       <div className="flex items-center justify-center gap-3" role="img" aria-label={`${w} von 4`}>{[0, 1, 2, 3].map((i) => <span key={i} className={`h-[34px] w-[34px] rounded-full ${i < w ? 'ink rauch' : 'soft'}`} />)}</div>
       <h2 className="serif mt-8 text-f28 leading-[1.05]">{!dates.ort ? 'Wo trainierst du?' : w >= 3 ? 'Gleich geht Date auf.' : 'Date geht bald auf.'}</h2>
       <p className="mx-auto mt-3.5 max-w-[310px] text-f16 leading-snug text-grau">{!dates.ort ? 'Trag deine Stadt ein, damit wir Leute in deiner Nähe finden.' : 'Du bist dabei. Sobald genug passende Leute in deiner Nähe sind, siehst du alle auf einmal.'}</p>
-      {!dates.ort ? <Press onClick={() => openProfil('ich')} className="ink rauch mt-7 h-[56px] w-full rounded-full text-f16 font-semibold">Stadt eintragen</Press>
+      {!dates.ort ? <div className="mt-7"><StandortFeld offen /></div>
         : <Press onClick={() => shareProfile(profile, notify)} className="ink rauch mt-7 h-[56px] w-full rounded-full text-f16 font-semibold">Leute einladen</Press>}
       {dates.ort && <p className="mx-auto mt-3 max-w-[290px] text-f12 leading-snug text-grau">Im Link steht nichts von Date.</p>}
+      <StartHinweis className="mt-7" />
       <Regeln className="mt-8 text-left" titel="So funktioniert es" l={regeln} />
     </div>
   );
@@ -114,7 +116,7 @@ function DateAnsicht({ oben }) {
           {ja.length > 0 && <div className="mb-6 flex flex-col gap-3">{ja.map((v) => { const p = phaseVon(v, now); return <button key={v.id} type="button" onClick={() => setStunde(v.id)} className="tap flex w-full items-center gap-4 ink rounded-[28px] p-4 text-left" aria-label={`${STAND[p]}: ${v.mensch.name}, ${wannDate(v.at)}`}><Bild src={v.mensch.photos[0]} name={v.mensch.name} className="h-[64px] w-[54px] shrink-0 rounded-[14px]" /><span className="min-w-0 flex-1"><span className="block text-f12 text-silber">{STAND[p]}</span><span className="block truncate text-f18 font-semibold tracking-[-0.02em]">{v.mensch.name}</span><span className="tnum block text-f14 text-nebel">{wannDate(v.at)}</span></span><ChevronRight size={18} className="text-nebel" /></button>; })}</div>}
           {offen.length > 0 && <div className="mb-6 flex flex-col gap-3">{offen.map((v) => <Angebot key={v.id} v={v} />)}</div>}
           {!dates.offen ? <Warten regeln={regeln} /> : dates.menschen.length ? <Stapel leute={dates.menschen} onAuf={(m) => auf(m, false)} onAnfrage={(m) => auf(m, true)} />
-            : !offen.length && !ja.length && <div className="px-2 pt-10 text-center"><p className="serif text-f24 leading-[1.08]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">Nur echte Menschen aus deiner Nähe. Schau später wieder rein.</p><Regeln className="mt-7" titel="Wen du hier siehst" l={regeln} /></div>}
+            : !offen.length && !ja.length && <div className="px-2 pt-10 text-center"><p className="serif text-f24 leading-[1.08]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-3 max-w-[290px] text-f14 leading-snug text-grau">Nur echte Menschen aus deiner Nähe. Schau später wieder rein.</p><StartHinweis className="mt-6" /><Regeln className="mt-7" titel="Wen du hier siehst" l={regeln} /></div>}
         </div>
       )}
       <MenschSheet m={mensch} gleich={gleich} onClose={() => setMensch(null)} />
@@ -122,6 +124,7 @@ function DateAnsicht({ oben }) {
       <Sheet open={sheet} onClose={() => setSheet(false)} title="Date einstellen">
         <div className="px-5 pb-5 pt-1">
           <div className="mb-6 flex items-center justify-between gap-4 rounded-[20px] bg-dunst px-4 py-3.5"><span className="min-w-0"><span className="block text-f16 font-medium">Unsichtbar</span><span className="block text-f12 leading-snug text-grau">Dich sieht nur, wem du schreibst</span></span><Switch on={!!(dates.ich && dates.ich.hidden)} label="Unsichtbar" onChange={(x) => dates.versteckt(x)} /></div>
+          <div className="mb-6"><StandortFeld key={sheet ? 'o' : 'z'} /></div>
           <Angaben key={sheet ? 'auf' : 'zu'} alt={dates.ich} onFertig={() => setSheet(false)} /><Regeln className="mt-7" l={regeln} />
         </div>
       </Sheet>

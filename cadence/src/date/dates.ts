@@ -39,7 +39,7 @@ export function rhythmus(ich: { units7: number; min7: number }, m: { units7: num
   if (o && k) return 'Öfter als du, dafür kürzer.'; if (s2 && la) return 'Seltener als du, dafür länger.'; if (o) return 'Gerade öfter dran als du.'; if (s2) return 'Gerade seltener dran als du.'; if (la) return 'Gleich oft, aber länger.'; if (k) return 'Gleich oft, aber kürzer.';
   return 'Ihr trainiert gerade fast gleich viel.';
 }
-export const nahText = (m: Mensch) => [m.city, m.nah == null ? '' : m.nah >= 100 ? 'über 60 km' : `unter ${m.nah} km`].filter(Boolean).join(' · ');
+export const nahText = (m: Mensch) => [m.city, m.nah == null ? '' : m.nah > 250 ? 'über 250 km' : `unter ${m.nah} km`].filter(Boolean).join(' · ');
 export const wortText = (m: { kept: number; von: number }) => (m.von ? `hält ${m.kept} von ${m.von}` : '');
 export const wannDate = (ms: number) => { const d = new Date(ms); return `${WDL[d.getDay()]}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 /** Im Satz: „Samstag um 14:07 Uhr“ */

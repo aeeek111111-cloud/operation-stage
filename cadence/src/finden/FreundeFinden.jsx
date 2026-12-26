@@ -14,6 +14,7 @@ import { nahText } from '../date/dates.ts';
 import { Schloss } from '../date/Schloss.jsx';
 import { BRAND } from '../../brand.js';
 import { Regeln } from '../ui/Regeln.jsx';
+import { StandortFeld, StartHinweis } from '../ui/Standort.jsx';
 import { Bild, MenschSheet } from '../date/Mensch.jsx';
 
 const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { value: 'd', label: 'Divers' }]; const ANDERE = [['w', 'Frauen'], ['m', 'Männer'], ['d', 'Diverse']]; const ALLE = ANDERE.map(([k]) => k);
@@ -21,7 +22,7 @@ const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { val
 export const Fest = ({ l }) => <div className="flex min-h-[48px] items-center justify-between gap-3 rounded-[16px] bg-dunst px-4 py-2.5 text-f16"><span>{ALLE.every((k) => l.includes(k)) ? 'Alle' : ANDERE.filter(([k]) => l.includes(k)).map(([k, n]) => <span key={k} className="mr-2">{n}</span>)}</span><Lock size={15} className="shrink-0 text-nebel" /></div>;
 
 /** Was gilt, bevor ihr euch seht. alter und offen kommen vom eigenen Stand, der Rest gilt immer. Hier geht es nur ums Training. */
-export const freundeRegeln = (offen, alter, foto) => [['Ab 18 Jahren', alter], ['Ein Workout öffnet Freunde', offen], ['Ein Foto von dir', foto], ['Du siehst nur Leute, die auch trainiert haben und hier mitmachen', null], ['Es muss für beide passen', null], ['Höchstens 60 km entfernt', null], ['Hier geht es nur ums Training', null]];
+export const freundeRegeln = (offen, alter, foto) => [['Ab 18 Jahren', alter], ['Ein Workout öffnet Freunde', offen], ['Ein Foto von dir', foto], ['Du siehst nur Leute, die auch trainiert haben und hier mitmachen', null], ['Es muss für beide passen', null], ['Höchstens 250 km entfernt', null], ['Hier geht es nur ums Training', null]];
 
 function Wahl({ onFertig }) {
   const { finden } = useApp(); const fest = finden.gender; const frei = finden.aenderbar; const [g, setG] = useState(fest); const [seeks, setSeeks] = useState(() => (finden.fest || (frei && finden.seeks.length) ? finden.seeks : fest ? [fest] : [])); const beruehrt = useRef(false); const [busy, setBusy] = useState(false); const [sicher, setSicher] = useState(false); const alle = ALLE.every((k) => seeks.includes(k));
@@ -141,6 +142,7 @@ export function FreundeFinden({ oben = null, titel = 'Leute' }) {
           <Perlen klein /><p className="serif mt-4 text-f24 leading-[1.1]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-2 max-w-[300px] text-f14 leading-snug text-grau">Fehlt ein Freund? Er braucht ein Foto, ein Workout und muss hier auf „Los geht’s“ getippt haben. Oder such ihn direkt.</p>
           <Press onClick={() => openFriends()} className="ink rauch mx-auto mt-5 flex h-[52px] items-center gap-2 rounded-full px-7 text-f16 font-semibold"><Search size={17} /> Nach Namen suchen</Press>
           {finden.letzter && <button type="button" onClick={finden.zurueck} className="tap mx-auto mt-2 flex h-[44px] items-center gap-2 px-4 text-f14 font-medium text-grau"><RotateCcw size={15} /> Letzte Karte zurückholen</button>}
+          <StartHinweis className="mt-6" />
           <Regeln className="mt-7" titel="Wen du hier siehst" l={freundeRegeln(true, alt, foto)} />
         </div>
       )}
@@ -154,7 +156,7 @@ export function FreundeFinden({ oben = null, titel = 'Leute' }) {
         </div>}
       </Sheet>
       <Sheet open={sheet} onClose={() => { setSheet(false); setRaus(false); }} size="auto" title="Auswahl">
-        <div className="px-5 pb-3 pt-1"><Wahl key={sheet ? 'auf' : 'zu'} onFertig={() => setSheet(false)} /><Regeln className="mt-6" l={freundeRegeln(true, alt, foto)} />
+        <div className="px-5 pb-3 pt-1"><div className="mb-6"><StandortFeld key={sheet ? 'o' : 'z'} /></div><Wahl key={sheet ? 'auf' : 'zu'} onFertig={() => setSheet(false)} /><Regeln className="mt-6" l={freundeRegeln(true, alt, foto)} />
           <button type="button" onClick={async () => { if (!raus) { setRaus(true); return; } if (await finden.raus()) { setSheet(false); setRaus(false); } }} className="tap mt-1 h-[46px] w-full text-f14 font-medium text-grau">{raus ? 'Wirklich aufhören? Freunde bleiben.' : 'Nicht mehr mitmachen'}</button></div>
       </Sheet>
     </div>

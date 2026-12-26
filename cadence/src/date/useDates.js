@@ -9,7 +9,7 @@ export function useDates({ uid, active, an, notify, stunden }) {
   const lade = useCallback(async (mitLeuten = true) => {
     const id = wer.current; if (!CLOUD || !id) return;
     try {
-      const [r, p] = await Promise.all([ds.rpc('my_dates'), mitLeuten ? ds.rpc('dating_people', { p_km: 60 }) : null]); if (wer.current !== id) return;
+      const [r, p] = await Promise.all([ds.rpc('my_dates'), mitLeuten ? ds.rpc('dating_people', { p_km: 250 }) : null]); if (wer.current !== id) return;
       if (p) leute.current = p; const s = standAus(r, leute.current); setSt(s);
       const neu = s.liste.filter((v) => !v.ja && !v.vonMir).map((v) => v.id); const ja = s.liste.filter((v) => v.ja).map((v) => v.id);
       if (alt.current) { const a = s.liste.find((v) => !v.ja && !v.vonMir && !alt.current.neu.includes(v.id)); const b = s.liste.find((v) => v.ja && v.vonMir && !alt.current.ja.includes(v.id)); if (b) notify(`${b.mensch.name} ist dabei`); else if (a) notify(`${a.mensch.name} bietet dir eine Stunde an`); }

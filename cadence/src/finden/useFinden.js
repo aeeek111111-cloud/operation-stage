@@ -19,7 +19,7 @@ export function useFinden({ uid, active, offen, stadt, notify, onFreund }) {
   const lade = useCallback(async () => {
     const id = wer.current; if (!CLOUD || !id) return;
     try {
-      const r = await ds.rpc('friend_deck', { p_km: 60 }); if (wer.current !== id || !r) return;
+      const r = await ds.rpc('friend_deck', { p_km: 250 }); if (wer.current !== id || !r) return;
       // Was du gerade weggewischt hast, darf eine alte Antwort nicht zurückbringen
       setSt({ bereit: true, offen: r.offen !== false, gesperrt: r.gesperrt === true, fest: r.fest === true, aenderbar: 'gewaehlt' in r, drin: r.drin === true, gender: r.gender || '', seeks: Array.isArray(r.seeks) ? r.seeks : [], likes: likesAus(r.likes), leute: (Array.isArray(r.leute) ? r.leute : []).map(menschAus).filter((m) => m.id && !weg.current.has(m.id)) }); setDa(true); merk.setz(true);
     } catch (e) { if (e && e.code === 'update') { setDa(false); merk.setz(false); } /* sonst offline: Stand bleibt */ }

@@ -1,4 +1,5 @@
 /* Clubs, Läufe, Wettkämpfe und Studios: ansehen, beitreten, gründen. */
+import { StartHinweis } from '../ui/Standort.jsx';
 import { loc, roh, sprache, t, wahl } from '../lib/i18n.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -197,6 +198,7 @@ export function ClubHub() {
             <Press onClick={() => hub.setCreating(true)} className="ink mt-2 flex h-[38px] items-center gap-1.5 rounded-full px-4 text-f14 font-semibold"><Plus size={15} /> Club gründen</Press>
           </div>
         )}
+        <StartHinweis />
       </div>
     </>
   );
