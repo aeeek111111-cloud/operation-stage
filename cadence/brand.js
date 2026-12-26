@@ -14,7 +14,7 @@ const marke = {
   MAIL_DA: false,
   /** true, sobald die Server-Funktionen für KI-Coach und Import laufen. Vorher gibt es den Schalter nicht, denn er täte nichts. */
   KI_DA: false,
-  LEGAL_RESPONSIBLE: '', // z. B. 'Vorname Nachname, Straße Nr., PLZ Ort, Deutschland'
+  LEGAL_RESPONSIBLE: 'Semi Eren Karakuzay, Auguststrasse 46, 42859 Remscheid, Deutschland', // z. B. 'Vorname Nachname, Straße Nr., PLZ Ort, Deutschland'
   MACHER_IG: 'ar.aeen', // steht beim Start, auf der ersten Karte und bei der Anmeldung
   LEGAL_CONTACT_NOTE: 'Anfragen zu deinen Daten beantworten wir innerhalb von 30 Tagen.',
 };
