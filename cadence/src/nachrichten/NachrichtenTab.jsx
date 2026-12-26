@@ -5,14 +5,14 @@ import { chatTime } from '../core/basis.jsx';
 import { byId } from '../core/backend.js';
 import { tagUhr } from '../date/dates.ts';
 import { Kopf } from '../ui/Kopf.jsx';
-import { Avatar, IconBtn, Press, useApp } from '../ui/kit.jsx';
+import { Avatar, IconBtn, Press, Skeleton, useApp } from '../ui/kit.jsx';
 import { praesenz } from '../tapin/useKreis.js';
 import { ART, artVon, chatIds, chatSince, isUnread, lastMsg, msgPreview } from './Chat.jsx';
 
 export const Marke = ({ art }) => <span className={`inline-flex h-[20px] shrink-0 items-center rounded-full px-2 text-f12 font-medium ${art === 'date' ? 'bg-silber text-obsidian' : 'bg-dunst text-graphit'}`}>{ART[art]}</span>;
 
 export function NachrichtenTab() {
-  const { data, dateAn, dates, kreis, stunden, friendReqs, openChat, openFriends, openPerson, openMenschen } = useApp();
+  const { data, dateAn, dates, kreis, stunden, friendReqs, openChat, openFriends, openPerson, openMenschen, geladen } = useApp();
   const ids = chatIds(data).sort((a, b) => { const x = lastMsg(data.chats[a]); const y = lastMsg(data.chats[b]); return (y ? y.ts : chatSince(data, b)) - (x ? x.ts : chatSince(data, a)); });
   const zu = dates.liste.filter((v) => v.ja && !v.chat);
   return (
@@ -39,7 +39,8 @@ export function NachrichtenTab() {
             </div>
           );
         })}
-        {!ids.length && !zu.length && (
+        {!ids.length && !zu.length && !geladen.sozial && <div role="status" aria-label="Chats laden" data-laedt="">{[150, 118, 134].map((b) => <div key={b} className="flex items-center gap-3 px-2 py-3"><Skeleton className="h-[52px] w-[52px] shrink-0 rounded-full" /><span className="flex-1"><Skeleton className="h-[15px] rounded-full" style={{ width: b }} /><Skeleton className="mt-2.5 h-[13px] rounded-full" style={{ width: b + 74 }} /></span></div>)}</div>}
+        {!ids.length && !zu.length && geladen.sozial && (
           <div className="px-5 pt-[10vh] text-center">
             <div aria-hidden className="mx-auto mb-9 flex max-w-[310px] items-center gap-3 rounded-[22px] bg-dunst px-3.5 py-3 text-left" data-beispiel="">
               <span className="serif grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-silber text-f18 text-graphit">L</span><span className="min-w-0 flex-1"><span className="flex items-center justify-between text-f14 font-semibold text-graphit"><span translate="no">Lina</span><span className="text-f12 font-normal text-grau">Beispiel</span></span><span className="mt-0.5 block truncate text-f14 text-grau">Samstag um 10 laufen?</span></span>

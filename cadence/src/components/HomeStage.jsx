@@ -27,7 +27,7 @@ export function useWoche(woche = 0) {
   return useMemo(() => wochenBild(data, { woche, note: (a) => noteVon(a, acts), kcal: (a) => actCal(a, profile.body) }), [data.activities, data.stunden, profile.body, tag, woche]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 /** „4,2 Std. · Ø 8,1“ oder ein ruhiger Satz */
-export const wochenText = (b) => (b.n ? <><span className="tnum">{zeitText(b.min)}</span>{b.note > 0 && <span className="tnum"> · Ø {de(b.note)}</span>}</> : 'Woche · noch leer');
+export const wochenText = (b, da = true) => (b.n ? <><span className="tnum">{zeitText(b.min)}</span>{b.note > 0 && <span className="tnum"> · Ø {de(b.note)}</span>}</> : da ? 'Woche · noch leer' : 'Woche · lädt');
 
 /** lang = eigener Einsatz mit vielen Buchstaben: kleiner, damit er in eine Zeile passt und die Skulptur ihren Platz behält */
 const Titel = ({ children, unter, lang = false }) => <div className={`${lang ? 'px-5' : 'px-8'} text-center`}><h2 className={`serif line-clamp-2 -mb-[3px] -mt-1 pb-[3px] pt-1 leading-[1.2] [overflow-wrap:anywhere] ${lang ? 'text-f18' : 'text-f24'}`}>{children}</h2><p className="tnum mt-1 text-f14 leading-[1.35] text-grau">{unter}</p></div>;
@@ -74,14 +74,14 @@ function RivalenAnsicht({ r, bereit, letzte, k, W, H, aktiv, griff, onAuf, onFin
 }
 const PUNKT = <span aria-hidden className="mx-[7px] text-nebel max-[389px]:mx-[5px] max-[359px]:mx-[3px]">·</span>;
 function WochenAnsicht({ bild, k, W, H, aktiv, griff, onAuf, onNote }) {
-  const { data, profile } = useApp(); const neu = !bild.n && !(data.activities || []).length && !(data.stunden || []).length; const tagHeute = bild.heute; const probe = useMemo(() => (neu ? beispielWoche(profile.sports) : null), [neu, profile.sports, tagHeute]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data, profile, geladen } = useApp(); const neu = geladen.acts && !bild.n && !(data.activities || []).length && !(data.stunden || []).length; const tagHeute = bild.heute; const probe = useMemo(() => (neu ? beispielWoche(profile.sports) : null), [neu, profile.sports, tagHeute]); // eslint-disable-line react-hooks/exhaustive-deps
   const oben = clamp((H - 380) * 0.2, 0, 22); const [tag, setTag] = useState(Math.max(0, bild.heute)); const z = bild.tage[tag] || bild.tage[0];
   return (
     <div className="flex h-full flex-col justify-between" style={{ paddingTop: oben }}>
       {probe ? <div className="px-6" data-beispiel=""><h2 className="serif text-f24 leading-[1.25]">So sieht deine Woche aus.</h2><p className="mt-1 text-f14 leading-[1.4] text-grau">Ein Beispiel. Ab deinem ersten Workout ist es deine.</p></div> : <TagesKopf tag={z} />}
       <div className={probe ? 'opacity-60' : undefined}><GlasWelle key={probe ? 'beispiel' : 'echt'} ref={griff} bild={probe || bild} k={k} W={W} H={H - oben - 58 - 54} aktiv={aktiv} onAuf={probe ? () => onAuf(null, 'woche') : onAuf} onTag={setTag} /></div>
       <div className="mx-6 flex h-[52px] shrink-0 items-center border-y hair text-f16 max-[389px]:text-f14 max-[359px]:mx-5 max-[359px]:text-f14" data-woche="">
-        <button type="button" onClick={() => onAuf(null, 'woche')} className="tap flex h-full min-w-0 items-center text-left"><span className="tnum truncate">Woche{bild.n ? <>{PUNKT}{zeitText(bild.min)}{PUNKT}{bild.arten.length === 1 ? '1 Sportart' : `${bild.arten.length} Sportarten`}</> : <>{PUNKT}noch leer</>}</span></button>
+        <button type="button" onClick={() => onAuf(null, 'woche')} className="tap flex h-full min-w-0 items-center text-left"><span className="tnum truncate">Woche{bild.n ? <>{PUNKT}{zeitText(bild.min)}{PUNKT}{bild.arten.length === 1 ? '1 Sportart' : `${bild.arten.length} Sportarten`}</> : <>{PUNKT}{geladen.acts ? 'noch leer' : 'lädt'}</>}</span></button>
         {bild.note > 0 && <button type="button" onClick={onNote} aria-label={`Durchschnitt ${de(bild.note)} von 10. Coach-Analyse öffnen`} className="tap tnum flex h-full min-w-[72px] flex-1 shrink-0 items-center whitespace-nowrap">{PUNKT}Ø {de(bild.note)}</button>}
       </div>
     </div>

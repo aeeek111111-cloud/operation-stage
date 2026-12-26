@@ -27,7 +27,7 @@ import { OrcaBild, OrcaWort } from '../orca/Orca.jsx';
 import { erinnerung } from '../core/erinnerung.js';
 import { schritt } from '../core/melder.js';
 import { FeedbackSheet } from './Feedback.jsx';
-import { passwortFehler } from './Passwort.jsx';
+import { passwortFehler } from '../lib/passwort.js';
 import { Macher } from '../ui/Macher.jsx';
 
 

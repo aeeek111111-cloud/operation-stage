@@ -22,7 +22,8 @@ import { SwipeTabs, TabPane, LiquidPill, TorqueLayer, driveTabPill } from './src
 import { OrcaWort, TabOrca, OrcaBild } from './src/orca/Orca.jsx';
 import { startBereit } from './src/orca/start.js';
 import { TaktTab } from './src/takt/TaktTab.jsx';
-import { Vergessen, passwortFehler } from './src/profil/Passwort.jsx';
+import { Vergessen } from './src/profil/Passwort.jsx';
+import { passwortFehler } from './src/lib/passwort.js';
 import { TaktStart } from './src/takt/TaktStart.jsx';
 import { wortVon } from './src/takt/einheiten.ts';
 import { ProfilSheet } from './src/profil/ProfilTab.jsx';
@@ -913,6 +914,7 @@ function CadenceApp() {
   const [layer, setLayer] = useState(null);
   const [chat, setChat] = useState({ open: false, id: null });
   const [liveOpen, setLiveOpen] = useState(false);
+  const [geladen, setGeladen] = useState({ sozial: !CLOUD, acts: !CLOUD }); const fertigGeladen = (k) => setGeladen((x) => (x[k] ? x : { ...x, [k]: true })); // Solange der Server noch nicht geantwortet hat, steht nirgends „leer“
   const [workout, setWorkout] = useState(null);
   const [eventSheet, setEventSheet] = useState(null);
   const [planned, setPlanned] = useState(false);
@@ -1034,7 +1036,7 @@ function CadenceApp() {
     setWorkout(null); setLiveOpen(false); setTapIn(false); setRunde(null); setPerson(null); setEinladen(null); setDuel(null);
   }, []);
   const enter = useCallback((b) => {
-    clearSim(); PEERS.clear(); allesZu();
+    clearSim(); PEERS.clear(); allesZu(); setGeladen({ sozial: !CLOUD, acts: !CLOUD });
     const geb = bornMerk.nimm(); if (geb && !b.profile.born && !b.profile.onboarded) b.profile = { ...b.profile, born: geb, age: alterAus(geb) }; uidRef.current = b.uid; profileRef.current = b.profile; dataRef.current = b.data;
     setUid(b.uid); setProfileState(b.profile); setDataState(b.data);
     setEvents(ds.snapshot().events);
@@ -1307,7 +1309,7 @@ function CadenceApp() {
         return { ...d, matches: s.matches, friends: s.friends, blocked: s.blocked, chats, sessions: [...(d.sessions || []).filter((x) => x.kind !== 'chat'), ...s.chatSessions] };
       });
       setPeersVer((v) => v + 1);
-    } catch { /* offline: Cache bleibt */ }
+    } catch { /* offline: Cache bleibt */ } finally { if (uidRef.current === id) fertigGeladen('sozial'); }
   };
   const onRemoteMessage = useRef(() => {});
   onRemoteMessage.current = (row) => {
@@ -1458,7 +1460,7 @@ function CadenceApp() {
         const aus = d.geloescht || {}; remote.forEach((x) => { if (aus[x.id]) return; const o = m.get(x.id); if (!o || o.synced !== false) m.set(x.id, o ? { ...o, ...x } : x); });
         return { ...d, activities: [...m.values()].sort((a, b) => b.start - a.start).slice(0, 500) };
       });
-    } catch { /* offline oder Tabelle „activities“ fehlt noch: lokal bleibt alles erhalten */ }
+    } catch { /* offline oder Tabelle „activities“ fehlt noch: lokal bleibt alles erhalten */ } finally { if (uidRef.current === id) fertigGeladen('acts'); }
   }, [setData]);
   useEffect(() => {
     if (!CLOUD || !uid || phase !== 'app') return undefined;
@@ -1578,7 +1580,7 @@ function CadenceApp() {
     setChat((c) => ({ ...c, open: false })); if (los) setTimeout(los, 340);
   };
   const ctx = useStabil({
-    lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin, planErinnerung,
+    lang, uid, profile, data, events, setProfile, setData, notify, training, sessions, upcoming, typing, home, origin, setOrigin, planErinnerung, geladen,
     tab, setTab, menschen, setMenschen, openMenschen, openChat, markRead, openEvent: setEventSheet, openPlanned: () => setPlanned(true), openWatch: () => setWatchSheet('uhr'), openNachtragen: () => setWatchSheet('eintragen'),
     joinEvent, leaveEvent, saveUserEvent, deleteUserEvent, saveToCalendar, sendText, proposeSession, acceptProposal, antworte, nochmal, unblockUser, removeActivity,
     signOut, switchTo,

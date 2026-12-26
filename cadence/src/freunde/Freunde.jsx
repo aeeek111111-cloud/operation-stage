@@ -28,7 +28,7 @@ function PersonRow({ p, children, onProfil, onOpen, zeile = null, live = false }
 
 /** „Freunde finden“: Live-Suche nach @username oder Name, Anfragen, Freundesliste, eigener Pass. */
 export function FriendsSheet({ open, query = '', onClose }) {
-  const { uid, profile, data, requestFriend, respondFriend, openChat, openPerson, openUserActions, notify, kreis, stunden } = useApp();
+  const { uid, profile, data, requestFriend, respondFriend, openChat, openPerson, openUserActions, notify, kreis, stunden, geladen } = useApp();
   const [q, setQ] = useState('');
   const [res, setRes] = useState(null); const [fehl, setFehl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -99,7 +99,8 @@ export function FriendsSheet({ open, query = '', onClose }) {
             <p className="mb-2 px-5 text-f12 font-semibold uppercase tracking-[0.06em] text-grau">Deine Freunde{accepted.length ? ` · ${accepted.length}` : ''}</p>
             <div className="card mx-5 overflow-hidden rounded-[24px] [&>*+*]:border-t [&>*+*]:border-[rgba(17,17,19,.07)]">
               {accepted.map((id) => { const p = byId(id); const live = stunden.live.some((x) => x.uid === id); return <PersonRow key={id} p={p} onProfil={() => openPerson(id)} live={live} zeile={praesenz(kreis.von(id), live)} onOpen={() => chatWith(id)}>{more(p)}</PersonRow>; })}
-              {!accepted.length && <p className="px-4 py-5 text-f14 leading-snug text-grau">Noch niemand. Such einen @Namen oder teil deinen Pass.</p>}
+              {!accepted.length && !geladen.sozial && <div className="flex items-center gap-3 px-4 py-4" role="status" aria-label="Freunde laden"><Skeleton className="h-[46px] w-[46px] shrink-0 rounded-full" /><Skeleton className="h-[15px] w-[130px] rounded-full" /></div>}
+              {!accepted.length && geladen.sozial && <p className="px-4 py-5 text-f14 leading-snug text-grau">Noch niemand. Such einen @Namen oder teil deinen Pass.</p>}
             </div>
           </section>
           {frueher.some((id) => byId(id) && !friends[id] && !blocked[id]) && (

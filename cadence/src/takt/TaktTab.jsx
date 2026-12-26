@@ -34,7 +34,7 @@ function Gerade({ list }) {
 
 /** termin = Karte des nächsten Treffens, gleich = es beginnt in den nächsten zwei Stunden */
 export function TaktTab({ termin = null, gleich = false }) {
-  const { data, sessions, haelften, runden, stunden, tab, openPlanned, openLive, openRunde, openWorkout } = useApp(); const now = useNow(60000); const { stack } = useContext(SheetCtx);
+  const { data, sessions, haelften, runden, stunden, tab, openPlanned, openLive, openRunde, openWorkout, geladen } = useApp(); const now = useNow(60000); const { stack } = useContext(SheetCtx);
   const live = !!useLive(); const bild = useWoche(0); const [ansicht, setAnsicht] = useState(''); const [blatt, setBlatt] = useState(null); const welle = ansicht === 'woche';
   const geplant = useMemo(() => geplantes({ data, sessions, haelften: haelften.liste, runden: runden.meine }, now).length, [data, sessions, haelften.liste, runden.meine, now]);
   // Über der Skulptur steht zuerst der bestätigte Termin. Eine Anfrage verdrängt ihn nie: Auf hohen Displays stehen beide, sonst wartet sie in der Glocke.
@@ -48,7 +48,7 @@ export function TaktTab({ termin = null, gleich = false }) {
           <div className="min-w-0 flex-1">
             {/* Über der Welle steht schon die Woche. Dann tritt die kleine Zeile zurück und das Datum rückt in die Mitte. */}
             <Datum hoch={welle} />
-            <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f14 leading-[1.4] text-grau transition-opacity duration-300 max-[359px]:text-f12" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild)}</button>
+            <button type="button" data-status="" onClick={() => setBlatt({ art: 'woche', teil: 'woche' })} tabIndex={welle ? -1 : 0} aria-hidden={welle} className="tap block max-w-full truncate text-left text-f14 leading-[1.4] text-grau transition-opacity duration-300 max-[359px]:text-f12" style={{ opacity: welle ? 0 : 1, pointerEvents: welle ? 'none' : undefined }}>{wochenText(bild, geladen.acts)}</button>
           </div>
           <button type="button" onClick={openPlanned} aria-label={geplant ? `Geplant: ${geplant}` : 'Geplant'} className="tap relative grid h-[50px] w-[44px] shrink-0 place-items-center text-graphit"><CalendarDays size={21} strokeWidth={1.6} />{geplant > 0 && <span data-geplant={geplant} className="tnum absolute right-[3px] top-[6px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-obsidian px-1 text-f12 font-semibold leading-none text-white">{geplant}</span>}</button>
           <Glocke />
