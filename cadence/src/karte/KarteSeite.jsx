@@ -6,6 +6,7 @@ import { EASE, haversine, norm, spring } from '../core/basis.jsx';
 import { Haptics } from '../core/fx.js';
 import { Geo, SANDBOXED } from '../core/geo.js';
 import { Chip, IconBtn, Press, useApp } from '../ui/kit.jsx';
+import { useWaerme } from '../ui/Standort.jsx';
 import { Reihe } from '../ui/Reihe.jsx';
 import { ordne, tagMonatKurz, wann } from '../lib/globalEvents.js';
 import { EinheitAnlegen, useNahe } from './Nahe.jsx';
@@ -31,6 +32,8 @@ export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
     const l = ordne(sport.alle, { bereich: ziel.bereich, hier: sport.hier, land: sport.land }); api.current.zeige([...l.termine, ...l.orte]);
   }, [status === 'loading']); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => alle.filter((e) => matchFilter(e, filter)), [alle, filter]); const items = useMemo(() => [...shown, ...clubs.filter((c) => matchFilter(c, filter)), ...events.filter((e) => filter === 'ev' || matchFilter(e, filter))], [shown, clubs, events, filter]);
+  const heat = filter === 'heat'; const waerme = useWaerme(heat);
+  useEffect(() => { if (heat && api.current) api.current.zeige([...(waerme || []), { lat: 54.5, lng: -3 }, { lat: 43, lng: 14 }]); }, [heat, waerme]);
   const ev = sel ? shown.find((e) => e.id === sel) : null;
   const select = useCallback((id) => {
     if (id && String(id).startsWith('club:')) { Haptics.tap(); hub.open(String(id).slice(5)); return; }
@@ -44,10 +47,10 @@ export function KarteSeite({ onClose, ev: sport, ziel = {}, onEvent }) {
     const offline = Geo.suggest(term); if (offline.length) setResults(offline); setSearching(true); const online = await Geo.search(term); setSearching(false);
     const merged = [...offline, ...(online || []).filter((r) => !offline.some((o) => norm(o.name) === norm(r.name)))]; setResults(merged.length ? merged.slice(0, 6) : []);
   };
-  const chip = status === 'stylized' ? 'Gezeichnete Karte' : origin.approx ? `Ungefährer Standort · ${home.city || 'Wohnort'}` : null;
+  const chip = heat ? (waerme && !waerme.length ? 'Ab 3 Leuten leuchtet eine Stadt auf' : 'Nur Städte, nie genaue Orte') : status === 'stylized' ? 'Gezeichnete Karte' : origin.approx ? `Ungefährer Standort · ${home.city || 'Wohnort'}` : null;
   return (
     <motion.div className="absolute inset-0 z-[24] overflow-hidden bg-papier" role="dialog" aria-label="Karte" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.42, ease: EASE }} onAnimationComplete={() => api.current && api.current.invalidate()}>
-      <LeafletMap home={home} user={hier} approx={!!origin.approx} items={items} selectedId={sel} onSelect={select} onMoveEnd={() => {}} apiRef={api} onStatus={setStatus} />
+      <LeafletMap waerme={heat ? waerme : null} home={home} user={hier} approx={!!origin.approx} items={items} selectedId={sel} onSelect={select} onMoveEnd={() => {}} apiRef={api} onStatus={setStatus} />
       <AnimatePresence>
         {(status === 'loading' || status === 'loading-tiles') && <motion.div key="sk" className="skel absolute inset-0 flex items-center justify-center" initial={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.5 } }}><span className="chrome relative z-[1] flex items-center gap-2 rounded-full px-4 py-2 text-f14 font-medium text-grau"><Loader2 size={15} className="spin" /> Karte wird geladen …</span></motion.div>}
       </AnimatePresence>

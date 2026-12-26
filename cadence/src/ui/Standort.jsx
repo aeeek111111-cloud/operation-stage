@@ -1,6 +1,7 @@
 /* Standort ändern, wo man ihn braucht, und der Hinweis, wo Orcaloo gerade startet */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, LocateFixed, MapPin } from 'lucide-react';
+import { ds } from '../core/backend.js';
 import { fx } from '../core/fx.js';
 import { Geo } from '../core/geo.js';
 import { Field, Press, useApp } from './kit.jsx';
@@ -47,3 +48,33 @@ export const StartKarte = ({ aktiv }) => (
     {STAEDTE.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="6" className="fill-obsidian" style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: aktiv ? 'scale(1)' : 'scale(0)', transition: `transform .5s cubic-bezier(.3,1.5,.5,1) ${aktiv ? 0.25 + i * 0.16 : 0}s` }} />)}
   </svg>
 );
+
+let gemerkt = null; let wann = 0;
+/** Städte mit genug aktiven Leuten: [{ city, lat, lng, stufe 1–3 }]. null = lädt oder nicht verfügbar */
+export function useWaerme(an = true) {
+  const [l, setL] = useState(gemerkt);
+  useEffect(() => {
+    if (!an || (gemerkt && Date.now() - wann < 300000)) return undefined; let weg = false;
+    ds.rpc('city_heat').then((r) => { if (!Array.isArray(r)) return; gemerkt = r.filter((c) => c && c.city && Number.isFinite(c.lat) && Number.isFinite(c.lng)); wann = Date.now(); if (!weg) setL(gemerkt); }).catch(() => { /* offline oder Update fehlt */ });
+    return () => { weg = true; };
+  }, [an]);
+  return l;
+}
+/** Wärmekarte im Kleinen: je mehr Leute in einer Stadt, desto größer und dunkler der Schein */
+export function WoLos({ className = '' }) {
+  const l = useWaerme(); const orte = (l || []).map((c) => { const [x, y] = pos(c.lng, c.lat); return { ...c, x, y }; }).filter((c) => c.x > 4 && c.x < 266 && c.y > 4 && c.y < 262); const namen = [];
+  for (const c of orte) if (namen.length < 6 && !namen.some((n) => Math.abs(n.y - c.y) < 15 && Math.abs(n.x - c.x) < 74)) namen.push(c);
+  return (
+    <div className={`rounded-[26px] bg-dunst px-4 pb-4 pt-4 text-center ${className}`} data-wolos={orte.length}>
+      <p className="text-f16 font-semibold">Hier ist am meisten los</p>
+      <svg viewBox="0 0 270 266" className="mx-auto mt-3 h-[230px] w-full" role="img" aria-label={orte.map((c) => c.city).join(', ') || undefined}>
+        <defs><radialGradient id="waerme"><stop offset="0" stopColor="currentColor" stopOpacity=".85" /><stop offset=".45" stopColor="currentColor" stopOpacity=".32" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></radialGradient></defs>
+        {PUNKTE.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.5" className="fill-silber" />)}
+        {orte.map((c) => <circle key={c.city} cx={c.x} cy={c.y} r={12 + c.stufe * 9} fill="url(#waerme)" className="text-obsidian" />)}
+        {namen.map((c) => { const links = c.x > 190; return <text key={c.city} x={c.x + (links ? -9 : 9)} y={c.y + 4} textAnchor={links ? 'end' : 'start'} className="fill-obsidian stroke-dunst text-f12 font-semibold" strokeWidth="3" paintOrder="stroke" translate="no">{c.city}</text>; })}
+      </svg>
+      <p className="mx-auto mt-3 max-w-[280px] text-f14 leading-snug text-grau">{orte.length ? 'Je dunkler, desto mehr Leute. Nur Städte, nie genaue Orte.' : 'Ab 3 Leuten leuchtet eine Stadt auf. Hol deine als erste auf die Karte.'}</p>
+      <p className="mx-auto mt-1.5 max-w-[280px] text-f12 leading-snug text-grau">Testphase in Deutschland und Frankreich</p>
+    </div>
+  );
+}

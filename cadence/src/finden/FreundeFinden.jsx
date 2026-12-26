@@ -14,7 +14,7 @@ import { nahText } from '../date/dates.ts';
 import { Schloss } from '../date/Schloss.jsx';
 import { BRAND } from '../../brand.js';
 import { Regeln } from '../ui/Regeln.jsx';
-import { StandortFeld, StartHinweis } from '../ui/Standort.jsx';
+import { StandortFeld, WoLos } from '../ui/Standort.jsx';
 import { Bild, MenschSheet } from '../date/Mensch.jsx';
 
 const ICH = [{ value: 'w', label: 'Frau' }, { value: 'm', label: 'Mann' }, { value: 'd', label: 'Divers' }]; const ANDERE = [['w', 'Frauen'], ['m', 'Männer'], ['d', 'Diverse']]; const ALLE = ANDERE.map(([k]) => k);
@@ -142,7 +142,7 @@ export function FreundeFinden({ oben = null, titel = 'Leute' }) {
           <Perlen klein /><p className="serif mt-4 text-f24 leading-[1.1]">Gerade ist niemand Neues hier.</p><p className="mx-auto mt-2 max-w-[300px] text-f14 leading-snug text-grau">Fehlt ein Freund? Er braucht ein Foto, ein Workout und muss hier auf „Los geht’s“ getippt haben. Oder such ihn direkt.</p>
           <Press onClick={() => openFriends()} className="ink rauch mx-auto mt-5 flex h-[52px] items-center gap-2 rounded-full px-7 text-f16 font-semibold"><Search size={17} /> Nach Namen suchen</Press>
           {finden.letzter && <button type="button" onClick={finden.zurueck} className="tap mx-auto mt-2 flex h-[44px] items-center gap-2 px-4 text-f14 font-medium text-grau"><RotateCcw size={15} /> Letzte Karte zurückholen</button>}
-          <StartHinweis className="mt-6" />
+          <WoLos className="mt-6" />
           <Regeln className="mt-7" titel="Wen du hier siehst" l={freundeRegeln(true, alt, foto)} />
         </div>
       )}

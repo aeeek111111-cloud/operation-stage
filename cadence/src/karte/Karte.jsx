@@ -40,7 +40,7 @@ function loadLeaflet() {
   return leafletPromise;
 }
 export const MAP_FILTERS = [
-  { id: 'all', label: 'Alle' }, { id: 'ev', label: 'Events' }, { id: 'run', label: 'Laufen' }, { id: 'hyrox', label: 'HYROX' }, { id: 'strength', label: 'Kraft' }, { id: 'trail', label: 'Trail' }, { id: 'bike', label: 'Rad' },
+  { id: 'all', label: 'Alle' }, { id: 'heat', label: 'Wo viel los ist' }, { id: 'ev', label: 'Events' }, { id: 'run', label: 'Laufen' }, { id: 'hyrox', label: 'HYROX' }, { id: 'strength', label: 'Kraft' }, { id: 'trail', label: 'Trail' }, { id: 'bike', label: 'Rad' },
 ];
 export const matchFilter = (ev, f) => f === 'all' || (f === 'hyrox' ? ev.sport === 'hybrid' : ev.sport === f);
 
@@ -159,7 +159,7 @@ function MarkerPin({ item, selected }) {
 }
 
 const pinLabel = (it) => (it.kind === 'sport' ? `${it.title}, ${it.wann}` : it.kind === 'club' ? `${it.title}, ${t(`${CLUB_CATS[it.cat] || 'Club'}, Details öffnen`)}` : `${it.title}, ${t(`${shortWhen(it.start)}, ${it.going} dabei${it.joined ? ', du bist dabei' : ''}`)}`);
-export function LeafletMap({ home, user, approx, items, selectedId, onSelect, onMoveEnd, apiRef, onStatus }) {
+export function LeafletMap({ waerme = null, home, user, approx, items, selectedId, onSelect, onMoveEnd, apiRef, onStatus }) {
   const box = useRef(null);
   const mapRef = useRef(null); const LRef = useRef(null);
   const markers = useRef(new Map()); const userM = useRef(null);
@@ -299,6 +299,12 @@ export function LeafletMap({ home, user, approx, items, selectedId, onSelect, on
     if (rec) rec.m.setZIndexOffset(1000);
     return () => { if (rec) rec.m.setZIndexOffset(0); };
   }, [selectedId, ready]);
+  // Wärmekarte: ein weicher Schein pro Stadt, ohne Zahl und ohne genauen Ort
+  useEffect(() => {
+    const L = LRef.current, map = mapRef.current; if (!ready || !L || !map || !waerme) return undefined;
+    const l = waerme.map((c) => L.marker([c.lat, c.lng], { icon: L.divIcon({ className: 'cad-marker', html: `<div class="cad-heat" style="--s:${70 + c.stufe * 46}px"><span>${esc(c.city)}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 100 * c.stufe }).addTo(map));
+    return () => l.forEach((m) => map.removeLayer(m));
+  }, [waerme, ready]);
   // Blauer Standort-Punkt mit Puls-Halo
   useEffect(() => {
     const L = LRef.current, map = mapRef.current; if (!ready || !L || !map || !user) return;

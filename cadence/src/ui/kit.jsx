@@ -209,6 +209,8 @@ textarea.field{height:auto;padding:13px 16px;line-height:1.4;resize:none}
 .cad-cluster{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;
   font:600 14px/1 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:${C.ink};
   transition:transform .25s}
+.cad-heat{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;pointer-events:none;background:radial-gradient(closest-side,rgba(17,17,19,.72),rgba(17,17,19,.34) 48%,rgba(17,17,19,0))}
+.cad-heat span{color:#fff;font-size:12px;font-weight:600;white-space:nowrap;text-shadow:0 1px 5px rgba(17,17,19,.75)}
 .cad-cluster:active{transform:translate(-50%,-50%) scale(.92)}
 .cad .cad-marker:focus-visible .cad-cluster{box-shadow:0 0 0 3px rgba(17,17,19,.55),0 10px 22px -10px rgba(17,17,19,.5)}
 .cad{--spring-ios:cubic-bezier(.22,1,.36,1);--spring-bounce:cubic-bezier(.34,1.32,.64,1);overscroll-behavior-y:contain;touch-action:manipulation}

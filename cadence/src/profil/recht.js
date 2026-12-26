@@ -46,7 +46,7 @@ export const LEGAL = {
       ['Hosting & Empfänger', CLOUD
         ? 'Konto, Profile, Fotos und Nachrichten werden bei Supabase (Datenbank, Authentifizierung, Speicher) verarbeitet. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation). Keine Werbung, kein Verkauf von Daten.'
         : 'Im Demo-Modus bleiben alle Daten im Speicher deines Browsers. Karte: OpenStreetMap/CARTO · Ortssuche: Nominatim (OpenStreetMap Foundation).'],
-      ['Sichtbarkeit', 'Dein Profil (ohne E-Mail-Adresse) ist für angemeldete Nutzer:innen sichtbar. Nachrichten sehen nur die Beteiligten. Blockierte Personen sehen dich nicht mehr. Schlimme Beleidigungen ersetzt der Server automatisch durch Sternchen.'],
+      ['Sichtbarkeit', 'Dein Profil (ohne E-Mail-Adresse) ist für angemeldete Nutzer:innen sichtbar. Nachrichten sehen nur die Beteiligten. Blockierte Personen sehen dich nicht mehr. Schlimme Beleidigungen ersetzt der Server automatisch durch Sternchen. Auf der Wärmekarte zeigen wir nur Städte mit mindestens 3 aktiven Leuten, nie Namen oder genaue Orte.'],
       ['Speicherdauer & Löschung', '„Account & alle Daten löschen“ entfernt Konto, Profil, Fotos, Stunden, Nachrichten, Freundschaften, Verabredungen und Sessions sofort und endgültig. Technische Sicherungskopien verschwinden nach spätestens 30 Tagen.'],
       ['Deine Rechte', 'Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch sowie Beschwerde bei einer Datenschutz-Aufsichtsbehörde.'],
     ],
