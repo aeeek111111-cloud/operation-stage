@@ -1551,9 +1551,9 @@ function CadenceApp() {
   useEffect(() => { ort(phase === 'app' ? { takt: 'Heute', runden: 'Events', post: 'Chat', date: 'Leute' }[tab] || tab : phase); }, [phase, tab]);
   const erstes = useRef(null); const gezaehlt = data ? (data.activities || []).filter((a) => a.score > 0 && a.source !== 'manual').length : 0; const pactZuZweit = !!(pacts.da && pacts.da.leute && pacts.da.leute.length > 1);
   useEffect(() => { // Nur der Sprung zählt, nicht der Stand: Wer schon 40 Workouts hat, ist kein erstes Workout
-    if (phase !== 'app' || !uid) { erstes.current = null; return; } const v = erstes.current; erstes.current = { uid, n: gezaehlt, f: friendIds.length, p: pactZuZweit }; if (!v || v.uid !== uid) return;
+    if (phase !== 'app' || !uid || !geladen.acts || !geladen.sozial) { erstes.current = null; return; } const v = erstes.current; /* erst wenn alles geladen ist, sonst zählt die Anmeldung auf einem neuen Handy mit */ erstes.current = { uid, n: gezaehlt, f: friendIds.length, p: pactZuZweit }; if (!v || v.uid !== uid) return;
     if (v.n === 0 && gezaehlt === 1) schritt('workout_1'); if (v.n === 1 && gezaehlt === 2) schritt('workout_2'); if (!v.f && friendIds.length === 1) schritt('freund_1'); if (!v.p && pactZuZweit) schritt('pact_1');
-  }, [phase, uid, gezaehlt, friendIds.length, pactZuZweit]);
+  }, [phase, uid, gezaehlt, friendIds.length, pactZuZweit, geladen]);
   // Die anderen Ansichten bauen sich nach dem Start im Hintergrund auf, eine nach der anderen. So öffnet sich jede sofort und ohne Ruckeln.
   const steht = phase === 'app' && !!data; useEffect(() => { if (!steht) return undefined; const l = tabIds.map((t, i) => setTimeout(() => peekTabs([t]), 1500 + i * 700)); return () => l.forEach(clearTimeout); }, [steht, tabIds, peekTabs]);
   // Wochenrückblick: Sonntag ab 17 Uhr bis Dienstag, wenn es in der Woche ein Workout gab
