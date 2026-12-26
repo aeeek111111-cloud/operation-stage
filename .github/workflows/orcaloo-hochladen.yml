@@ -38,6 +38,7 @@ jobs:
         if: env.HAT_SCHLUESSEL == 'true'
         env: { KEY: '${{ secrets.ASC_KEY }}', KEY_ID: '${{ secrets.ASC_KEY_ID }}', ISSUER: '${{ secrets.ASC_ISSUER_ID }}', TEAM: '${{ secrets.APPLE_TEAM_ID }}' }
         run: |
+          node ios/pruefen.mjs
           umask 077; mkdir -p "$RUNNER_TEMP/k"; P="$RUNNER_TEMP/k/AuthKey_$KEY_ID.p8"; printf '%s\n' "$KEY" > "$P"
           cat > /tmp/export.plist <<X
           <?xml version="1.0" encoding="UTF-8"?>

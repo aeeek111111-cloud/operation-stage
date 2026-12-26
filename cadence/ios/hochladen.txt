@@ -1,1 +1,1 @@
-Aendern dieser Datei baut die App fuer Apple. Letzter Bau: 26.12.2026 22 Uhr, erster Upload mit Schluessel
+Aendern dieser Datei baut die App fuer Apple. Letzter Bau: 26.12.2026, mit Pruefung der Schluessel
