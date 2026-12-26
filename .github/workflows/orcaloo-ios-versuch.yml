@@ -10,8 +10,7 @@ permissions:
   contents: read
 jobs:
   simulator:
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26, macos-15] } } # der erste freie Mac reicht
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-26-intel # am 26.12. sofort frei; die ARM-Macs (macos-26, macos-15) waren tagelang ausgebucht
     outputs: { da: '${{ steps.da.outputs.da }}', gut: '${{ steps.gut.outputs.gut }}' }
     timeout-minutes: 40
     defaults: { run: { working-directory: cadence } }
@@ -36,7 +35,7 @@ jobs:
           xcrun simctl install "$ID" /tmp/dd/Build/Products/Debug-iphonesimulator/App.app
           mkdir -p /tmp/bilder
           xcrun simctl launch --console-pty "$ID" app.orcaloo -AppleLanguages "(de)" -AppleLocale de_DE > /tmp/bilder/konsole.txt 2>&1 &
-          for t in 010 030 060 100 150 210; do
+          for t in 060 150; do
             while [ $SECONDS -lt $((10#$t + ${S0:=$SECONDS})) ]; do sleep 1; done
             xcrun simctl io "$ID" screenshot "/tmp/bilder/$t.png"
           done
@@ -46,4 +45,4 @@ jobs:
       - { id: gut, run: 'echo "gut=ja" >> "$GITHUB_OUTPUT"' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'fotos-${{ inputs.nr }}-${{ matrix.os }}', path: /tmp/bilder }
+        with: { name: 'fotos-${{ inputs.nr }}', path: /tmp/bilder }
