@@ -11,6 +11,7 @@ const ausweis = () => {
 const api = async (methode, weg, daten) => {
   const r = await fetch(`https://api.appstoreconnect.apple.com/v1/${weg}`, { method: methode, headers: { Authorization: `Bearer ${ausweis()}`, 'Content-Type': 'application/json' }, body: daten && JSON.stringify({ data: daten }) });
   const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  if (!r.ok) for (const e of j.errors ?? []) for (const [w, l] of Object.entries(e.meta?.associatedErrors ?? {})) for (const x of l) console.log(`EINTRAG Grund: ${w} ${x.code} ${x.detail}`);
   if (!r.ok) throw new Error(`${methode} ${weg.split('?')[0]} ${r.status}: ${(j.errors ?? []).map((e) => `${e.code} ${e.detail}`).join(' | ')}`);
   return j.data;
 };
