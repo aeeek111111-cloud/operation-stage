@@ -17,4 +17,4 @@ jobs:
       - name: Eintragen
         working-directory: cadence
         env: { KEY: '${{ secrets.ASC_KEY }}', KEY_ID: '${{ secrets.ASC_KEY_ID }}', ISSUER: '${{ secrets.ASC_ISSUER_ID }}' }
-        run: curl -sfL -o /tmp/paket.json https://raw.githubusercontent.com/${{ github.repository }}/claude/paket/paket.json && node ios/video.mjs /tmp/paket.json
+        run: node ios/pruefung.mjs
