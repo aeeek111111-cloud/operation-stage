@@ -19,6 +19,9 @@ const versuch = async (was, tun) => {
   try { await tun(); console.log(`EINTRAG ${was}: fertig`); } catch (e) { fehler++; console.log(`EINTRAG ${was}: FEHLER ${e.message}`); }
 };
 const bezug = (type, id) => ({ data: { type, id } });
+const app = (await api('GET', 'apps?filter[bundleId]=app.orcaloo'))[0];
+const version = (await api('GET', `apps/${app.id}/appStoreVersions?filter[platform]=IOS`)).find((v) => v.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
+if (!version) throw new Error('Keine Version in Vorbereitung');
 let n;
 for (let i = 0; i < 24; i++) {
   n = (await api('GET', `builds?filter[app]=${app.id}&sort=-uploadedDate&limit=1`))[0];
