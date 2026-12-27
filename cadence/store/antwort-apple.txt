@@ -3,7 +3,7 @@ Hello App Review Team,
 thank you for your message. Here is the requested information. It is also in the Notes field of the App Review Information section.
 
 1. SCREEN RECORDING
-A recording from a physical iPhone is attached. It starts with launching the app and shows registration, a workout, events, reporting and blocking a user, account deletion, login and chat. The app has no paid content.
+A recording from a physical iPhone is attached. It starts with launching the app and shows registration, a workout, events, reporting and blocking a user, logout and login, and account deletion. The app has no paid content.
 
 2. PURPOSE AND TARGET AUDIENCE
 Orcaloo is a sports community app for adults (18+). Many people stop training because they train alone. Orcaloo helps them stay with it: they log workouts, get short feedback on each workout, agree on a weekly training goal with friends (a "Pact"), find sports events and meet training partners. The loser of a Pact may, for example, buy the other person a drink. This is a private agreement between friends. No money or bets are handled in the app.
