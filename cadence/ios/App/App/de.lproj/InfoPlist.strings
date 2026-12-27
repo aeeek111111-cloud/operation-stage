@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "Für dein Profilfoto und um den Code deines Trainingspartners zu scannen.";
+"NSHealthShareUsageDescription" = "Orcaloo liest Workouts, Strecke, Schritte, Kalorien und Herzfrequenz, um dein Training zu bewerten.";
+"NSHealthUpdateUsageDescription" = "Orcaloo schreibt nichts in Apple Health.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Damit läuft dein Training weiter, wenn du das iPhone sperrst. Nach dem Training endet die Messung.";
+"NSLocationWhenInUseUsageDescription" = "Orcaloo misst damit deine Strecke und zeigt Trainingspartner und Events in deiner Nähe.";
+"NSMotionUsageDescription" = "Orcaloo erkennt damit, ob du dich beim Training bewegst.";
+"NSPhotoLibraryUsageDescription" = "Für dein Profilfoto.";
