@@ -1,0 +1,38 @@
+Hello App Review Team,
+
+thank you for your message. Here is the requested information. It is also in the Notes field of the App Review Information section.
+
+1. SCREEN RECORDING
+A recording from a physical iPhone is attached. It starts with launching the app and shows registration, a workout, events, reporting and blocking a user, account deletion, login and chat. The app has no paid content.
+
+2. PURPOSE AND TARGET AUDIENCE
+Orcaloo is a sports community app for adults (18+). Many people stop training because they train alone. Orcaloo helps them stay with it: they log workouts, get short feedback on each workout, agree on a weekly training goal with friends (a "Pact"), find sports events and meet training partners. The loser of a Pact may, for example, buy the other person a drink. This is a private agreement between friends. No money or bets are handled in the app.
+
+3. SETUP AND ACCESS
+- Sign in on the first screen with the demo account from the App Review Information section. No sample files are needed.
+- "Heute" (Today): start a workout with the main button. Location and Apple Health are optional.
+- "Events": sports events on a list and a map.
+- "Chat": friends and messages.
+- "Leute" (People): find training partners.
+- Report or block a user: open the "..." menu next to a person. Reports are reviewed within 24 hours.
+- Delete the account: Profile > Einstellungen (Settings) > Account löschen (Delete account).
+- The dating area is optional. It appears only after a first workout, with a profile photo, and once at least 8 compatible people are nearby. It may therefore not be visible to you. We can enable it for the demo account if you need to review it.
+The app is available in German, English and French and follows the language of the device.
+
+4. EXTERNAL SERVICES
+- Supabase: database, email and password sign-in, storage for photos
+- OpenStreetMap: map tiles, place search (Nominatim) and sports places (Overpass API)
+- Apple Health (HealthKit): optional, read only, to import workouts
+- GitHub Pages: hosts our support and privacy pages
+There are no payment processors, no ads, no third-party analytics and no AI services. Workout feedback is calculated with fixed rules.
+
+5. REGIONAL DIFFERENCES
+The app works the same way in all regions. Only the language changes. Listed events are mostly in Europe, and people nearby depend on where our users are.
+
+6. REGULATED INDUSTRY AND THIRD-PARTY MATERIAL
+Orcaloo is not in a regulated industry. It is a sports app, not a medical device, and gives no medical advice. Map data comes from OpenStreetMap under its open license, with attribution shown on the map. Event entries contain public facts such as name, date and place.
+
+Please let us know if you need anything else.
+
+Best regards,
+Orcaloo

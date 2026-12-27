@@ -18,21 +18,16 @@ let fehler = 0;
 const versuch = async (was, tun) => {
   try { await tun(); console.log(`EINTRAG ${was}: fertig`); } catch (e) { fehler++; console.log(`EINTRAG ${was}: FEHLER ${e.message}`); }
 };
-const HINWEISE = `Orcaloo is a sports community app: log workouts, find sports events, add friends and chat.
-
-Sign in with the demo account provided above ("Anmelden" on the first screen). The interface is available in German, English and French.
-
-- Start a workout with the main button on the first tab ("Workout starten"). Location and Apple Health access are optional.
-- Users can report and block other users in the app.
-- The account and all its data can be deleted in the settings.
-- The dating area ("Date") is for adults only (18+). It only appears after a first workout and once at least 8 compatible people are nearby, so it may not be visible to you. If you need to review it, please reply and we will enable it for the demo account.`;
+// Derselbe Text wie die Antwort an Apple, ohne Anrede und Gruss
+const HINWEISE = readFileSync('store/antwort-apple.txt', 'utf8').split('\n').slice(4, -5).join('\n').trim();
 const app = (await api('GET', 'apps?filter[bundleId]=app.orcaloo'))[0];
-const version = (await api('GET', `apps/${app.id}/appStoreVersions?filter[platform]=IOS`)).find((v) => v.attributes.appStoreState === 'PREPARE_FOR_SUBMISSION');
+const version = (await api('GET', `apps/${app.id}/appStoreVersions?filter[platform]=IOS`)).find((v) => v.attributes.versionString === '1.0');
 const app2 = app;
 const d = await api('GET', `appStoreVersions/${version.id}/appStoreReviewDetail`);
 if (!d) throw new Error('Keine Pruefangaben gespeichert');
 await versuch('Hinweise', () => api('PATCH', `appStoreReviewDetails/${d.id}`, { type: 'appStoreReviewDetails', id: d.id, attributes: { notes: HINWEISE } }));
 const a = (await api('GET', `appStoreReviewDetails/${d.id}`)).attributes;
+console.log(`EINTRAG Hinweise gleich: ${a.notes?.trim() === HINWEISE}`);
 console.log(`EINTRAG Angaben: anmeldung=${a.demoAccountRequired} konto_richtig=${a.demoAccountName === 'orcaloo.app+apple@gmail.com'} passwort_da=${!!a.demoAccountPassword} name=${!!(a.contactFirstName && a.contactLastName)} telefon=${!!a.contactPhone} mail=${!!a.contactEmail} hinweise=${(a.notes ?? '').length}`);
 // Vom Besitzer am 27.12.2026 bestaetigt: Karte (OpenStreetMap) und Event-Angaben
 await versuch('Inhaltsrechte', () => api('PATCH', `apps/${app.id}`, { type: 'apps', id: app.id, attributes: { contentRightsDeclaration: 'USES_THIRD_PARTY_CONTENT' } }));
