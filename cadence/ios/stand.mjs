@@ -18,3 +18,15 @@ const app = (await api('GET', 'apps?filter[bundleId]=app.orcaloo'))[0];
 const version = (await api('GET', `apps/${app.id}/appStoreVersions?filter[platform]=IOS`)).find((v) => v.attributes.versionString === '1.0');
 console.log(`STAND Version ${version.attributes.appStoreState} freigabe=${version.attributes.releaseType}`);
 for (const e of await api('GET', `reviewSubmissions?filter[app]=${app.id}`)) console.log(`STAND Einreichung ${e.attributes.state}`);
+// Ausfuehrlich, nur lesend: was koennte bei Apple noch offen sein? Keine persoenlichen Angaben ausgeben.
+if (process.env.VOLL !== '0') {
+  const zeig = async (was, tun) => { try { console.log(`STAND ${was}: ${await tun()}`); } catch (e) { console.log(`STAND ${was}: nicht lesbar (${e.message.slice(0, 120)})`); } };
+  const a = (x) => x?.attributes ?? {};
+  await zeig('Einreichungen', async () => { const o = []; for (const e of await api('GET', `reviewSubmissions?filter[app]=${app.id}`)) o.push(`${a(e).state} eingereicht=${a(e).submittedDate} teile=${(await api('GET', `reviewSubmissions/${e.id}/items`)).map((i) => a(i).state)}`); return o.join(' / '); });
+  await zeig('Bau', async () => { const n = await api('GET', `appStoreVersions/${version.id}/build`); return `${a(n).version} ${a(n).processingState} abgelaufen=${a(n).expired} verschluesselung=${a(n).usesNonExemptEncryption}`; });
+  await zeig('Pruefangaben', async () => { const d = await api('GET', `appStoreVersions/${version.id}/appStoreReviewDetail`), x = a(d); const f = await api('GET', `appStoreReviewDetails/${d.id}/appStoreReviewAttachments`); return `anmeldung=${x.demoAccountRequired} konto=${!!x.demoAccountName} passwort=${!!x.demoAccountPassword} kontakt=${!!(x.contactFirstName && x.contactLastName && x.contactPhone && x.contactEmail)} hinweise=${(x.notes ?? '').length} anhang=${f.map((q) => a(q).assetDeliveryState?.state)}`; });
+  await zeig('App', async () => { const x = a((await api('GET', `apps/${app.id}`))); return `inhaltsrechte=${x.contentRightsDeclaration} sprache=${x.primaryLocale}`; });
+  await zeig('Eintraege', async () => { const o = []; for (const i of await api('GET', `apps/${app.id}/appInfos`)) { const r = a(await api('GET', `appInfos/${i.id}/ageRatingDeclaration`)); const k = await api('GET', `appInfos/${i.id}/primaryCategory`); o.push(`${a(i).state ?? a(i).appStoreState} alter=${a(i).appStoreAgeRating} kategorie=${k?.id} fragen_offen=${Object.entries(r).filter(([, v]) => v === null).map(([n]) => n)}`); } return o.join(' / '); });
+  await zeig('Texte', async () => (await api('GET', `appStoreVersions/${version.id}/appStoreVersionLocalizations`)).map((l) => `${a(l).locale} text=${(a(l).description ?? '').length} worte=${(a(l).keywords ?? '').length} hilfe=${!!a(l).supportUrl}`).join(' / '));
+  await zeig('Preis', async () => `gesetzt=${!!(await api('GET', `apps/${app.id}/appPriceSchedule`))}`);
+}
