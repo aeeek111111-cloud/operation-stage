@@ -19,7 +19,7 @@ const version = (await api('GET', `apps/${app.id}/appStoreVersions?filter[platfo
 console.log(`STAND Version ${version.attributes.appStoreState} freigabe=${version.attributes.releaseType}`);
 for (const e of await api('GET', `reviewSubmissions?filter[app]=${app.id}`)) console.log(`STAND Einreichung ${e.attributes.state}`);
 // Ausfuehrlich, nur lesend: was koennte bei Apple noch offen sein? Keine persoenlichen Angaben ausgeben.
-if (process.env.VOLL !== '0') {
+if (process.env.VOLL === '1') {
   const zeig = async (was, tun) => { try { console.log(`STAND ${was}: ${await tun()}`); } catch (e) { console.log(`STAND ${was}: nicht lesbar (${e.message.slice(0, 120)})`); } };
   const a = (x) => x?.attributes ?? {};
   await zeig('Einreichungen', async () => { const o = []; for (const e of await api('GET', `reviewSubmissions?filter[app]=${app.id}`)) o.push(`${a(e).state} eingereicht=${a(e).submittedDate} teile=${(await api('GET', `reviewSubmissions/${e.id}/items`)).map((i) => a(i).state)}`); return o.join(' / '); });
