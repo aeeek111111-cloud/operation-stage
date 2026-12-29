@@ -19,7 +19,7 @@ const version = (await api('GET', `apps/${app.id}/appStoreVersions?filter[platfo
 console.log(`STAND Version ${version.attributes.appStoreState} freigabe=${version.attributes.releaseType}`);
 for (const e of await api('GET', `reviewSubmissions?filter[app]=${app.id}`)) console.log(`STAND Einreichung ${e.attributes.state}`);
 // Ausfuehrlich, nur lesend: was koennte bei Apple noch offen sein? Keine persoenlichen Angaben ausgeben.
-if (process.env.VOLL === '1') {
+if (process.env.VOLL !== '0') {
   const zeig = async (was, tun) => { try { console.log(`STAND ${was}: ${await tun()}`); } catch (e) { console.log(`STAND ${was}: nicht lesbar (${e.message.slice(0, 120)})`); } };
   const a = (x) => x?.attributes ?? {};
   await zeig('Einreichungen', async () => { const o = []; for (const e of await api('GET', `reviewSubmissions?filter[app]=${app.id}`)) o.push(`${a(e).state} eingereicht=${a(e).submittedDate} teile=${(await api('GET', `reviewSubmissions/${e.id}/items`)).map((i) => a(i).state)}`); return o.join(' / '); });
@@ -29,6 +29,8 @@ if (process.env.VOLL === '1') {
   await zeig('Eintraege', async () => { const o = []; for (const i of await api('GET', `apps/${app.id}/appInfos`)) { const r = a(await api('GET', `appInfos/${i.id}/ageRatingDeclaration`)); const k = await api('GET', `appInfos/${i.id}/primaryCategory`); o.push(`${a(i).state ?? a(i).appStoreState} alter=${a(i).appStoreAgeRating} kategorie=${k?.id} fragen_offen=${Object.entries(r).filter(([, v]) => v === null).map(([n]) => n)}`); } return o.join(' / '); });
   await zeig('Texte', async () => (await api('GET', `appStoreVersions/${version.id}/appStoreVersionLocalizations`)).map((l) => `${a(l).locale} text=${(a(l).description ?? '').length} worte=${(a(l).keywords ?? '').length} hilfe=${!!a(l).supportUrl}`).join(' / '));
   await zeig('Preis', async () => `gesetzt=${!!(await api('GET', `apps/${app.id}/appPriceSchedule`))}`);
+  // Beweis: liegt die Antwort auf Apples Fragen wirklich dort?
+  await zeig('Beweis', async () => { const { readFileSync } = await import('node:fs'); const d = await api('GET', `appStoreVersions/${version.id}/appStoreReviewDetail`), n = a(d).notes ?? ''; const soll = readFileSync('store/antwort-apple.txt', 'utf8'); const f = await api('GET', `appStoreReviewDetails/${d.id}/appStoreReviewAttachments`); const punkte = soll.match(/^\d\. .+$/gm) ?? []; return `punkte_bei_apple=${punkte.filter((p) => n.includes(p)).length}/${punkte.length} ${punkte.map((p) => p.slice(0, 22)).join(' | ')} video=${f.map((q) => `${a(q).fileName} ${Math.round(a(q).fileSize / 1e6)}MB ${a(q).assetDeliveryState?.state}`)}`; });
   // Kommt ein Pruefer mit den bei Apple hinterlegten Zugangsdaten hinein? Nur ja/nein ausgeben.
   if (process.env.ANMELDETEST !== '0') await zeig('Demo-Anmeldung', async () => { const x = a(await api('GET', `appStoreVersions/${version.id}/appStoreReviewDetail`)); const r = await fetch('https://tjyhqmadpuxvghuepexp.supabase.co/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: 'sb_publishable__ZD5kavcIoh89te6NKpr9A_WMpPp36c', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: x.demoAccountName, password: x.demoAccountPassword }) }); return r.ok ? 'klappt' : `klappt NICHT (${r.status})`; });
 }
